@@ -25,6 +25,12 @@ if(BB_WITH_QPDF)
     if(TARGET qpdf::libqpdf)
         target_link_libraries(bleedbuddy_render PRIVATE qpdf::libqpdf)
     else()
+        # vcpkg's static qpdf names zlib and libjpeg without a path ("libzsd", "jpeg"),
+        # which the linker cannot find; link their real targets instead.
+        find_package(ZLIB REQUIRED)
+        find_package(JPEG REQUIRED)
+        set_property(TARGET qpdf::libqpdf_static
+                     PROPERTY INTERFACE_LINK_LIBRARIES ZLIB::ZLIB JPEG::JPEG)
         target_link_libraries(bleedbuddy_render PRIVATE qpdf::libqpdf_static)
     endif()
     target_compile_definitions(bleedbuddy_render PRIVATE BB_WITH_QPDF)
