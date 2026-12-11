@@ -54,6 +54,7 @@ GridPlan planFor(const GridSpec &spec, Orientation orientation, QSizeF portraitP
     plan.rowGap = spec.rowGap;
     plan.sizing = spec.sizing;
     plan.bleed = spec.bleed;
+    plan.autoRotate = spec.autoRotate;
 
     // The bleed round the outside of the grid has to print too.
     const double b = spec.bleed;
@@ -115,11 +116,44 @@ CellFill fillCell(const QRectF &cell, CellSizing sizing, double aspectRatio)
     return {cell, fillShare(aspectRatio, cell.width() / cell.height())};
 }
 
+// A photo turned to lie like its cell when the plan turns photos.
+bool turnsPhoto(const GridPlan &plan, double aspectRatio, QSizeF cell)
+{
+    return plan.autoRotate && orientationsDiffer(aspectRatio, cell);
+}
+
 // How much of a photo shows, and how large: what the better orientation maximises.
 double printedArea(const GridPlan &plan, double aspectRatio)
 {
+    if (turnsPhoto(plan, aspectRatio, plan.cellSize))
+        aspectRatio = 1.0 / aspectRatio;
     const CellFill fill = fillCell(QRectF(QPointF(), plan.cellSize), plan.sizing, aspectRatio);
     return fill.trim.width() * fill.trim.height() * fill.share.width() * fill.share.height();
+}
+
+// Whether plan `a` is better than `b`: more cells, then a larger print of a photo.
+bool isBetter(const GridPlan &a, const GridPlan &b, double aspectRatio)
+{
+    if (a.cellsPerSheet() != b.cellsPerSheet())
+        return a.cellsPerSheet() > b.cellsPerSheet();
+    return printedArea(a, aspectRatio) > printedArea(b, aspectRatio) * (1.0 + 1e-9);
+}
+
+// The plan for one orientation of the sheet, with cells of a given size also turned
+// when the spec allows it and that is better.
+GridPlan bestPlanFor(const GridSpec &spec, Orientation orientation, QSizeF portraitPaper,
+                     double aspectRatio)
+{
+    GridPlan plan = planFor(spec, orientation, portraitPaper);
+    const QSizeF cell = spec.cellSize;
+    if (spec.cells != GridCells::Size || !spec.autoRotate || cell.width() == cell.height())
+        return plan;
+    GridSpec turnedSpec = spec;
+    turnedSpec.cellSize = cell.transposed();
+    GridPlan turned = planFor(turnedSpec, orientation, portraitPaper);
+    if (!turned.isValid())
+        return plan;
+    return !plan.isValid() || isBetter(turned, plan, aspectRatio) ? turned : plan;
 }
 
 // The bleed past each edge of the cell in `column` and `row`: on every edge between two
@@ -176,12 +210,10 @@ GridPlan planGrid(const GridSpec &spec, double aspectRatio)
     const QSizeF portrait = portraitSize(spec.paperSize);
     return pickOrientation(
         spec.orientation,
-        [&](Orientation orientation) { return planFor(spec, orientation, portrait); },
-        [aspectRatio](const GridPlan &a, const GridPlan &b) {
-            if (a.cellsPerSheet() != b.cellsPerSheet())
-                return a.cellsPerSheet() > b.cellsPerSheet();
-            return printedArea(a, aspectRatio) > printedArea(b, aspectRatio) * (1.0 + 1e-9);
-        });
+        [&](Orientation orientation) {
+            return bestPlanFor(spec, orientation, portrait, aspectRatio);
+        },
+        [aspectRatio](const GridPlan &a, const GridPlan &b) { return isBetter(a, b, aspectRatio); });
 }
 
 Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images)
@@ -205,19 +237,23 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images)
             layout.sheets.push_back(std::move(sheet));
         }
         const GridImage &image = images[static_cast<size_t>(i)];
-        const QSizeF size = adjustedSize(image.size, image.adjust);
-        const double aspectRatio = size.width() / size.height();
-        if (size.isEmpty() || !std::isfinite(aspectRatio))
+        ImageAdjust adjust = image.adjust;
+        QSizeF size = adjustedSize(image.size, adjust);
+        if (size.isEmpty() || !std::isfinite(size.width() / size.height()))
             continue;
-
         const QRectF &cell = plan.cells[static_cast<size_t>(index)];
-        const CellFill fill = fillCell(cell, plan.sizing, aspectRatio);
+        if (turnsPhoto(plan, size.width() / size.height(), cell.size())) {
+            adjust = turned(adjust, 1);
+            size = size.transposed();
+        }
+
+        const CellFill fill = fillCell(cell, plan.sizing, size.width() / size.height());
         const QMarginsF bleed = photoBleed(
             cellBleed(plan, index % plan.columns, index / plan.columns), fill.trim, cell);
         const QRectF share = bleedShare(fill.share, fill.trim.size(), bleed,
-                                        uncroppedArea(image.adjust));
+                                        uncroppedArea(adjust));
         layout.sheets.back().placements.push_back(
-            {i, storedShare(share, image.adjust), fill.trim, bleed, image.adjust.quarterTurns});
+            {i, storedShare(share, adjust), fill.trim, bleed, adjust.quarterTurns});
     }
     return layout;
 }

@@ -46,6 +46,9 @@ struct GridSpec
     double rowGap = 0.0;
     CellSizing sizing = CellSizing::Fill;
     double bleed = 0.0;
+    // Turns a photo a quarter clockwise when it lies differently from its cell, and
+    // lets cells of a given size lie either way, whichever fits more.
+    bool autoRotate = true;
 };
 
 struct GridPlan
@@ -61,6 +64,7 @@ struct GridPlan
     double rowGap = 0.0;
     CellSizing sizing = CellSizing::Fill;
     double bleed = 0.0;
+    bool autoRotate = true;
     // The cells of every sheet, row by row from the top-left corner: where the cuts go.
     std::vector<QRectF> cells;
 
@@ -70,7 +74,9 @@ struct GridPlan
 
 // Places the grid of cells on a sheet, centred inside the margins with the bleed kept
 // inside them too. With OrientationMode::Auto the orientation with more cells wins,
-// then the one that prints a photo with `aspectRatio` (width / height) larger.
+// then the one that prints a photo with `aspectRatio` (width / height) larger; the
+// same decides which way cells of a given size lie with GridSpec::autoRotate.
+// Portrait, and cells as given, win a tie.
 GridPlan planGrid(const GridSpec &spec, double aspectRatio = 1.5);
 
 // A photo for a grid: its size as stored (in pixels, or any unit) and the adjustment.

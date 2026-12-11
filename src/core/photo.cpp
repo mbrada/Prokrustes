@@ -32,11 +32,7 @@ PhotoPlan failedPlan(QString error)
 // square image or frame keeps the size as given.
 QSizeF frameFor(QSizeF size, double aspectRatio)
 {
-    const bool landscapeImage = aspectRatio > 1.0;
-    const bool landscapeFrame = size.width() > size.height();
-    if (aspectRatio != 1.0 && size.width() != size.height() && landscapeImage != landscapeFrame)
-        return size.transposed();
-    return size;
+    return orientationsDiffer(aspectRatio, size) ? size.transposed() : size;
 }
 
 PhotoPlan planFor(const PhotoSpec &spec, double aspectRatio, Orientation orientation,

@@ -86,7 +86,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       as fit), horizontal and vertical gaps, fit or fill per cell, several pages for N images.
       Gap 0 means one cut between cells and bleed on the outside only; a gap of at least twice
       the bleed means a double cut; anything in between is an error.
-- [ ] **Auto-rotation**: pick the sheet and cell orientation that fits more cells, and turn a photo
+- [x] **Auto-rotation**: pick the sheet and cell orientation that fits more cells, and turn a photo
       by 90° when its orientation does not match the cell. Mixed portrait and landscape cells on
       one sheet (bin packing) is a later extension.
 - [ ] Shared crop marks between neighbouring cells without duplicates; cut lines for a guillotine.

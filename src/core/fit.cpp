@@ -5,6 +5,13 @@
 
 namespace bb::core {
 
+bool orientationsDiffer(double aspectRatio, QSizeF size)
+{
+    if (aspectRatio == 1.0 || size.width() == size.height())
+        return false;
+    return (aspectRatio > 1.0) != (size.width() > size.height());
+}
+
 QRectF alignedRect(QSizeF size, const QRectF &box, Qt::Alignment alignment)
 {
     double x = box.left() + (box.width() - size.width()) / 2.0;

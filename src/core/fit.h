@@ -13,6 +13,10 @@ namespace bb::core {
 // top, bottom or centred down. It may stick out of a smaller box.
 QRectF alignedRect(QSizeF size, const QRectF &box, Qt::Alignment alignment = Qt::AlignCenter);
 
+// Whether a picture with the aspect ratio (width / height) and a frame of `size` lie
+// differently: one wider than tall, the other taller than wide. A square matches both.
+bool orientationsDiffer(double aspectRatio, QSizeF size);
+
 // The largest rectangle with the aspect ratio (width / height) that fits in `box`.
 QRectF fitRect(double aspectRatio, const QRectF &box, Qt::Alignment alignment = Qt::AlignCenter);
 

@@ -96,6 +96,8 @@ private slots:
     void layoutFitBleedsWherePhotoReachesTheCut();
     void layoutAppliesTheAdjustment();
     void layoutSkipsImagesWithoutSize();
+    void cellsTurnToFitMore();
+    void photosTurnToTheirCell();
     void layoutErrors();
 };
 
@@ -164,13 +166,17 @@ void TestGrid::sizeCountsTheGaps()
 void TestGrid::autoPicksMoreCells()
 {
     // 10 x 15 cm: one on portrait A4, two side by side on landscape.
-    GridPlan plan = planGrid(sizeSpec(100.0, 150.0, OrientationMode::Auto));
+    GridSpec spec = sizeSpec(100.0, 150.0, OrientationMode::Auto);
+    spec.autoRotate = false;
+    GridPlan plan = planGrid(spec);
     QVERIFY2(plan.isValid(), qPrintable(plan.error));
     QCOMPARE(plan.orientation, Orientation::Landscape);
     QCOMPARE(plan.cellsPerSheet(), 2);
 
     // 9 x 13 cm: four on portrait, three on landscape.
-    plan = planGrid(sizeSpec(90.0, 130.0, OrientationMode::Auto));
+    spec = sizeSpec(90.0, 130.0, OrientationMode::Auto);
+    spec.autoRotate = false;
+    plan = planGrid(spec);
     QCOMPARE(plan.orientation, Orientation::Portrait);
     QCOMPARE(plan.cellsPerSheet(), 4);
 }
@@ -180,6 +186,7 @@ void TestGrid::autoPicksTheLargerPhoto()
     // 2 x 2 cells are tall on portrait A4 and wide on landscape A4.
     GridSpec spec = countSpec(2, 2, OrientationMode::Auto);
     spec.sizing = CellSizing::Fit;
+    spec.autoRotate = false;
     QCOMPARE(planGrid(spec, 1.5).orientation, Orientation::Landscape);
     QCOMPARE(planGrid(spec, 2.0 / 3.0).orientation, Orientation::Portrait);
     // Filling shows more of the photo in the cell closer to its shape.
@@ -206,6 +213,7 @@ void TestGrid::bleedStaysInsideTheMargins()
 
     spec = sizeSpec(190.0, 130.0);
     spec.bleed = mmToPt(3.0);
+    spec.autoRotate = false;
     plan = planGrid(spec);
     QVERIFY(!plan.isValid());
     QVERIFY(plan.error.contains(u"bleed"));
@@ -293,7 +301,9 @@ void TestGrid::layoutFillsCellsInOrder()
 void TestGrid::layoutFillCutsThePhoto()
 {
     // 95 x 138.5 mm cells: a 3:2 photo shows its middle part.
-    const GridPlan plan = planGrid(countSpec(2, 2));
+    GridSpec spec = countSpec(2, 2);
+    spec.autoRotate = false;
+    const GridPlan plan = planGrid(spec);
     const Layout layout = gridLayout(plan, photos(1));
     const Placement &placement = layout.sheets[0].placements[0];
     QCOMPARE(placement.trim, plan.cells[0]);
@@ -308,6 +318,7 @@ void TestGrid::layoutFitKeepsTheWholePhoto()
 {
     GridSpec spec = countSpec(2, 2);
     spec.sizing = CellSizing::Fit;
+    spec.autoRotate = false;
     const GridPlan plan = planGrid(spec);
     const Layout layout = gridLayout(plan, photos(1));
     const Placement &placement = layout.sheets[0].placements[0];
@@ -322,6 +333,7 @@ void TestGrid::layoutOneCutBleedsOutside()
 {
     GridSpec spec = countSpec(3, 2);
     spec.bleed = mmToPt(3.0);
+    spec.autoRotate = false;
     const Layout layout = gridLayout(planGrid(spec), photos(6));
     QVERIFY2(layout.isValid(), qPrintable(layout.error));
     const auto &placements = layout.sheets[0].placements;
@@ -332,9 +344,10 @@ void TestGrid::layoutOneCutBleedsOutside()
     QVERIFY(nearMm(placements[4].bleed, 0, 0, 0, 3));
     QVERIFY(nearMm(placements[5].bleed, 0, 0, 3, 3));
     // The picture runs into the bleed: the source covers more than the trim's share.
-    const QRectF plain = fillShare(1.5, placements[0].trim.width() / placements[0].trim.height());
-    QVERIFY(placements[0].source.height() > plain.height() - kTolerance);
+    const QRectF trim = placements[0].trim;
+    const QRectF plain = fillShare(1.5, trim.width() / trim.height());
     QVERIFY(placements[0].source.width() > plain.width());
+    QVERIFY(placements[0].source.height() > plain.height() - kTolerance);
 }
 
 void TestGrid::layoutTwoCutsBleedEveryCell()
@@ -357,6 +370,7 @@ void TestGrid::layoutFitBleedsWherePhotoReachesTheCut()
 {
     GridSpec spec = countSpec(2, 2);
     spec.sizing = CellSizing::Fit;
+    spec.autoRotate = false;
     spec.bleed = mmToPt(3.0);
     setGaps(spec, 6.0);
     const Layout layout = gridLayout(planGrid(spec), photos(1));
@@ -372,6 +386,7 @@ void TestGrid::layoutAppliesTheAdjustment()
     adjust.crop = QRectF(0.0, 0.0, 0.5, 1.0);
     GridSpec spec = countSpec(2, 2);
     spec.sizing = CellSizing::Fit;
+    spec.autoRotate = false;
     const GridPlan plan = planGrid(spec);
     const Layout layout = gridLayout(plan, {GridImage{QSizeF(300, 200), adjust}});
     const Placement &placement = layout.sheets[0].placements[0];
@@ -390,6 +405,75 @@ void TestGrid::layoutSkipsImagesWithoutSize()
     QCOMPARE(placements.size(), size_t(2));
     QCOMPARE(placements[1].image, 2);
     QCOMPARE(placements[1].trim, planGrid(countSpec(2, 2)).cells[2]);
+}
+
+void TestGrid::cellsTurnToFitMore()
+{
+    // 13 x 9 cm: three in a column on portrait A4, four as 9 x 13 cm.
+    GridSpec spec = sizeSpec(130.0, 90.0);
+    GridPlan plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.cellsPerSheet(), 4);
+    QVERIFY(nearMm(plan.cellSize.width(), 90.0));
+    QVERIFY(nearMm(plan.cellSize.height(), 130.0));
+
+    spec.autoRotate = false;
+    plan = planGrid(spec);
+    QCOMPARE(plan.cellsPerSheet(), 3);
+    QVERIFY(nearMm(plan.cellSize.width(), 130.0));
+
+    // A cell that only fits turned.
+    spec = sizeSpec(250.0, 100.0);
+    plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QVERIFY(nearMm(plan.cellSize.width(), 100.0));
+    spec.autoRotate = false;
+    QVERIFY(!planGrid(spec).isValid());
+
+    // 9 x 13 cm on either sheet: four on portrait as given beat three otherwise, and
+    // the cells keep the size given on a tie.
+    spec = sizeSpec(90.0, 130.0, OrientationMode::Auto);
+    plan = planGrid(spec);
+    QCOMPARE(plan.cellsPerSheet(), 4);
+    QCOMPARE(plan.orientation, Orientation::Portrait);
+    QVERIFY(nearMm(plan.cellSize.width(), 90.0));
+}
+
+void TestGrid::photosTurnToTheirCell()
+{
+    // Tall 95 x 138.5 mm cells on portrait A4.
+    std::vector<GridImage> images = photos(4);
+    images[1].size = QSizeF(200, 300); // already upright
+    images[2].size = QSizeF(250, 250); // square
+    images[3].adjust.quarterTurns = 3; // turned upright by the user
+    const GridPlan plan = planGrid(countSpec(2, 2));
+    const Layout layout = gridLayout(plan, images);
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    const auto &placements = layout.sheets[0].placements;
+    QCOMPARE(placements[0].quarterTurns, 1);
+    QCOMPARE(placements[1].quarterTurns, 0);
+    QCOMPARE(placements[2].quarterTurns, 0);
+    QCOMPARE(placements[3].quarterTurns, 3);
+
+    // The turned photo fills its cell like an upright 2:3 photo would.
+    ImageAdjust upright;
+    upright.quarterTurns = 1;
+    const QRectF cell = plan.cells[0];
+    const QRectF expected = storedShare(fillShare(2.0 / 3.0, cell.width() / cell.height()),
+                                        upright);
+    QVERIFY(qAbs(placements[0].source.width() - expected.width()) < kTolerance);
+    QVERIFY(qAbs(placements[0].source.height() - expected.height()) < kTolerance);
+
+    // Fitted, it fills the cell's height instead of only its width.
+    GridSpec spec = countSpec(2, 2);
+    spec.sizing = CellSizing::Fit;
+    const Layout fitted = gridLayout(planGrid(spec), photos(1));
+    QVERIFY(nearMm(fitted.sheets[0].placements[0].trim.height(), 138.5));
+    QVERIFY(nearMm(fitted.sheets[0].placements[0].trim.width(), 138.5 / 1.5));
+
+    // With turning, a tall and a wide cell print a 3:2 photo equally large: portrait wins.
+    spec.orientation = OrientationMode::Auto;
+    QCOMPARE(planGrid(spec, 1.5).orientation, Orientation::Portrait);
 }
 
 void TestGrid::layoutErrors()
