@@ -3,6 +3,7 @@
 
 #include "app/mainwindow.h"
 
+#include "app/cropdialog.h"
 #include "app/imagefiledialog.h"
 #include "app/lengthspinbox.h"
 #include "app/pagepreview.h"
@@ -184,6 +185,24 @@ void MainWindow::createActions()
     quit->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Q));
     connect(quit, &QAction::triggered, this, &QWidget::close);
 
+    QMenu *imageMenu = menuBar()->addMenu(tr("&Image"));
+    QAction *rotateLeft = imageMenu->addAction(
+        QIcon::fromTheme(QIcon::ThemeIcon::ObjectRotateLeft), tr("Rotate &Left"));
+    rotateLeft->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
+    connect(rotateLeft, &QAction::triggered, this, [this] { rotate(-1); });
+    QAction *rotateRight = imageMenu->addAction(
+        QIcon::fromTheme(QIcon::ThemeIcon::ObjectRotateRight), tr("Rotate &Right"));
+    rotateRight->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
+    connect(rotateRight, &QAction::triggered, this, [this] { rotate(1); });
+    QAction *crop = imageMenu->addAction(QIcon::fromTheme(QStringLiteral("transform-crop")),
+                                         tr("&Crop…"));
+    crop->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
+    connect(crop, &QAction::triggered, this, &MainWindow::cropImage);
+    imageMenu->addSeparator();
+    QAction *resetAdjust = imageMenu->addAction(tr("Re&set Crop and Rotation"));
+    connect(resetAdjust, &QAction::triggered, this, [this] { setAdjust({}); });
+    m_imageActions = {rotateLeft, rotateRight, crop, resetAdjust};
+
     QMenu *viewMenu = menuBar()->addMenu(tr("&View"));
     QMenu *unitsMenu = viewMenu->addMenu(tr("&Units"));
     m_unitActions = new QActionGroup(this);
@@ -209,6 +228,10 @@ void MainWindow::createActions()
     toolBar->addAction(open);
     toolBar->addAction(m_exportAction);
     toolBar->addAction(m_printAction);
+    toolBar->addSeparator();
+    toolBar->addAction(rotateLeft);
+    toolBar->addAction(rotateRight);
+    toolBar->addAction(crop);
 }
 
 QWidget *MainWindow::createSettingsPanel()
@@ -333,6 +356,28 @@ bool MainWindow::openImage(const QString &path, QString *error)
     return true;
 }
 
+void MainWindow::setAdjust(const core::ImageAdjust &adjust)
+{
+    m_adjust = adjust;
+    m_adjust.quarterTurns = core::normalizedTurns(adjust.quarterTurns);
+    updateLayout();
+}
+
+void MainWindow::rotate(int quarterTurns)
+{
+    setAdjust(core::turned(m_adjust, quarterTurns));
+}
+
+void MainWindow::cropImage()
+{
+    if (m_image.isNull())
+        return;
+    CropDialog dialog(m_previewImage, m_adjust, currentPanel()->frameAspect(currentInput()),
+                      this);
+    if (dialog.exec() == QDialog::Accepted)
+        setAdjust(dialog.adjust());
+}
+
 void MainWindow::openImageDialog()
 {
     ImageFileDialog dialog(this, m_imageDirectory.isEmpty() ? defaultImageDirectory()
@@ -394,6 +439,8 @@ void MainWindow::updateLayout()
         m_exportAction->setEnabled(ready);
         m_printAction->setEnabled(ready);
     }
+    for (QAction *action : m_imageActions)
+        action->setEnabled(!m_image.isNull());
 }
 
 void MainWindow::exportPdf()

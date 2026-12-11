@@ -150,6 +150,14 @@ LayoutResult PhotoPanel::compute(const LayoutInput &input) const
     return result;
 }
 
+double PhotoPanel::frameAspect(const LayoutInput &input) const
+{
+    if (m_size->currentData().toString() == kFit)
+        return 0.0;
+    const core::PhotoPlan plan = this->plan(input);
+    return plan.isValid() ? plan.frame.width() / plan.frame.height() : 0.0;
+}
+
 void PhotoPanel::saveSettings(QSettings &settings) const
 {
     settings.setValue(QStringLiteral("size"), m_size->currentData());

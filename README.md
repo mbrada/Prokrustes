@@ -8,8 +8,9 @@ BleedBuddy takes the headache out of printing photos, multi-page tiled posters, 
 and batch print jobs. Designed with precision in mind, it gives you full control over bleeds,
 overlaps, crop marks, and paper layouts without needing heavy DTP software.
 
-> **Status:** early development. Poster tiling works end to end (preview, PDF export, printing,
-> command line); everything else below is planned in [docs/roadmap.md](docs/roadmap.md).
+> **Status:** early development. Poster tiling and single photos work end to end (preview, PDF
+> export, printing, command line); everything else below is planned in
+> [docs/roadmap.md](docs/roadmap.md).
 
 ## Features
 
@@ -22,6 +23,8 @@ overlaps, crop marks, and paper layouts without needing heavy DTP software.
 - **Batch processing** — queue images and apply one layout, scaling and margin preset.
 - **Smart scaling & cropping** — fit, fill, exact physical sizes (mm/cm/in), non-destructive
   interactive cropping.
+  *(working: fit, fill and print sizes such as 10 × 15 cm, rotation, a crop editor that keeps
+  the shape of the print, photo and custom paper sizes)*
 - **Direct print & PDF export** — system printer or high-resolution print-ready PDF.
 - **Cross-platform** — native on Linux and Windows.
 

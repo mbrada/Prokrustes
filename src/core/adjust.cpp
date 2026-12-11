@@ -6,6 +6,8 @@
 #include <QRegularExpression>
 #include <QString>
 
+#include <algorithm>
+
 namespace bb::core {
 namespace {
 
@@ -55,6 +57,82 @@ ImageAdjust turned(const ImageAdjust &adjust, int turns)
     for (int i = normalizedTurns(turns); i > 0; --i)
         result.crop = turnClockwise(result.crop);
     return result;
+}
+
+QRectF dragCropEdges(const QRectF &crop, int edges, QPointF point, const QRectF &bounds,
+                     double aspectRatio, double minimum)
+{
+    const bool left = edges & CropLeft;
+    const bool right = edges & CropRight;
+    const bool top = edges & CropTop;
+    const bool bottom = edges & CropBottom;
+    QRectF r = crop;
+
+    if (aspectRatio <= 0.0) {
+        if (left)
+            r.setLeft(std::clamp(point.x(), bounds.left(), r.right() - minimum));
+        if (right)
+            r.setRight(std::clamp(point.x(), r.left() + minimum, bounds.right()));
+        if (top)
+            r.setTop(std::clamp(point.y(), bounds.top(), r.bottom() - minimum));
+        if (bottom)
+            r.setBottom(std::clamp(point.y(), r.top() + minimum, bounds.bottom()));
+        return r;
+    }
+
+    // The smallest size that keeps both sides at least `minimum`.
+    const double minWidth = std::max(minimum, minimum * aspectRatio);
+    const double minHeight = minWidth / aspectRatio;
+
+    if ((left || right) && (top || bottom)) {
+        // A corner: the opposite corner stays, and the size follows the pointer in the
+        // direction it moved further.
+        const QPointF anchor(left ? r.right() : r.left(), top ? r.bottom() : r.top());
+        const double roomX = left ? anchor.x() - bounds.left() : bounds.right() - anchor.x();
+        const double roomY = top ? anchor.y() - bounds.top() : bounds.bottom() - anchor.y();
+        // Distances towards the dragged corner; past the anchor they turn negative.
+        const double dx = left ? anchor.x() - point.x() : point.x() - anchor.x();
+        const double dy = top ? anchor.y() - point.y() : point.y() - anchor.y();
+        double width = std::max(dx, dy * aspectRatio);
+        width = std::max(std::min({width, roomX, roomY * aspectRatio}), minWidth);
+        const double height = width / aspectRatio;
+        return {left ? anchor.x() - width : anchor.x(), top ? anchor.y() - height : anchor.y(),
+                width, height};
+    }
+
+    // One edge follows the pointer; the other direction grows from its middle.
+    const QPointF centre = r.center();
+    if (left || right) {
+        const double wanted = left ? r.right() - point.x() : point.x() - r.left();
+        const double room = left ? r.right() - bounds.left() : bounds.right() - r.left();
+        const double most = std::max(minWidth, std::min(room, bounds.height() * aspectRatio));
+        const double width = std::clamp(wanted, minWidth, most);
+        const double height = width / aspectRatio;
+        const double y = std::clamp(centre.y() - height / 2.0, bounds.top(),
+                                    std::max(bounds.top(), bounds.bottom() - height));
+        return {left ? crop.right() - width : crop.left(), y, width, height};
+    }
+    if (top || bottom) {
+        const double wanted = top ? r.bottom() - point.y() : point.y() - r.top();
+        const double room = top ? r.bottom() - bounds.top() : bounds.bottom() - r.top();
+        const double most = std::max(minHeight, std::min(room, bounds.width() / aspectRatio));
+        const double height = std::clamp(wanted, minHeight, most);
+        const double width = height * aspectRatio;
+        const double x = std::clamp(centre.x() - width / 2.0, bounds.left(),
+                                    std::max(bounds.left(), bounds.right() - width));
+        return {x, top ? crop.bottom() - height : crop.top(), width, height};
+    }
+    return r;
+}
+
+QRectF moveCrop(const QRectF &crop, QPointF offset, const QRectF &bounds)
+{
+    QRectF r = crop.translated(offset);
+    r.moveLeft(std::clamp(r.left(), bounds.left(),
+                          std::max(bounds.left(), bounds.right() - r.width())));
+    r.moveTop(std::clamp(r.top(), bounds.top(),
+                         std::max(bounds.top(), bounds.bottom() - r.height())));
+    return r;
 }
 
 std::optional<QRectF> parseCropPercent(QStringView text)

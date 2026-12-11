@@ -42,6 +42,11 @@ public:
     ModePanel *currentPanel() const;
     void setUnit(core::LengthUnit unit);
 
+    // Turns and crop of the open image; opening another image resets them.
+    const core::ImageAdjust &adjust() const { return m_adjust; }
+    void setAdjust(const core::ImageAdjust &adjust);
+    void rotate(int quarterTurns);
+
 protected:
     void closeEvent(QCloseEvent *event) override;
 
@@ -50,6 +55,7 @@ private:
     QWidget *createSettingsPanel();
 
     void openImageDialog();
+    void cropImage();
     void exportPdf();
     void print();
     void about();
@@ -83,6 +89,7 @@ private:
     QSplitter *m_splitter = nullptr;
     QAction *m_exportAction = nullptr;
     QAction *m_printAction = nullptr;
+    QList<QAction *> m_imageActions; // need an open image
     QActionGroup *m_unitActions = nullptr;
 };
 

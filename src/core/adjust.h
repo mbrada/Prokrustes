@@ -37,6 +37,20 @@ QRectF storedShare(const QRectF &share, const ImageAdjust &adjust);
 // with it, so the same part of the picture stays selected.
 ImageAdjust turned(const ImageAdjust &adjust, int turns);
 
+// Edges of a crop that a drag moves; combine them for corners.
+enum CropEdge { CropLeft = 1, CropTop = 2, CropRight = 4, CropBottom = 8 };
+
+// The crop after dragging `edges` to `point`, everything in the coordinates of
+// `bounds`, the whole image. With a positive `aspectRatio` (width / height in those
+// coordinates) the crop keeps that shape: a corner grows from the opposite corner, an
+// edge from the middle of the other direction. The crop stays inside `bounds` and at
+// least `minimum` wide and tall.
+QRectF dragCropEdges(const QRectF &crop, int edges, QPointF point, const QRectF &bounds,
+                     double aspectRatio, double minimum);
+
+// The crop moved by `offset` as far as it stays inside `bounds`.
+QRectF moveCrop(const QRectF &crop, QPointF offset, const QRectF &bounds);
+
 // A crop given as "x,y,width,height" in percent of the image, such as "10,0,80,100".
 // Returns it in 0..1, or nullopt when it is malformed or leaves the image.
 std::optional<QRectF> parseCropPercent(QStringView text);

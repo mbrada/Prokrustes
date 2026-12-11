@@ -30,6 +30,11 @@ void ModePanel::adopt(const LayoutResult &)
 {
 }
 
+double ModePanel::frameAspect(const LayoutInput &) const
+{
+    return 0.0;
+}
+
 QString imageSummary(const LayoutInput &input, double dpi)
 {
     const QSizeF pixels = input.adjustedPixels();

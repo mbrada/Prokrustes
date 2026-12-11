@@ -58,7 +58,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       `PhotoPanel`) that each return a `Layout`; `MainWindow` only assembles them.
       `LengthSpinBox` shows lengths in mm, cm or in, as the user prefers. `QSettings` keeps the
       last paper, margins, folder and window geometry.
-- [ ] **`CropEditor`**: handles, drag to move, aspect lock to the target frame, 90° rotation, reset.
+- [x] **`CropEditor`**: handles, drag to move, aspect lock to the target frame, 90° rotation, reset.
 - [x] CLI: `bleedbuddy-cli photo img.jpg --size 100x150mm | --fill`, and `--rotate`/`--crop` for
       both commands.
 

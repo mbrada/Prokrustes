@@ -102,6 +102,7 @@ private slots:
     void customPaperSize();
     void unitsChangeOnlyTheDisplay();
     void remembersSettings();
+    void rotatesAndCropsTheImage();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -279,6 +280,31 @@ void TestMainWindow::remembersSettings()
              QStringLiteral("13x18cm"));
     QCOMPARE(child<QComboBox>(window, "photoPosition")->currentIndex(), 1);
     QCOMPARE(child<QSpinBox>(window, "sheetsAcross")->value(), 4);
+}
+
+void TestMainWindow::rotatesAndCropsTheImage()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QVERIFY(summaryText(w.window).contains(QStringLiteral("Image 1600 × 1200 px")));
+
+    w.window.rotate(1);
+    QCOMPARE(w.window.adjust().quarterTurns, 1);
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("Image 1200 × 1600 px")),
+             qPrintable(summaryText(w.window)));
+    for (const bb::core::Sheet &sheet : w.window.layout().sheets)
+        QCOMPARE(sheet.placements.front().quarterTurns, 1);
+
+    bb::core::ImageAdjust adjust = w.window.adjust();
+    adjust.crop = QRectF(0.0, 0.0, 1.0, 0.5);
+    w.window.setAdjust(adjust);
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("Image 1200 × 800 px")),
+             qPrintable(summaryText(w.window)));
+
+    // A new image starts unadjusted.
+    const QString path = writeSamplePhoto(w.dir);
+    QVERIFY(w.window.openImage(path));
+    QCOMPARE(w.window.adjust(), bb::core::ImageAdjust{});
 }
 
 QTEST_MAIN(TestMainWindow)

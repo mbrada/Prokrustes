@@ -61,6 +61,10 @@ public:
     // The window now shows `result`; keep the controls in step with it.
     virtual void adopt(const LayoutResult &result);
 
+    // The shape (width / height) the layout cuts the picture to, for the crop editor;
+    // 0 when the whole picture prints whatever its shape.
+    virtual double frameAspect(const LayoutInput &input) const;
+
     // The panel's settings, in the group the window opened for it. Restoring skips
     // values that are missing or no longer valid.
     virtual void saveSettings(QSettings &settings) const = 0;

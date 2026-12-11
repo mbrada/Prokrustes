@@ -39,6 +39,10 @@ private slots:
     void turningKeepsTheSamePicture();
     void parsesCropPercent_data();
     void parsesCropPercent();
+    void dragsFreeEdges();
+    void dragsCornerKeepingShape();
+    void dragsEdgeKeepingShape();
+    void movesCropInsideBounds();
     void alignsRectInBox();
     void fitsRectInBox();
     void fillShareCutsOverflowEvenly();
@@ -144,6 +148,72 @@ void TestAdjust::parsesCropPercent()
     QCOMPARE(result.has_value(), valid);
     if (valid)
         QVERIFY2(same(*result, crop), qPrintable(describe(*result)));
+}
+
+// The crop editor works in screen coordinates: a 400 x 300 image at (10, 20).
+const QRectF kBounds(10, 20, 400, 300);
+
+void TestAdjust::dragsFreeEdges()
+{
+    const QRectF crop(110, 70, 200, 100);
+    QCOMPARE(dragCropEdges(crop, CropRight, QPointF(350, 0), kBounds, 0.0, 10.0),
+             QRectF(110, 70, 240, 100));
+    // Past the image edge, the crop stops at it.
+    QCOMPARE(dragCropEdges(crop, CropLeft | CropTop, QPointF(-50, -50), kBounds, 0.0, 10.0),
+             QRectF(10, 20, 300, 150));
+    // Past the opposite edge, it keeps the minimum size.
+    QCOMPARE(dragCropEdges(crop, CropBottom, QPointF(0, 0), kBounds, 0.0, 10.0),
+             QRectF(110, 70, 200, 10));
+}
+
+void TestAdjust::dragsCornerKeepingShape()
+{
+    const QRectF crop(110, 70, 200, 100); // 2:1
+    const QRectF grown = dragCropEdges(crop, CropRight | CropBottom, QPointF(350, 180), kBounds,
+                                       2.0, 10.0);
+    QCOMPARE(grown.topLeft(), crop.topLeft()); // anchored at the opposite corner
+    QCOMPARE(grown.width() / grown.height(), 2.0);
+    QCOMPARE(grown.width(), 240.0); // followed the pointer across, which moved further
+
+    // Dragged far out, it stops where the first image edge is: the right one here.
+    const QRectF most = dragCropEdges(crop, CropRight | CropBottom, QPointF(1000, 1000),
+                                      kBounds, 2.0, 10.0);
+    QCOMPARE(most.right(), kBounds.right());
+    QVERIFY(kBounds.contains(most));
+    QCOMPARE(most.width() / most.height(), 2.0);
+
+    const QRectF smallest = dragCropEdges(crop, CropLeft | CropTop, QPointF(1000, 1000),
+                                          kBounds, 2.0, 10.0);
+    QCOMPARE(smallest.size(), QSizeF(20, 10));
+    QCOMPARE(smallest.bottomRight(), crop.bottomRight());
+}
+
+void TestAdjust::dragsEdgeKeepingShape()
+{
+    const QRectF crop(110, 70, 200, 100);
+    const QRectF wider = dragCropEdges(crop, CropRight, QPointF(370, 0), kBounds, 2.0, 10.0);
+    QCOMPARE(wider.left(), crop.left());
+    QCOMPARE(wider.size(), QSizeF(260, 130));
+    QCOMPARE(wider.center().y(), crop.center().y()); // grew from the middle
+
+    // As wide as the image allows: its height (300) limits a 2:1 crop to 600 wide,
+    // but from x = 110 only 300 is left to the right.
+    const QRectF widest = dragCropEdges(crop, CropRight, QPointF(2000, 0), kBounds, 2.0, 10.0);
+    QCOMPARE(widest.width(), 300.0);
+    QVERIFY(kBounds.contains(widest));
+
+    // A tall drag up stays inside the image vertically too.
+    const QRectF taller = dragCropEdges(crop, CropTop, QPointF(0, -500), kBounds, 2.0, 10.0);
+    QCOMPARE(taller.bottom(), crop.bottom());
+    QVERIFY(kBounds.contains(taller));
+    QCOMPARE(taller.width() / taller.height(), 2.0);
+}
+
+void TestAdjust::movesCropInsideBounds()
+{
+    const QRectF crop(110, 70, 200, 100);
+    QCOMPARE(moveCrop(crop, QPointF(10, -10), kBounds), QRectF(120, 60, 200, 100));
+    QCOMPARE(moveCrop(crop, QPointF(-500, 500), kBounds), QRectF(10, 220, 200, 100));
 }
 
 void TestAdjust::alignsRectInBox()
