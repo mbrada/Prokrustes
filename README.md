@@ -1,5 +1,7 @@
 # BleedBuddy 🖨️✂️
 
+[![CI](https://github.com/mbrada/BleedBuddy/actions/workflows/ci.yml/badge.svg)](https://github.com/mbrada/BleedBuddy/actions/workflows/ci.yml)
+
 A lightweight, cross-platform open-source print layout studio for Linux and Windows.
 
 BleedBuddy takes the headache out of printing photos, multi-page tiled posters, contact sheets,

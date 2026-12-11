@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Builds and tests on Linux and on Windows with MSVC, using the same CMake presets as
+# local builds. Warnings are errors here, so they cannot pile up unnoticed.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux, Qt 6.8 (oldest supported)
+            os: ubuntu-latest
+            qt: "6.8.*"
+            arch: linux_gcc_64
+          - name: Linux, Qt 6.12
+            os: ubuntu-latest
+            qt: "6.12.*"
+            arch: linux_gcc_64
+          - name: Windows MSVC, Qt 6.12
+            os: windows-latest
+            qt: "6.12.*"
+            arch: win64_msvc2022_64
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # CMake and Ninja, the same on both systems.
+      - uses: lukka/get-cmake@v4.5.1
+
+      # Also installs the apt packages Qt needs on Linux.
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ matrix.qt }}
+          arch: ${{ matrix.arch }}
+          cache: true
+
+      # Puts cl.exe on PATH, as a Visual Studio developer prompt does.
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+
+      - name: Configure
+        run: cmake --preset debug -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+
+      - name: Build
+        run: cmake --build --preset debug
+
+      - name: Test
+        run: ctest --preset debug

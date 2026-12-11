@@ -14,6 +14,13 @@ Tests run with `QT_QPA_PLATFORM=offscreen`. Set `BB_TEST_ARTIFACTS=<dir>` to sav
 of the main window from `tst_mainwindow`. Check PDF output with `pdfinfo`, `qpdf --check` and
 `pdftoppm -png` when rendering changes.
 
+## Git and CI
+
+`origin` is the public repository github.com/mbrada/BleedBuddy. Push `main` after every merge.
+GitHub Actions (`.github/workflows/ci.yml`) then builds and tests on Linux (Qt 6.8, the oldest
+supported, and the latest) and on Windows with MSVC, with warnings as errors; follow the run
+with `gh run watch` and fix a red build before moving on.
+
 ## Architecture rules
 
 - `src/core` is layout math only and links Qt6::Core alone: no QtGui, no painting.

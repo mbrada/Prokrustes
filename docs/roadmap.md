@@ -20,7 +20,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 
 ## Phase 0: foundations (no visible change)
 
-- [ ] **GitHub repository and CI.** Workflow with two jobs, Linux and Windows (MSVC `/W4 /utf-8`):
+- [x] **GitHub repository and CI.** Workflow with two jobs, Linux and Windows (MSVC `/W4 /utf-8`):
       configure, build and `ctest` with the presets. Qt 6.8+ from `aqtinstall` on both runners
       (Ubuntu 24.04 ships Qt 6.4). Later dependencies (qpdf, lcms2) come from apt on Linux and
       from a `vcpkg.json` manifest on Windows.
