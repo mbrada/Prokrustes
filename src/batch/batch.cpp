@@ -232,6 +232,17 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
     if (spec.output == BatchOutput::PdfFiles && !QDir().mkpath(spec.target))
         return failed(spec.target, tr("The folder cannot be created."));
 
+    // CMYK PDFs; the printer always gets RGB.
+    render::ColourConverter cmyk;
+    if (spec.output != BatchOutput::Printer) {
+        QString error;
+        const std::optional<render::ColourConverter> converter =
+            render::pdfConverter(spec.preset.colour, &error);
+        if (!converter)
+            return failed(spec.preset.colour.profile, error);
+        cmyk = *converter;
+    }
+
     QStringList paths;
     for (const BatchImage &image : spec.images)
         paths << image.path;
@@ -248,8 +259,8 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
 
         // Images that turn out unreadable now leave a blank where they go.
         std::set<int> missing;
-        const render::ImageSource load =
-            render::printImages(paths, layout, spec.preset.printDpi, 1);
+        const render::ImageSource load = render::printImages(
+            paths, layout, spec.preset.printDpi, 1, render::cmykConversion(cmyk));
         const render::ImageSource images = [&](int index) {
             QImage image = load(index);
             if (image.isNull()) {
@@ -278,7 +289,8 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
         const bool written =
             document.output.isEmpty()
                 ? render::renderLayout(*printer, layout, images, &error, sheetProgress)
-                : render::exportPdf(document.output, layout, images, &error, sheetProgress);
+                : render::exportPdf(document.output, layout, images, cmyk, &error,
+                                    sheetProgress);
         if (report.cancelled)
             break;
         if (!written) {

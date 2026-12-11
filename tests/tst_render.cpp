@@ -148,6 +148,8 @@ private slots:
     void pageSizeFollowsEachSheet();
     void printerPathMatchesPdfExport();
     void writesExactPageBoxes();
+    void drawsMarksInTheirColours();
+    void exportsPdfX4();
     void failsWhenImageIsMissing();
     void rejectsEmptyLayout();
 
@@ -304,7 +306,8 @@ void TestRender::exportsOnePagePerSheet()
     const QString path = m_dir.filePath(QStringLiteral("poster.pdf"));
     QString error;
     const render::ImageSource blue = render::singleImage(solidImage(Qt::blue));
-    QVERIFY2(render::exportPdf(path, core::posterLayout(plan), blue, &error), qPrintable(error));
+    QVERIFY2(render::exportPdf(path, core::posterLayout(plan), blue, {}, &error),
+             qPrintable(error));
 
     const QByteArray pdf = readFile(path);
     QVERIFY(pdf.startsWith("%PDF-"));
@@ -330,8 +333,9 @@ void TestRender::pageSizeFollowsEachSheet()
 
     const QString path = m_dir.filePath(QStringLiteral("mixed.pdf"));
     QString error;
-    QVERIFY2(render::exportPdf(path, layout, render::singleImage(solidImage(Qt::blue)), &error),
-             qPrintable(error));
+    QVERIFY2(
+        render::exportPdf(path, layout, render::singleImage(solidImage(Qt::blue)), {}, &error),
+        qPrintable(error));
 
     const QList<QSizeF> boxes = pdfMediaBoxes(readFile(path));
     QCOMPARE(boxes.size(), 3);
@@ -382,7 +386,7 @@ void TestRender::writesExactPageBoxes()
     const QString path = m_dir.filePath(QStringLiteral("boxes.pdf"));
     QString error;
     QVERIFY2(render::exportPdf(path, core::photoLayout(plan),
-                               render::singleImage(solidImage(Qt::blue)), &error),
+                               render::singleImage(solidImage(Qt::blue)), {}, &error),
              qPrintable(error));
     const QByteArray pdf = readFile(path);
     QVERIFY(pdf.startsWith("%PDF-"));
@@ -410,6 +414,98 @@ void TestRender::writesExactPageBoxes()
     QVERIFY(qAbs(trim[0].left() - bleed[0].left() - mmToPt(3.0)) < kPrecision);
 }
 
+void TestRender::drawsMarksInTheirColours()
+{
+    core::MarkOptions marks;
+    marks.registrationMarks = true;
+    const core::Layout layout = core::posterLayout(planOnA4(500.0, 700.0), marks);
+    const core::Sheet &sheet = layout.sheets.front();
+    QVERIFY(!sheet.cropMarks.empty());
+    QVERIFY(!sheet.labels.empty());
+
+    QImage page((sheet.size * kPixelsPerPoint).toSize(), QImage::Format_RGB32);
+    page.fill(Qt::white);
+    QPainter painter(&page);
+    painter.scale(kPixelsPerPoint, kPixelsPerPoint);
+    render::SheetColours colours;
+    colours.marks = Qt::red;
+    colours.ink = Qt::blue;
+    render::paintSheet(painter, sheet, render::singleImage(solidImage(Qt::green)), colours);
+    painter.end();
+
+    // Marks in their colour, labels and guides in theirs, and nothing black.
+    int red = 0;
+    int blue = 0;
+    int black = 0;
+    for (int y = 0; y < page.height(); ++y) {
+        for (int x = 0; x < page.width(); ++x) {
+            const QRgb p = page.pixel(x, y);
+            red += qRed(p) > 200 && qGreen(p) < 60 && qBlue(p) < 60;
+            blue += qBlue(p) > 200 && qRed(p) < 60 && qGreen(p) < 60;
+            black += qRed(p) < 40 && qGreen(p) < 40 && qBlue(p) < 40;
+        }
+    }
+    QVERIFY(red > 0);
+    QVERIFY(blue > 0);
+    QCOMPARE(black, 0);
+
+    // For a press: registration colour for marks, black ink only for text.
+    const render::SheetColours press = render::SheetColours::cmyk();
+    QCOMPARE(press.marks, QColor::fromCmykF(1, 1, 1, 1));
+    QCOMPARE(press.ink, QColor::fromCmykF(0, 0, 0, 1));
+    QCOMPARE(press.paper, QColor::fromCmykF(0, 0, 0, 0));
+}
+
+void TestRender::exportsPdfX4()
+{
+    core::PhotoSpec spec;
+    spec.paperSize = core::findPaperFormat(u"A4")->sizePt();
+    const double margin = mmToPt(10.0);
+    spec.margins = QMarginsF(margin, margin, margin, margin);
+    spec.sizing = core::PhotoSizing::Exact;
+    spec.exactSize = QSizeF(mmToPt(100.0), mmToPt(150.0));
+    spec.bleed = mmToPt(3.0);
+    const core::PhotoPlan plan = core::planPhoto(spec, 2.0 / 3.0);
+    core::MarkOptions marks;
+    marks.registrationMarks = true;
+    const core::Layout layout = core::photoLayout(plan, marks);
+
+    QString error;
+    core::ColourSettings colour;
+    colour.cmyk = true;
+    const std::optional<render::ColourConverter> cmyk = render::pdfConverter(colour, &error);
+    QVERIFY2(cmyk && cmyk->isValid(), qPrintable(error));
+    const QString path = m_dir.filePath(QStringLiteral("press.pdf"));
+    // The source hands out RGB: the export converts it.
+    QVERIFY2(render::exportPdf(path, layout, render::singleImage(solidImage(Qt::red)), *cmyk,
+                               &error),
+             qPrintable(error));
+    const QByteArray pdf = readFile(path);
+
+    QVERIFY(pdf.startsWith("%PDF-1.6"));
+    QVERIFY(pdf.contains("/GTS_PDFX"));
+    QVERIFY(pdf.contains("pdfxid:GTS_PDFXVersion=\"PDF/X-4\""));
+    QVERIFY(pdf.contains("/DestOutputProfile"));
+    // "FOGRA39" as QPdfWriter writes text: UTF-16 with a byte order mark, in hex.
+    QVERIFY(pdf.contains("<feff0046004f00470052004100330039>"));
+    QVERIFY(pdf.contains("/ColorSpace /DeviceCMYK"));
+    // The output intent carries the profile once; the pictures do not carry it again.
+    QVERIFY(!pdf.contains("ICC_PROFILE"));
+    if (render::canWritePageBoxes()) {
+        QVERIFY(!pdf.contains("DeviceRGB"));
+        QCOMPARE(pdfBoxes(pdf, QStringLiteral("TrimBox")).size(), 1);
+        QCOMPARE(pdfBoxes(pdf, QStringLiteral("BleedBox")).size(), 1);
+    }
+
+    // The same layout as RGB stays a plain PDF.
+    const QString rgbPath = m_dir.filePath(QStringLiteral("office.pdf"));
+    QVERIFY(render::exportPdf(rgbPath, layout, render::singleImage(solidImage(Qt::red)), {},
+                              &error));
+    const QByteArray rgb = readFile(rgbPath);
+    QVERIFY(!rgb.contains("/GTS_PDFX"));
+    QVERIFY(!rgb.contains("/ColorSpace /DeviceCMYK"));
+}
+
 void TestRender::failsWhenImageIsMissing()
 {
     const core::Layout layout = core::posterLayout(planOnA4(300.0, 400.0));
@@ -422,7 +518,7 @@ void TestRender::failsWhenImageIsMissing()
 
     QString error;
     QVERIFY(!render::exportPdf(m_dir.filePath(QStringLiteral("missing.pdf")), layout, nothing,
-                               &error));
+                               {}, &error));
     QVERIFY2(error.contains(QStringLiteral("missing")), qPrintable(error));
 }
 
@@ -430,13 +526,13 @@ void TestRender::rejectsEmptyLayout()
 {
     QString error;
     QVERIFY(!render::exportPdf(m_dir.filePath(QStringLiteral("empty.pdf")), core::Layout{},
-                               render::singleImage(solidImage(Qt::blue)), &error));
+                               render::singleImage(solidImage(Qt::blue)), {}, &error));
     QVERIFY(!error.isEmpty());
 
     core::Layout failed;
     failed.error = QStringLiteral("no room");
     QVERIFY(!render::exportPdf(m_dir.filePath(QStringLiteral("failed.pdf")), failed,
-                               render::singleImage(solidImage(Qt::blue)), &error));
+                               render::singleImage(solidImage(Qt::blue)), {}, &error));
     QCOMPARE(error, QStringLiteral("no room"));
 }
 

@@ -71,6 +71,24 @@ void setBoxes(QPDFPageObjectHelper &page, const core::Sheet &sheet)
     }
 }
 
+// QPdfWriter's page resources name DeviceRGB "/CSp" and a pattern on it "/PCSp", and
+// every page starts by selecting "/CSp"; in the CMYK colour model nothing paints in it.
+void useCmykForRgb(QPDFPageObjectHelper &page)
+{
+    const QPDFObjectHandle resources = page.getAttribute("/Resources", false);
+    if (!resources.isDictionary())
+        return;
+    QPDFObjectHandle spaces = resources.getKey("/ColorSpace");
+    if (!spaces.isDictionary())
+        return;
+    if (spaces.getKey("/CSp").isNameAndEquals("/DeviceRGB"))
+        spaces.replaceKey("/CSp", QPDFObjectHandle::newName("/DeviceCMYK"));
+    QPDFObjectHandle pattern = spaces.getKey("/PCSp");
+    if (pattern.isArray() && pattern.getArrayNItems() == 2
+        && pattern.getArrayItem(1).isNameAndEquals("/DeviceRGB"))
+        pattern.setArrayItem(1, QPDFObjectHandle::newName("/DeviceCMYK"));
+}
+
 } // namespace
 
 bool canWritePageBoxes()
@@ -78,7 +96,7 @@ bool canWritePageBoxes()
     return true;
 }
 
-bool writePageBoxes(const QString &path, const core::Layout &layout, QString *error)
+bool writePageBoxes(const QString &path, const core::Layout &layout, QString *error, bool cmyk)
 {
     const auto fail = [error](const QString &message) {
         if (error)
@@ -104,8 +122,11 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
             return fail(tr("The PDF has %1 pages instead of %2.")
                             .arg(pages.size())
                             .arg(layout.sheets.size()));
-        for (size_t i = 0; i < pages.size(); ++i)
+        for (size_t i = 0; i < pages.size(); ++i) {
             setBoxes(pages[i], layout.sheets[i]);
+            if (cmyk)
+                useCmykForRgb(pages[i]);
+        }
 
         QPDFWriter writer(pdf);
         writer.setOutputMemory();
@@ -132,7 +153,7 @@ bool canWritePageBoxes()
     return false;
 }
 
-bool writePageBoxes(const QString &, const core::Layout &, QString *)
+bool writePageBoxes(const QString &, const core::Layout &, QString *, bool)
 {
     return true;
 }

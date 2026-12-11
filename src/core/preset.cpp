@@ -81,6 +81,18 @@ constexpr Choice<CellSizing> kCellSizings[] = {
     {"fit", CellSizing::Fit},
 };
 
+constexpr Choice<RenderingIntent> kIntents[] = {
+    {"perceptual", RenderingIntent::Perceptual},
+    {"relative", RenderingIntent::RelativeColorimetric},
+    {"saturation", RenderingIntent::Saturation},
+    {"absolute", RenderingIntent::AbsoluteColorimetric},
+};
+
+constexpr Choice<bool> kColourOutputs[] = {
+    {"rgb", false},
+    {"cmyk", true},
+};
+
 template <typename T>
 QString keyOf(std::span<const Choice<T>> choices, T value)
 {
@@ -401,6 +413,39 @@ double firstAspectRatio(const std::vector<GridImage> &images)
 
 } // namespace
 
+QString intentKey(RenderingIntent intent)
+{
+    return keyOf<RenderingIntent>(kIntents, intent);
+}
+
+std::optional<RenderingIntent> intentFromKey(QStringView key)
+{
+    return valueOf<RenderingIntent>(kIntents, key);
+}
+
+QStringList intentKeys()
+{
+    QStringList keys;
+    for (const Choice<RenderingIntent> &choice : kIntents)
+        keys << QString::fromLatin1(choice.key);
+    return keys;
+}
+
+QString intentName(RenderingIntent intent)
+{
+    switch (intent) {
+    case RenderingIntent::Perceptual:
+        return tr("Perceptual");
+    case RenderingIntent::RelativeColorimetric:
+        return tr("Relative colorimetric");
+    case RenderingIntent::Saturation:
+        return tr("Saturation");
+    case RenderingIntent::AbsoluteColorimetric:
+        return tr("Absolute colorimetric");
+    }
+    return {};
+}
+
 QString modeKey(LayoutMode mode)
 {
     return keyOf<LayoutMode>(kModes, mode);
@@ -447,6 +492,16 @@ QJsonObject presetToJson(const LayoutPreset &preset)
         {QStringLiteral("cutLines"), preset.marks.cutLines},
     };
     json[u"dpi"] = preset.printDpi;
+    if (const ColourSettings &colour = preset.colour; colour.cmyk) {
+        QJsonObject object{
+            {QStringLiteral("output"), keyOf<bool>(kColourOutputs, true)},
+            {QStringLiteral("intent"), intentKey(colour.intent)},
+            {QStringLiteral("blackPointCompensation"), colour.blackPointCompensation},
+        };
+        if (!colour.profile.isEmpty())
+            object[u"profile"] = colour.profile;
+        json[u"colour"] = object;
+    }
     json[modeKey(preset.mode)] = modeToJson(preset);
     return json;
 }
@@ -496,6 +551,11 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
     marks.flag("registrationMarks", preset.marks.registrationMarks);
     marks.flag("cutLines", preset.marks.cutLines);
     reader.count("dpi", preset.printDpi, kMinPrintDpi, kMaxPrintDpi);
+    const Reader colour = reader.nested("colour");
+    colour.choice<bool>("output", kColourOutputs, preset.colour.cmyk);
+    colour.text("profile", preset.colour.profile);
+    colour.choice<RenderingIntent>("intent", kIntents, preset.colour.intent);
+    colour.flag("blackPointCompensation", preset.colour.blackPointCompensation);
     if (problem.isEmpty())
         readMode(reader, preset);
     if (!problem.isEmpty())

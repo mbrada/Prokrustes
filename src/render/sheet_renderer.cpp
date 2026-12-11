@@ -8,6 +8,7 @@
 #include "core/units.h"
 #include "render/pdf_boxes.h"
 
+#include <QColorSpace>
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
@@ -16,8 +17,10 @@
 #include <QList>
 #include <QPagedPaintDevice>
 #include <QPainter>
+#include <QPdfOutputIntent>
 #include <QPdfWriter>
 #include <QStringList>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -49,24 +52,25 @@ QList<QLineF> toList(const std::vector<QLineF> &lines)
 
 // Crop marks and cut lines: thin and solid, since anything wider would show on the
 // edge of a cut piece.
-void drawHairlines(QPainter &painter, const std::vector<QLineF> &lines)
+void drawHairlines(QPainter &painter, const std::vector<QLineF> &lines, const QColor &colour)
 {
     if (lines.empty())
         return;
-    QPen pen(Qt::black, kMarkWidthPt);
+    QPen pen(colour, kMarkWidthPt);
     pen.setCapStyle(Qt::FlatCap);
     painter.setPen(pen);
     painter.drawLines(toList(lines));
 }
 
 // A circle with a cross through it, for lining up separations on a press.
-void drawRegistrationMarks(QPainter &painter, const std::vector<QPointF> &centres)
+void drawRegistrationMarks(QPainter &painter, const std::vector<QPointF> &centres,
+                           const QColor &colour)
 {
     if (centres.empty())
         return;
     const double radius = core::kRegistrationMarkRadius;
     const double inner = radius * 0.6;
-    painter.setPen(QPen(Qt::black, kMarkWidthPt));
+    painter.setPen(QPen(colour, kMarkWidthPt));
     painter.setBrush(Qt::NoBrush);
     for (const QPointF &c : centres) {
         painter.drawEllipse(c, inner, inner);
@@ -76,22 +80,24 @@ void drawRegistrationMarks(QPainter &painter, const std::vector<QPointF> &centre
 }
 
 // Dashed, with white underneath, so guides stay visible on dark images.
-void drawGuides(QPainter &painter, const std::vector<QLineF> &guides)
+void drawGuides(QPainter &painter, const std::vector<QLineF> &guides,
+                const SheetColours &colours)
 {
     if (guides.empty())
         return;
     const QList<QLineF> lines = toList(guides);
-    painter.setPen(QPen(Qt::white, kGuideWidthPt));
+    painter.setPen(QPen(colours.paper, kGuideWidthPt));
     painter.drawLines(lines);
-    painter.setPen(QPen(Qt::black, kGuideWidthPt, Qt::DashLine));
+    painter.setPen(QPen(colours.ink, kGuideWidthPt, Qt::DashLine));
     painter.drawLines(lines);
 }
 
-void drawLabels(QPainter &painter, const std::vector<core::SheetLabel> &labels)
+void drawLabels(QPainter &painter, const std::vector<core::SheetLabel> &labels,
+                const QColor &colour)
 {
     if (labels.empty())
         return;
-    painter.setPen(Qt::black);
+    painter.setPen(colour);
     QFont font = painter.font();
     for (const core::SheetLabel &label : labels) {
         font.setPointSizeF(fontSizeFor(painter, label.fontSize));
@@ -103,6 +109,18 @@ void drawLabels(QPainter &painter, const std::vector<core::SheetLabel> &labels)
             line = metrics.elidedText(line, Qt::ElideMiddle, label.box.width());
         painter.drawText(label.box, static_cast<int>(label.alignment), lines.join(u'\n'));
     }
+}
+
+// The printing condition of a PDF/X file, with the profile embedded.
+QPdfOutputIntent outputIntent(const OutputProfile &profile)
+{
+    QPdfOutputIntent intent;
+    intent.setOutputConditionIdentifier(profile.identifier);
+    intent.setOutputCondition(profile.condition);
+    if (!profile.registry.isEmpty())
+        intent.setRegistryName(QUrl(profile.registry));
+    intent.setOutputProfile(QColorSpace::fromIccProfile(profile.icc));
+    return intent;
 }
 
 void drawPlacement(QPainter &painter, const core::Placement &placement, const QImage &image)
@@ -133,7 +151,8 @@ ImageSource singleImage(const QImage &image)
     return [image](int index) { return index == 0 ? image : QImage(); };
 }
 
-bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images)
+bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images,
+                const SheetColours &colours)
 {
     bool complete = true;
     painter.save();
@@ -148,11 +167,11 @@ bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &
         }
         drawPlacement(painter, placement, image);
     }
-    drawHairlines(painter, sheet.cutLines);
-    drawGuides(painter, sheet.guides);
-    drawHairlines(painter, sheet.cropMarks);
-    drawRegistrationMarks(painter, sheet.registrationMarks);
-    drawLabels(painter, sheet.labels);
+    drawHairlines(painter, sheet.cutLines, colours.marks);
+    drawGuides(painter, sheet.guides, colours);
+    drawHairlines(painter, sheet.cropMarks, colours.marks);
+    drawRegistrationMarks(painter, sheet.registrationMarks, colours.marks);
+    drawLabels(painter, sheet.labels, colours.ink);
 
     painter.restore();
     return complete;
@@ -174,7 +193,8 @@ QPageLayout pageLayoutFor(const core::Sheet &sheet)
 }
 
 bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
-                  const ImageSource &images, QString *error, const SheetProgress &progress)
+                  const ImageSource &images, QString *error, const SheetProgress &progress,
+                  const SheetColours &colours)
 {
     const auto fail = [error](const QString &message) {
         if (error)
@@ -218,7 +238,7 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
         }
         painter.resetTransform();
         painter.scale(scaleX, scaleY);
-        if (!paintSheet(painter, sheet, images))
+        if (!paintSheet(painter, sheet, images, colours))
             return abort(tr("An image for sheet %1 is missing.").arg(i + 1));
     }
     if (!painter.end())
@@ -227,8 +247,15 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
 }
 
 bool exportPdf(const QString &path, const core::Layout &layout, const ImageSource &images,
-               QString *error, const SheetProgress &progress)
+               const ColourConverter &cmyk, QString *error, const SheetProgress &progress)
 {
+    const bool isCmyk = cmyk.isValid();
+    // Pictures already in the output profile come back from toCmyk() as they are.
+    const ImageSource pictures =
+        isCmyk ? ImageSource([images, cmyk](int index) {
+            return cmyk.toCmyk(images ? images(index) : QImage());
+        })
+               : images;
     bool rendered = false;
     {
         // The writer finishes the file when it goes out of scope.
@@ -236,13 +263,19 @@ bool exportPdf(const QString &path, const core::Layout &layout, const ImageSourc
         writer.setResolution(kPdfResolution);
         writer.setCreator(QStringLiteral("BleedBuddy " BLEEDBUDDY_VERSION));
         writer.setTitle(QFileInfo(path).completeBaseName());
-        rendered = renderLayout(writer, layout, images, error, progress);
+        if (isCmyk) {
+            writer.setPdfVersion(QPagedPaintDevice::PdfVersion_X4);
+            writer.setColorModel(QPdfWriter::ColorModel::CMYK);
+            writer.setOutputIntent(outputIntent(cmyk.settings().profile));
+        }
+        rendered = renderLayout(writer, layout, pictures, error, progress,
+                                isCmyk ? SheetColours::cmyk() : SheetColours::rgb());
     }
     if (!rendered) {
         QFile::remove(path);
         return false;
     }
-    return writePageBoxes(path, layout, error);
+    return writePageBoxes(path, layout, error, isCmyk);
 }
 
 } // namespace bb::render

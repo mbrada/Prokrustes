@@ -101,6 +101,22 @@ bb_add_cli_test(cli_rejects_registration_for_poster poster --columns 2 --registr
 
 # grid and contact take more images: further copies of the sample come after the options.
 set(sample ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png)
+
+# CMYK PDF/X-4 for a press; check_pdfx.cmake below checks the files.
+bb_add_cli_test(cli_grid_cmyk grid --cell 9x13cm --bleed 2mm --cut-lines --registration-marks
+                --cmyk ${sample} ${sample}
+    EXPECT "3 photos on 1 sheet")
+bb_add_cli_test(cli_poster_profile poster --columns 2 --profile fogra47 --intent perceptual
+                --no-bpc
+    EXPECT "2 .+ 2 = 4 sheets")
+bb_add_cli_test(cli_photo_profile_file photo --bleed 3mm --registration-marks
+                --profile ${PROJECT_SOURCE_DIR}/src/render/profiles/PSO_Uncoated_ISO12647_bas.ICC
+    EXPECT "on A4 landscape")
+bb_add_cli_test(cli_rejects_unknown_profile photo --profile glossy WILL_FAIL)
+bb_add_cli_test(cli_rejects_rgb_profile photo --profile ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png
+    WILL_FAIL)
+bb_add_cli_test(cli_rejects_intent_without_cmyk photo --intent perceptual WILL_FAIL)
+bb_add_cli_test(cli_rejects_bad_intent photo --cmyk --intent vivid WILL_FAIL)
 bb_add_cli_test(cli_grid_cell grid --cell 9x13cm --bleed 2mm --cut-lines ${sample} ${sample}
     EXPECT "2 .+ 2 cells of 90 .+ 130 mm on A4 portrait: 3 photos on 1 sheet")
 bb_add_cli_test(cli_grid_count grid --columns 3 --rows 1 --fit --no-rotate
@@ -137,6 +153,8 @@ bb_add_cli_test(cli_batch_reports_unreadable batch --preset a4-contact-sheet
 bb_add_cli_test(cli_batch_dpi batch --preset a4-poster-3x3 --dpi 150
     EXPECT "1 image with A4 poster 3.+3: 9 sheets in 1 PDF")
 bb_add_cli_test(cli_rejects_batch_dpi batch --preset a4-poster-3x3 --dpi 5000 WILL_FAIL)
+bb_add_cli_test(cli_batch_cmyk batch --preset a4-contact-sheet --cmyk
+    EXPECT "1 image with A4 contact sheet: 1 sheet in 1 PDF")
 bb_add_cli_test(cli_rejects_unknown_preset batch --preset nonsense WILL_FAIL)
 bb_add_cli_test(cli_rejects_batch_without_preset batch WILL_FAIL)
 bb_add_cli_test(cli_rejects_paper_for_batch batch --preset a4-poster-3x3 --paper A3 WILL_FAIL)
@@ -168,5 +186,22 @@ if(QPDF_EXECUTABLE)
         set_tests_properties(pdf_check_${source} PROPERTIES
             FIXTURES_REQUIRED ${source}_pdf
             PASS_REGULAR_EXPRESSION "No syntax or stream encoding errors")
+    endforeach()
+
+    # CMYK PDFs: PDF/X-4 as far as qpdf, pdfimages and Ghostscript can tell.
+    find_program(PDFIMAGES_EXECUTABLE pdfimages)
+    find_program(GHOSTSCRIPT_EXECUTABLE NAMES gs gswin64c)
+    foreach(source cli_grid_cmyk cli_poster_profile cli_photo_profile_file cli_batch_cmyk)
+        set(marks OFF)
+        if(source MATCHES "grid|photo")
+            set(marks ON)
+        endif()
+        set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdfx)
+        add_test(NAME pdfx_check_${source}
+            COMMAND ${CMAKE_COMMAND} -DPDF=${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf
+                    -DQPDF=${QPDF_EXECUTABLE} -DPDFIMAGES=${PDFIMAGES_EXECUTABLE}
+                    -DGHOSTSCRIPT=${GHOSTSCRIPT_EXECUTABLE} -DMARKS=${marks}
+                    -P ${CMAKE_CURRENT_SOURCE_DIR}/check_pdfx.cmake)
+        set_tests_properties(pdfx_check_${source} PROPERTIES FIXTURES_REQUIRED ${source}_pdfx)
     endforeach()
 endif()

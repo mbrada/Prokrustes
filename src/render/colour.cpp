@@ -134,16 +134,16 @@ cmsColorSpaceSignature colourSpaceOf(Input input)
     return cmsSigRgbData;
 }
 
-cmsUInt32Number lcmsIntent(RenderingIntent intent)
+cmsUInt32Number lcmsIntent(core::RenderingIntent intent)
 {
     switch (intent) {
-    case RenderingIntent::Perceptual:
+    case core::RenderingIntent::Perceptual:
         return INTENT_PERCEPTUAL;
-    case RenderingIntent::RelativeColorimetric:
+    case core::RenderingIntent::RelativeColorimetric:
         return INTENT_RELATIVE_COLORIMETRIC;
-    case RenderingIntent::Saturation:
+    case core::RenderingIntent::Saturation:
         return INTENT_SATURATION;
-    case RenderingIntent::AbsoluteColorimetric:
+    case core::RenderingIntent::AbsoluteColorimetric:
         return INTENT_ABSOLUTE_COLORIMETRIC;
     }
     return INTENT_RELATIVE_COLORIMETRIC;
@@ -203,57 +203,6 @@ void transformPixels(cmsHTRANSFORM transform, const QImage &from, QImage &to)
 }
 
 } // namespace
-
-QString intentKey(RenderingIntent intent)
-{
-    switch (intent) {
-    case RenderingIntent::Perceptual:
-        return QStringLiteral("perceptual");
-    case RenderingIntent::RelativeColorimetric:
-        return QStringLiteral("relative");
-    case RenderingIntent::Saturation:
-        return QStringLiteral("saturation");
-    case RenderingIntent::AbsoluteColorimetric:
-        return QStringLiteral("absolute");
-    }
-    return QStringLiteral("relative");
-}
-
-std::optional<RenderingIntent> intentFromKey(QStringView key)
-{
-    for (const RenderingIntent intent :
-         {RenderingIntent::Perceptual, RenderingIntent::RelativeColorimetric,
-          RenderingIntent::Saturation, RenderingIntent::AbsoluteColorimetric}) {
-        if (key.compare(intentKey(intent), Qt::CaseInsensitive) == 0)
-            return intent;
-    }
-    return std::nullopt;
-}
-
-QStringList intentKeys()
-{
-    QStringList keys;
-    for (const RenderingIntent intent :
-         {RenderingIntent::Perceptual, RenderingIntent::RelativeColorimetric,
-          RenderingIntent::Saturation, RenderingIntent::AbsoluteColorimetric})
-        keys << intentKey(intent);
-    return keys;
-}
-
-QString intentName(RenderingIntent intent)
-{
-    switch (intent) {
-    case RenderingIntent::Perceptual:
-        return tr("Perceptual");
-    case RenderingIntent::RelativeColorimetric:
-        return tr("Relative colorimetric");
-    case RenderingIntent::Saturation:
-        return tr("Saturation");
-    case RenderingIntent::AbsoluteColorimetric:
-        return tr("Absolute colorimetric");
-    }
-    return {};
-}
 
 QString OutputProfile::displayName() const
 {
@@ -333,7 +282,6 @@ std::optional<OutputProfile> findOutputProfile(const QString &keyOrPath, QString
 struct ColourConverter::Engine
 {
     CmykSettings settings;
-    QColorSpace outputSpace;
     Profile output;
 
     std::mutex mutex;
@@ -406,7 +354,6 @@ ColourConverter::ColourConverter(const CmykSettings &settings, QString *error)
     auto engine = std::make_shared<Engine>();
     engine->settings = settings;
     engine->output = openProfile(settings.profile.icc);
-    engine->outputSpace = QColorSpace::fromIccProfile(settings.profile.icc);
     if (!engine->output || cmsGetColorSpace(engine->output.get()) != cmsSigCmykData) {
         if (error)
             *error = tr("This is not a CMYK printer profile.");
@@ -445,7 +392,8 @@ QImage ColourConverter::toCmyk(const QImage &image) const
     if (converted.isNull())
         return {};
     transformPixels(transform, prepared.pixels, converted);
-    converted.setColorSpace(d->outputSpace);
+    // No colour space: Qt's JPEG writer would embed the whole profile in every picture
+    // of a PDF, where the output intent already names it once.
     converted.setDotsPerMeterX(image.dotsPerMeterX());
     converted.setDotsPerMeterY(image.dotsPerMeterY());
     return converted;
@@ -467,6 +415,32 @@ QImage ColourConverter::proof(const QImage &image, bool gamutWarning) const
     transformPixels(transform, prepared.pixels, proofed);
     proofed.setColorSpace(QColorSpace(QColorSpace::SRgb));
     return proofed;
+}
+
+std::optional<ColourConverter> pdfConverter(const core::ColourSettings &settings, QString *error)
+{
+    if (!settings.cmyk)
+        return ColourConverter();
+    CmykSettings cmyk;
+    if (!settings.profile.isEmpty()) {
+        std::optional<OutputProfile> profile = findOutputProfile(settings.profile, error);
+        if (!profile)
+            return std::nullopt;
+        cmyk.profile = std::move(*profile);
+    }
+    cmyk.intent = settings.intent;
+    cmyk.blackPointCompensation = settings.blackPointCompensation;
+    ColourConverter converter(cmyk, error);
+    if (!converter.isValid())
+        return std::nullopt;
+    return converter;
+}
+
+ImageConversion cmykConversion(const ColourConverter &converter)
+{
+    if (!converter.isValid())
+        return {};
+    return [converter](const QImage &image) { return converter.toCmyk(image); };
 }
 
 } // namespace bb::render

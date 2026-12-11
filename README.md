@@ -35,6 +35,8 @@ Screenshots and an overview are on the website,
   *(working: fit, fill and print sizes such as 10 × 15 cm, rotation, a crop editor that keeps
   the shape of the print, photo and custom paper sizes)*
 - **Direct print & PDF export** — system printer or high-resolution print-ready PDF.
+  *(working: RGB PDFs, and CMYK PDF/X-4 for a press with built-in FOGRA39 and FOGRA47 profiles
+  or a print shop's, marks in registration colour)*
   *(working: PDF export and printing at a print resolution of your choice, 300 dpi by
   default: larger photos are reduced to it, so a PDF stays as small as the print allows)*
 - **Cross-platform** — native on Linux and Windows.
@@ -91,6 +93,8 @@ bleedbuddy-cli presets                                             # built-in an
 bleedbuddy-cli batch --preset a4-poster-3x3 *.jpg -o posters/      # a PDF for each image
 bleedbuddy-cli batch --preset my-preset.json holidays/ -o all.pdf  # every sheet in one PDF
 bleedbuddy-cli batch --job holiday.bbjob --names "{n}-{name}.pdf" -o prints/
+bleedbuddy-cli poster photo.jpg --columns 3 --bleed 3mm --cmyk     # PDF/X-4 for a press
+bleedbuddy-cli grid holidays/ --cell 9x13cm --profile shop.icc --intent perceptual
 ```
 
 Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--paper` takes a
@@ -99,7 +103,10 @@ format name or any size such as `300x200mm`; `--crop` is x, y, width and height 
 loaded only as large as the print resolution needs: 300 dpi, or what `--dpi` or the preset
 says (50 to 2400); a smaller photo is used as it is. `batch` takes a preset by its name or key, a
 preset file, or a job file saved in the window; the window and the command line share the
-saved presets (`BLEEDBUDDY_PRESETS` points them at another folder).
+saved presets (`BLEEDBUDDY_PRESETS` points them at another folder). PDFs are RGB unless
+`--cmyk` or `--profile` asks for a CMYK PDF/X-4: `fogra39` (coated paper, the default),
+`fogra47` (uncoated) or a print shop's `.icc` file, with `--intent` and `--no-bpc` for the
+conversion; for `batch` they replace the preset's colour.
 See `bleedbuddy-cli --help`.
 
 ## Project layout

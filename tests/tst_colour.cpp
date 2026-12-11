@@ -16,7 +16,7 @@
 using namespace bb;
 using render::ColourConverter;
 using render::CmykSettings;
-using render::RenderingIntent;
+using core::RenderingIntent;
 
 namespace {
 
@@ -82,7 +82,6 @@ class TestColour : public QObject
     Q_OBJECT
 
 private slots:
-    void intentKeysRoundTrip();
     void builtInProfiles();
     void readsProfileFiles();
     void refusesOtherProfiles();
@@ -99,19 +98,6 @@ private slots:
     void marksColoursOutOfGamut();
     void printImagesConvert();
 };
-
-void TestColour::intentKeysRoundTrip()
-{
-    QCOMPARE(render::intentKeys().size(), 4);
-    for (const QString &key : render::intentKeys()) {
-        const std::optional<RenderingIntent> intent = render::intentFromKey(key);
-        QVERIFY(intent);
-        QCOMPARE(render::intentKey(*intent), key);
-        QVERIFY(!render::intentName(*intent).isEmpty());
-    }
-    QVERIFY(render::intentFromKey(u"Perceptual") == RenderingIntent::Perceptual);
-    QVERIFY(!render::intentFromKey(u"vivid"));
-}
 
 void TestColour::builtInProfiles()
 {
@@ -215,7 +201,9 @@ void TestColour::convertsToCmyk()
     const QImage converted = converter.toCmyk(solid(Qt::red));
     QCOMPARE(converted.format(), QImage::Format_CMYK8888);
     QCOMPARE(converted.size(), QSize(4, 4));
-    QCOMPARE(converted.colorSpace().colorModel(), QColorSpace::ColorModel::Cmyk);
+    // Without a colour space, so the PDF writer does not embed the profile in it.
+    QVERIFY(!converted.colorSpace().isValid());
+    QCOMPARE(converter.toCmyk(converted).constBits(), converted.constBits());
 
     // Paper white needs no ink.
     QVERIFY(largestDifference(toCmyk(Qt::white), Cmyk{0, 0, 0, 0}) <= 1);

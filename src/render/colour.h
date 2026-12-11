@@ -3,27 +3,19 @@
 
 #pragma once
 
+#include "core/preset.h"
+
 #include <QByteArray>
 #include <QImage>
 #include <QString>
-#include <QStringList>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
 
 // Colour management with lcms2 for CMYK output: see docs/adr/0003-colour-management.md.
 namespace bb::render {
-
-// How colours outside the press's gamut are brought into it.
-enum class RenderingIntent { Perceptual, RelativeColorimetric, Saturation, AbsoluteColorimetric };
-
-// "perceptual", "relative", "saturation" and "absolute": for settings and the command line.
-QString intentKey(RenderingIntent intent);
-std::optional<RenderingIntent> intentFromKey(QStringView key);
-QStringList intentKeys();
-// The name to show, translated.
-QString intentName(RenderingIntent intent);
 
 // A CMYK printer profile and how a PDF/X output intent names its printing condition.
 struct OutputProfile
@@ -57,7 +49,7 @@ std::optional<OutputProfile> findOutputProfile(const QString &keyOrPath, QString
 struct CmykSettings
 {
     OutputProfile profile = defaultOutputProfile();
-    RenderingIntent intent = RenderingIntent::RelativeColorimetric;
+    core::RenderingIntent intent = core::RenderingIntent::RelativeColorimetric;
     bool blackPointCompensation = true;
 };
 
@@ -78,9 +70,10 @@ public:
     bool isValid() const { return d != nullptr; }
     CmykSettings settings() const;
 
-    // The picture in the output profile, as Format_CMYK8888. CMYK pictures without a
-    // profile are taken as already in it and come back unchanged. A null picture, or
-    // an invalid converter, gives a null image.
+    // The picture in the output profile, as Format_CMYK8888 without a colour space, so a
+    // PDF does not carry the profile in every picture. CMYK pictures without a profile
+    // are taken as already in it and come back unchanged. A null picture, or an invalid
+    // converter, gives a null image.
     QImage toCmyk(const QImage &image) const;
 
     // How the picture prints, for an sRGB screen, as Format_RGB32. With `gamutWarning`,
@@ -91,5 +84,16 @@ private:
     struct Engine;
     std::shared_ptr<Engine> d;
 };
+
+// The converter for PDFs with `settings`: an invalid one for RGB, which needs none.
+// nullopt, with the error, when the CMYK profile cannot be found or used.
+std::optional<ColourConverter> pdfConverter(const core::ColourSettings &settings,
+                                            QString *error = nullptr);
+
+// Turns a picture into the one to print, such as ColourConverter::toCmyk().
+using ImageConversion = std::function<QImage(const QImage &)>;
+
+// For printImages(): the converter's toCmyk(), or no conversion when it is invalid (RGB).
+ImageConversion cmykConversion(const ColourConverter &converter);
 
 } // namespace bb::render

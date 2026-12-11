@@ -13,6 +13,7 @@
 #include "core/preset.h"
 #include "core/resolution.h"
 #include "core/units.h"
+#include "render/colour.h"
 #include "render/imageio.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
@@ -133,6 +134,23 @@ struct Options
                        "smaller one is used as it is (default 300). batch: replaces the "
                        "preset's."),
         QStringLiteral("dpi"), QStringLiteral("300"));
+    QCommandLineOption cmyk = makeOption(
+        QStringLiteral("cmyk"),
+        QStringLiteral("Write a CMYK PDF/X-4 for a press instead of an RGB PDF: pictures "
+                       "converted to the profile, marks in registration colour. batch: "
+                       "replaces the preset's colour."));
+    QCommandLineOption profile = makeOption(
+        QStringLiteral("profile"),
+        QStringLiteral("CMYK printer profile, implies --cmyk: fogra39 (coated paper, default), "
+                       "fogra47 (uncoated paper) or an .icc file, such as a print shop's."),
+        QStringLiteral("profile"));
+    QCommandLineOption intent = makeOption(
+        QStringLiteral("intent"),
+        QStringLiteral("CMYK: how colours the press cannot print are brought into range: "
+                       "perceptual, relative (default), saturation or absolute."),
+        QStringLiteral("intent"));
+    QCommandLineOption noBlackPoint = makeOption(
+        QStringLiteral("no-bpc"), QStringLiteral("CMYK: without black point compensation."));
     // poster
     QCommandLineOption width = makeOption(
         QStringLiteral("width"),
@@ -215,6 +233,7 @@ struct Options
     QList<QCommandLineOption> all() const
     {
         return {output, paper,  margin, orientation, rotate, crop,  noMarks, bleed, dpi,
+                cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, size, fill, align,
                 registrationMarks, cutLines, cell, gap, fit, noRotate, title, noCaptions,
                 preset, job, names};
@@ -292,6 +311,45 @@ std::optional<int> dpiValue(const QCommandLineParser &parser, const QCommandLine
         return std::nullopt;
     }
     return value;
+}
+
+// Applies --cmyk, --profile, --intent and --no-bpc to `colour`; false after reporting an
+// error.
+bool readColour(const QCommandLineParser &parser, const Options &options,
+                core::ColourSettings &colour)
+{
+    if (parser.isSet(options.cmyk) || parser.isSet(options.profile))
+        colour.cmyk = true;
+    if (parser.isSet(options.profile)) {
+        // Checked now, so a wrong name fails before any work.
+        QString error;
+        if (!render::findOutputProfile(parser.value(options.profile), &error)) {
+            fail(error);
+            return false;
+        }
+        colour.profile = parser.value(options.profile);
+    }
+    if (parser.isSet(options.intent)) {
+        const std::optional<core::RenderingIntent> intent =
+            core::intentFromKey(parser.value(options.intent));
+        if (!intent) {
+            fail(QStringLiteral("%1 takes %2: %3")
+                     .arg(optionName(options.intent),
+                          core::intentKeys().join(QStringLiteral(", ")),
+                          parser.value(options.intent)));
+            return false;
+        }
+        colour.intent = *intent;
+    }
+    if (parser.isSet(options.noBlackPoint))
+        colour.blackPointCompensation = false;
+    for (const QCommandLineOption *option : {&options.intent, &options.noBlackPoint}) {
+        if (!colour.cmyk && parser.isSet(*option)) {
+            fail(QStringLiteral("%1 applies to CMYK PDFs: add --cmyk").arg(optionName(*option)));
+            return false;
+        }
+    }
+    return true;
 }
 
 // The format's key, or its size for custom paper: "A4", "100 × 150 mm".
@@ -425,6 +483,8 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
     if (!dpi)
         return std::nullopt;
     preset.printDpi = *dpi;
+    if (!readColour(parser, options, preset.colour))
+        return std::nullopt;
 
     job.output = parser.isSet(options.output)
                      ? parser.value(options.output)
@@ -444,13 +504,20 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
     return job;
 }
 
-// Writes the PDF, each image loaded only as large as the print resolution needs.
+// Writes the PDF, each image loaded only as large as the print resolution needs and
+// converted to CMYK for a CMYK PDF.
 bool write(const Job &job, const core::Layout &layout)
 {
     QString error;
-    const render::ImageSource images =
-        render::printImages(job.imagePaths, layout, job.preset.printDpi);
-    if (!render::exportPdf(job.output, layout, images, &error)) {
+    const std::optional<render::ColourConverter> cmyk =
+        render::pdfConverter(job.preset.colour, &error);
+    if (!cmyk) {
+        fail(error);
+        return false;
+    }
+    const render::ImageSource images = render::printImages(
+        job.imagePaths, layout, job.preset.printDpi, 2, render::cmykConversion(*cmyk));
+    if (!render::exportPdf(job.output, layout, images, *cmyk, &error)) {
         fail(QStringLiteral("cannot write %1: %2").arg(native(job.output), error));
         return false;
     }
@@ -783,6 +850,8 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
             return 1;
         spec.preset.printDpi = *dpi;
     }
+    if (!readColour(parser, options, spec.preset.colour))
+        return 1;
     if (!hasPreset)
         return fail(QStringLiteral("give a preset with --preset or a job with --job; "
                                    "bleedbuddy-cli presets lists the presets"));
@@ -847,7 +916,8 @@ int main(int argc, char *argv[])
         "           a PDF for each in the folder -o names, or one PDF when -o ends in .pdf.\n"
         "  presets  List the built-in and the saved presets.\n\n"
         "Options marked with commands belong to those only. grid and contact take\n"
-        "several images; a folder stands for the images in it.\n"
+        "several images; a folder stands for the images in it. PDFs are RGB unless\n"
+        "--cmyk or --profile asks for CMYK (PDF/X-4) for a press.\n"
         "Lengths take a unit: mm (default), cm, in or pt; a decimal comma works too."));
     parser.addHelpOption();
     parser.addVersionOption();

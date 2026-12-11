@@ -4,7 +4,9 @@
 #pragma once
 
 #include "core/layout.h"
+#include "render/colour.h"
 
+#include <QColor>
 #include <QImage>
 #include <QPageLayout>
 #include <QString>
@@ -24,9 +26,28 @@ using ImageSource = std::function<QImage(int index)>;
 // The image for index 0 and nothing else: posters and single photos.
 ImageSource singleImage(const QImage &image);
 
+// The colours of everything on a sheet besides the pictures.
+struct SheetColours
+{
+    QColor marks = Qt::black; // crop marks, cut lines and registration marks
+    QColor ink = Qt::black;   // labels and guides
+    QColor paper = Qt::white; // under the guides, so they show on dark pictures
+
+    // Plain black, for screens, printers and RGB PDFs.
+    static SheetColours rgb() { return {}; }
+    // For a press: marks in registration colour (100 % of each ink), so they appear on
+    // every printing plate, and text in black ink only.
+    static SheetColours cmyk()
+    {
+        return {QColor::fromCmykF(1, 1, 1, 1), QColor::fromCmykF(0, 0, 0, 1),
+                QColor::fromCmykF(0, 0, 0, 0)};
+    }
+};
+
 // Paints one sheet. Contract: the painter works in points with the origin in the
 // top-left corner of the sheet. Returns false when an image was missing.
-bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images);
+bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images,
+                const SheetColours &colours = {});
 
 // Called with the index of each sheet before it is painted; false stops the rendering.
 using SheetProgress = std::function<bool(int sheet)>;
@@ -40,11 +61,16 @@ QPageLayout pageLayoutFor(const core::Sheet &sheet);
 // `progress` stops it.
 bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
                   const ImageSource &images, QString *error = nullptr,
-                  const SheetProgress &progress = {});
+                  const SheetProgress &progress = {}, const SheetColours &colours = {});
 
 // Writes the layout as a PDF with exact page, trim and bleed boxes (writePageBoxes()).
+// With a valid `cmyk` converter (pdfConverter()) the PDF is PDF/X-4 for a press: pictures
+// in the converter's CMYK, its profile as the output intent, and marks in registration
+// colour. Pictures the image source hands out in RGB are converted sheet by sheet;
+// printImages() with cmykConversion() converts each only once. Without, it is an RGB PDF.
 // A file left unfinished is removed.
 bool exportPdf(const QString &path, const core::Layout &layout, const ImageSource &images,
-               QString *error = nullptr, const SheetProgress &progress = {});
+               const ColourConverter &cmyk = {}, QString *error = nullptr,
+               const SheetProgress &progress = {});
 
 } // namespace bb::render

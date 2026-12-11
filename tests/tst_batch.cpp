@@ -82,6 +82,7 @@ private slots:
     void gridOfEveryImage();
     void printsOnAPagedDevice();
     void followsThePrintResolution();
+    void writesCmykPdfs();
     void stopsWhenCancelled();
     void refusesWhatCannotWork();
 };
@@ -281,6 +282,38 @@ void TestBatch::followsThePrintResolution()
     QVERIFY(reduced > 0);
     QVERIFY2(reduced * 4 < whole,
              qPrintable(QStringLiteral("%1 and %2 bytes").arg(reduced).arg(whole)));
+}
+
+void TestBatch::writesCmykPdfs()
+{
+    QTemporaryDir dir;
+    batch::BatchSpec spec;
+    spec.preset = preset("10x15-cm-borderless");
+    spec.preset.colour.cmyk = true;
+    spec.preset.colour.profile = QStringLiteral("fogra47");
+    spec.images = {{writePhoto(dir, QStringLiteral("a.png"), 450, 300), {}},
+                   {writeTruncatedPhoto(dir, QStringLiteral("broken.png")), {}}};
+    spec.output = batch::BatchOutput::CombinedPdf;
+    spec.target = dir.filePath(QStringLiteral("press.pdf"));
+    const batch::BatchReport report = batch::runBatch(spec);
+    QCOMPARE(report.outputs, QStringList{spec.target});
+    QCOMPARE(report.sheets, 2);
+    QFile file(spec.target);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray pdf = file.readAll();
+    QVERIFY(pdf.startsWith("%PDF-1.6"));
+    QVERIFY(pdf.contains("/GTS_PDFX"));
+    // The blank for the broken photo is converted as well: both pictures are CMYK.
+    QCOMPARE(pdf.count("/ColorSpace /DeviceCMYK"), 2);
+
+    // A profile that is not there stops the batch before any work.
+    spec.preset.colour.profile = dir.filePath(QStringLiteral("shop.icc"));
+    spec.target = dir.filePath(QStringLiteral("none.pdf"));
+    const batch::BatchReport missing = batch::runBatch(spec);
+    QVERIFY(missing.outputs.isEmpty());
+    QCOMPARE(missing.problems.size(), size_t(1));
+    QVERIFY(missing.problems[0].message.startsWith(QStringLiteral("There is no profile")));
+    QVERIFY(!QFile::exists(spec.target));
 }
 
 void TestBatch::stopsWhenCancelled()

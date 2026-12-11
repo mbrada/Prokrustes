@@ -146,8 +146,13 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 - [x] **ADR 0003** on colour management: lcms2, built-in basICColor profiles, conversion in the
       image source, registration colour for marks, and what Qt's PDF/X-4 support does and leaves
       to us (RGB images stay DeviceRGB in the CMYK colour model).
-- [ ] **PDF/X-4**: `QPdfWriter::setPdfVersion(PdfVersion_X4)` with `setOutputIntent()` and
-      `setColorModel()`; needs the exact boxes from Phase 2.
+- [x] **PDF/X-4**: `QPdfWriter::setPdfVersion(PdfVersion_X4)` with `setOutputIntent()` and
+      `setColorModel()`; needs the exact boxes from Phase 2. `exportPdf()` writes it when given
+      a CMYK `ColourConverter`; the output intent names a built-in profile by its registered
+      characterisation (`FOGRA39`) and a file's by its description. The qpdf post-processing
+      also maps the DeviceRGB that QPdfWriter selects on every page to DeviceCMYK. The colour
+      is part of the preset (`"colour"` in preset and job files, left out for RGB), so batches
+      follow it; the command line takes `--cmyk`, `--profile`, `--intent` and `--no-bpc`.
 - [x] **CMYK conversion with lcms2** in render: source profile from the image (`QColorSpace`,
       sRGB when there is none) to the output profile, with a choice of rendering intent and black
       point compensation, into `QImage::Format_CMYK8888`. Qt can also convert to CMYK
@@ -160,18 +165,23 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       as defaults, and let the user pick any `.icc` file, e.g. the one a print shop provides.
       Built in as Qt resources with keys `fogra39` and `fogra47`; `readOutputProfile()` accepts
       CMYK printer profiles only, and only ones Qt can write into a PDF output intent.
-- [ ] **Marks in CMYK**: crop and registration marks in registration colour (100 % C, M, Y and K),
+- [x] **Marks in CMYK**: crop and registration marks in registration colour (100 % C, M, Y and K),
       labels in black only. Mark colours come from the render options, the same for preview and
-      PDF.
+      PDF. `render::SheetColours`: cut lines too; guides in black ink over paper white.
 - [ ] **Soft proof** in the preview (lcms2 proofing transform), optionally with a gamut warning.
-- [ ] Verify that Qt embeds `Format_CMYK8888` images as DeviceCMYK unchanged and whether it
+- [x] Verify that Qt embeds `Format_CMYK8888` images as DeviceCMYK unchanged and whether it
       recompresses photos as JPEG (`pdfimages -list`); the print resolution setting already
-      keeps a poster from a 50 Mpx photo from producing a 500 MB PDF.
+      keeps a poster from a 50 Mpx photo from producing a 500 MB PDF. It does, uninverted, and
+      it compresses every colour picture as JPEG at quality 94. A picture with a colour space
+      attached gets the whole profile embedded in its JPEG, so converted pictures have none.
 - [ ] **Printing** stays RGB: hardware margins per side instead of the largest of the four, print
       at actual size, remember the printer, a calibration page with a 100 mm square to catch
       printers that scale.
-- [ ] Tests: `pdfinfo` (version, boxes), output intent present, CMYK images in the PDF,
-      `qpdf --check`; veraPDF in CI if it is practical.
+- [x] Tests: `pdfinfo` (version, boxes), output intent present, CMYK images in the PDF,
+      `qpdf --check`; veraPDF in CI if it is practical. veraPDF checks PDF/A and PDF/UA, not
+      PDF/X; `tests/check_pdfx.cmake` checks CLI output with qpdf, `pdfimages` and Ghostscript's
+      `inkcov` instead (version, output intent and profile, XMP key, a TrimBox on every page, no
+      DeviceRGB, CMYK pictures, registration colour), and `tst_render` the same without tools.
 
 ## Phase 6: packaging and translations (ongoing)
 

@@ -4,16 +4,12 @@
 #pragma once
 
 #include "core/layout.h"
+#include "render/colour.h"
 #include "render/sheet_renderer.h"
 
 #include <QStringList>
 
-#include <functional>
-
 namespace bb::render {
-
-// Turns a picture into the one to print, such as ColourConverter::toCmyk().
-using ImageConversion = std::function<QImage(const QImage &)>;
 
 // The image files of `paths` by index, for printing `layout` at `dpi`, the preset's
 // LayoutPreset::printDpi. Each is loaded only as large as its placements need at that

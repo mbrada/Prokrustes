@@ -16,6 +16,7 @@
 #include <QMarginsF>
 #include <QSizeF>
 #include <QString>
+#include <QStringList>
 #include <QStringView>
 #include <Qt>
 
@@ -34,6 +35,30 @@ std::optional<LayoutMode> modeFromKey(QStringView key);
 // True for the modes that lay out all images together (grid, contact sheet); posters and
 // photos lay out each image on its own sheets.
 bool usesAllImages(LayoutMode mode);
+
+// How colours outside a press's gamut are brought into it, when converting to CMYK.
+enum class RenderingIntent { Perceptual, RelativeColorimetric, Saturation, AbsoluteColorimetric };
+
+// "perceptual", "relative", "saturation" and "absolute": for preset files and the command
+// line.
+QString intentKey(RenderingIntent intent);
+std::optional<RenderingIntent> intentFromKey(QStringView key);
+QStringList intentKeys();
+// The name to show, translated.
+QString intentName(RenderingIntent intent);
+
+// The colours of PDFs: RGB for home and office printers, or CMYK as PDF/X-4 for a press
+// (docs/adr/0003-colour-management.md). Printing on a printer stays RGB.
+struct ColourSettings
+{
+    bool cmyk = false;
+    QString profile; // CMYK: a built-in profile's key ("fogra39") or a profile file; empty
+                     // for the default
+    RenderingIntent intent = RenderingIntent::RelativeColorimetric;
+    bool blackPointCompensation = true;
+
+    bool operator==(const ColourSettings &) const = default;
+};
 
 enum class PosterSizing {
     Width,  // PosterSettings::length is the width; the height follows the image
@@ -94,6 +119,7 @@ struct LayoutPreset
     double bleed = 0.0;
     MarkOptions marks;
     int printDpi = kDefaultPrintDpi; // kMinPrintDpi to kMaxPrintDpi
+    ColourSettings colour; // of PDFs
     // Every mode's settings, so a change of mode keeps them; files keep the mode's own.
     PosterSettings poster;
     PhotoSettings photo;
@@ -108,6 +134,9 @@ inline constexpr int kPresetVersion = 1;
 // "poster", "paper": "A4", "margin": "10 mm", ..., "dpi": 300, "poster": {...}}. Lengths
 // are text with a unit, paper of a known size is its key, and only the settings of
 // `preset.mode` appear. Versions that predate "dpi" ignore it and print at 300 dpi.
+// CMYK output adds "colour": {"output": "cmyk", "profile": "fogra39", "intent":
+// "relative", "blackPointCompensation": true}; RGB, the default, leaves it out, so
+// versions that predate it read the preset as they always did.
 QJsonObject presetToJson(const LayoutPreset &preset);
 
 // A preset from JSON as presetToJson() writes it. Missing values keep their defaults, so

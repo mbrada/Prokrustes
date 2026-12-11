@@ -955,7 +955,8 @@ void MainWindow::exportPdf()
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QString error;
-    const bool ok = render::exportPdf(path, m_result.layout, printImages(m_result.layout), &error);
+    const bool ok =
+        render::exportPdf(path, m_result.layout, printImages(m_result.layout), {}, &error);
     QApplication::restoreOverrideCursor();
 
     if (ok)

@@ -50,7 +50,7 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
         || !near(portraitSize(a.paperSize), portraitSize(b.paperSize))
         || !near(a.margins, b.margins) || a.orientation != b.orientation
         || !near(a.bleed, b.bleed) || !sameMarks(a.marks, b.marks)
-        || a.printDpi != b.printDpi) {
+        || a.printDpi != b.printDpi || a.colour != b.colour) {
         return false;
     }
     switch (a.mode) {
@@ -98,6 +98,7 @@ class TestPreset : public QObject
 
 private slots:
     void modeKeys();
+    void intentKeys();
     void roundTrips_data();
     void roundTrips();
     void writesReadableJson();
@@ -121,6 +122,21 @@ void TestPreset::modeKeys()
     QVERIFY(!usesAllImages(LayoutMode::Photo));
     QVERIFY(usesAllImages(LayoutMode::Grid));
     QVERIFY(usesAllImages(LayoutMode::Contact));
+}
+
+void TestPreset::intentKeys()
+{
+    QCOMPARE(bb::core::intentKeys(),
+             QStringList({QStringLiteral("perceptual"), QStringLiteral("relative"),
+                          QStringLiteral("saturation"), QStringLiteral("absolute")}));
+    for (const QString &key : bb::core::intentKeys()) {
+        const std::optional<RenderingIntent> intent = intentFromKey(key);
+        QVERIFY(intent);
+        QCOMPARE(intentKey(*intent), key);
+        QVERIFY(!intentName(*intent).isEmpty());
+    }
+    QVERIFY(intentFromKey(u"Perceptual") == RenderingIntent::Perceptual);
+    QVERIFY(!intentFromKey(u"vivid"));
 }
 
 void TestPreset::roundTrips_data()
@@ -157,6 +173,14 @@ void TestPreset::roundTrips_data()
     print.marks.cutLines = true;
     print.printDpi = 720;
     QTest::newRow("photo exact") << print;
+
+    LayoutPreset press = print;
+    press.colour.cmyk = true;
+    QTest::newRow("cmyk") << press;
+    press.colour.profile = QStringLiteral("/home/shop/Glossy 2026.icc");
+    press.colour.intent = RenderingIntent::Perceptual;
+    press.colour.blackPointCompensation = false;
+    QTest::newRow("cmyk from a file") << press;
 
     LayoutPreset borderless;
     borderless.mode = LayoutMode::Photo;
@@ -216,6 +240,15 @@ void TestPreset::writesReadableJson()
     })");
     QCOMPARE(presetToJson(preset), expected);
 
+    // RGB, the default, writes no colour, so older versions read the preset unchanged.
+    preset.colour.cmyk = true;
+    preset.colour.profile = QStringLiteral("fogra47");
+    QCOMPARE(presetToJson(preset).value(u"colour").toObject(),
+             json(R"({"output": "cmyk", "profile": "fogra47", "intent": "relative",
+                      "blackPointCompensation": true})"));
+    preset.colour.profile.clear();
+    QVERIFY(!presetToJson(preset).value(u"colour").toObject().contains(u"profile"));
+
     LayoutPreset grid;
     grid.mode = LayoutMode::Grid;
     grid.paperSize = QSizeF(inToPt(4.0), inToPt(6.0));
@@ -252,6 +285,7 @@ void TestPreset::readsShortPresets()
     QCOMPARE(grid->grid.sizing, CellSizing::Fill);
     QVERIFY(grid->grid.autoRotate);
     QCOMPARE(grid->printDpi, kDefaultPrintDpi);
+    QCOMPARE(grid->colour, ColourSettings());
 
     const std::optional<LayoutPreset> photo = presetFromJson(
         json(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "photo",
@@ -260,6 +294,15 @@ void TestPreset::readsShortPresets()
     QVERIFY(photo);
     QCOMPARE(photo->photo.alignment, Qt::Alignment(Qt::AlignCenter));
     QCOMPARE(photo->printDpi, 150);
+
+    const std::optional<LayoutPreset> press = presetFromJson(
+        json(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "photo",
+                 "colour": {"output": "CMYK", "intent": "saturation"}})"));
+    QVERIFY(press);
+    QVERIFY(press->colour.cmyk);
+    QVERIFY(press->colour.profile.isEmpty());
+    QCOMPARE(press->colour.intent, RenderingIntent::Saturation);
+    QVERIFY(press->colour.blackPointCompensation);
 }
 
 void TestPreset::rejectsBadPresets_data()
@@ -282,6 +325,19 @@ void TestPreset::rejectsBadPresets_data()
         << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "collage"})")
         << QStringLiteral("Invalid preset: \"mode\" must be one of poster, photo, grid, "
                           "contact.");
+    QTest::newRow("colour output")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "colour": {"output": "hexachrome"}})")
+        << QStringLiteral("Invalid preset: \"colour.output\" must be one of rgb, cmyk.");
+    QTest::newRow("intent")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "colour": {"output": "cmyk", "intent": "vivid"}})")
+        << QStringLiteral("Invalid preset: \"colour.intent\" must be one of perceptual, "
+                          "relative, saturation, absolute.");
+    QTest::newRow("colour")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "colour": "cmyk"})")
+        << QStringLiteral("Invalid preset: \"colour\" must be an object.");
     QTest::newRow("paper")
         << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
                           "paper": "B5"})")
