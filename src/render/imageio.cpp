@@ -3,7 +3,6 @@
 
 #include "render/imageio.h"
 
-#include <QCollator>
 #include <QDir>
 #include <QImageIOHandler>
 #include <QImageReader>
@@ -15,6 +14,23 @@ namespace bb::render {
 namespace {
 
 constexpr int kAllocationLimitMiB = 4096;
+
+bool isAsciiDigit(QChar c)
+{
+    return c >= u'0' && c <= u'9';
+}
+
+// The digits of `text` from `start` on, without leading zeros (one zero stays).
+QStringView numberAt(QStringView text, qsizetype start, qsizetype *end)
+{
+    qsizetype stop = start;
+    while (stop < text.size() && isAsciiDigit(text[stop]))
+        ++stop;
+    *end = stop;
+    while (start < stop - 1 && text[start] == u'0')
+        ++start;
+    return text.sliced(start, stop - start);
+}
 
 } // namespace
 
@@ -108,13 +124,37 @@ QStringList imageFilesIn(const QString &folder)
         patterns << QStringLiteral("*.") + QString::fromLatin1(format);
     const QDir dir(folder);
     QStringList names = dir.entryList(patterns, QDir::Files | QDir::Readable);
-    QCollator collator;
-    collator.setNumericMode(true);
-    collator.setCaseSensitivity(Qt::CaseInsensitive);
-    std::sort(names.begin(), names.end(), collator);
+    std::sort(names.begin(), names.end(),
+              [](const QString &a, const QString &b) { return naturalLess(a, b); });
     for (QString &name : names)
         name = dir.filePath(name);
     return names;
+}
+
+bool naturalLess(QStringView a, QStringView b)
+{
+    qsizetype i = 0;
+    qsizetype j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (isAsciiDigit(a[i]) && isAsciiDigit(b[j])) {
+            const QStringView numberA = numberAt(a, i, &i);
+            const QStringView numberB = numberAt(b, j, &j);
+            if (numberA.size() != numberB.size())
+                return numberA.size() < numberB.size();
+            if (const int order = numberA.compare(numberB))
+                return order < 0;
+            continue;
+        }
+        const QChar charA = a[i].toCaseFolded();
+        const QChar charB = b[j].toCaseFolded();
+        if (charA != charB)
+            return charA < charB;
+        ++i;
+        ++j;
+    }
+    if (i < a.size() || j < b.size())
+        return j < b.size();
+    return a.compare(b) < 0;
 }
 
 QImage makePreviewImage(const QImage &image, int maxSide)

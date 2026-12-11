@@ -9,6 +9,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
+
 using namespace bb::render;
 
 class TestImageIo : public QObject
@@ -29,6 +31,7 @@ private slots:
     void loadForPrintTurnsTheMinimum();
     void printImagesLoadWhatThePrintNeeds();
     void printImagesKeepRecentOnes();
+    void sortsNamesNaturally();
 
 private:
     QString writeImage(const QString &name, QSize size, const char *format,
@@ -195,6 +198,25 @@ void TestImageIo::printImagesKeepRecentOnes()
 
     const ImageSource uncached = printImages({a}, empty, 300.0, 0);
     QVERIFY(uncached(0).cacheKey() != uncached(0).cacheKey());
+}
+
+void TestImageIo::sortsNamesNaturally()
+{
+    const QStringList expected{
+        QStringLiteral("a.png"),    QStringLiteral("a1.png"),    QStringLiteral("a2b.png"),
+        QStringLiteral("A10.png"),  QStringLiteral("a010x.png"), QStringLiteral("a10x.png"),
+        QStringLiteral("Img 2.jpg"), QStringLiteral("img 9.jpg"), QStringLiteral("IMG 10.jpg"),
+        QStringLiteral("img 10.jpg"), QStringLiteral("img00099999999999999999999.jpg"),
+        QStringLiteral("img100000000000000000000.jpg"), QStringLiteral("zebra.png"),
+    };
+    QStringList names = expected;
+    std::reverse(names.begin(), names.end());
+    std::sort(names.begin(), names.end(),
+              [](const QString &a, const QString &b) { return naturalLess(a, b); });
+    QCOMPARE(names, expected);
+
+    for (const QString &name : expected)
+        QVERIFY(!naturalLess(name, name));
 }
 
 QTEST_MAIN(TestImageIo)

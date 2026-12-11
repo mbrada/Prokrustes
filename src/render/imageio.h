@@ -40,6 +40,11 @@ QImage loadImageForPrint(const QString &path, QSizeF minimum, QString *error = n
 // order: "2.jpg" before "10.jpg". Not recursive.
 QStringList imageFilesIn(const QString &folder);
 
+// Natural order of file names, the same under every locale: runs of ASCII digits compare
+// by their value, other characters one by one with case folded. Names equal that way
+// fall back to plain comparison, so "img01" comes before "img1" and "IMG" before "img".
+bool naturalLess(QStringView a, QStringView b);
+
 // Downscaled copy for the screen. Rendering maps any image onto the poster size,
 // so a preview copy gives the same layout without resampling the original on
 // every repaint.
