@@ -134,6 +134,11 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 - [x] CLI: `bleedbuddy-cli batch --preset … -o outdir *.jpg` and `--job file.bbjob`. `-o` ending in
       `.pdf` writes one PDF, `--names` sets the template, and `presets` lists the presets; options
       that change the sheet are refused for `batch`, because the preset decides.
+- [x] **Print resolution** as a setting instead of a fixed 300 dpi: `LayoutPreset::printDpi`
+      (50–2400, default 300) is `"dpi"` in preset and job files (older versions ignore it),
+      Resolution in the Paper group of the window, and `--dpi` on the command line, where it
+      also replaces a batch preset's. Images are loaded only as large as that needs, now for
+      posters and photos on the command line too; the summary says when one is reduced.
 
 ## Phase 5: print-ready PDF (CMYK) and printing
 
@@ -153,8 +158,8 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       PDF.
 - [ ] **Soft proof** in the preview (lcms2 proofing transform), optionally with a gamut warning.
 - [ ] Verify that Qt embeds `Format_CMYK8888` images as DeviceCMYK unchanged and whether it
-      recompresses photos as JPEG (`pdfimages -list`); optional downsampling to a target dpi, so a
-      poster from a 50 Mpx photo does not produce a 500 MB PDF.
+      recompresses photos as JPEG (`pdfimages -list`); the print resolution setting already
+      keeps a poster from a 50 Mpx photo from producing a 500 MB PDF.
 - [ ] **Printing** stays RGB: hardware margins per side instead of the largest of the four, print
       at actual size, remember the printer, a calibration page with a 100 mm square to catch
       printers that scale.

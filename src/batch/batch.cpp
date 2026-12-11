@@ -248,7 +248,8 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
 
         // Images that turn out unreadable now leave a blank where they go.
         std::set<int> missing;
-        const render::ImageSource load = render::printImages(paths, layout, core::kPrintDpi, 1);
+        const render::ImageSource load =
+            render::printImages(paths, layout, spec.preset.printDpi, 1);
         const render::ImageSource images = [&](int index) {
             QImage image = load(index);
             if (image.isNull()) {

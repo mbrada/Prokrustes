@@ -179,7 +179,11 @@ void TestImageIo::printImagesLoadWhatThePrintNeeds()
     QCOMPARE(images(1).size(), QSize(300, 150));
     QVERIFY(images(2).isNull());
     QVERIFY(images(-1).isNull());
-    QVERIFY(printImages({m_dir.filePath(QStringLiteral("missing.png"))}, layout)(0).isNull());
+    // At half the resolution half as many pixels; at more, never more than the file has.
+    QCOMPARE(printImages({large, small}, layout, 150.0)(0).size(), QSize(600, 300));
+    QCOMPARE(printImages({large, small}, layout, 2400.0)(1).size(), QSize(400, 200));
+    QVERIFY(printImages({m_dir.filePath(QStringLiteral("missing.png"))}, layout, 300.0)(0)
+                .isNull());
 }
 
 void TestImageIo::printImagesKeepRecentOnes()

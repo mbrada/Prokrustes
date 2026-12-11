@@ -34,6 +34,7 @@ core::LayoutPreset LayoutInput::sheetPreset() const
     preset.orientation = orientation;
     preset.bleed = bleed;
     preset.marks = marks;
+    preset.printDpi = printDpi;
     return preset;
 }
 
@@ -66,11 +67,14 @@ MarkSupport ModePanel::markSupport() const
 QString imageSummary(const LayoutInput &input, double dpi)
 {
     const QSizeF pixels = input.adjustedPixels();
-    QString text = ModePanel::tr("Image %1 × %2 px, %3 dpi")
-                       .arg(std::lround(pixels.width()))
-                       .arg(std::lround(pixels.height()))
-                       .arg(dpi, 0, 'f', 0);
-    return text + lowResolutionNote(dpi);
+    // Printing loads a larger image only as large as the print resolution needs.
+    const bool reduced = std::lround(dpi) > input.printDpi;
+    const QString text = (reduced ? ModePanel::tr("Image %1 × %2 px, %3 dpi, printed at %4 dpi")
+                                  : ModePanel::tr("Image %1 × %2 px, %3 dpi"))
+                             .arg(std::lround(pixels.width()))
+                             .arg(std::lround(pixels.height()))
+                             .arg(dpi, 0, 'f', 0);
+    return (reduced ? text.arg(input.printDpi) : text) + lowResolutionNote(dpi);
 }
 
 QString lowResolutionNote(double dpi)

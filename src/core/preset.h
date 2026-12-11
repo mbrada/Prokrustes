@@ -8,6 +8,7 @@
 #include "core/layout.h"
 #include "core/photo.h"
 #include "core/poster.h"
+#include "core/resolution.h"
 #include "core/sheet.h"
 #include "core/units.h"
 
@@ -92,6 +93,7 @@ struct LayoutPreset
     OrientationMode orientation = OrientationMode::Auto;
     double bleed = 0.0;
     MarkOptions marks;
+    int printDpi = kDefaultPrintDpi; // kMinPrintDpi to kMaxPrintDpi
     // Every mode's settings, so a change of mode keeps them; files keep the mode's own.
     PosterSettings poster;
     PhotoSettings photo;
@@ -103,8 +105,9 @@ struct LayoutPreset
 inline constexpr int kPresetVersion = 1;
 
 // The preset as JSON for a file: {"format": "bleedbuddy-preset", "version": 1, "mode":
-// "poster", "paper": "A4", "margin": "10 mm", ..., "poster": {...}}. Lengths are text with
-// a unit, paper of a known size is its key, and only the settings of `preset.mode` appear.
+// "poster", "paper": "A4", "margin": "10 mm", ..., "dpi": 300, "poster": {...}}. Lengths
+// are text with a unit, paper of a known size is its key, and only the settings of
+// `preset.mode` appear. Versions that predate "dpi" ignore it and print at 300 dpi.
 QJsonObject presetToJson(const LayoutPreset &preset);
 
 // A preset from JSON as presetToJson() writes it. Missing values keep their defaults, so

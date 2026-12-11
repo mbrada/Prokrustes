@@ -3,6 +3,7 @@
 
 #include "render/printimages.h"
 
+#include "core/resolution.h"
 #include "render/imageio.h"
 
 #include <algorithm>

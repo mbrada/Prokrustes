@@ -14,6 +14,7 @@
 #include "app/photopanel.h"
 #include "app/posterpanel.h"
 #include "core/paper.h"
+#include "core/resolution.h"
 #include "core/units.h"
 #include "render/imageio.h"
 #include "render/printimages.h"
@@ -138,6 +139,7 @@ void MainWindow::saveSettings() const
     settings.setValue(QStringLiteral("height"), m_paperHeight->points());
     settings.setValue(QStringLiteral("orientation"), m_orientation->currentData());
     settings.setValue(QStringLiteral("margin"), m_margin->points());
+    settings.setValue(QStringLiteral("dpi"), m_printDpi->value());
     settings.endGroup();
 
     settings.beginGroup(QStringLiteral("marks"));
@@ -177,6 +179,8 @@ void MainWindow::restoreSettings()
     restoreComboData(m_orientation, settings.value(QStringLiteral("orientation")));
     if (settings.contains(QStringLiteral("margin")))
         m_margin->setPoints(settings.value(QStringLiteral("margin")).toDouble());
+    if (settings.contains(QStringLiteral("dpi")))
+        m_printDpi->setValue(settings.value(QStringLiteral("dpi")).toInt());
     settings.endGroup();
 
     settings.beginGroup(QStringLiteral("marks"));
@@ -335,6 +339,17 @@ QWidget *MainWindow::createSettingsPanel()
     m_margin = createLengthBox(QStringLiteral("margin"), 0.0, 100.0, kDefaultMarginMm);
     m_margin->setToolTip(tr("Border of each sheet kept free for crop marks and the printer."));
 
+    m_printDpi = new QSpinBox;
+    m_printDpi->setObjectName(QStringLiteral("printDpi"));
+    m_printDpi->setRange(core::kMinPrintDpi, core::kMaxPrintDpi);
+    m_printDpi->setSingleStep(10);
+    m_printDpi->setValue(core::kDefaultPrintDpi);
+    m_printDpi->setSuffix(tr(" dpi"));
+    m_printDpi->setToolTip(tr("Resolution images are printed and exported at: a larger image "
+                              "is reduced to it, a smaller one is used as it is. 300 dpi suits "
+                              "photo paper; posters seen from afar need less, some inkjet "
+                              "printers make use of 360 or 720."));
+
     auto *paperGroup = new QGroupBox(tr("Paper"));
     m_paperForm = new QFormLayout(paperGroup);
     m_paperForm->addRow(tr("Format:"), m_paper);
@@ -342,6 +357,7 @@ QWidget *MainWindow::createSettingsPanel()
     m_paperForm->addRow(tr("Height:"), m_paperHeight);
     m_paperForm->addRow(tr("Orientation:"), m_orientation);
     m_paperForm->addRow(tr("Margin:"), m_margin);
+    m_paperForm->addRow(tr("Resolution:"), m_printDpi);
     updatePaperControls();
 
     // Marks and bleed, also shared.
@@ -401,6 +417,7 @@ QWidget *MainWindow::createSettingsPanel()
     connect(m_orientation, &QComboBox::currentIndexChanged, this, &MainWindow::updateLayout);
     for (LengthSpinBox *box : {m_paperWidth, m_paperHeight, m_margin, m_bleed})
         connect(box, &LengthSpinBox::pointsChanged, this, &MainWindow::updateLayout);
+    connect(m_printDpi, &QSpinBox::valueChanged, this, &MainWindow::updateLayout);
     for (QCheckBox *box : {m_cropMarks, m_registrationMarks, m_cutLines})
         connect(box, &QCheckBox::toggled, this, &MainWindow::updateLayout);
     return panel;
@@ -501,6 +518,7 @@ void MainWindow::applyPreset(const core::LayoutPreset &preset)
     const QMarginsF &margins = preset.margins;
     m_margin->setPoints(
         std::max({margins.left(), margins.top(), margins.right(), margins.bottom()}));
+    m_printDpi->setValue(preset.printDpi);
     // Marks the mode has no use for stay as they are, for the modes that do.
     const MarkSupport support = panel->markSupport();
     if (support.bleed)
@@ -780,6 +798,7 @@ LayoutInput MainWindow::currentInput() const
     input.marks.registrationMarks = support.registrationMarks && m_registrationMarks->isChecked();
     input.marks.cutLines = support.cutLines && m_cutLines->isChecked();
     input.orientation = static_cast<core::OrientationMode>(m_orientation->currentData().toInt());
+    input.printDpi = m_printDpi->value();
     if (const ImageEntry *current = m_images->currentEntry(); current && current->isReady()) {
         input.imagePixels = current->pixels;
         input.adjust = current->adjust;
@@ -824,10 +843,11 @@ render::ImageSource MainWindow::previewImages() const
 
 render::ImageSource MainWindow::printImages(const core::Layout &layout) const
 {
+    const int dpi = m_printDpi->value();
     if (currentPanel()->usesAllImages())
-        return render::printImages(m_images->paths(), layout);
+        return render::printImages(m_images->paths(), layout, dpi);
     const ImageEntry *current = m_images->currentEntry();
-    return render::printImages(QStringList{current ? current->path : QString()}, layout);
+    return render::printImages(QStringList{current ? current->path : QString()}, layout, dpi);
 }
 
 void MainWindow::updateLayout()

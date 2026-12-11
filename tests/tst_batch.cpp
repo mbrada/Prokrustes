@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QImage>
 #include <QPdfWriter>
+#include <QRandomGenerator>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -20,6 +21,19 @@ QString writePhoto(const QTemporaryDir &dir, const QString &name, int width, int
 {
     QImage image(width, height, QImage::Format_RGB32);
     image.fill(QColor(80, 140, 200));
+    const QString path = dir.filePath(name);
+    return image.save(path) ? path : QString();
+}
+
+// A photo of random pixels, which compress so badly that a PDF's size follows their number.
+QString writeNoise(const QTemporaryDir &dir, const QString &name, int width, int height)
+{
+    QImage image(width, height, QImage::Format_RGB32);
+    QRandomGenerator random(7);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x)
+            image.setPixel(x, y, random.generate() | 0xff000000u);
+    }
     const QString path = dir.filePath(name);
     return image.save(path) ? path : QString();
 }
@@ -67,6 +81,7 @@ private slots:
     void combinesEverySheet();
     void gridOfEveryImage();
     void printsOnAPagedDevice();
+    void followsThePrintResolution();
     void stopsWhenCancelled();
     void refusesWhatCannotWork();
 };
@@ -244,6 +259,28 @@ void TestBatch::printsOnAPagedDevice()
     QVERIFY(report.outputs.isEmpty());
     QCOMPARE(report.sheets, 18);
     QVERIFY(QFileInfo(path).size() > 1000);
+}
+
+void TestBatch::followsThePrintResolution()
+{
+    QTemporaryDir dir;
+    const QString photo = writeNoise(dir, QStringLiteral("noise.png"), 1200, 800);
+    QVERIFY(!photo.isEmpty());
+    const auto pdfSize = [&](int dpi) {
+        batch::BatchSpec spec;
+        spec.preset = preset("10x15-cm-borderless");
+        spec.preset.printDpi = dpi;
+        spec.images = {{photo, {}}};
+        spec.output = batch::BatchOutput::CombinedPdf;
+        spec.target = dir.filePath(QStringLiteral("%1.pdf").arg(dpi));
+        return batch::runBatch(spec).succeeded() ? QFileInfo(spec.target).size() : 0;
+    };
+    // 15 cm across: 300 dpi would need 1772 px, so the PDF holds all 1200; 50 dpi needs 296.
+    const qint64 whole = pdfSize(300);
+    const qint64 reduced = pdfSize(50);
+    QVERIFY(reduced > 0);
+    QVERIFY2(reduced * 4 < whole,
+             qPrintable(QStringLiteral("%1 and %2 bytes").arg(reduced).arg(whole)));
 }
 
 void TestBatch::stopsWhenCancelled()

@@ -90,6 +90,11 @@ bb_add_cli_test(cli_photo_bleed photo --size 100x150mm --bleed 3mm --registratio
 bb_add_cli_test(cli_poster_bleed poster --columns 2 --bleed 3mm
     EXPECT "2 .+ 2 = 4 sheets")
 bb_add_cli_test(cli_rejects_bleed_past_margin poster --columns 2 --bleed 20mm WILL_FAIL)
+# 300 px across 50 mm are 152 dpi; --dpi 100 reduces the image for the PDF.
+bb_add_cli_test(cli_photo_dpi photo --size 50x33mm --dpi 100
+    EXPECT "50 .+ 33 mm on A4 portrait, 152 dpi, printed at 100 dpi")
+bb_add_cli_test(cli_rejects_low_dpi photo --dpi 20 WILL_FAIL)
+bb_add_cli_test(cli_rejects_bad_dpi poster --columns 2 --dpi high WILL_FAIL)
 bb_add_cli_test(cli_rejects_registration_for_poster poster --columns 2 --registration-marks
     WILL_FAIL)
 
@@ -128,6 +133,9 @@ bb_add_cli_test(cli_batch_preset_file batch --preset ${data}/wall.json ${sample}
 bb_add_cli_test(cli_batch_reports_unreadable batch --preset a4-contact-sheet
                 ${CMAKE_CURRENT_LIST_FILE}
     EXPECT "warning: .+CMakeLists.txt: .+1 image with A4 contact sheet: 1 sheet in 1 PDF")
+bb_add_cli_test(cli_batch_dpi batch --preset a4-poster-3x3 --dpi 150
+    EXPECT "1 image with A4 poster 3.+3: 9 sheets in 1 PDF")
+bb_add_cli_test(cli_rejects_batch_dpi batch --preset a4-poster-3x3 --dpi 5000 WILL_FAIL)
 bb_add_cli_test(cli_rejects_unknown_preset batch --preset nonsense WILL_FAIL)
 bb_add_cli_test(cli_rejects_batch_without_preset batch WILL_FAIL)
 bb_add_cli_test(cli_rejects_paper_for_batch batch --preset a4-poster-3x3 --paper A3 WILL_FAIL)

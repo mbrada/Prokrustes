@@ -49,7 +49,8 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
     if (a.name != b.name || a.mode != b.mode
         || !near(portraitSize(a.paperSize), portraitSize(b.paperSize))
         || !near(a.margins, b.margins) || a.orientation != b.orientation
-        || !near(a.bleed, b.bleed) || !sameMarks(a.marks, b.marks)) {
+        || !near(a.bleed, b.bleed) || !sameMarks(a.marks, b.marks)
+        || a.printDpi != b.printDpi) {
         return false;
     }
     switch (a.mode) {
@@ -154,6 +155,7 @@ void TestPreset::roundTrips_data()
     print.photo.alignment = Qt::AlignTop | Qt::AlignLeft;
     print.marks = MarkOptions::none();
     print.marks.cutLines = true;
+    print.printDpi = 720;
     QTest::newRow("photo exact") << print;
 
     LayoutPreset borderless;
@@ -209,6 +211,7 @@ void TestPreset::writesReadableJson()
         "margin": "10 mm", "bleed": "3 mm",
         "marks": {"cropMarks": true, "guides": true, "labels": true,
                   "registrationMarks": false, "cutLines": false},
+        "dpi": 300,
         "poster": {"sizing": "sheets", "columns": 3, "rows": 3, "overlap": "10 mm"}
     })");
     QCOMPARE(presetToJson(preset), expected);
@@ -248,12 +251,15 @@ void TestPreset::readsShortPresets()
     QVERIFY(grid->marks.cropMarks);
     QCOMPARE(grid->grid.sizing, CellSizing::Fill);
     QVERIFY(grid->grid.autoRotate);
+    QCOMPARE(grid->printDpi, kDefaultPrintDpi);
 
     const std::optional<LayoutPreset> photo = presetFromJson(
         json(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "photo",
-                 "photo": {"align": "Center"}, "poster": {"overlap": "nonsense"}})"));
+                 "photo": {"align": "Center"}, "poster": {"overlap": "nonsense"},
+                 "dpi": 150})"));
     QVERIFY(photo);
     QCOMPARE(photo->photo.alignment, Qt::Alignment(Qt::AlignCenter));
+    QCOMPARE(photo->printDpi, 150);
 }
 
 void TestPreset::rejectsBadPresets_data()
@@ -304,6 +310,14 @@ void TestPreset::rejectsBadPresets_data()
                           "poster": {"rows": 1.5}})")
         << QStringLiteral("Invalid preset: \"poster.rows\" must be a whole number, 0 or "
                           "more.");
+    QTest::newRow("dpi too low")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "dpi": 20})")
+        << QStringLiteral("Invalid preset: \"dpi\" must be a whole number from 50 to 2400.");
+    QTest::newRow("dpi as text")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "dpi": "300"})")
+        << QStringLiteral("Invalid preset: \"dpi\" must be a whole number from 50 to 2400.");
     QTest::newRow("sizing")
         << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "photo",
                           "photo": {"sizing": "stretch"}})")

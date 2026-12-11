@@ -127,6 +127,12 @@ struct Options
         QStringLiteral("cut-lines"),
         QStringLiteral("photo, grid: draw thin lines where to cut, for scissors or a "
                        "trimmer."));
+    QCommandLineOption dpi = makeOption(
+        QStringLiteral("dpi"),
+        QStringLiteral("Print resolution, 50 to 2400: a larger image is reduced to it, a "
+                       "smaller one is used as it is (default 300). batch: replaces the "
+                       "preset's."),
+        QStringLiteral("dpi"), QStringLiteral("300"));
     // poster
     QCommandLineOption width = makeOption(
         QStringLiteral("width"),
@@ -208,7 +214,7 @@ struct Options
 
     QList<QCommandLineOption> all() const
     {
-        return {output, paper,  margin, orientation, rotate, crop,  noMarks, bleed,
+        return {output, paper,  margin, orientation, rotate, crop,  noMarks, bleed, dpi,
                 width,  height, columns, rows, overlap, size, fill, align,
                 registrationMarks, cutLines, cell, gap, fit, noRotate, title, noCaptions,
                 preset, job, names};
@@ -274,6 +280,20 @@ std::optional<int> countValue(const QCommandLineParser &parser, const QCommandLi
     return value;
 }
 
+// Reads --dpi; reports the error and returns nullopt if it is not a print resolution.
+std::optional<int> dpiValue(const QCommandLineParser &parser, const QCommandLineOption &option)
+{
+    bool ok = false;
+    const int value = parser.value(option).toInt(&ok);
+    if (!ok || value < core::kMinPrintDpi || value > core::kMaxPrintDpi) {
+        fail(QStringLiteral("%1 needs a whole number from %2 to %3: %4")
+                 .arg(optionName(option), QString::number(core::kMinPrintDpi),
+                      QString::number(core::kMaxPrintDpi), parser.value(option)));
+        return std::nullopt;
+    }
+    return value;
+}
+
 // The format's key, or its size for custom paper: "A4", "100 × 150 mm".
 QString paperName(QSizeF size)
 {
@@ -332,8 +352,7 @@ struct Job
 {
     QStringList arguments;  // images and folders as given
     QStringList imagePaths; // the image files, folders listed
-    QImage image;           // poster and photo: the one image, loaded
-    core::ImageAdjust adjust;
+    core::ImageAdjust adjust; // poster and photo: of the one image
     QSizeF adjustedPixels; // image size after the adjustment
     core::LayoutPreset preset; // the sheet settings; each command adds its own
     QString output;
@@ -402,6 +421,10 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
     preset.marks.cutLines = parser.isSet(options.cutLines);
     if (parser.isSet(options.noMarks))
         preset.marks = core::MarkOptions::none();
+    const std::optional<int> dpi = dpiValue(parser, options.dpi);
+    if (!dpi)
+        return std::nullopt;
+    preset.printDpi = *dpi;
 
     job.output = parser.isSet(options.output)
                      ? parser.value(options.output)
@@ -409,20 +432,24 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
 
     if (command != u"poster" && command != u"photo")
         return job;
+    // The image itself is read when the PDF is written, only as large as the print needs.
     const QString &imagePath = job.imagePaths.constFirst();
     QString error;
-    job.image = render::loadImage(imagePath, &error);
-    if (job.image.isNull()) {
+    const QSize pixels = render::readImageSize(imagePath, &error);
+    if (!pixels.isValid()) {
         fail(QStringLiteral("cannot open %1: %2").arg(native(imagePath), error));
         return std::nullopt;
     }
-    job.adjustedPixels = core::adjustedSize(QSizeF(job.image.size()), job.adjust);
+    job.adjustedPixels = core::adjustedSize(QSizeF(pixels), job.adjust);
     return job;
 }
 
-bool write(const Job &job, const core::Layout &layout, const render::ImageSource &images)
+// Writes the PDF, each image loaded only as large as the print resolution needs.
+bool write(const Job &job, const core::Layout &layout)
 {
     QString error;
+    const render::ImageSource images =
+        render::printImages(job.imagePaths, layout, job.preset.printDpi);
     if (!render::exportPdf(job.output, layout, images, &error)) {
         fail(QStringLiteral("cannot write %1: %2").arg(native(job.output), error));
         return false;
@@ -430,9 +457,12 @@ bool write(const Job &job, const core::Layout &layout, const render::ImageSource
     return true;
 }
 
-bool write(const Job &job, const core::Layout &layout)
+// "150 dpi", or "450 dpi, printed at 300 dpi" when the image is reduced for the print.
+QString dpiText(double dpi, int printDpi)
 {
-    return write(job, layout, render::singleImage(job.image));
+    if (std::lround(dpi) > printDpi)
+        return QStringLiteral("%1 dpi, printed at %2 dpi").arg(std::lround(dpi)).arg(printDpi);
+    return QStringLiteral("%1 dpi").arg(dpi, 0, 'f', 0);
 }
 
 int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
@@ -475,14 +505,14 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
 
     const double inches = plan.posterSize.width() / core::kPointsPerInch;
     const double dpi = job.adjustedPixels.width() / inches;
-    out() << QStringLiteral("%1 × %2 mm on %3 %4: %5 × %6 = %7 sheets, %8 dpi -> %9")
+    out() << QStringLiteral("%1 × %2 mm on %3 %4: %5 × %6 = %7 sheets, %8 -> %9")
                  .arg(core::ptToMm(plan.posterSize.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.posterSize.height()), 0, 'f', 0)
                  .arg(paperName(job.preset.paperSize), orientationName(plan.orientation))
                  .arg(plan.columns)
                  .arg(plan.rows)
                  .arg(plan.sheetCount())
-                 .arg(dpi, 0, 'f', 0)
+                 .arg(dpiText(dpi, job.preset.printDpi))
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
 
@@ -533,11 +563,11 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
 
     const double shownPixels = job.adjustedPixels.width() * plan.share.width();
     const double dpi = shownPixels / (plan.frame.width() / core::kPointsPerInch);
-    out() << QStringLiteral("%1 × %2 mm on %3 %4, %5 dpi -> %6")
+    out() << QStringLiteral("%1 × %2 mm on %3 %4, %5 -> %6")
                  .arg(core::ptToMm(plan.frame.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.frame.height()), 0, 'f', 0)
                  .arg(paperName(job.preset.paperSize), orientationName(plan.orientation))
-                 .arg(dpi, 0, 'f', 0)
+                 .arg(dpiText(dpi, job.preset.printDpi))
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
     const double cut = 1.0 - plan.share.width() * plan.share.height();
@@ -640,7 +670,7 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     if (!plan.isValid())
         return fail(plan.error);
     const core::Layout layout = core::gridLayout(plan, images, job.preset.marks);
-    if (!write(job, layout, render::printImages(job.imagePaths, layout)))
+    if (!write(job, layout))
         return 1;
 
     out() << QStringLiteral("%1 × %2 cells of %3 × %4 mm on %5 %6: %7 on %8, %9 dpi or "
@@ -678,7 +708,7 @@ int runContact(const QCommandLineParser &parser, const Options &options, Job job
                               ? sourceName(first)
                               : QFileInfo(job.imagePaths.constFirst()).absoluteDir().dirName();
     const core::Layout layout = core::contactLayout(plan, images, title);
-    if (!write(job, layout, render::printImages(job.imagePaths, layout)))
+    if (!write(job, layout))
         return 1;
 
     out() << QStringLiteral("%1 × %2 photos per sheet on %3 %4: %5 on %6 -> %7")
@@ -746,6 +776,12 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
             return 1;
         spec.preset = *preset;
         hasPreset = true;
+    }
+    if (parser.isSet(options.dpi)) {
+        const std::optional<int> dpi = dpiValue(parser, options.dpi);
+        if (!dpi)
+            return 1;
+        spec.preset.printDpi = *dpi;
     }
     if (!hasPreset)
         return fail(QStringLiteral("give a preset with --preset or a job with --job; "

@@ -47,6 +47,7 @@ struct LayoutInput
     std::vector<InputImage> images; // every image of the list, in order
     QString folder; // the name of the folder the first image is in
     core::MarkOptions marks;
+    int printDpi = core::kDefaultPrintDpi; // images are reduced to this when printed
     core::LengthUnit unit = core::LengthUnit::Millimeter; // for the summary
 
     QSizeF adjustedPixels() const;
@@ -122,7 +123,8 @@ signals:
 // Equal to a hundredth of a point, which unit conversions leave.
 bool sameSize(QSizeF a, QSizeF b);
 
-// "Image 1600 × 1200 px, 150 dpi", and a warning when that is too soft for print.
+// "Image 1600 × 1200 px, 150 dpi", with "printed at 300 dpi" when that is more than the
+// print resolution, and a warning when it is too soft for print.
 QString imageSummary(const LayoutInput &input, double dpi);
 
 // A line saying the print will look soft when `dpi` is too low for it; empty otherwise.

@@ -135,6 +135,7 @@ private:
     LengthSpinBox *m_paperHeight = nullptr;
     QComboBox *m_orientation = nullptr;
     LengthSpinBox *m_margin = nullptr;
+    QSpinBox *m_printDpi = nullptr;
     LengthSpinBox *m_bleed = nullptr;
     QCheckBox *m_cropMarks = nullptr;
     QCheckBox *m_registrationMarks = nullptr;

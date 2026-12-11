@@ -18,6 +18,8 @@ namespace bb::core {
 namespace {
 
 const QString kFormat = QStringLiteral("bleedbuddy-preset");
+// The largest number of columns, rows or sheets a preset may ask for.
+constexpr int kMaxCount = 10000;
 
 QString tr(const char *text)
 {
@@ -244,16 +246,14 @@ public:
 
     void count(const char *key, int &target, int minimum) const
     {
-        const QJsonValue value = m_json.value(QLatin1StringView(key));
-        if (value.isUndefined())
-            return;
-        const double number = value.toDouble(-1.0);
-        if (value.isDouble() && number >= minimum && number <= 10000.0
-            && number == std::floor(number)) {
-            target = static_cast<int>(number);
-        } else {
+        if (!whole(key, target, minimum, kMaxCount))
             fail(key, tr("must be a whole number, %1 or more").arg(minimum));
-        }
+    }
+
+    void count(const char *key, int &target, int minimum, int maximum) const
+    {
+        if (!whole(key, target, minimum, maximum))
+            fail(key, tr("must be a whole number from %1 to %2").arg(minimum).arg(maximum));
     }
 
     void flag(const char *key, bool &target) const
@@ -293,6 +293,21 @@ public:
         for (const Choice<T> &entry : choices)
             keys << QString::fromLatin1(entry.key);
         fail(key, tr("must be one of %1").arg(keys.join(QStringLiteral(", "))));
+    }
+
+    // False when the value is there but no whole number from minimum to maximum.
+    bool whole(const char *key, int &target, int minimum, int maximum) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return true;
+        const double number = value.toDouble(-1.0);
+        if (!value.isDouble() || number < minimum || number > maximum
+            || number != std::floor(number)) {
+            return false;
+        }
+        target = static_cast<int>(number);
+        return true;
     }
 
     void fail(const char *key, const QString &problem) const
@@ -431,6 +446,7 @@ QJsonObject presetToJson(const LayoutPreset &preset)
         {QStringLiteral("registrationMarks"), preset.marks.registrationMarks},
         {QStringLiteral("cutLines"), preset.marks.cutLines},
     };
+    json[u"dpi"] = preset.printDpi;
     json[modeKey(preset.mode)] = modeToJson(preset);
     return json;
 }
@@ -479,6 +495,7 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
     marks.flag("labels", preset.marks.labels);
     marks.flag("registrationMarks", preset.marks.registrationMarks);
     marks.flag("cutLines", preset.marks.cutLines);
+    reader.count("dpi", preset.printDpi, kMinPrintDpi, kMaxPrintDpi);
     if (problem.isEmpty())
         readMode(reader, preset);
     if (!problem.isEmpty())

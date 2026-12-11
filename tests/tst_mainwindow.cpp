@@ -131,6 +131,7 @@ private slots:
     void remembersSettings();
     void rotatesAndCropsTheImage();
     void bleedAndMarks();
+    void printResolution();
     void everyImageHasItsOwnAdjustment();
     void markControlsFollowTheMode();
     void stepsThroughTheSheets();
@@ -306,6 +307,7 @@ void TestMainWindow::remembersSettings()
             child<QComboBox>(window, "photoSize")->findData(QStringLiteral("13x18cm")));
         child<QComboBox>(window, "photoPosition")->setCurrentIndex(1); // top left
         child<QSpinBox>(window, "sheetsAcross")->setValue(4);
+        child<QSpinBox>(window, "printDpi")->setValue(600);
         child<QTabWidget>(window, "modes")->setCurrentIndex(1);
         window.setUnit(bb::core::LengthUnit::Centimeter);
         window.close();
@@ -322,6 +324,7 @@ void TestMainWindow::remembersSettings()
              QStringLiteral("13x18cm"));
     QCOMPARE(child<QComboBox>(window, "photoPosition")->currentIndex(), 1);
     QCOMPARE(child<QSpinBox>(window, "sheetsAcross")->value(), 4);
+    QCOMPARE(child<QSpinBox>(window, "printDpi")->value(), 600);
 }
 
 void TestMainWindow::rotatesAndCropsTheImage()
@@ -379,6 +382,32 @@ void TestMainWindow::bleedAndMarks()
     registration->setChecked(false);
     QVERIFY(w.window.layout().sheets.front().cropMarks.empty());
     QVERIFY(!summaryText(w.window).contains(QStringLiteral("left out")));
+}
+
+void TestMainWindow::printResolution()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *dpi = child<QSpinBox>(w.window, "printDpi");
+    QVERIFY(dpi);
+    QCOMPARE(dpi->value(), bb::core::kDefaultPrintDpi);
+
+    // 1600 px across a 15 cm print are 271 dpi: more than 200, less than 300.
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(1);
+    auto *size = child<QComboBox>(w.window, "photoSize");
+    size->setCurrentIndex(size->findData(QStringLiteral("10x15cm")));
+    QVERIFY2(!summaryText(w.window).contains(QStringLiteral("printed at")),
+             qPrintable(summaryText(w.window)));
+    dpi->setValue(200);
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("271 dpi, printed at 200 dpi")),
+             qPrintable(summaryText(w.window)));
+    QCOMPARE(w.window.currentPreset().printDpi, 200);
+
+    // A preset brings its own resolution.
+    bb::core::LayoutPreset preset = bb::batch::builtInPresets().front();
+    preset.printDpi = 150;
+    w.window.applyPreset(preset);
+    QCOMPARE(dpi->value(), 150);
 }
 
 void TestMainWindow::everyImageHasItsOwnAdjustment()
