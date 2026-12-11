@@ -140,11 +140,7 @@ QWidget *MainWindow::createSettingsPanel()
 
     m_paper = new QComboBox;
     for (const core::PaperFormat &format : core::paperFormats()) {
-        m_paper->addItem(tr("%1 (%2 × %3 mm)")
-                             .arg(QString::fromLatin1(format.key))
-                             .arg(format.widthMm)
-                             .arg(format.heightMm),
-                         QString::fromLatin1(format.key));
+        m_paper->addItem(QString::fromUtf8(format.label), QString::fromLatin1(format.key));
     }
     m_paper->setCurrentIndex(m_paper->findData(QStringLiteral("A4")));
 

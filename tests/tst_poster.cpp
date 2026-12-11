@@ -59,7 +59,6 @@ private slots:
     void fitNeverExceedsGridAndFillsIt();
     void fitRejectsInvalidInput();
     void tileLabels();
-    void paperLookup();
     void layoutHasOneSheetPerTile();
     void layoutSourcesAreShareOfPoster();
     void layoutGuidesShowOverlap();
@@ -312,20 +311,6 @@ void TestPoster::tileLabels()
     QCOMPARE(tileLabel(27, 9), QStringLiteral("AB10"));
     QCOMPARE(tileLabel(701, 0), QStringLiteral("ZZ1"));
     QCOMPARE(tileLabel(702, 0), QStringLiteral("AAA1"));
-}
-
-void TestPoster::paperLookup()
-{
-    const PaperFormat *a4 = findPaperFormat(u"a4");
-    QVERIFY(a4);
-    QCOMPARE(a4->widthMm, 210.0);
-    QCOMPARE(a4->heightMm, 297.0);
-
-    const PaperFormat *letter = findPaperFormat(u"LETTER");
-    QVERIFY(letter);
-    QCOMPARE(letter->sizePt(), QSizeF(612.0, 792.0));
-
-    QVERIFY(!findPaperFormat(u"B5"));
 }
 
 namespace {

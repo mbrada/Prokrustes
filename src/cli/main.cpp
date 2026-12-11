@@ -55,6 +55,16 @@ std::optional<int> countValue(const QCommandLineParser &parser, const QCommandLi
     return value;
 }
 
+// The format's key, or its size for custom paper: "A4", "100 × 150 mm".
+QString paperName(const QString &text, QSizeF size)
+{
+    if (const bb::core::PaperFormat *format = bb::core::findPaperFormat(text))
+        return QString::fromLatin1(format->key);
+    return QStringLiteral("%1 × %2 mm")
+        .arg(bb::core::ptToMm(size.width()), 0, 'f', 0)
+        .arg(bb::core::ptToMm(size.height()), 0, 'f', 0);
+}
+
 std::optional<bb::core::OrientationMode> parseOrientation(const QString &text)
 {
     if (text == u"auto")
@@ -98,7 +108,8 @@ int main(int argc, char *argv[])
         QStringLiteral("file"));
     const QCommandLineOption paperOption(
         QStringLiteral("paper"),
-        QStringLiteral("Sheet format: A0–A6, Letter, Legal or Tabloid (default A4)."),
+        QStringLiteral("Sheet format: A0–A6, Letter, Legal, Tabloid, a photo size such as "
+                       "10x15cm or 4x6in, or any WIDTHxHEIGHT (default A4)."),
         QStringLiteral("format"), QStringLiteral("A4"));
     const QCommandLineOption widthOption(
         QStringLiteral("width"),
@@ -140,9 +151,10 @@ int main(int argc, char *argv[])
                                    "see --help"));
     const QString imagePath = arguments[1];
 
-    const bb::core::PaperFormat *paper = bb::core::findPaperFormat(parser.value(paperOption));
-    if (!paper)
-        return fail(QStringLiteral("unknown paper format: %1").arg(parser.value(paperOption)));
+    const QString paperText = parser.value(paperOption);
+    const std::optional<QSizeF> paperSize = bb::core::parsePaperSize(paperText);
+    if (!paperSize)
+        return fail(QStringLiteral("unknown paper format: %1").arg(paperText));
 
     const auto orientation = parseOrientation(parser.value(orientationOption));
     if (!orientation)
@@ -182,7 +194,7 @@ int main(int argc, char *argv[])
 
     const double aspectRatio = static_cast<double>(image.width()) / image.height();
     bb::core::PosterSpec spec;
-    spec.paperSize = paper->sizePt();
+    spec.paperSize = *paperSize;
     spec.margins = QMarginsF(*margin, *margin, *margin, *margin);
     spec.overlap = *overlap;
     spec.orientation = *orientation;
@@ -213,7 +225,7 @@ int main(int argc, char *argv[])
     out() << QStringLiteral("%1 × %2 mm on %3 %4: %5 × %6 = %7 sheets, %8 dpi -> %9")
                  .arg(bb::core::ptToMm(plan.posterSize.width()), 0, 'f', 0)
                  .arg(bb::core::ptToMm(plan.posterSize.height()), 0, 'f', 0)
-                 .arg(QString::fromLatin1(paper->key),
+                 .arg(paperName(paperText, *paperSize),
                       plan.orientation == bb::core::Orientation::Portrait
                           ? QStringLiteral("portrait")
                           : QStringLiteral("landscape"))

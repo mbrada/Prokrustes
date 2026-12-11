@@ -16,6 +16,7 @@ bb_add_test(tst_units LIBS BleedBuddy::Core)
 bb_add_test(tst_poster LIBS BleedBuddy::Core)
 bb_add_test(tst_marks LIBS BleedBuddy::Core)
 bb_add_test(tst_adjust LIBS BleedBuddy::Core)
+bb_add_test(tst_paper LIBS BleedBuddy::Core)
 bb_add_test(tst_render LIBS BleedBuddy::Render Qt6::PrintSupport)
 bb_add_test(tst_imageio LIBS BleedBuddy::Render)
 bb_add_test(tst_mainwindow LIBS BleedBuddy::Ui)
@@ -49,3 +50,5 @@ bb_add_cli_test(cli_thin_strip_note --width 560mm
 bb_add_cli_test(cli_rejects_size_and_sheets --width 500mm --columns 3 WILL_FAIL)
 bb_add_cli_test(cli_rejects_zero_columns --columns 0 WILL_FAIL)
 bb_add_cli_test(cli_rejects_bad_length --width 10km WILL_FAIL)
+bb_add_cli_test(cli_custom_paper --columns 2 --paper 300x200mm --margin 5mm --overlap 0
+    EXPECT "580 .+ 387 mm on 300 .+ 200 mm landscape: 2 .+ 3 = 6 sheets")

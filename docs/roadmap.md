@@ -50,7 +50,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       orientation, user rotation, crop, placement part. Placements carry the turns and the
       renderer turns the image while drawing, so nothing is copied. Posters take an adjustment
       as well.
-- [ ] **Paper**: photo sizes (10×15, 13×18, 15×20 cm, 4×6″, 5×7″, 8×10″) and custom sizes
+- [x] **Paper**: photo sizes (10×15, 13×18, 15×20 cm, 4×6″, 5×7″, 8×10″) and custom sizes
       (`--paper 100x150mm` on the command line).
 - [ ] **`core::planPhoto()`**: one image per sheet at an exact size, or fit or fill, with alignment.
 - [ ] **One-window UI**: split `MainWindow` into a mode switch and per-mode panels (`PosterPanel`,
