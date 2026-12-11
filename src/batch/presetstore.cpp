@@ -117,8 +117,11 @@ std::vector<core::LayoutPreset> builtInPresets()
 
 QString PresetStore::defaultFolder()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
-           + QStringLiteral("/presets");
+    const QString chosen = qEnvironmentVariable("BLEEDBUDDY_PRESETS");
+    if (!chosen.isEmpty())
+        return chosen;
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+           + QStringLiteral("/BleedBuddy/presets");
 }
 
 PresetStore::PresetStore(QString folder)

@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "batch/batch.h"
+#include "batch/jobfile.h"
+#include "batch/presetstore.h"
 #include "core/adjust.h"
 #include "core/contact.h"
 #include "core/grid.h"
@@ -82,7 +85,9 @@ struct Options
     // Common
     QCommandLineOption output{
         {QStringLiteral("o"), QStringLiteral("output")},
-        QStringLiteral("Output PDF (default: <image name>-<command>.pdf in the current folder)."),
+        QStringLiteral("Output PDF (default: <image name>-<command>.pdf in the current folder). "
+                       "batch: a folder for a PDF per image, or a .pdf for all sheets in one "
+                       "(default: the current folder)."),
         QStringLiteral("file")};
     QCommandLineOption paper = makeOption(
         QStringLiteral("paper"),
@@ -183,12 +188,30 @@ struct Options
     QCommandLineOption noCaptions = makeOption(
         QStringLiteral("no-captions"),
         QStringLiteral("contact: leave out the file name and size under each photo."));
+    // batch
+    QCommandLineOption preset = makeOption(
+        QStringLiteral("preset"),
+        QStringLiteral("batch: a preset by its name or key (see the presets command), or a "
+                       "preset file."),
+        QStringLiteral("name"));
+    QCommandLineOption job = makeOption(
+        QStringLiteral("job"),
+        QStringLiteral("batch: the images, their crops and the preset of a job file saved in "
+                       "the window (.bbjob); --preset replaces its preset."),
+        QStringLiteral("file"));
+    QCommandLineOption names = makeOption(
+        QStringLiteral("names"),
+        QStringLiteral("batch: file names of the PDFs, where {name}, {folder}, {mode}, {preset} "
+                       "and {n} stand for the image's name, its folder, the mode, the preset "
+                       "and the image's number (default {name}-{mode}.pdf)."),
+        QStringLiteral("template"));
 
     QList<QCommandLineOption> all() const
     {
         return {output, paper,  margin, orientation, rotate, crop,  noMarks, bleed,
                 width,  height, columns, rows, overlap, size, fill, align,
-                registrationMarks, cutLines, cell, gap, fit, noRotate, title, noCaptions};
+                registrationMarks, cutLines, cell, gap, fit, noRotate, title, noCaptions,
+                preset, job, names};
     }
 
     // Options that belong to some commands only; the rest apply to all.
@@ -198,6 +221,7 @@ struct Options
         const QString photo = QStringLiteral("photo");
         const QString grid = QStringLiteral("grid");
         const QString contact = QStringLiteral("contact");
+        const QString batch = QStringLiteral("batch");
         return {
             {width, {poster}},
             {height, {poster}},
@@ -217,6 +241,9 @@ struct Options
             {noRotate, {grid}},
             {title, {contact}},
             {noCaptions, {contact}},
+            {preset, {batch}},
+            {job, {batch}},
+            {names, {batch}},
         };
     }
 };
@@ -283,6 +310,23 @@ QString sourceName(const QString &path)
     return info.completeBaseName();
 }
 
+// The image files of `arguments`, folders standing for the images in them.
+QStringList expandImages(const QStringList &arguments)
+{
+    QStringList paths;
+    for (const QString &argument : arguments) {
+        if (QFileInfo(argument).isDir()) {
+            const QStringList images = render::imageFilesIn(argument);
+            if (images.isEmpty())
+                warn(QStringLiteral("no images in %1").arg(native(argument)));
+            paths += images;
+        } else {
+            paths << argument;
+        }
+    }
+    return paths;
+}
+
 // Everything the commands share, read and checked.
 struct Job
 {
@@ -304,16 +348,7 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
 {
     Job job;
     job.arguments = arguments;
-    for (const QString &argument : arguments) {
-        if (QFileInfo(argument).isDir()) {
-            const QStringList images = render::imageFilesIn(argument);
-            if (images.isEmpty())
-                warn(QStringLiteral("no images in %1").arg(native(argument)));
-            job.imagePaths += images;
-        } else {
-            job.imagePaths << argument;
-        }
-    }
+    job.imagePaths = expandImages(arguments);
     if (job.imagePaths.isEmpty()) {
         fail(QStringLiteral("no images to print"));
         return std::nullopt;
@@ -656,6 +691,95 @@ int runContact(const QCommandLineParser &parser, const Options &options, Job job
     return 0;
 }
 
+// A preset file, or a preset by its name or key; nullopt after reporting an error.
+std::optional<core::LayoutPreset> findPreset(const QString &text)
+{
+    if (QFileInfo(text).isFile()) {
+        QString error;
+        std::optional<core::LayoutPreset> preset = batch::readPresetFile(text, &error);
+        if (!preset)
+            fail(QStringLiteral("cannot read the preset %1: %2").arg(native(text), error));
+        return preset;
+    }
+    if (const std::optional<batch::StoredPreset> stored = batch::PresetStore().find(text))
+        return stored->preset;
+    fail(QStringLiteral("unknown preset: %1; bleedbuddy-cli presets lists them").arg(text));
+    return std::nullopt;
+}
+
+int listPresets()
+{
+    const batch::PresetStore store;
+    QStringList problems;
+    for (const batch::StoredPreset &stored : store.presets(&problems)) {
+        const core::LayoutPreset &preset = stored.preset;
+        out() << QStringLiteral("%1  %2 (%3%4)")
+                     .arg(batch::presetKey(preset.name).leftJustified(22), preset.name,
+                          core::modeKey(preset.mode),
+                          stored.isBuiltIn() ? QStringLiteral(", built in") : QString())
+              << Qt::endl;
+    }
+    for (const QString &problem : problems)
+        warn(problem);
+    out() << QStringLiteral("Saved presets are in %1").arg(native(store.folder())) << Qt::endl;
+    return 0;
+}
+
+int runBatchCommand(const QCommandLineParser &parser, const Options &options,
+                    const QStringList &arguments)
+{
+    batch::BatchSpec spec;
+    bool hasPreset = false;
+    if (parser.isSet(options.job)) {
+        QString error;
+        const std::optional<batch::Job> job = batch::readJobFile(parser.value(options.job), &error);
+        if (!job)
+            return fail(QStringLiteral("cannot open %1: %2")
+                            .arg(native(parser.value(options.job)), error));
+        spec.preset = job->preset;
+        spec.images = job->images;
+        hasPreset = true;
+    }
+    if (parser.isSet(options.preset)) {
+        const std::optional<core::LayoutPreset> preset = findPreset(parser.value(options.preset));
+        if (!preset)
+            return 1;
+        spec.preset = *preset;
+        hasPreset = true;
+    }
+    if (!hasPreset)
+        return fail(QStringLiteral("give a preset with --preset or a job with --job; "
+                                   "bleedbuddy-cli presets lists the presets"));
+    for (const QString &path : expandImages(arguments))
+        spec.images.push_back({path, {}});
+    if (spec.images.empty())
+        return fail(QStringLiteral("no images to print"));
+
+    const QString target = parser.isSet(options.output) ? parser.value(options.output)
+                                                         : QDir::currentPath();
+    spec.output = target.endsWith(u".pdf", Qt::CaseInsensitive) ? batch::BatchOutput::CombinedPdf
+                                                                : batch::BatchOutput::PdfFiles;
+    spec.target = target;
+    if (parser.isSet(options.names))
+        spec.nameTemplate = parser.value(options.names);
+
+    const batch::BatchReport report = batch::runBatch(spec);
+    for (const batch::BatchProblem &problem : report.problems) {
+        warn(problem.path.isEmpty()
+                 ? problem.message
+                 : QStringLiteral("%1: %2").arg(native(problem.path), problem.message));
+    }
+    const QString name =
+        spec.preset.name.isEmpty() ? core::modeKey(spec.preset.mode) : spec.preset.name;
+    out() << QStringLiteral("%1 with %2: %3 in %4 -> %5")
+                 .arg(counted(report.images, "image", "images"), name,
+                      counted(report.sheets, "sheet", "sheets"),
+                      counted(static_cast<int>(report.outputs.size()), "PDF", "PDFs"),
+                      native(target))
+          << Qt::endl;
+    return report.problems.empty() ? 0 : 1;
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -682,14 +806,17 @@ int main(int argc, char *argv[])
         "           they need: --columns and --rows share the sheet, --cell repeats a\n"
         "           size as often as it fits.\n"
         "  contact  An overview of images or of a folder: small photos with their file\n"
-        "           names, and a header with the folder and the page number.\n\n"
+        "           names, and a header with the folder and the page number.\n"
+        "  batch    Lay out many images with one preset (--preset) or a job file (--job):\n"
+        "           a PDF for each in the folder -o names, or one PDF when -o ends in .pdf.\n"
+        "  presets  List the built-in and the saved presets.\n\n"
         "Options marked with commands belong to those only. grid and contact take\n"
         "several images; a folder stands for the images in it.\n"
         "Lengths take a unit: mm (default), cm, in or pt; a decimal comma works too."));
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addPositionalArgument(QStringLiteral("command"),
-                                 QStringLiteral("poster, photo, grid or contact."));
+                                 QStringLiteral("poster, photo, grid, contact, batch or presets."));
     parser.addPositionalArgument(QStringLiteral("image"),
                                  QStringLiteral("Source image; grid and contact take several, "
                                                 "or folders."),
@@ -702,11 +829,15 @@ int main(int argc, char *argv[])
     const QStringList arguments = parser.positionalArguments();
     const QString command = arguments.value(0);
     const QStringList commands = {QStringLiteral("poster"), QStringLiteral("photo"),
-                                  QStringLiteral("grid"), QStringLiteral("contact")};
-    if (arguments.size() < 2 || !commands.contains(command))
+                                  QStringLiteral("grid"),   QStringLiteral("contact"),
+                                  QStringLiteral("batch"),  QStringLiteral("presets")};
+    const bool needsImages = command != u"batch" && command != u"presets";
+    if (!commands.contains(command) || (needsImages && arguments.size() < 2))
         return fail(QStringLiteral("usage: bleedbuddy-cli (poster | photo) <image> [options], "
                                    "bleedbuddy-cli (grid | contact) <image or folder>... "
-                                   "[options]; see --help"));
+                                   "[options], bleedbuddy-cli batch (--preset <name> | --job "
+                                   "<file>) [<image or folder>...] [-o <folder or file.pdf>], "
+                                   "bleedbuddy-cli presets; see --help"));
     const bool oneImage = command == u"poster" || command == u"photo";
     if (oneImage && arguments.size() != 2)
         return fail(QStringLiteral("%1 takes one image").arg(command));
@@ -715,6 +846,23 @@ int main(int argc, char *argv[])
     for (const auto &[option, owners] : options.restricted()) {
         if (parser.isSet(option) && !owners.contains(command))
             return fail(QStringLiteral("%1 does not apply to %2").arg(optionName(option), command));
+    }
+
+    if (command == u"presets") {
+        if (arguments.size() > 1)
+            return fail(QStringLiteral("presets takes no images"));
+        return listPresets();
+    }
+    if (command == u"batch") {
+        // The preset decides the sheet; only where the PDFs go is up to the command line.
+        for (const QCommandLineOption *option :
+             {&options.paper, &options.margin, &options.orientation, &options.rotate,
+              &options.crop}) {
+            if (parser.isSet(*option))
+                return fail(QStringLiteral("%1 does not apply to batch: the preset decides")
+                                .arg(optionName(*option)));
+        }
+        return runBatchCommand(parser, options, arguments.mid(1));
     }
 
     const std::optional<Job> job = readJob(parser, options, command, arguments.mid(1));

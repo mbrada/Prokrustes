@@ -113,7 +113,9 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       and the command line plan through the preset, so all three lay out alike.
 - [x] Named presets in `AppConfigLocation`, plus built-in ones (A4 poster 3×3, 10×15 borderless,
       A4 contact sheet). `batch::PresetStore` keeps one JSON file per preset, named by its key
-      ("a4-poster-3x3"), which the command line can use too. The Presets menu applies, saves
+      ("a4-poster-3x3"), in `GenericConfigLocation/BleedBuddy/presets` rather than
+      `AppConfigLocation`, which differs between the window and the command line;
+      `BLEEDBUDDY_PRESETS` names another folder. The Presets menu applies, saves
       and deletes them; the Poster tab can now size a poster by its height as well.
 - [x] **Batch queue**: images plus one preset. Output: one PDF per image, one combined PDF, or the
       printer. Output name template such as `{name}-poster.pdf`. `batch::runBatch()` takes
@@ -129,7 +131,9 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 - [x] **Job file `.bbjob`**: images with paths relative to the job file, their crops and the preset.
       Turns are written as `"rotate": 90` and crops as shares of the image, both only when they
       change something. File › Open Job… and Save Job…; `bleedbuddy holiday.bbjob` opens one.
-- [ ] CLI: `bleedbuddy-cli batch --preset … -o outdir *.jpg` and `--job file.bbjob`.
+- [x] CLI: `bleedbuddy-cli batch --preset … -o outdir *.jpg` and `--job file.bbjob`. `-o` ending in
+      `.pdf` writes one PDF, `--names` sets the template, and `presets` lists the presets; options
+      that change the sheet are refused for `batch`, because the preset decides.
 
 ## Phase 5: print-ready PDF (CMYK) and printing
 

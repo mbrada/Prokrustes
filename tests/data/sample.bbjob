@@ -1,0 +1,15 @@
+{
+    "format": "bleedbuddy-job",
+    "version": 1,
+    "preset": {
+        "format": "bleedbuddy-preset",
+        "version": 1,
+        "mode": "photo",
+        "paper": "A4",
+        "photo": {"sizing": "exact", "size": "100 x 150 mm"}
+    },
+    "images": [
+        {"path": "sample.png", "rotate": 90},
+        {"path": "sample.png", "crop": {"left": 0, "top": 0, "width": 0.5, "height": 1}}
+    ]
+}

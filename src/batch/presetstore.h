@@ -42,7 +42,8 @@ struct StoredPreset
 class PresetStore
 {
 public:
-    // "presets" in the application's configuration folder.
+    // "BleedBuddy/presets" in the user's configuration folder, the same for the window and
+    // the command line; the environment variable BLEEDBUDDY_PRESETS names another.
     static QString defaultFolder();
 
     explicit PresetStore(QString folder = defaultFolder());

@@ -34,6 +34,9 @@ bb_add_test(tst_cropeditor LIBS BleedBuddy::Ui)
 bb_add_test(tst_imagelist LIBS BleedBuddy::Ui)
 bb_add_test(tst_batchdialog LIBS BleedBuddy::Ui)
 
+# The command line runs without a display and with presets of its own, not the user's.
+set(cli_environment "QT_QPA_PLATFORM=offscreen;BLEEDBUDDY_PRESETS=${CMAKE_CURRENT_BINARY_DIR}/presets")
+
 # Command-line smoke tests on data/sample.png (300 x 200 px, 3:2), A4 with the
 # default 10 mm margins and overlap: bb_add_cli_test(<name> <command> <options>...).
 # EXPECT is a regex on the output; "×" is two bytes in UTF-8, so the patterns match
@@ -43,7 +46,7 @@ function(bb_add_cli_test name command)
     add_test(NAME ${name}
         COMMAND bleedbuddy-cli ${command} ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png
                 -o ${CMAKE_CURRENT_BINARY_DIR}/${name}.pdf ${ARG_UNPARSED_ARGUMENTS})
-    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${cli_environment}")
     if(ARG_EXPECT)
         set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${ARG_EXPECT}")
     endif()
@@ -113,13 +116,43 @@ add_test(NAME cli_contact_folder
     COMMAND bleedbuddy-cli contact ${CMAKE_CURRENT_SOURCE_DIR}/data
             -o ${CMAKE_CURRENT_BINARY_DIR}/cli_contact_folder.pdf)
 set_tests_properties(cli_contact_folder PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    ENVIRONMENT "${cli_environment}"
     PASS_REGULAR_EXPRESSION "4 .+ 5 photos per sheet on A4 portrait: 1 photo on 1 sheet")
+
+# batch: -o ends in .pdf, so every sheet goes into that one file.
+set(data ${CMAKE_CURRENT_SOURCE_DIR}/data)
+bb_add_cli_test(cli_batch_builtin batch --preset a4-poster-3x3
+    EXPECT "1 image with A4 poster 3.+3: 9 sheets in 1 PDF")
+bb_add_cli_test(cli_batch_preset_file batch --preset ${data}/wall.json ${sample} ${sample}
+    EXPECT "3 images with Wall: 1 sheet in 1 PDF")
+bb_add_cli_test(cli_batch_reports_unreadable batch --preset a4-contact-sheet
+                ${CMAKE_CURRENT_LIST_FILE}
+    EXPECT "warning: .+CMakeLists.txt: .+1 image with A4 contact sheet: 1 sheet in 1 PDF")
+bb_add_cli_test(cli_rejects_unknown_preset batch --preset nonsense WILL_FAIL)
+bb_add_cli_test(cli_rejects_batch_without_preset batch WILL_FAIL)
+bb_add_cli_test(cli_rejects_paper_for_batch batch --preset a4-poster-3x3 --paper A3 WILL_FAIL)
+bb_add_cli_test(cli_rejects_preset_for_poster poster --preset a4-poster-3x3 --columns 2 WILL_FAIL)
+add_test(NAME cli_batch_job
+    COMMAND bleedbuddy-cli batch --job ${data}/sample.bbjob
+            -o ${CMAKE_CURRENT_BINARY_DIR}/cli_batch_job.pdf)
+add_test(NAME cli_batch_folder
+    COMMAND bleedbuddy-cli batch --preset 10x15-cm-borderless ${data} ${sample}
+            -o ${CMAKE_CURRENT_BINARY_DIR}/cli_batch_folder --names "{n} {preset}")
+add_test(NAME cli_presets COMMAND bleedbuddy-cli presets)
+set_tests_properties(cli_batch_job cli_batch_folder cli_presets PROPERTIES
+    ENVIRONMENT "${cli_environment}")
+set_tests_properties(cli_batch_job PROPERTIES
+    PASS_REGULAR_EXPRESSION "2 images with photo: 2 sheets in 1 PDF")
+set_tests_properties(cli_batch_folder PROPERTIES
+    PASS_REGULAR_EXPRESSION "2 images with 10.+15 cm borderless: 2 sheets in 2 PDFs")
+set_tests_properties(cli_presets PROPERTIES
+    PASS_REGULAR_EXPRESSION "a4-poster-3x3 +A4 poster 3.+3 \\(poster, built in\\)")
 
 # The qpdf tool checks the structure of PDFs the CLI tests wrote, page boxes included.
 find_program(QPDF_EXECUTABLE qpdf)
 if(QPDF_EXECUTABLE)
-    foreach(source cli_photo_bleed cli_poster_bleed cli_grid_cell cli_contact_folder)
+    foreach(source cli_photo_bleed cli_poster_bleed cli_grid_cell cli_contact_folder
+                   cli_batch_builtin cli_batch_job)
         set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdf)
         add_test(NAME pdf_check_${source}
             COMMAND ${QPDF_EXECUTABLE} --check ${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf)

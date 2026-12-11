@@ -28,6 +28,8 @@ Screenshots and an overview are on the website,
   shared crop marks and cut lines, contact sheets with captions, an image list with drag and
   drop)*
 - **Batch processing** — queue images and apply one layout, scaling and margin preset.
+  *(working: named presets and built-in ones, batches to PDF files, one PDF or the printer in
+  the background, job files that keep the images, their crops and the settings)*
 - **Smart scaling & cropping** — fit, fill, exact physical sizes (mm/cm/in), non-destructive
   interactive cropping.
   *(working: fit, fill and print sizes such as 10 × 15 cm, rotation, a crop editor that keeps
@@ -77,20 +79,27 @@ bleedbuddy-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
 bleedbuddy-cli grid holidays/ --cell 9x13cm --bleed 2mm --gap 4mm   # as many as fit per sheet
 bleedbuddy-cli grid a.jpg b.jpg c.jpg --columns 2 --rows 2 --cut-lines
 bleedbuddy-cli contact holidays/ --columns 5 --rows 6                # an overview with captions
+bleedbuddy-cli presets                                             # built-in and saved presets
+bleedbuddy-cli batch --preset a4-poster-3x3 *.jpg -o posters/      # a PDF for each image
+bleedbuddy-cli batch --preset my-preset.json holidays/ -o all.pdf  # every sheet in one PDF
+bleedbuddy-cli batch --job holiday.bbjob --names "{n}-{name}.pdf" -o prints/
 ```
 
 Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--paper` takes a
 format name or any size such as `300x200mm`; `--crop` is x, y, width and height in percent.
 `grid` and `contact` take several images, and a folder stands for the images in it. Photos are
-loaded only as large as a 300 dpi print needs.
+loaded only as large as a 300 dpi print needs. `batch` takes a preset by its name or key, a
+preset file, or a job file saved in the window; the window and the command line share the
+saved presets (`BLEEDBUDDY_PRESETS` points them at another folder).
 See `bleedbuddy-cli --help`.
 
 ## Project layout
 
 | Folder | Contents |
 |---|---|
-| `src/core` | Layout math: units, paper sizes, poster tiling. Qt Core only, no painting. |
+| `src/core` | Layout math: units, paper sizes, posters, photos, grids, presets. Qt Core only, no painting. |
 | `src/render` | QPainter rendering shared by the preview, PDF export and printing. |
+| `src/batch` | Presets and job files on disk, and batch runs. |
 | `src/app` | Qt Widgets application (`bleedbuddy`). |
 | `src/cli` | Command-line tool (`bleedbuddy-cli`). |
 | `tests` | Qt Test unit and smoke tests. |

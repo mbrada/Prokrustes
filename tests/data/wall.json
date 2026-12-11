@@ -1,0 +1,8 @@
+{
+    "format": "bleedbuddy-preset",
+    "version": 1,
+    "name": "Wall",
+    "mode": "grid",
+    "paper": "A4",
+    "grid": {"cells": "size", "cell": "9x13cm", "gap": "0 mm"}
+}
