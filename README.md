@@ -62,6 +62,10 @@ ctest --preset debug
 
 Run the app with `build/debug/src/app/bleedbuddy [image]`.
 
+Before sending a change, `scripts/check.sh` (Linux) builds and tests it as CI does: with
+Qt 6.8, which it installs into `~/Qt` through [uv](https://docs.astral.sh/uv/) and
+aqtinstall when missing, and under AddressSanitizer and UBSan, with warnings as errors.
+
 Windows builds use the same presets from a Visual Studio developer prompt, with Qt installed
 by the Qt Online Installer or `aqtinstall`, and qpdf from [vcpkg](https://vcpkg.io): set
 `CMAKE_TOOLCHAIN_FILE` to vcpkg's `scripts/buildsystems/vcpkg.cmake` and it installs what
@@ -103,6 +107,7 @@ See `bleedbuddy-cli --help`.
 | `src/app` | Qt Widgets application (`bleedbuddy`). |
 | `src/cli` | Command-line tool (`bleedbuddy-cli`). |
 | `tests` | Qt Test unit and smoke tests. |
+| `scripts` | `check.sh`: the checks to run before a push. |
 | `docs` | Roadmap; architecture decisions in `docs/adr`. |
 
 ## License

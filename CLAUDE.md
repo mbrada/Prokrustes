@@ -17,6 +17,10 @@ of the main window from `tst_mainwindow`. Check PDF output with `pdfinfo`, `qpdf
 ## Git and CI
 
 `origin` is the public repository github.com/mbrada/BleedBuddy. Push `main` after every merge.
+Before pushing, run `scripts/check.sh`: it builds and tests with Qt 6.8 (installed into
+`~/Qt` on first use) and under ASan/UBSan, both with warnings as errors and the C.UTF-8
+locale, which catches most of what breaks CI but not the local build. MSVC-only problems
+(a function that ends in `qFatal()` needs a `return`) still show up only in CI.
 GitHub Actions (`.github/workflows/ci.yml`) then builds and tests on Linux (Qt 6.8, the oldest
 supported, and the latest) and on Windows with MSVC, with warnings as errors; follow the run
 with `gh run watch` and fix a red build before moving on.
