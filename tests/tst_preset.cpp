@@ -415,11 +415,9 @@ void TestPreset::laysOutEachMode()
 
     preset.contact.title = QStringLiteral("Chosen");
     texts.clear();
-    for (const SheetLabel &label : presetLayout(preset, images, QStringLiteral("Holiday"))
-                                       .sheets[0]
-                                       .labels) {
+    layout = presetLayout(preset, images, QStringLiteral("Holiday"));
+    for (const SheetLabel &label : layout.sheets[0].labels)
         texts << label.text;
-    }
     QVERIFY(texts.contains(QStringLiteral("Chosen")));
     QVERIFY(!texts.contains(QStringLiteral("Holiday")));
 }
