@@ -8,6 +8,7 @@ add_library(bleedbuddy_core STATIC
     layout.h
     marks.cpp marks.h
     paper.cpp paper.h
+    photo.cpp photo.h
     poster.cpp poster.h
     sheet.cpp sheet.h
     units.cpp units.h

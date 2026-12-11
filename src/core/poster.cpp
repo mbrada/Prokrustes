@@ -145,27 +145,6 @@ QString validateSheet(const PosterSpec &spec)
     return {};
 }
 
-// Applies the orientation mode: a fixed orientation, or both and the better one.
-template <typename MakePlan, typename IsBetter>
-PosterPlan pickOrientation(OrientationMode mode, MakePlan makePlan, IsBetter isBetter)
-{
-    switch (mode) {
-    case OrientationMode::Portrait:
-        return makePlan(Orientation::Portrait);
-    case OrientationMode::Landscape:
-        return makePlan(Orientation::Landscape);
-    case OrientationMode::Auto:
-        break;
-    }
-    PosterPlan portrait = makePlan(Orientation::Portrait);
-    PosterPlan landscape = makePlan(Orientation::Landscape);
-    if (!portrait.isValid())
-        return landscape.isValid() ? landscape : portrait;
-    if (!landscape.isValid())
-        return portrait;
-    return isBetter(landscape, portrait) ? landscape : portrait;
-}
-
 // The right and bottom strips of a sheet lie under the next sheet; the guides mark
 // where that sheet's edge goes.
 std::vector<QLineF> overlapGuides(const PosterPlan &plan, const PosterTile &tile)
