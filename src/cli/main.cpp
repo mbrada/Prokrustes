@@ -2,20 +2,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "core/adjust.h"
+#include "core/contact.h"
+#include "core/grid.h"
 #include "core/paper.h"
 #include "core/photo.h"
 #include "core/poster.h"
+#include "core/resolution.h"
 #include "core/units.h"
 #include "render/imageio.h"
+#include "render/printimages.h"
 #include "render/sheet_renderer.h"
 
+#include <QCollator>
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QImageReader>
 #include <QTextStream>
 
+#include <algorithm>
+#include <limits>
 #include <optional>
+#include <utility>
 
 using namespace bb;
 
@@ -31,6 +40,28 @@ int fail(const QString &message)
 {
     QTextStream(stderr) << "bleedbuddy-cli: " << message << Qt::endl;
     return 1;
+}
+
+void warn(const QString &message)
+{
+    QTextStream(stderr) << "bleedbuddy-cli: warning: " << message << Qt::endl;
+}
+
+QString native(const QString &path)
+{
+    return QDir::toNativeSeparators(path);
+}
+
+// "1 photo", "3 photos".
+QString counted(int count, const char *one, const char *many)
+{
+    return QStringLiteral("%1 %2").arg(count).arg(QLatin1StringView(count == 1 ? one : many));
+}
+
+// A length in millimetres as a person reads it: "90", "138.5".
+QString mm(double pt)
+{
+    return QString::number(std::round(core::ptToMm(pt) * 10.0) / 10.0);
 }
 
 QString optionName(const QCommandLineOption &option)
@@ -86,7 +117,11 @@ struct Options
         QStringLiteral("length"), QStringLiteral("0"));
     QCommandLineOption registrationMarks = makeOption(
         QStringLiteral("registration-marks"),
-        QStringLiteral("photo: add registration marks for a printing press."));
+        QStringLiteral("photo, grid: add registration marks for a printing press."));
+    QCommandLineOption cutLines = makeOption(
+        QStringLiteral("cut-lines"),
+        QStringLiteral("photo, grid: draw thin lines where to cut, for scissors or a "
+                       "trimmer."));
     // poster
     QCommandLineOption width = makeOption(
         QStringLiteral("width"),
@@ -97,11 +132,13 @@ struct Options
         QStringLiteral("length"));
     QCommandLineOption columns = makeOption(
         QStringLiteral("columns"),
-        QStringLiteral("poster: largest poster that fits this many sheets across."),
+        QStringLiteral("poster: largest poster that fits this many sheets across. "
+                       "grid, contact: cells across the sheet (default 2, contact 4)."),
         QStringLiteral("count"));
     QCommandLineOption rows = makeOption(
         QStringLiteral("rows"),
-        QStringLiteral("poster: largest poster that fits this many sheets down."),
+        QStringLiteral("poster: largest poster that fits this many sheets down. "
+                       "grid, contact: cells down the sheet (default 2, contact 5)."),
         QStringLiteral("count"));
     QCommandLineOption overlap = makeOption(
         QStringLiteral("overlap"),
@@ -119,12 +156,68 @@ struct Options
     QCommandLineOption align = makeOption(
         QStringLiteral("align"), QStringLiteral("photo: centre (default) or top-left."),
         QStringLiteral("position"), QStringLiteral("centre"));
+    // grid and contact
+    QCommandLineOption cell = makeOption(
+        QStringLiteral("cell"),
+        QStringLiteral("grid, contact: cells of this size, as many as fit, e.g. 9x13cm, "
+                       "instead of --columns and --rows."),
+        QStringLiteral("WxH"));
+    QCommandLineOption gap = makeOption(
+        QStringLiteral("gap"),
+        QStringLiteral("grid, contact: paper between cells. 0 (grid default) means one cut "
+                       "between photos; with a bleed, a gap needs at least twice the bleed "
+                       "(contact default 5mm)."),
+        QStringLiteral("length"));
+    QCommandLineOption fit = makeOption(
+        QStringLiteral("fit"),
+        QStringLiteral("grid: show each whole photo in its cell instead of filling the "
+                       "cell."));
+    QCommandLineOption noRotate = makeOption(
+        QStringLiteral("no-rotate"),
+        QStringLiteral("grid: keep photos and cells as they are instead of turning them to "
+                       "fit."));
+    QCommandLineOption title = makeOption(
+        QStringLiteral("title"),
+        QStringLiteral("contact: text in the header (default: the folder's name)."),
+        QStringLiteral("text"));
+    QCommandLineOption noCaptions = makeOption(
+        QStringLiteral("no-captions"),
+        QStringLiteral("contact: leave out the file name and size under each photo."));
 
     QList<QCommandLineOption> all() const
     {
-        return {output,  paper,  margin, orientation, rotate, crop, noMarks, bleed,
-                width,   height, columns, rows,       overlap, size, fill,    align,
-                registrationMarks};
+        return {output, paper,  margin, orientation, rotate, crop,  noMarks, bleed,
+                width,  height, columns, rows, overlap, size, fill, align,
+                registrationMarks, cutLines, cell, gap, fit, noRotate, title, noCaptions};
+    }
+
+    // Options that belong to some commands only; the rest apply to all.
+    QList<std::pair<QCommandLineOption, QStringList>> restricted() const
+    {
+        const QString poster = QStringLiteral("poster");
+        const QString photo = QStringLiteral("photo");
+        const QString grid = QStringLiteral("grid");
+        const QString contact = QStringLiteral("contact");
+        return {
+            {width, {poster}},
+            {height, {poster}},
+            {overlap, {poster}},
+            {columns, {poster, grid, contact}},
+            {rows, {poster, grid, contact}},
+            {size, {photo}},
+            {fill, {photo}},
+            {align, {photo}},
+            {bleed, {poster, photo, grid}},
+            {noMarks, {poster, photo, grid}},
+            {registrationMarks, {photo, grid}},
+            {cutLines, {photo, grid}},
+            {cell, {grid, contact}},
+            {gap, {grid, contact}},
+            {fit, {grid}},
+            {noRotate, {grid}},
+            {title, {contact}},
+            {noCaptions, {contact}},
+        };
     }
 };
 
@@ -147,7 +240,7 @@ std::optional<int> countValue(const QCommandLineParser &parser, const QCommandLi
     bool ok = false;
     const int value = parser.value(option).toInt(&ok);
     if (!ok || value < 1) {
-        fail(QStringLiteral("%1 needs a whole number of sheets, 1 or more: %2")
+        fail(QStringLiteral("%1 needs a whole number, 1 or more: %2")
                  .arg(optionName(option), parser.value(option)));
         return std::nullopt;
     }
@@ -181,11 +274,38 @@ std::optional<core::OrientationMode> parseOrientation(const QString &text)
     return std::nullopt;
 }
 
-// Everything both commands share, read and checked.
+// The image files in `folder`, in natural order: "2.jpg" before "10.jpg".
+QStringList imagesInFolder(const QString &folder)
+{
+    QStringList patterns;
+    for (const QByteArray &format : QImageReader::supportedImageFormats())
+        patterns << QStringLiteral("*.") + QString::fromLatin1(format);
+    const QDir dir(folder);
+    QStringList names = dir.entryList(patterns, QDir::Files | QDir::Readable);
+    QCollator collator;
+    collator.setNumericMode(true);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    std::sort(names.begin(), names.end(), collator);
+    for (QString &name : names)
+        name = dir.filePath(name);
+    return names;
+}
+
+// A file's name without its suffix, or a folder's name.
+QString sourceName(const QString &path)
+{
+    const QFileInfo info(path);
+    if (info.isDir())
+        return QDir(info.absoluteFilePath()).dirName();
+    return info.completeBaseName();
+}
+
+// Everything the commands share, read and checked.
 struct Job
 {
-    QString imagePath;
-    QImage image;
+    QStringList arguments;  // images and folders as given
+    QStringList imagePaths; // the image files, folders listed
+    QImage image;           // poster and photo: the one image, loaded
     core::ImageAdjust adjust;
     QSizeF adjustedPixels; // image size after the adjustment
     QString paperText;
@@ -199,12 +319,27 @@ struct Job
     double aspectRatio() const { return adjustedPixels.width() / adjustedPixels.height(); }
 };
 
-// Reads the shared options and the image; nullopt after reporting an error.
+// Reads the shared options and, for a poster or a photo, the image; nullopt after
+// reporting an error.
 std::optional<Job> readJob(const QCommandLineParser &parser, const Options &options,
-                           const QString &command, const QString &imagePath)
+                           const QString &command, const QStringList &arguments)
 {
     Job job;
-    job.imagePath = imagePath;
+    job.arguments = arguments;
+    for (const QString &argument : arguments) {
+        if (QFileInfo(argument).isDir()) {
+            const QStringList images = imagesInFolder(argument);
+            if (images.isEmpty())
+                warn(QStringLiteral("no images in %1").arg(native(argument)));
+            job.imagePaths += images;
+        } else {
+            job.imagePaths << argument;
+        }
+    }
+    if (job.imagePaths.isEmpty()) {
+        fail(QStringLiteral("no images to print"));
+        return std::nullopt;
+    }
     job.paperText = parser.value(options.paper);
     const std::optional<QSizeF> paperSize = core::parsePaperSize(job.paperText);
     if (!paperSize) {
@@ -249,32 +384,40 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         return std::nullopt;
     job.bleed = *bleed;
     job.marks.registrationMarks = parser.isSet(options.registrationMarks);
+    job.marks.cutLines = parser.isSet(options.cutLines);
     if (parser.isSet(options.noMarks))
         job.marks = core::MarkOptions::none();
 
     job.output = parser.isSet(options.output)
                      ? parser.value(options.output)
-                     : QFileInfo(imagePath).completeBaseName() + u'-' + command + ".pdf";
+                     : sourceName(arguments.constFirst()) + u'-' + command + ".pdf";
 
+    if (command != u"poster" && command != u"photo")
+        return job;
+    const QString &imagePath = job.imagePaths.constFirst();
     QString error;
     job.image = render::loadImage(imagePath, &error);
     if (job.image.isNull()) {
-        fail(QStringLiteral("cannot open %1: %2").arg(QDir::toNativeSeparators(imagePath), error));
+        fail(QStringLiteral("cannot open %1: %2").arg(native(imagePath), error));
         return std::nullopt;
     }
     job.adjustedPixels = core::adjustedSize(QSizeF(job.image.size()), job.adjust);
     return job;
 }
 
-bool write(const Job &job, const core::Layout &layout)
+bool write(const Job &job, const core::Layout &layout, const render::ImageSource &images)
 {
     QString error;
-    if (!render::exportPdf(job.output, layout, render::singleImage(job.image), &error)) {
-        fail(QStringLiteral("cannot write %1: %2")
-                 .arg(QDir::toNativeSeparators(job.output), error));
+    if (!render::exportPdf(job.output, layout, images, &error)) {
+        fail(QStringLiteral("cannot write %1: %2").arg(native(job.output), error));
         return false;
     }
     return true;
+}
+
+bool write(const Job &job, const core::Layout &layout)
+{
+    return write(job, layout, render::singleImage(job.image));
 }
 
 int runPoster(const QCommandLineParser &parser, const Options &options, const Job &job)
@@ -399,6 +542,171 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, const Job
     return 0;
 }
 
+// The sheet, cells and gaps of a grid or contact sheet; nullopt after reporting an error.
+std::optional<core::GridSpec> readGridSpec(const QCommandLineParser &parser,
+                                           const Options &options, const Job &job,
+                                           int defaultColumns, int defaultRows,
+                                           const QString &defaultGap)
+{
+    core::GridSpec spec;
+    spec.paperSize = job.paperSize;
+    spec.margins = job.margins;
+    spec.orientation = job.orientation;
+    spec.bleed = job.bleed;
+    if (parser.isSet(options.cell)) {
+        if (parser.isSet(options.columns) || parser.isSet(options.rows)) {
+            fail(QStringLiteral("give either --cell or --columns and --rows"));
+            return std::nullopt;
+        }
+        const std::optional<QSizeF> size = core::parsePaperSize(parser.value(options.cell));
+        if (!size) {
+            fail(QStringLiteral("--cell needs WIDTHxHEIGHT, e.g. 9x13cm: %1")
+                     .arg(parser.value(options.cell)));
+            return std::nullopt;
+        }
+        spec.cells = core::GridCells::Size;
+        spec.cellSize = *size;
+    } else {
+        const std::optional<int> columns = countValue(parser, options.columns);
+        const std::optional<int> rows = countValue(parser, options.rows);
+        if (!columns || !rows)
+            return std::nullopt;
+        spec.cells = core::GridCells::Count;
+        spec.columns = *columns > 0 ? *columns : defaultColumns;
+        spec.rows = *rows > 0 ? *rows : defaultRows;
+    }
+    const QString gapText = parser.isSet(options.gap) ? parser.value(options.gap) : defaultGap;
+    const std::optional<double> gap = core::parseLength(gapText);
+    if (!gap) {
+        fail(QStringLiteral("invalid length for %1: %2").arg(optionName(options.gap), gapText));
+        return std::nullopt;
+    }
+    spec.columnGap = *gap;
+    spec.rowGap = *gap;
+    return spec;
+}
+
+// The photos of a grid, sized from their files; a file that cannot be read leaves its
+// cell empty. Empty after reporting an error when no file can be read.
+std::vector<core::GridImage> readGridImages(const Job &job, bool captions)
+{
+    std::vector<core::GridImage> images;
+    int readable = 0;
+    for (const QString &path : job.imagePaths) {
+        QString error;
+        const QSize pixels = render::readImageSize(path, &error);
+        if (pixels.isValid()) {
+            ++readable;
+        } else {
+            warn(QStringLiteral("cannot open %1: %2; its cell stays empty")
+                     .arg(native(path), error));
+        }
+        core::GridImage image{QSizeF(pixels), job.adjust, QString()};
+        if (captions)
+            image.caption = core::contactCaption(QFileInfo(path).fileName(), pixels);
+        images.push_back(std::move(image));
+    }
+    if (readable == 0) {
+        fail(QStringLiteral("none of the images can be read"));
+        images.clear();
+    }
+    return images;
+}
+
+// The shape of the first photo that has one, to choose the orientation by.
+double typicalAspectRatio(const std::vector<core::GridImage> &images)
+{
+    for (const core::GridImage &image : images) {
+        const QSizeF size = core::adjustedSize(image.size, image.adjust);
+        if (!size.isEmpty())
+            return size.width() / size.height();
+    }
+    return 1.5;
+}
+
+// The lowest resolution any photo prints at.
+double lowestDpi(const core::Layout &layout, const std::vector<core::GridImage> &images)
+{
+    double lowest = std::numeric_limits<double>::infinity();
+    for (const core::Sheet &sheet : layout.sheets) {
+        for (const core::Placement &placement : sheet.placements) {
+            const QSizeF pixels = images[static_cast<size_t>(placement.image)].size;
+            lowest = std::min(lowest, core::placementDpi(placement, pixels));
+        }
+    }
+    return lowest;
+}
+
+int runGrid(const QCommandLineParser &parser, const Options &options, const Job &job)
+{
+    std::optional<core::GridSpec> spec = readGridSpec(parser, options, job, 2, 2,
+                                                      QStringLiteral("0"));
+    if (!spec)
+        return 1;
+    spec->sizing = parser.isSet(options.fit) ? core::CellSizing::Fit : core::CellSizing::Fill;
+    spec->autoRotate = !parser.isSet(options.noRotate);
+    const std::vector<core::GridImage> images = readGridImages(job, false);
+    if (images.empty())
+        return 1;
+
+    const core::GridPlan plan = core::planGrid(*spec, typicalAspectRatio(images));
+    if (!plan.isValid())
+        return fail(plan.error);
+    const core::Layout layout = core::gridLayout(plan, images, job.marks);
+    if (!write(job, layout, render::printImages(job.imagePaths, layout)))
+        return 1;
+
+    out() << QStringLiteral("%1 × %2 cells of %3 × %4 mm on %5 %6: %7 on %8, %9 dpi or "
+                            "finer -> %10")
+                 .arg(plan.columns)
+                 .arg(plan.rows)
+                 .arg(mm(plan.cellSize.width()), mm(plan.cellSize.height()),
+                      paperName(job.paperText, job.paperSize), orientationName(plan.orientation),
+                      counted(static_cast<int>(images.size()), "photo", "photos"),
+                      counted(layout.sheetCount(), "sheet", "sheets"))
+                 .arg(lowestDpi(layout, images), 0, 'f', 0)
+                 .arg(native(job.output))
+          << Qt::endl;
+    return 0;
+}
+
+int runContact(const QCommandLineParser &parser, const Options &options, const Job &job)
+{
+    const std::optional<core::GridSpec> grid = readGridSpec(parser, options, job, 4, 5,
+                                                            QStringLiteral("5mm"));
+    if (!grid)
+        return 1;
+    core::ContactSpec spec;
+    spec.grid = *grid;
+    spec.captions = !parser.isSet(options.noCaptions);
+    const std::vector<core::GridImage> images = readGridImages(job, spec.captions);
+    if (images.empty())
+        return 1;
+
+    const core::ContactPlan plan = core::planContactSheet(spec, typicalAspectRatio(images));
+    if (!plan.isValid())
+        return fail(plan.error());
+    // The folder the photos come from, unless told otherwise.
+    const QString &first = job.arguments.constFirst();
+    const QString title = parser.isSet(options.title) ? parser.value(options.title)
+                          : QFileInfo(first).isDir()
+                              ? sourceName(first)
+                              : QFileInfo(job.imagePaths.constFirst()).absoluteDir().dirName();
+    const core::Layout layout = core::contactLayout(plan, images, title);
+    if (!write(job, layout, render::printImages(job.imagePaths, layout)))
+        return 1;
+
+    out() << QStringLiteral("%1 × %2 photos per sheet on %3 %4: %5 on %6 -> %7")
+                 .arg(plan.grid.columns)
+                 .arg(plan.grid.rows)
+                 .arg(paperName(job.paperText, job.paperSize),
+                      orientationName(plan.grid.orientation),
+                      counted(static_cast<int>(images.size()), "photo", "photos"),
+                      counted(layout.sheetCount(), "sheet", "sheets"), native(job.output))
+          << Qt::endl;
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -420,14 +728,23 @@ int main(int argc, char *argv[])
         "           Size it with --width or --height, or let --columns and/or --rows\n"
         "           make it as large as fits on that many sheets.\n"
         "  photo    Print an image on one sheet: as large as fits, filling the sheet\n"
-        "           (--fill) or at an exact size (--size).\n\n"
-        "Options marked poster: or photo: belong to that command only.\n"
+        "           (--fill) or at an exact size (--size).\n"
+        "  grid     Print several images in a grid of equal cells, as many sheets as\n"
+        "           they need: --columns and --rows share the sheet, --cell repeats a\n"
+        "           size as often as it fits.\n"
+        "  contact  An overview of images or of a folder: small photos with their file\n"
+        "           names, and a header with the folder and the page number.\n\n"
+        "Options marked with commands belong to those only. grid and contact take\n"
+        "several images; a folder stands for the images in it.\n"
         "Lengths take a unit: mm (default), cm, in or pt; a decimal comma works too."));
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addPositionalArgument(QStringLiteral("command"),
-                                 QStringLiteral("poster or photo."));
-    parser.addPositionalArgument(QStringLiteral("image"), QStringLiteral("Source image."));
+                                 QStringLiteral("poster, photo, grid or contact."));
+    parser.addPositionalArgument(QStringLiteral("image"),
+                                 QStringLiteral("Source image; grid and contact take several, "
+                                                "or folders."),
+                                 QStringLiteral("image..."));
 
     const Options options;
     parser.addOptions(options.all());
@@ -435,23 +752,30 @@ int main(int argc, char *argv[])
 
     const QStringList arguments = parser.positionalArguments();
     const QString command = arguments.value(0);
-    if (arguments.size() != 2 || (command != u"poster" && command != u"photo"))
-        return fail(QStringLiteral("usage: bleedbuddy-cli (poster | photo) <image> [options]; "
-                                   "see --help"));
+    const QStringList commands = {QStringLiteral("poster"), QStringLiteral("photo"),
+                                  QStringLiteral("grid"), QStringLiteral("contact")};
+    if (arguments.size() < 2 || !commands.contains(command))
+        return fail(QStringLiteral("usage: bleedbuddy-cli (poster | photo) <image> [options], "
+                                   "bleedbuddy-cli (grid | contact) <image or folder>... "
+                                   "[options]; see --help"));
+    const bool oneImage = command == u"poster" || command == u"photo";
+    if (oneImage && arguments.size() != 2)
+        return fail(QStringLiteral("%1 takes one image").arg(command));
 
-    // Options of the other command are a mistake, not something to ignore.
-    const QList<QCommandLineOption> posterOnly = {options.width, options.height, options.columns,
-                                                  options.rows, options.overlap};
-    const QList<QCommandLineOption> photoOnly = {options.size, options.fill, options.align,
-                                                 options.registrationMarks};
-    for (const QCommandLineOption &option : command == u"poster" ? photoOnly : posterOnly) {
-        if (parser.isSet(option))
+    // Options of other commands are a mistake, not something to ignore.
+    for (const auto &[option, owners] : options.restricted()) {
+        if (parser.isSet(option) && !owners.contains(command))
             return fail(QStringLiteral("%1 does not apply to %2").arg(optionName(option), command));
     }
 
-    const std::optional<Job> job = readJob(parser, options, command, arguments[1]);
+    const std::optional<Job> job = readJob(parser, options, command, arguments.mid(1));
     if (!job)
         return 1;
-    return command == u"poster" ? runPoster(parser, options, *job)
-                                : runPhoto(parser, options, *job);
+    if (command == u"poster")
+        return runPoster(parser, options, *job);
+    if (command == u"photo")
+        return runPhoto(parser, options, *job);
+    if (command == u"grid")
+        return runGrid(parser, options, *job);
+    return runContact(parser, options, *job);
 }

@@ -99,7 +99,8 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       24 Mpx.
 - [ ] **UI**: image list with thumbnails (add several files, drag and drop, reorder), page
       navigation in the preview, thumbnails loaded in the background like `ImagePreviewPanel`.
-- [ ] CLI: `grid` and `contact` commands.
+- [x] CLI: `grid` and `contact` commands. Folders stand for the images in them, in natural
+      order; a file that cannot be read leaves its cell empty with a warning.
 
 ## Phase 4: batches, presets, job files
 

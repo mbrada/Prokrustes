@@ -3,6 +3,7 @@
 
 #include "core/contact.h"
 
+#include "core/fit.h"
 #include "core/sheet.h"
 
 #include <QCoreApplication>
@@ -21,11 +22,11 @@ QString tr(const char *text)
     return QCoreApplication::translate("bb::core::ContactPlan", text);
 }
 
-} // namespace
-
-ContactPlan planContactSheet(const ContactSpec &spec, double aspectRatio)
+ContactPlan planFor(const ContactSpec &spec, Orientation orientation, double aspectRatio)
 {
     GridSpec grid = spec.grid;
+    grid.orientation = orientation == Orientation::Portrait ? OrientationMode::Portrait
+                                                            : OrientationMode::Landscape;
     grid.sizing = CellSizing::Fit;
     grid.bleed = 0.0;
     grid.autoRotate = false;
@@ -55,6 +56,29 @@ ContactPlan planContactSheet(const ContactSpec &spec, double aspectRatio)
                                    kCaptionHeight - kCaptionGap);
     }
     return plan;
+}
+
+// How large a photo with the aspect ratio shows in a cell, captions left out.
+double photoArea(const ContactPlan &plan, double aspectRatio)
+{
+    const QRectF photo = fitRect(aspectRatio, QRectF(QPointF(), plan.grid.cellSize));
+    return photo.width() * photo.height();
+}
+
+} // namespace
+
+// The orientation is chosen here, not by planGrid(): the captions change the shape of
+// what is left for the photos.
+ContactPlan planContactSheet(const ContactSpec &spec, double aspectRatio)
+{
+    return pickOrientation(
+        spec.grid.orientation,
+        [&](Orientation orientation) { return planFor(spec, orientation, aspectRatio); },
+        [aspectRatio](const ContactPlan &a, const ContactPlan &b) {
+            if (a.grid.cellsPerSheet() != b.grid.cellsPerSheet())
+                return a.grid.cellsPerSheet() > b.grid.cellsPerSheet();
+            return photoArea(a, aspectRatio) > photoArea(b, aspectRatio) * (1.0 + 1e-9);
+        });
 }
 
 Layout contactLayout(const ContactPlan &plan, const std::vector<GridImage> &images,

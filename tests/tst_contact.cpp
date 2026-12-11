@@ -62,6 +62,7 @@ private slots:
     void photosAreFittedAsTheyAre();
     void layoutLabelsEveryPhotoAndPage();
     void layoutWithoutTitle();
+    void autoOrientationCountsTheCaptions();
     void cellsTooSmallForCaptions();
     void invalidGridKeepsItsError();
     void captionShowsNameAndPixels();
@@ -160,6 +161,23 @@ void TestContact::layoutWithoutTitle()
     QCOMPARE(labels.size(), size_t(2)); // the page number and one caption
     QCOMPARE(labels[0].text, QStringLiteral("Page 1 of 1"));
     QCOMPARE(labels[1].text, QStringLiteral("photo-0.jpg"));
+}
+
+void TestContact::autoOrientationCountsTheCaptions()
+{
+    // 4 x 5 cells on landscape A4 are 65.5 x 32 mm, but only 24 mm tall without the
+    // caption: a 3:2 photo shows 36 x 24 mm there, 43.75 x 29.2 mm on portrait A4.
+    ContactSpec spec = a4Spec();
+    spec.grid.orientation = OrientationMode::Auto;
+    QCOMPARE(planContactSheet(spec, 1.5).grid.orientation, Orientation::Portrait);
+    // Without captions the wide cells print it larger.
+    spec.captions = false;
+    QCOMPARE(planContactSheet(spec, 1.5).grid.orientation, Orientation::Landscape);
+    // Both orientations keep the header above the grid and the real margins.
+    spec.captions = true;
+    const ContactPlan plan = planContactSheet(spec, 1.5);
+    QVERIFY(nearMm(plan.header.top(), 10.0));
+    QCOMPARE(plan.grid.margins, spec.grid.margins);
 }
 
 void TestContact::cellsTooSmallForCaptions()

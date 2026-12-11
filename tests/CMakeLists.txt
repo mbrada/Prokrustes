@@ -84,10 +84,36 @@ bb_add_cli_test(cli_rejects_bleed_past_margin poster --columns 2 --bleed 20mm WI
 bb_add_cli_test(cli_rejects_registration_for_poster poster --columns 2 --registration-marks
     WILL_FAIL)
 
+# grid and contact take more images: further copies of the sample come after the options.
+set(sample ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png)
+bb_add_cli_test(cli_grid_cell grid --cell 9x13cm --bleed 2mm --cut-lines ${sample} ${sample}
+    EXPECT "2 .+ 2 cells of 90 .+ 130 mm on A4 portrait: 3 photos on 1 sheet")
+bb_add_cli_test(cli_grid_count grid --columns 3 --rows 1 --fit --no-rotate
+                --orientation landscape
+    EXPECT "3 .+ 1 cells of 92.3 .+ 190 mm on A4 landscape: 1 photo on 1 sheet")
+bb_add_cli_test(cli_grid_pages grid --columns 2 --rows 1 ${sample} ${sample}
+    EXPECT "3 photos on 2 sheets")
+bb_add_cli_test(cli_grid_skips_unreadable grid --cell 9x13cm ${CMAKE_CURRENT_LIST_FILE}
+    EXPECT "cannot open .+ its cell stays empty")
+bb_add_cli_test(cli_rejects_gap_inside_bleed grid --cell 9x13cm --bleed 3mm --gap 2mm WILL_FAIL)
+bb_add_cli_test(cli_rejects_cell_and_columns grid --cell 9x13cm --columns 2 WILL_FAIL)
+bb_add_cli_test(cli_rejects_grid_option_for_photo photo --cell 9x13cm WILL_FAIL)
+bb_add_cli_test(cli_rejects_two_images_for_photo photo ${sample} WILL_FAIL)
+bb_add_cli_test(cli_contact_images contact --title Samples --no-captions ${sample}
+    EXPECT "4 .+ 5 photos per sheet on A4 landscape: 2 photos on 1 sheet")
+bb_add_cli_test(cli_rejects_bleed_for_contact contact --bleed 3mm WILL_FAIL)
+# A folder stands for the images in it.
+add_test(NAME cli_contact_folder
+    COMMAND bleedbuddy-cli contact ${CMAKE_CURRENT_SOURCE_DIR}/data
+            -o ${CMAKE_CURRENT_BINARY_DIR}/cli_contact_folder.pdf)
+set_tests_properties(cli_contact_folder PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    PASS_REGULAR_EXPRESSION "4 .+ 5 photos per sheet on A4 portrait: 1 photo on 1 sheet")
+
 # The qpdf tool checks the structure of PDFs the CLI tests wrote, page boxes included.
 find_program(QPDF_EXECUTABLE qpdf)
 if(QPDF_EXECUTABLE)
-    foreach(source cli_photo_bleed cli_poster_bleed)
+    foreach(source cli_photo_bleed cli_poster_bleed cli_grid_cell cli_contact_folder)
         set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdf)
         add_test(NAME pdf_check_${source}
             COMMAND ${QPDF_EXECUTABLE} --check ${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf)

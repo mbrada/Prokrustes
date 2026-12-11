@@ -27,6 +27,26 @@ QImage loadImage(const QString &path, QString *error)
     return image;
 }
 
+QSize readImageSize(const QString &path, QString *error)
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    reader.setAllocationLimit(kAllocationLimitMiB);
+    const QSize stored = reader.size();
+    if (stored.isValid()) {
+        const bool quarterTurn = reader.transformation() & QImageIOHandler::TransformationRotate90;
+        return quarterTurn ? stored.transposed() : stored;
+    }
+    // Formats without a size in their header have to be decoded.
+    const QImage image = reader.read();
+    if (image.isNull()) {
+        if (error)
+            *error = reader.errorString();
+        return {};
+    }
+    return image.size();
+}
+
 QImage loadImageForPrint(const QString &path, QSizeF minimum, QString *error)
 {
     QImageReader reader(path);

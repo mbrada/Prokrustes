@@ -22,6 +22,7 @@ private slots:
     void previewAppliesExifOrientation();
     void previewReportsNonImage();
     void loadAppliesExifOrientation();
+    void sizeComesFromTheHeader();
     void loadForPrintScalesDown_data();
     void loadForPrintScalesDown();
     void loadForPrintNeverEnlarges();
@@ -104,6 +105,18 @@ void TestImageIo::loadAppliesExifOrientation()
     const QString path = writeImage(QStringLiteral("rotated-full.jpg"), QSize(400, 200), "jpeg",
                                     QImageIOHandler::TransformationRotate90);
     QCOMPARE(loadImage(path).size(), QSize(200, 400));
+}
+
+void TestImageIo::sizeComesFromTheHeader()
+{
+    const QString path = writeImage(QStringLiteral("rotated-size.jpg"), QSize(400, 200), "jpeg",
+                                    QImageIOHandler::TransformationRotate90);
+    QCOMPARE(readImageSize(path), QSize(200, 400));
+    QCOMPARE(readImageSize(writeImage(QStringLiteral("size.png"), QSize(30, 20), "png")),
+             QSize(30, 20));
+    QString error;
+    QVERIFY(!readImageSize(m_dir.filePath(QStringLiteral("none.png")), &error).isValid());
+    QVERIFY(!error.isEmpty());
 }
 
 void TestImageIo::loadForPrintScalesDown_data()

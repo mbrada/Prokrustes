@@ -21,6 +21,10 @@ struct ImagePreview
 // which keeps previews of large photos fast. Safe to call from any thread.
 ImagePreview loadImagePreview(const QString &path, int maxSide);
 
+// The size of an image in pixels with its EXIF orientation applied, from the file's
+// header where it has one. An invalid size, and the error, when the file cannot be read.
+QSize readImageSize(const QString &path, QString *error = nullptr);
+
 // Loads an image with its EXIF orientation applied. Posters need big sources,
 // so Qt's default 256 MiB allocation limit is raised.
 QImage loadImage(const QString &path, QString *error = nullptr);

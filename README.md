@@ -21,6 +21,8 @@ overlaps, crop marks, and paper layouts without needing heavy DTP software.
 - **Precision bleeds & crop marks** — exact bleed areas, cut lines and registration marks.
   *(working: bleed, crop and registration marks, exact MediaBox, TrimBox and BleedBox in PDFs)*
 - **Photo grids & contact sheets** — rows, columns, gutters and auto-rotation to save paper.
+  *(working on the command line: grids by rows and columns or by cell size, one or two cuts
+  between photos, shared crop marks and cut lines, contact sheets with captions)*
 - **Batch processing** — queue images and apply one layout, scaling and margin preset.
 - **Smart scaling & cropping** — fit, fill, exact physical sizes (mm/cm/in), non-destructive
   interactive cropping.
@@ -68,10 +70,15 @@ bleedbuddy-cli poster photo.jpg --columns 4 --rows 3   # largest poster on at mo
 bleedbuddy-cli photo photo.jpg                          # as large as fits on A4
 bleedbuddy-cli photo photo.jpg --size 100x150mm --paper 10x15cm --margin 0
 bleedbuddy-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
+bleedbuddy-cli grid holidays/ --cell 9x13cm --bleed 2mm --gap 4mm   # as many as fit per sheet
+bleedbuddy-cli grid a.jpg b.jpg c.jpg --columns 2 --rows 2 --cut-lines
+bleedbuddy-cli contact holidays/ --columns 5 --rows 6                # an overview with captions
 ```
 
 Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--paper` takes a
 format name or any size such as `300x200mm`; `--crop` is x, y, width and height in percent.
+`grid` and `contact` take several images, and a folder stands for the images in it. Photos are
+loaded only as large as a 300 dpi print needs.
 See `bleedbuddy-cli --help`.
 
 ## Project layout
