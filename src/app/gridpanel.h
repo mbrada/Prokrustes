@@ -1,0 +1,51 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include "app/modepanel.h"
+#include "core/grid.h"
+
+class QCheckBox;
+class QComboBox;
+class QFormLayout;
+class QSpinBox;
+
+namespace bb::app {
+
+class LengthSpinBox;
+
+// Every image of the list in a grid of equal cells, as many sheets as they need.
+class GridPanel : public ModePanel
+{
+    Q_OBJECT
+
+public:
+    explicit GridPanel(QWidget *parent = nullptr);
+
+    QString key() const override;
+    QString title() const override;
+    QString autoOrientationText() const override;
+    LayoutResult compute(const LayoutInput &input) const override;
+    double frameAspect(const LayoutInput &input) const override;
+    bool usesAllImages() const override;
+    void saveSettings(QSettings &settings) const override;
+    void restoreSettings(const QSettings &settings) override;
+
+    core::GridPlan plan(const LayoutInput &input) const;
+
+private:
+    void updateCellControls();
+
+    QFormLayout *m_form = nullptr;
+    QComboBox *m_cells = nullptr;
+    QSpinBox *m_columns = nullptr;
+    QSpinBox *m_rows = nullptr;
+    LengthSpinBox *m_cellWidth = nullptr;
+    LengthSpinBox *m_cellHeight = nullptr;
+    LengthSpinBox *m_gap = nullptr;
+    QComboBox *m_sizing = nullptr;
+    QCheckBox *m_autoRotate = nullptr;
+};
+
+} // namespace bb::app

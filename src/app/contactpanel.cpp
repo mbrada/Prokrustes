@@ -1,0 +1,158 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "app/contactpanel.h"
+
+#include "app/lengthspinbox.h"
+#include "core/units.h"
+
+#include <QCheckBox>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QLineEdit>
+#include <QSettings>
+#include <QSpinBox>
+
+namespace bb::app {
+namespace {
+
+constexpr int kMaxCells = 30;
+constexpr double kDefaultGapMm = 5.0;
+
+QSpinBox *createCountBox(const QString &name, int value)
+{
+    auto *box = new QSpinBox;
+    box->setObjectName(name);
+    box->setRange(1, kMaxCells);
+    box->setValue(value);
+    return box;
+}
+
+} // namespace
+
+ContactPanel::ContactPanel(QWidget *parent)
+    : ModePanel(parent)
+{
+    m_columns = createCountBox(QStringLiteral("contactColumns"), 4);
+    m_rows = createCountBox(QStringLiteral("contactRows"), 5);
+    m_gap = new LengthSpinBox;
+    m_gap->setObjectName(QStringLiteral("contactGap"));
+    m_gap->setPointRange(0.0, core::mmToPt(50.0));
+    m_gap->setPoints(core::mmToPt(kDefaultGapMm));
+    m_captions = new QCheckBox(tr("File names under the photos"));
+    m_captions->setObjectName(QStringLiteral("contactCaptions"));
+    m_captions->setChecked(true);
+    m_title = new QLineEdit;
+    m_title->setObjectName(QStringLiteral("contactTitle"));
+    m_title->setPlaceholderText(tr("The folder's name"));
+    m_title->setClearButtonEnabled(true);
+
+    auto *form = new QFormLayout(this);
+    form->addRow(tr("Columns:"), m_columns);
+    form->addRow(tr("Rows:"), m_rows);
+    form->addRow(tr("Gap:"), m_gap);
+    form->addRow(tr("Title:"), m_title);
+    form->addRow(m_captions);
+
+    for (QSpinBox *box : {m_columns, m_rows})
+        connect(box, &QSpinBox::valueChanged, this, &ModePanel::changed);
+    connect(m_gap, &LengthSpinBox::pointsChanged, this, &ModePanel::changed);
+    connect(m_captions, &QCheckBox::toggled, this, &ModePanel::changed);
+    connect(m_title, &QLineEdit::textChanged, this, &ModePanel::changed);
+}
+
+QString ContactPanel::key() const
+{
+    return QStringLiteral("contact");
+}
+
+QString ContactPanel::title() const
+{
+    return tr("Contact Sheet");
+}
+
+QString ContactPanel::autoOrientationText() const
+{
+    return tr("Automatic (largest photos)");
+}
+
+bool ContactPanel::usesAllImages() const
+{
+    return true;
+}
+
+MarkSupport ContactPanel::markSupport() const
+{
+    // An overview is not cut.
+    return {false, false, false, false};
+}
+
+core::ContactPlan ContactPanel::plan(const LayoutInput &input) const
+{
+    core::ContactSpec spec;
+    spec.grid.paperSize = input.paperSize;
+    spec.grid.margins = input.margins;
+    spec.grid.orientation = input.orientation;
+    spec.grid.cells = core::GridCells::Count;
+    spec.grid.columns = m_columns->value();
+    spec.grid.rows = m_rows->value();
+    spec.grid.columnGap = m_gap->points();
+    spec.grid.rowGap = m_gap->points();
+    spec.captions = m_captions->isChecked();
+    return core::planContactSheet(spec, typicalAspectRatio(input));
+}
+
+LayoutResult ContactPanel::compute(const LayoutInput &input) const
+{
+    const core::ContactPlan plan = this->plan(input);
+    std::vector<core::GridImage> images = gridImages(input);
+    if (m_captions->isChecked()) {
+        for (size_t i = 0; i < images.size(); ++i)
+            images[i].caption = core::contactCaption(input.images[i].name, input.images[i].pixels);
+    }
+    const QString title = m_title->text().trimmed().isEmpty() ? input.folder
+                                                               : m_title->text().trimmed();
+    LayoutResult result;
+    result.layout = core::contactLayout(plan, images, title);
+    if (!plan.isValid()) {
+        result.summary = plan.error();
+        return result;
+    }
+    result.printSize = plan.grid.cellSize;
+
+    const int photos = static_cast<int>(images.size());
+    const int sheets = result.layout.sheetCount();
+    QString text = tr("%1 × %2 photos per %3 sheet\n")
+                       .arg(plan.grid.columns)
+                       .arg(plan.grid.rows)
+                       .arg(plan.grid.orientation == core::Orientation::Portrait
+                                ? tr("portrait")
+                                : tr("landscape"));
+    text += (photos == 1 ? tr("1 photo") : tr("%1 photos").arg(photos))
+            + (sheets == 1 ? tr(" on 1 sheet") : tr(" on %1 sheets").arg(sheets));
+    text += unreadImagesNote(input);
+    result.summary = text;
+    return result;
+}
+
+void ContactPanel::saveSettings(QSettings &settings) const
+{
+    settings.setValue(QStringLiteral("columns"), m_columns->value());
+    settings.setValue(QStringLiteral("rows"), m_rows->value());
+    settings.setValue(QStringLiteral("gap"), m_gap->points());
+    settings.setValue(QStringLiteral("captions"), m_captions->isChecked());
+}
+
+void ContactPanel::restoreSettings(const QSettings &settings)
+{
+    if (settings.contains(QStringLiteral("columns")))
+        m_columns->setValue(settings.value(QStringLiteral("columns")).toInt());
+    if (settings.contains(QStringLiteral("rows")))
+        m_rows->setValue(settings.value(QStringLiteral("rows")).toInt());
+    if (settings.contains(QStringLiteral("gap")))
+        m_gap->setPoints(settings.value(QStringLiteral("gap")).toDouble());
+    if (settings.contains(QStringLiteral("captions")))
+        m_captions->setChecked(settings.value(QStringLiteral("captions")).toBool());
+}
+
+} // namespace bb::app

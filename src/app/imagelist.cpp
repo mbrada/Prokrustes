@@ -22,6 +22,7 @@
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
+#include <vector>
 
 namespace bb::app {
 namespace {
@@ -191,10 +192,15 @@ void ImageList::removeSelected()
     const QList<QListWidgetItem *> selected = m_view->selectedItems();
     if (selected.isEmpty())
         return;
+    // Items first: deleting one moves the current row, and whoever hears of it must
+    // still find an entry for every item left.
+    std::vector<int> ids;
     for (QListWidgetItem *item : selected) {
-        m_entries.erase(item->data(kIdRole).toInt());
+        ids.push_back(item->data(kIdRole).toInt());
         delete item;
     }
+    for (int id : ids)
+        m_entries.erase(id);
     updateHeader();
     emit changed();
 }
@@ -221,7 +227,7 @@ int ImageList::currentIndex() const
 
 void ImageList::setCurrentIndex(int index)
 {
-    m_view->setCurrentRow(index);
+    m_view->setCurrentRow(index, QItemSelectionModel::ClearAndSelect);
 }
 
 int ImageList::idAt(int index) const

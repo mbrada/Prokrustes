@@ -13,6 +13,7 @@
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPainter>
 #include <QSettings>
 #include <QSpinBox>
@@ -60,6 +61,23 @@ QString summaryText(QObject &window)
 {
     QLabel *summary = child<QLabel>(window, "summary");
     return summary ? summary->text() : QString();
+}
+
+// Adds `count` more photos to the window, alternately tall and wide, and waits for them.
+bool addPhotos(bb::app::MainWindow &window, const QTemporaryDir &dir, int count)
+{
+    const QColor colours[] = {Qt::darkRed, Qt::darkGreen, Qt::darkBlue, Qt::darkMagenta};
+    QStringList paths;
+    for (int i = 0; i < count; ++i) {
+        QImage image(i % 2 == 0 ? QSize(800, 1200) : QSize(1200, 800), QImage::Format_RGB32);
+        image.fill(colours[i % 4]);
+        const QString path = dir.filePath(QStringLiteral("extra-%1.png").arg(i));
+        if (!image.save(path))
+            return false;
+        paths << path;
+    }
+    window.addImages(paths);
+    return QTest::qWaitFor([&window] { return !window.imageList()->isLoading(); });
 }
 
 // A shown window with the 4:3 sample photo open.
@@ -110,6 +128,8 @@ private slots:
     void everyImageHasItsOwnAdjustment();
     void markControlsFollowTheMode();
     void stepsThroughTheSheets();
+    void gridPrintsEveryImage();
+    void contactSheetOfTheImages();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -441,6 +461,82 @@ void TestMainWindow::stepsThroughTheSheets()
     child<QTabWidget>(w.window, "modes")->setCurrentIndex(1);
     QCOMPARE(count->text(), QStringLiteral("of 1"));
     QVERIFY(!next->isEnabled() && !previous->isEnabled() && !sheet->isEnabled());
+}
+
+void TestMainWindow::gridPrintsEveryImage()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QVERIFY(addPhotos(w.window, w.dir, 4));
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(2);
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("grid"));
+
+    // Two by two cells share the sheet: five photos need two sheets.
+    const bb::core::Layout &layout = w.window.layout();
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    QCOMPARE(layout.sheetCount(), 2);
+    QCOMPARE(layout.sheets[0].placements.size(), size_t(4));
+    QCOMPARE(layout.sheets[1].placements[0].image, 4);
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("5 photos on 2 sheets")),
+             qPrintable(summaryText(w.window)));
+    // The cells fill the sheet inside the margins: no room for marks, and it says so.
+    QVERIFY(summaryText(w.window).contains(QStringLiteral("try cut lines")));
+    QVERIFY(child<QCheckBox>(w.window, "cutLines")->isEnabled());
+
+    // 9 x 13 cm cells: four on A4.
+    auto *cells = child<QComboBox>(w.window, "gridCells");
+    cells->setCurrentIndex(cells->findData(QStringLiteral("9x13cm")));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("Cells 90 × 130 mm, 2 × 2")),
+             qPrintable(summaryText(w.window)));
+    QVERIFY(!w.window.layout().sheets[0].cropMarks.empty());
+    // Wide photos turn to lie like the tall cells.
+    QCOMPARE(w.window.layout().sheets[0].placements[0].quarterTurns, 1);
+    QCOMPARE(w.window.layout().sheets[0].placements[1].quarterTurns, 0);
+    child<QCheckBox>(w.window, "gridAutoRotate")->setChecked(false);
+    QCOMPARE(w.window.layout().sheets[0].placements[0].quarterTurns, 0);
+    child<QCheckBox>(w.window, "gridAutoRotate")->setChecked(true);
+    saveScreenshot(w.window, QStringLiteral("mainwindow-grid.png"));
+
+    // Removing an image takes its cell away.
+    w.window.imageList()->setCurrentIndex(0);
+    auto *view = w.window.findChild<bb::app::ImageListView *>(QStringLiteral("imageList"));
+    view->clearSelection();
+    view->item(0)->setSelected(true);
+    w.window.imageList()->removeSelected();
+    QCOMPARE(w.window.layout().sheetCount(), 1);
+}
+
+void TestMainWindow::contactSheetOfTheImages()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QVERIFY(addPhotos(w.window, w.dir, 2));
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(3);
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("contact"));
+
+    // An overview is not cut: no bleed and no marks.
+    for (const char *name : {"cropMarks", "registrationMarks", "cutLines"})
+        QVERIFY(!child<QCheckBox>(w.window, name)->isEnabled());
+    QVERIFY(!child<bb::app::LengthSpinBox>(w.window, "bleed")->isEnabled());
+
+    const bb::core::Sheet &sheet = w.window.layout().sheets.front();
+    QCOMPARE(sheet.placements.size(), size_t(3));
+    QVERIFY(sheet.cropMarks.empty());
+    QStringList texts;
+    for (const bb::core::SheetLabel &label : sheet.labels)
+        texts << label.text;
+    // The folder's name heads the sheet, the file names stand under the photos.
+    QCOMPARE(texts.value(0), QDir(w.dir.path()).dirName());
+    QVERIFY(texts.contains(QStringLiteral("Page 1 of 1")));
+    QVERIFY(texts.contains(QStringLiteral("photo.png\n1600 × 1200 px")));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("4 × 5 photos per")),
+             qPrintable(summaryText(w.window)));
+    saveScreenshot(w.window, QStringLiteral("mainwindow-contact.png"));
+
+    child<QLineEdit>(w.window, "contactTitle")->setText(QStringLiteral("Holidays"));
+    QCOMPARE(w.window.layout().sheets.front().labels.front().text, QStringLiteral("Holidays"));
+    child<QCheckBox>(w.window, "contactCaptions")->setChecked(false);
+    QCOMPARE(w.window.layout().sheets.front().labels.size(), size_t(2));
 }
 
 QTEST_MAIN(TestMainWindow)

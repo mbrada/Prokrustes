@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core/adjust.h"
+#include "core/grid.h"
 #include "core/layout.h"
 #include "core/sheet.h"
 #include "core/units.h"
@@ -25,9 +26,10 @@ namespace bb::app {
 // An image of the list as layouts see it.
 struct InputImage
 {
-    QSize pixels; // as stored, after the EXIF orientation; invalid when it cannot be read
+    QSize pixels; // as stored, after the EXIF orientation; invalid until read or if unreadable
     core::ImageAdjust adjust;
     QString name; // the file's name, for captions
+    bool loading = false;
 };
 
 // What every mode lays out from: the sheet settings all modes share, and the images.
@@ -104,6 +106,18 @@ signals:
 
 // "Image 1600 × 1200 px, 150 dpi", and a warning when that is too soft for print.
 QString imageSummary(const LayoutInput &input, double dpi);
+
+// A line saying the print will look soft when `dpi` is too low for it; empty otherwise.
+QString lowResolutionNote(double dpi);
+
+// Lines about images of the list that are still being read or cannot be read.
+QString unreadImagesNote(const LayoutInput &input);
+
+// The images of the input for a grid; without a size until read.
+std::vector<core::GridImage> gridImages(const LayoutInput &input);
+
+// The shape of the first image that has one, for choosing an orientation.
+double typicalAspectRatio(const LayoutInput &input);
 
 // A note when the margins left out marks that were asked for; empty otherwise.
 QString marksSummary(const LayoutInput &input, const core::Layout &layout);

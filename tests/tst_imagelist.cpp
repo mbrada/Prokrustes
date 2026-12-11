@@ -63,9 +63,11 @@ void TestImageList::readsImagesInTheBackground()
     QCOMPARE(list.findChild<QLabel *>(QStringLiteral("imageCount"))->text(),
              QStringLiteral("2 images"));
 
-    // Adding more selects the first of them.
+    // Adding more selects the first of them, and only that.
     list.addFiles({tall});
     QCOMPARE(list.currentIndex(), 2);
+    QCOMPARE(list.findChild<ImageListView *>(QStringLiteral("imageList"))->selectedItems().size(),
+             1);
     QTRY_VERIFY(!list.isLoading());
 }
 

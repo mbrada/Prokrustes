@@ -3,8 +3,10 @@
 
 # The UI lives in a library so tests can drive it; main.cpp stays thin.
 add_library(bleedbuddy_ui STATIC
+    contactpanel.cpp contactpanel.h
     cropdialog.cpp cropdialog.h
     cropeditor.cpp cropeditor.h
+    gridpanel.cpp gridpanel.h
     imagefiledialog.cpp imagefiledialog.h
     imagelist.cpp imagelist.h
     lengthspinbox.cpp lengthspinbox.h

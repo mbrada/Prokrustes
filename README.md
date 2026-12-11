@@ -21,8 +21,9 @@ overlaps, crop marks, and paper layouts without needing heavy DTP software.
 - **Precision bleeds & crop marks** — exact bleed areas, cut lines and registration marks.
   *(working: bleed, crop and registration marks, exact MediaBox, TrimBox and BleedBox in PDFs)*
 - **Photo grids & contact sheets** — rows, columns, gutters and auto-rotation to save paper.
-  *(working on the command line: grids by rows and columns or by cell size, one or two cuts
-  between photos, shared crop marks and cut lines, contact sheets with captions)*
+  *(working: grids by rows and columns or by cell size, one or two cuts between photos,
+  shared crop marks and cut lines, contact sheets with captions, an image list with drag and
+  drop)*
 - **Batch processing** — queue images and apply one layout, scaling and margin preset.
 - **Smart scaling & cropping** — fit, fill, exact physical sizes (mm/cm/in), non-destructive
   interactive cropping.

@@ -97,8 +97,11 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 - [x] **Memory**: `loadImageForPrint(path, targetPixels)` with `QImageReader::setScaledSize`, behind
       an `ImageSource` with a small cache; a 9×13 cm cell at 300 dpi needs about 1063×1535 px, not
       24 Mpx.
-- [ ] **UI**: image list with thumbnails (add several files, drag and drop, reorder), page
+- [x] **UI**: image list with thumbnails (add several files, drag and drop, reorder), page
       navigation in the preview, thumbnails loaded in the background like `ImagePreviewPanel`.
+      Grid and Contact Sheet tabs print every image of the list; Poster and Photo print the
+      current one. Each image keeps its own turns and crop; export and printing load from
+      the files through `printImages()`.
 - [x] CLI: `grid` and `contact` commands. Folders stand for the images in them, in natural
       order; a file that cannot be read leaves its cell empty with a warning.
 

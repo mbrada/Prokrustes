@@ -52,9 +52,53 @@ QString imageSummary(const LayoutInput &input, double dpi)
                        .arg(std::lround(pixels.width()))
                        .arg(std::lround(pixels.height()))
                        .arg(dpi, 0, 'f', 0);
-    if (dpi < kLowResolutionDpi)
-        text += ModePanel::tr("\nLow resolution: the print will look soft.");
+    return text + lowResolutionNote(dpi);
+}
+
+QString lowResolutionNote(double dpi)
+{
+    return dpi < kLowResolutionDpi ? ModePanel::tr("\nLow resolution: the print will look soft.")
+                                   : QString();
+}
+
+QString unreadImagesNote(const LayoutInput &input)
+{
+    int loading = 0;
+    int unreadable = 0;
+    for (const InputImage &image : input.images) {
+        if (image.loading)
+            ++loading;
+        else if (image.pixels.isEmpty())
+            ++unreadable;
+    }
+    QString text;
+    if (loading > 0)
+        text += ModePanel::tr("\nStill reading %1 of the images.").arg(loading);
+    if (unreadable == 1)
+        text += ModePanel::tr("\n1 file cannot be read; its place stays empty.");
+    else if (unreadable > 1)
+        text += ModePanel::tr("\n%1 files cannot be read; their places stay empty.")
+                    .arg(unreadable);
     return text;
+}
+
+std::vector<core::GridImage> gridImages(const LayoutInput &input)
+{
+    std::vector<core::GridImage> images;
+    images.reserve(input.images.size());
+    for (const InputImage &image : input.images)
+        images.push_back({QSizeF(image.pixels), image.adjust, QString()});
+    return images;
+}
+
+double typicalAspectRatio(const LayoutInput &input)
+{
+    for (const InputImage &image : input.images) {
+        const QSizeF size = core::adjustedSize(QSizeF(image.pixels), image.adjust);
+        if (!size.isEmpty())
+            return size.width() / size.height();
+    }
+    return 1.5;
 }
 
 QString marksSummary(const LayoutInput &input, const core::Layout &layout)

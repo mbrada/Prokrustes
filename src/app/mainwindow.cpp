@@ -3,7 +3,9 @@
 
 #include "app/mainwindow.h"
 
+#include "app/contactpanel.h"
 #include "app/cropdialog.h"
+#include "app/gridpanel.h"
 #include "app/imagefiledialog.h"
 #include "app/imagelist.h"
 #include "app/lengthspinbox.h"
@@ -348,7 +350,7 @@ QWidget *MainWindow::createSettingsPanel()
     m_modes->setObjectName(QStringLiteral("modes"));
     m_modes->setDocumentMode(true);
     m_modes->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
-    m_panels = {new PosterPanel, new PhotoPanel};
+    m_panels = {new PosterPanel, new PhotoPanel, new GridPanel, new ContactPanel};
     for (ModePanel *panel : m_panels) {
         panel->setObjectName(panel->key() + QStringLiteral("Panel"));
         m_modes->addTab(panel, panel->title());
@@ -619,7 +621,7 @@ LayoutInput MainWindow::currentInput() const
     for (int i = 0; i < m_images->count(); ++i) {
         const ImageEntry *image = m_images->entry(i);
         input.images.push_back({image->isReady() ? image->pixels : QSize(), image->adjust,
-                                QFileInfo(image->path).fileName()});
+                                QFileInfo(image->path).fileName(), image->loading});
     }
     if (m_images->count() > 0)
         input.folder = QFileInfo(m_images->entry(0)->path).absoluteDir().dirName();
