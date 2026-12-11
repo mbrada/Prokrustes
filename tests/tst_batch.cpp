@@ -42,6 +42,7 @@ core::LayoutPreset preset(const char *name)
             return preset;
     }
     qFatal("no built-in preset %s", name);
+    return {}; // MSVC does not know that qFatal() never returns
 }
 
 QStringList fileNames(const QStringList &paths)
