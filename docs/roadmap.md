@@ -142,7 +142,9 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 
 ## Phase 5: print-ready PDF (CMYK) and printing
 
-- [ ] **ADR 0003** on colour management.
+- [x] **ADR 0003** on colour management: lcms2, built-in basICColor profiles, conversion in the
+      image source, registration colour for marks, and what Qt's PDF/X-4 support does and leaves
+      to us (RGB images stay DeviceRGB in the CMYK colour model).
 - [ ] **PDF/X-4**: `QPdfWriter::setPdfVersion(PdfVersion_X4)` with `setOutputIntent()` and
       `setColorModel()`; needs the exact boxes from Phase 2.
 - [ ] **CMYK conversion with lcms2** in render: source profile from the image (`QColorSpace`,
