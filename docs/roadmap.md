@@ -59,7 +59,8 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       `LengthSpinBox` shows lengths in mm, cm or in, as the user prefers. `QSettings` keeps the
       last paper, margins, folder and window geometry.
 - [ ] **`CropEditor`**: handles, drag to move, aspect lock to the target frame, 90° rotation, reset.
-- [ ] CLI: `bleedbuddy-cli photo img.jpg --size 100x150mm --fit fill --crop …`
+- [x] CLI: `bleedbuddy-cli photo img.jpg --size 100x150mm | --fill`, and `--rotate`/`--crop` for
+      both commands.
 
 ## Phase 2: bleeds, crop and registration marks, PDF boxes
 

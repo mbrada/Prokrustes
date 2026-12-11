@@ -57,9 +57,13 @@ by the Qt Online Installer or `aqtinstall`.
 bleedbuddy-cli poster photo.jpg --width 841mm -o poster.pdf
 bleedbuddy-cli poster photo.jpg --height 100cm --paper A3 --overlap 15mm --orientation landscape
 bleedbuddy-cli poster photo.jpg --columns 4 --rows 3   # largest poster on at most 4 x 3 sheets
+bleedbuddy-cli photo photo.jpg                          # as large as fits on A4
+bleedbuddy-cli photo photo.jpg --size 100x150mm --paper 10x15cm --margin 0
+bleedbuddy-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
 ```
 
-Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too.
+Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--paper` takes a
+format name or any size such as `300x200mm`; `--crop` is x, y, width and height in percent.
 See `bleedbuddy-cli --help`.
 
 ## Project layout

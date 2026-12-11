@@ -24,12 +24,13 @@ bb_add_test(tst_mainwindow LIBS BleedBuddy::Ui)
 bb_add_test(tst_imagefiledialog LIBS BleedBuddy::Ui)
 
 # Command-line smoke tests on data/sample.png (300 x 200 px, 3:2), A4 with the
-# default 10 mm margins and overlap. EXPECT is a regex on the output; "×" is two
-# bytes in UTF-8, so the patterns match it with ".+".
-function(bb_add_cli_test name)
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "WILL_FAIL" "EXPECT" "")
+# default 10 mm margins and overlap: bb_add_cli_test(<name> <command> <options>...).
+# EXPECT is a regex on the output; "×" is two bytes in UTF-8, so the patterns match
+# it with ".+".
+function(bb_add_cli_test name command)
+    cmake_parse_arguments(PARSE_ARGV 2 ARG "WILL_FAIL" "EXPECT" "")
     add_test(NAME ${name}
-        COMMAND bleedbuddy-cli poster ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png
+        COMMAND bleedbuddy-cli ${command} ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png
                 -o ${CMAKE_CURRENT_BINARY_DIR}/${name}.pdf ${ARG_UNPARSED_ARGUMENTS})
     set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     if(ARG_EXPECT)
@@ -40,16 +41,33 @@ function(bb_add_cli_test name)
     endif()
 endfunction()
 
-bb_add_cli_test(cli_width --width 500mm
+bb_add_cli_test(cli_width poster --width 500mm
     EXPECT "500 .+ 333 mm on A4 landscape: 2 .+ 2 = 4 sheets")
-bb_add_cli_test(cli_fit_columns --columns 3
+bb_add_cli_test(cli_fit_columns poster --columns 3
     EXPECT "811 .+ 541 mm on A4 landscape: 3 .+ 3 = 9 sheets")
-bb_add_cli_test(cli_fit_grid --columns 2 --rows 2
+bb_add_cli_test(cli_fit_grid poster --columns 2 --rows 2
     EXPECT "544 .+ 363 mm on A4 landscape: 2 .+ 2 = 4 sheets")
-bb_add_cli_test(cli_thin_strip_note --width 560mm
+bb_add_cli_test(cli_thin_strip_note poster --width 560mm
     EXPECT "last column is only 20 mm wide")
-bb_add_cli_test(cli_rejects_size_and_sheets --width 500mm --columns 3 WILL_FAIL)
-bb_add_cli_test(cli_rejects_zero_columns --columns 0 WILL_FAIL)
-bb_add_cli_test(cli_rejects_bad_length --width 10km WILL_FAIL)
-bb_add_cli_test(cli_custom_paper --columns 2 --paper 300x200mm --margin 5mm --overlap 0
+bb_add_cli_test(cli_rejects_size_and_sheets poster --width 500mm --columns 3 WILL_FAIL)
+bb_add_cli_test(cli_rejects_zero_columns poster --columns 0 WILL_FAIL)
+bb_add_cli_test(cli_rejects_bad_length poster --width 10km WILL_FAIL)
+bb_add_cli_test(cli_custom_paper poster --columns 2 --paper 300x200mm --margin 5mm --overlap 0
     EXPECT "580 .+ 387 mm on 300 .+ 200 mm landscape: 2 .+ 3 = 6 sheets")
+bb_add_cli_test(cli_poster_crop poster --crop 0,0,50,100 --columns 1 --rows 1
+    EXPECT "190 .+ 253 mm on A4 portrait: 1 .+ 1 = 1 sheets")
+bb_add_cli_test(cli_rejects_bad_crop poster --crop 50,0,60,100 --columns 1 WILL_FAIL)
+bb_add_cli_test(cli_rejects_bad_rotate poster --rotate 45 --columns 1 WILL_FAIL)
+bb_add_cli_test(cli_rejects_photo_option poster --size 100x150mm --columns 1 WILL_FAIL)
+
+bb_add_cli_test(cli_photo_fit photo
+    EXPECT "277 .+ 185 mm on A4 landscape, 28 dpi")
+bb_add_cli_test(cli_photo_size photo --size 100x150mm
+    EXPECT "150 .+ 100 mm on A4 portrait, 51 dpi")
+bb_add_cli_test(cli_photo_turned photo --size 100x150mm --rotate 90
+    EXPECT "100 .+ 150 mm on A4 portrait")
+bb_add_cli_test(cli_photo_fill photo --fill --orientation portrait
+    EXPECT "note: 54 % of the image is cut off")
+bb_add_cli_test(cli_rejects_poster_option photo --columns 2 WILL_FAIL)
+bb_add_cli_test(cli_rejects_size_and_fill photo --size 100x150mm --fill WILL_FAIL)
+bb_add_cli_test(cli_rejects_photo_too_large photo --size 300x400mm WILL_FAIL)
