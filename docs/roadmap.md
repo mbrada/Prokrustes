@@ -1,0 +1,142 @@
+# Roadmap
+
+Date: 2026-12-11. Starting point: commit `2e5ab6f`.
+
+Poster tiling works end to end: `planPoster`/`planPosterToFit` in core, `paintPosterSheet` in
+render, the preview, PDF export, printing and the CLI. The whole chain is poster specific
+(`PosterPlan` → `paintPosterSheet` → one settings form in `MainWindow`). Photos, grids and batches
+need a shared sheet model, so Phase 0 builds it before any new feature.
+
+Every step is one commit with tests; the build and `ctest` stay green on Linux and Windows.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| PDF boxes | Post-process the PDF with the qpdf library (Apache-2.0) to write exact `MediaBox`, `TrimBox` and `BleedBox`. CMake option `BB_WITH_QPDF`, on by default; without it PDFs have no bleed boxes. |
+| UI | One window: a shared image list, a mode switch (Poster, Photo, Grid, Contact sheet) with one settings panel per mode, and one preview. |
+| CI | GitHub Actions builds and tests on Linux and on Windows with MSVC. |
+| Colour | CMYK output is in scope: PDF/X-4 with an output intent and images converted with lcms2 (MIT). RGB stays the default and the path for direct printing. |
+
+## Phase 0: foundations (no visible change)
+
+- [ ] **GitHub repository and CI.** Workflow with two jobs, Linux and Windows (MSVC `/W4 /utf-8`):
+      configure, build and `ctest` with the presets. Qt 6.8+ from `aqtinstall` on both runners
+      (Ubuntu 24.04 ships Qt 6.4). Later dependencies (qpdf, lcms2) come from apt on Linux and
+      from a `vcpkg.json` manifest on Windows.
+- [ ] **`core/layout.h`**, the shared model:
+      - `Placement { int image; QRectF source; QRectF trim; QMarginsF bleed; int quarterTurns; }`:
+        `source` is the part of the image in 0..1 coordinates, `trim` the final cut size on the
+        sheet in points.
+      - `Sheet { QSizeF size; Orientation orientation; placements; cropMarks; cutLines; guides;
+        registrationMarks; labels; }`
+      - `Layout { QString error; std::vector<Sheet> sheets; }`
+      - Core decides where marks go, render only draws them, so mark geometry gets unit tests
+        without painting.
+- [ ] **`core::posterLayout(const PosterPlan &, const MarkOptions &)`**: move the crop mark,
+      overlap guide and label geometry out of `poster_renderer.cpp`.
+- [ ] **`render/sheet_renderer`**: `paintSheet()`, `renderLayout()`, `exportPdf()` and
+      `pageLayoutFor(const Sheet &)`. Images come from an `ImageSource` (`QImage(int index)` with a
+      small cache), so grids and batches never hold every image in memory.
+- [ ] `PagePreview` draws a `Sheet`; remove `paintPosterSheet`.
+- [ ] Check: existing tests, and CLI output rendered with `pdftoppm` before and after is identical
+      pixel for pixel.
+
+## Phase 1: scaling and cropping, Photo mode
+
+- [ ] **`core/fit.h`**: `FitMode { Fit, Fill, Stretch, Exact }`, `placeImage()` (target rectangle
+      and source part), `cropToAspect()`. Tests for extreme aspect ratios and an exact size larger
+      than the sheet.
+- [ ] **Non-destructive adjustments**: `ImageAdjust { QRectF crop; int quarterTurns; }`. Order: EXIF
+      orientation, user rotation, crop, placement part. Posters get a crop as well.
+- [ ] **Paper**: photo sizes (10×15, 13×18, 15×20 cm, 4×6″, 5×7″, 8×10″) and custom sizes
+      (`--paper 100x150mm` on the command line).
+- [ ] **`core::planPhoto()`**: one image per sheet at an exact size, or fit or fill, with alignment.
+- [ ] **One-window UI**: split `MainWindow` into a mode switch and per-mode panels (`PosterPanel`,
+      `PhotoPanel`) that each return a `Layout`; `MainWindow` only assembles them.
+      `LengthSpinBox` shows lengths in mm, cm or in, as the user prefers. `QSettings` keeps the
+      last paper, margins, folder and window geometry.
+- [ ] **`CropEditor`**: handles, drag to move, aspect lock to the target frame, 90° rotation, reset.
+- [ ] CLI: `bleedbuddy-cli photo img.jpg --size 100x150mm --fit fill --crop …`
+
+## Phase 2: bleeds, crop and registration marks, PDF boxes
+
+- [ ] **Bleed**: the image grows to cover trim plus bleed, using image content beyond the trim
+      instead of stretching. Posters: optional, outer edges only.
+- [ ] **Marks**: crop marks offset by the bleed plus a gap, registration marks (cross in a circle)
+      centred in the margins, cut lines. A mark that does not fit in the margin is left out and the
+      summary says so, as sheet labels already do.
+- [ ] **ADR 0002** on PDF post-processing with qpdf.
+- [ ] **`render/pdf_boxes`** behind `exportPdf()`: exact `MediaBox`, `TrimBox` and `BleedBox`.
+      Qt flips the y axis against the page height rounded to whole points (842 instead of
+      841.89 pt for A4); `MediaBox [0 0.11 595.28 842]` keeps the content in place, since a
+      MediaBox need not start at zero. Verify on real output.
+- [ ] Tests: mark positions and counts in core, bleed pixels beyond the trim, boxes read back from
+      the PDF, `qpdf --check`.
+
+## Phase 3: photo grids and contact sheets
+
+- [ ] **`core::planGrid()`**: cells from rows × columns or from a fixed cell size (9×13 cm, as many
+      as fit), horizontal and vertical gaps, fit or fill per cell, several pages for N images.
+      Gap 0 means one cut between cells and bleed on the outside only; a gap of at least twice
+      the bleed means a double cut; anything in between is an error.
+- [ ] **Auto-rotation**: pick the sheet and cell orientation that fits more cells, and turn a photo
+      by 90° when its orientation does not match the cell. Mixed portrait and landscape cells on
+      one sheet (bin packing) is a later extension.
+- [ ] Shared crop marks between neighbouring cells without duplicates; cut lines for a guillotine.
+- [ ] **Contact sheet**: caption under each photo (file name, pixel size), header with the folder
+      and page number.
+- [ ] **Memory**: `loadImageForPrint(path, targetPixels)` with `QImageReader::setScaledSize`; a
+      9×13 cm cell at 300 dpi needs about 1063×1535 px, not 24 Mpx.
+- [ ] **UI**: image list with thumbnails (add several files, drag and drop, reorder), page
+      navigation in the preview, thumbnails loaded in the background like `ImagePreviewPanel`.
+- [ ] CLI: `grid` and `contact` commands.
+
+## Phase 4: batches, presets, job files
+
+- [ ] **`core::LayoutPreset`**: a mode and its parameters as versioned JSON (`QJsonObject` is in
+      QtCore, so it may live in core).
+- [ ] Named presets in `AppConfigLocation`, plus built-in ones (A4 poster 3×3, 10×15 borderless,
+      A4 contact sheet).
+- [ ] **Batch queue**: images plus one preset. Output: one PDF per image, one combined PDF, or the
+      printer. Output name template such as `{name}-poster.pdf`.
+- [ ] **Background run** with `QtConcurrent` and `QFutureWatcher`: progress, cancel, one image in
+      memory at a time. A broken file does not stop the batch; the summary lists it at the end.
+      Painting on a `QPrinter` from a worker thread is supported; the print dialog stays on the
+      GUI thread.
+- [ ] **Job file `.bbjob`**: images with paths relative to the job file, their crops and the preset.
+- [ ] CLI: `bleedbuddy-cli batch --preset … -o outdir *.jpg` and `--job file.bbjob`.
+
+## Phase 5: print-ready PDF (CMYK) and printing
+
+- [ ] **ADR 0003** on colour management.
+- [ ] **PDF/X-4**: `QPdfWriter::setPdfVersion(PdfVersion_X4)` with `setOutputIntent()` and
+      `setColorModel()`; needs the exact boxes from Phase 2.
+- [ ] **CMYK conversion with lcms2** in render: source profile from the image (`QColorSpace`,
+      sRGB when there is none) to the output profile, with a choice of rendering intent and black
+      point compensation, into `QImage::Format_CMYK8888`. Qt can also convert to CMYK
+      (`QImage::convertedToColorSpace(space, Format_CMYK8888)`), but it offers no intent and no
+      black point compensation. Conversion happens in the `ImageSource`, never inside drawing code.
+- [ ] **Profiles**: bundle the free basICColor profiles (Zlib licence, Debian
+      `icc-profiles-free`): `ISOcoated_v2_bas.ICC` (FOGRA39) and `PSO_Uncoated_ISO12647_bas.ICC`
+      as defaults, and let the user pick any `.icc` file, e.g. the one a print shop provides.
+- [ ] **Marks in CMYK**: crop and registration marks in registration colour (100 % C, M, Y and K),
+      labels in black only. Mark colours come from the render options, the same for preview and
+      PDF.
+- [ ] **Soft proof** in the preview (lcms2 proofing transform), optionally with a gamut warning.
+- [ ] Verify that Qt embeds `Format_CMYK8888` images as DeviceCMYK unchanged and whether it
+      recompresses photos as JPEG (`pdfimages -list`); optional downsampling to a target dpi, so a
+      poster from a 50 Mpx photo does not produce a 500 MB PDF.
+- [ ] **Printing** stays RGB: hardware margins per side instead of the largest of the four, print
+      at actual size, remember the printer, a calibration page with a 100 mm square to catch
+      printers that scale.
+- [ ] Tests: `pdfinfo` (version, boxes), output intent present, CMYK images in the PDF,
+      `qpdf --check`; veraPDF in CI if it is practical.
+
+## Phase 6: packaging and translations (ongoing)
+
+- [ ] Windows: `windeployqt` and an installer (Inno Setup or WiX), built by CI.
+- [ ] Linux: AppImage or Flatpak with a `.desktop` file and an icon.
+- [ ] Translations with `qt_add_translations`, Czech first; UI strings already go through `tr()`.
+- [ ] Very large sources: tiled loading with libvips (LGPL-2.1+) only if `QImage` memory use
+      becomes a real problem (20 000 × 15 000 px is about 1.2 GB).

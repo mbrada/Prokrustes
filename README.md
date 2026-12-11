@@ -7,7 +7,7 @@ and batch print jobs. Designed with precision in mind, it gives you full control
 overlaps, crop marks, and paper layouts without needing heavy DTP software.
 
 > **Status:** early development. Poster tiling works end to end (preview, PDF export, printing,
-> command line); everything else below is the plan.
+> command line); everything else below is planned in [docs/roadmap.md](docs/roadmap.md).
 
 ## Features
 
@@ -69,7 +69,7 @@ See `bleedbuddy-cli --help`.
 | `src/app` | Qt Widgets application (`bleedbuddy`). |
 | `src/cli` | Command-line tool (`bleedbuddy-cli`). |
 | `tests` | Qt Test unit and smoke tests. |
-| `docs/adr` | Architecture decisions. |
+| `docs` | Roadmap; architecture decisions in `docs/adr`. |
 
 ## License
 

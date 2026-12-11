@@ -2,6 +2,7 @@
 
 Print layout studio in C++20 + Qt 6 Widgets. Linux first; the Windows build must keep working.
 Why this stack: `docs/adr/0001-tech-stack.md`.
+Plan and decisions: `docs/roadmap.md`; tick a step off there in the commit that completes it.
 
 ## Build and test
 
