@@ -43,21 +43,10 @@ PosterPlan failedPlan(QString error)
     return plan;
 }
 
-QSizeF portraitSize(QSizeF paper)
-{
-    return {std::min(paper.width(), paper.height()), std::max(paper.width(), paper.height())};
-}
-
-QSizeF orientedSize(QSizeF portraitPaper, Orientation orientation)
-{
-    return orientation == Orientation::Portrait ? portraitPaper : portraitPaper.transposed();
-}
-
 // The part of a sheet the image may use.
 QSizeF contentSize(QSizeF sheet, const QMarginsF &margins)
 {
-    return {sheet.width() - margins.left() - margins.right(),
-            sheet.height() - margins.top() - margins.bottom()};
+    return printableArea(sheet, margins).size();
 }
 
 // Sheets needed along one axis. Each sheet shows `content`; neighbours share
@@ -149,11 +138,8 @@ PosterPlan fitFor(const PosterSpec &spec, Orientation orientation, QSizeF portra
 // Paper, margins and overlap; the poster size is checked by the caller.
 QString validateSheet(const PosterSpec &spec)
 {
-    if (!(spec.paperSize.width() > 0.0 && spec.paperSize.height() > 0.0))
-        return tr("The paper size must be positive.");
-    const QMarginsF &m = spec.margins;
-    if (m.left() < 0.0 || m.top() < 0.0 || m.right() < 0.0 || m.bottom() < 0.0)
-        return tr("Margins cannot be negative.");
+    if (QString error = checkSheet(spec.paperSize, spec.margins); !error.isEmpty())
+        return error;
     if (spec.overlap < 0.0)
         return tr("The overlap cannot be negative.");
     return {};
@@ -265,7 +251,7 @@ PosterPlan planPosterToFit(const PosterSpec &spec, double aspectRatio, int colum
         });
 }
 
-Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks)
+Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks, const ImageAdjust &adjust)
 {
     Layout layout;
     if (!plan.isValid()) {
@@ -279,10 +265,11 @@ Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks)
         const PosterTile &tile = plan.tiles[static_cast<size_t>(i)];
         Sheet sheet;
         sheet.size = plan.sheetSize;
-        const QRectF source(tile.source.x() / poster.width(), tile.source.y() / poster.height(),
-                            tile.source.width() / poster.width(),
-                            tile.source.height() / poster.height());
-        sheet.placements.push_back({0, source, tile.target});
+        const QRectF share(tile.source.x() / poster.width(), tile.source.y() / poster.height(),
+                           tile.source.width() / poster.width(),
+                           tile.source.height() / poster.height());
+        sheet.placements.push_back(
+            {0, storedShare(share, adjust), tile.target, adjust.quarterTurns});
         if (marks.cropMarks)
             sheet.cropMarks = cropMarks(tile.target, plan.margins);
         if (marks.guides)

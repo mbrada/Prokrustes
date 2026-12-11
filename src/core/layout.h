@@ -15,9 +15,10 @@ namespace bb::core {
 // An image, or part of one, on a sheet.
 struct Placement
 {
-    int image = 0; // index into the images the layout was made for
-    QRectF source; // part of the image, in 0..1 of its width and height
-    QRectF trim;   // where that part lands on the sheet: its size after cutting
+    int image = 0;        // index into the images the layout was made for
+    QRectF source;        // part of the image as stored, in 0..1 of its width and height
+    QRectF trim;          // where that part lands on the sheet: its size after cutting
+    int quarterTurns = 0; // clockwise turns of the part on the sheet, 0 to 3
 };
 
 // Text the renderer centres in `box`, such as the assembly label of a poster sheet.

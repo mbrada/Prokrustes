@@ -123,6 +123,8 @@ private slots:
     void paintsImageInsideMargins();
     void drawsCropMarksOnlyWhenAsked();
     void sourceIsShareOfAnyResolution();
+    void drawsTurnedPlacements_data();
+    void drawsTurnedPlacements();
     void exportsOnePagePerSheet();
     void pageSizeFollowsEachSheet();
     void printerPathMatchesPdfExport();
@@ -174,6 +176,49 @@ void TestRender::sourceIsShareOfAnyResolution()
         const QImage page = renderSheet(second, image);
         QCOMPARE(QColor(page.pixel(centre)), QColor(Qt::blue));
     }
+}
+
+void TestRender::drawsTurnedPlacements_data()
+{
+    QTest::addColumn<int>("turns");
+    QTest::addColumn<QColor>("top");
+    QTest::addColumn<QColor>("left");
+
+    // splitImage() is red on the left, blue on the right.
+    QTest::newRow("upright") << 0 << QColor(Qt::red) << QColor(Qt::red);
+    QTest::newRow("clockwise") << 1 << QColor(Qt::red) << QColor(Qt::red);
+    QTest::newRow("half") << 2 << QColor(Qt::blue) << QColor(Qt::blue);
+    QTest::newRow("anticlockwise") << 3 << QColor(Qt::blue) << QColor(Qt::blue);
+}
+
+void TestRender::drawsTurnedPlacements()
+{
+    QFETCH(int, turns);
+    QFETCH(QColor, top);
+    QFETCH(QColor, left);
+
+    // A 2:1 image turned an odd number of times is 1:2 on the sheet.
+    const QSizeF size = turns % 2 ? QSizeF(100, 200) : QSizeF(200, 100);
+    core::Sheet sheet;
+    sheet.size = QSizeF(300, 300);
+    sheet.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(QPointF(50, 50), size), turns});
+    const QImage page = renderSheet(sheet, splitImage(200, 100));
+
+    const QRectF trim = sheet.placements.front().trim;
+    if (turns % 2) {
+        // Turned clockwise, the left (red) half is on top; anticlockwise, at the bottom.
+        QCOMPARE(QColor(page.pixel(toPixel(QPointF(trim.center().x(), trim.top() + 20)))), top);
+        const QPointF bottom(trim.center().x(), trim.bottom() - 20);
+        QCOMPARE(QColor(page.pixel(toPixel(bottom))),
+                 top == QColor(Qt::red) ? QColor(Qt::blue) : QColor(Qt::red));
+    } else {
+        QCOMPARE(QColor(page.pixel(toPixel(QPointF(trim.left() + 20, trim.center().y())))), left);
+    }
+    // Nothing outside the trim.
+    QCOMPARE(QColor(page.pixel(toPixel(QPointF(trim.right() + 5, trim.center().y())))),
+             QColor(Qt::white));
+    QCOMPARE(QColor(page.pixel(toPixel(QPointF(trim.center().x(), trim.bottom() + 5)))),
+             QColor(Qt::white));
 }
 
 void TestRender::exportsOnePagePerSheet()

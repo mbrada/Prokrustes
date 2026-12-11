@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include "core/adjust.h"
 #include "core/layout.h"
+#include "core/sheet.h"
 
 #include <QMarginsF>
 #include <QRectF>
@@ -13,9 +15,6 @@
 #include <vector>
 
 namespace bb::core {
-
-enum class Orientation { Portrait, Landscape };
-enum class OrientationMode { Auto, Portrait, Landscape };
 
 // Input for splitting one large image across several sheets. Lengths in points.
 struct PosterSpec
@@ -72,9 +71,11 @@ PosterPlan planPosterToFit(const PosterSpec &spec, double aspectRatio, int colum
 
 // The sheets of a valid plan, one per tile, ready to render. Crop marks sit at the
 // corners of the image area, guides show where the next sheet overlaps, and the bottom
-// margin carries the assembly label ("B2  ·  5 / 12") when it is wide enough.
+// margin carries the assembly label ("B2  ·  5 / 12") when it is wide enough. The
+// poster shows the image after `adjust`; plan it with the adjusted aspect ratio.
 // An invalid plan gives a layout with its error.
-Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks = {});
+Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks = {},
+                    const ImageAdjust &adjust = {});
 
 // Upper bound on sheets per poster, so a typo in the size cannot hang the app.
 inline constexpr int kMaxPosterSheets = 2500;

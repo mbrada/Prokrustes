@@ -3,6 +3,7 @@
 
 #include "render/sheet_renderer.h"
 
+#include "core/adjust.h"
 #include "core/units.h"
 
 #include <QCoreApplication>
@@ -75,6 +76,26 @@ void drawLabels(QPainter &painter, const std::vector<core::SheetLabel> &labels)
         painter.drawText(label.box, Qt::AlignHCenter | Qt::AlignVCenter, label.text);
 }
 
+void drawPlacement(QPainter &painter, const core::Placement &placement, const QImage &image)
+{
+    const QRectF &share = placement.source;
+    const QRectF pixels(share.x() * image.width(), share.y() * image.height(),
+                        share.width() * image.width(), share.height() * image.height());
+    const int turns = core::normalizedTurns(placement.quarterTurns);
+    if (turns == 0) {
+        painter.drawImage(placement.trim, image, pixels);
+        return;
+    }
+    // Draw upright into a frame turned back by the same amount, then turn it into place.
+    const QSizeF size = core::turnedSize(placement.trim.size(), turns);
+    painter.save();
+    painter.translate(placement.trim.center());
+    painter.rotate(90.0 * turns);
+    painter.drawImage(QRectF(QPointF(-size.width() / 2.0, -size.height() / 2.0), size), image,
+                      pixels);
+    painter.restore();
+}
+
 } // namespace
 
 ImageSource singleImage(const QImage &image)
@@ -95,10 +116,7 @@ bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &
             complete = false;
             continue;
         }
-        const QRectF &share = placement.source;
-        const QRectF pixels(share.x() * image.width(), share.y() * image.height(),
-                            share.width() * image.width(), share.height() * image.height());
-        painter.drawImage(placement.trim, image, pixels);
+        drawPlacement(painter, placement, image);
     }
     drawGuides(painter, sheet.guides);
     drawCropMarks(painter, sheet.cropMarks);

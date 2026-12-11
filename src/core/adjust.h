@@ -1,0 +1,44 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include <QRectF>
+#include <QSizeF>
+#include <QStringView>
+
+#include <optional>
+
+namespace bb::core {
+
+// Changes to a source image that never touch the file. They apply after the EXIF
+// orientation: first the turns, then the crop.
+struct ImageAdjust
+{
+    int quarterTurns = 0;            // clockwise, 0 to 3
+    QRectF crop{0.0, 0.0, 1.0, 1.0}; // kept part of the turned image, in 0..1
+
+    bool operator==(const ImageAdjust &) const = default;
+};
+
+// Any number of clockwise quarter turns as 0 to 3; negative counts turn anticlockwise.
+int normalizedTurns(int turns);
+
+// A size after quarter turns: width and height swap on odd counts.
+QSizeF turnedSize(QSizeF size, int quarterTurns);
+
+// The size of the image after the adjustment, in the unit of `size` (usually pixels).
+QSizeF adjustedSize(QSizeF size, const ImageAdjust &adjust);
+
+// The part of the stored image that `share` (in 0..1 of the adjusted image) shows.
+QRectF storedShare(const QRectF &share, const ImageAdjust &adjust);
+
+// The adjustment with the image turned `turns` more quarters clockwise. The crop turns
+// with it, so the same part of the picture stays selected.
+ImageAdjust turned(const ImageAdjust &adjust, int turns);
+
+// A crop given as "x,y,width,height" in percent of the image, such as "10,0,80,100".
+// Returns it in 0..1, or nullopt when it is malformed or leaves the image.
+std::optional<QRectF> parseCropPercent(QStringView text);
+
+} // namespace bb::core

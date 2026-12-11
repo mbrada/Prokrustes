@@ -44,11 +44,12 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 
 ## Phase 1: scaling and cropping, Photo mode
 
-- [ ] **`core/fit.h`**: `FitMode { Fit, Fill, Stretch, Exact }`, `placeImage()` (target rectangle
-      and source part), `cropToAspect()`. Tests for extreme aspect ratios and an exact size larger
-      than the sheet.
-- [ ] **Non-destructive adjustments**: `ImageAdjust { QRectF crop; int quarterTurns; }`. Order: EXIF
-      orientation, user rotation, crop, placement part. Posters get a crop as well.
+- [x] **`core/fit.h`**: `alignedRect()`, `fitRect()` and `fillShare()` (the part of an image that
+      fills a frame of another shape). No stretch mode: distorting a photo is never wanted.
+- [x] **Non-destructive adjustments**: `ImageAdjust { int quarterTurns; QRectF crop; }`. Order: EXIF
+      orientation, user rotation, crop, placement part. Placements carry the turns and the
+      renderer turns the image while drawing, so nothing is copied. Posters take an adjustment
+      as well.
 - [ ] **Paper**: photo sizes (10×15, 13×18, 15×20 cm, 4×6″, 5×7″, 8×10″) and custom sizes
       (`--paper 100x150mm` on the command line).
 - [ ] **`core::planPhoto()`**: one image per sheet at an exact size, or fit or fill, with alignment.

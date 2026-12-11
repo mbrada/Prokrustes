@@ -1,0 +1,180 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "core/adjust.h"
+#include "core/fit.h"
+
+#include <QTest>
+
+using namespace bb::core;
+
+namespace {
+
+constexpr double kTolerance = 1e-9;
+
+bool same(const QRectF &a, const QRectF &b)
+{
+    return qAbs(a.x() - b.x()) < kTolerance && qAbs(a.y() - b.y()) < kTolerance
+           && qAbs(a.width() - b.width()) < kTolerance
+           && qAbs(a.height() - b.height()) < kTolerance;
+}
+
+QString describe(const QRectF &r)
+{
+    return QStringLiteral("(%1, %2, %3 x %4)").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
+}
+
+} // namespace
+
+class TestAdjust : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void normalisesTurns();
+    void sizeAfterAdjustment();
+    void storedShareUndoesTurns_data();
+    void storedShareUndoesTurns();
+    void storedShareUndoesCrop();
+    void turningKeepsTheSamePicture();
+    void parsesCropPercent_data();
+    void parsesCropPercent();
+    void alignsRectInBox();
+    void fitsRectInBox();
+    void fillShareCutsOverflowEvenly();
+};
+
+void TestAdjust::normalisesTurns()
+{
+    QCOMPARE(normalizedTurns(0), 0);
+    QCOMPARE(normalizedTurns(5), 1);
+    QCOMPARE(normalizedTurns(-1), 3);
+    QCOMPARE(normalizedTurns(-6), 2);
+}
+
+void TestAdjust::sizeAfterAdjustment()
+{
+    QCOMPARE(turnedSize(QSizeF(300, 200), 1), QSizeF(200, 300));
+    QCOMPARE(turnedSize(QSizeF(300, 200), 2), QSizeF(300, 200));
+
+    ImageAdjust adjust;
+    adjust.quarterTurns = 1;
+    adjust.crop = QRectF(0.0, 0.25, 0.5, 0.5);
+    // Turned: 200 x 300; half of each.
+    QCOMPARE(adjustedSize(QSizeF(300, 200), adjust), QSizeF(100, 150));
+}
+
+void TestAdjust::storedShareUndoesTurns_data()
+{
+    QTest::addColumn<int>("turns");
+    QTest::addColumn<QRectF>("stored");
+
+    // The top-left quarter of the turned image, traced back to the image as stored.
+    // One turn clockwise puts the stored left edge on top, so the turned top-left
+    // corner was the stored bottom-left corner.
+    QTest::newRow("none") << 0 << QRectF(0.0, 0.0, 0.5, 0.5);
+    QTest::newRow("clockwise") << 1 << QRectF(0.0, 0.5, 0.5, 0.5);
+    QTest::newRow("half") << 2 << QRectF(0.5, 0.5, 0.5, 0.5);
+    QTest::newRow("anticlockwise") << 3 << QRectF(0.5, 0.0, 0.5, 0.5);
+}
+
+void TestAdjust::storedShareUndoesTurns()
+{
+    QFETCH(int, turns);
+    QFETCH(QRectF, stored);
+
+    ImageAdjust adjust;
+    adjust.quarterTurns = turns;
+    const QRectF result = storedShare(QRectF(0.0, 0.0, 0.5, 0.5), adjust);
+    QVERIFY2(same(result, stored), qPrintable(describe(result)));
+
+    // A strip along the turned top edge has the turned shape in the stored image.
+    const QRectF strip = storedShare(QRectF(0.0, 0.0, 1.0, 0.1), adjust);
+    const QSizeF expected = turns % 2 ? QSizeF(0.1, 1.0) : QSizeF(1.0, 0.1);
+    QVERIFY(qAbs(strip.width() - expected.width()) < kTolerance);
+    QVERIFY(qAbs(strip.height() - expected.height()) < kTolerance);
+}
+
+void TestAdjust::storedShareUndoesCrop()
+{
+    ImageAdjust adjust;
+    adjust.crop = QRectF(0.2, 0.1, 0.5, 0.8);
+    QVERIFY(same(storedShare(QRectF(0, 0, 1, 1), adjust), adjust.crop));
+    // The right half of the crop.
+    QVERIFY(same(storedShare(QRectF(0.5, 0, 0.5, 1), adjust), QRectF(0.45, 0.1, 0.25, 0.8)));
+}
+
+void TestAdjust::turningKeepsTheSamePicture()
+{
+    ImageAdjust adjust;
+    adjust.crop = QRectF(0.1, 0.2, 0.3, 0.6);
+    const QRectF picture = storedShare(QRectF(0, 0, 1, 1), adjust);
+    for (int turns : {1, 2, 3, -1, 5}) {
+        const ImageAdjust t = turned(adjust, turns);
+        QCOMPARE(t.quarterTurns, normalizedTurns(turns));
+        QVERIFY2(same(storedShare(QRectF(0, 0, 1, 1), t), picture),
+                 qPrintable(describe(storedShare(QRectF(0, 0, 1, 1), t))));
+    }
+    QCOMPARE(turned(turned(adjust, 1), -1), adjust);
+}
+
+void TestAdjust::parsesCropPercent_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<bool>("valid");
+    QTest::addColumn<QRectF>("crop");
+
+    QTest::newRow("whole") << "0,0,100,100" << true << QRectF(0, 0, 1, 1);
+    QTest::newRow("spaces") << " 10 , 0, 80,100 " << true << QRectF(0.1, 0, 0.8, 1);
+    QTest::newRow("decimals") << "12.5,25,50,50" << true << QRectF(0.125, 0.25, 0.5, 0.5);
+    QTest::newRow("three values") << "0,0,100" << false << QRectF();
+    QTest::newRow("zero width") << "0,0,0,100" << false << QRectF();
+    QTest::newRow("past the edge") << "50,0,60,100" << false << QRectF();
+    QTest::newRow("negative") << "-10,0,50,50" << false << QRectF();
+    QTest::newRow("words") << "left half" << false << QRectF();
+}
+
+void TestAdjust::parsesCropPercent()
+{
+    QFETCH(QString, text);
+    QFETCH(bool, valid);
+    QFETCH(QRectF, crop);
+
+    const std::optional<QRectF> result = parseCropPercent(text);
+    QCOMPARE(result.has_value(), valid);
+    if (valid)
+        QVERIFY2(same(*result, crop), qPrintable(describe(*result)));
+}
+
+void TestAdjust::alignsRectInBox()
+{
+    const QRectF box(10, 20, 100, 200);
+    const QSizeF size(40, 50);
+    QCOMPARE(alignedRect(size, box), QRectF(40, 95, 40, 50));
+    QCOMPARE(alignedRect(size, box, Qt::AlignTop | Qt::AlignLeft), QRectF(10, 20, 40, 50));
+    QCOMPARE(alignedRect(size, box, Qt::AlignBottom | Qt::AlignRight), QRectF(70, 170, 40, 50));
+    QCOMPARE(alignedRect(size, box, Qt::AlignTop), QRectF(40, 20, 40, 50));
+}
+
+void TestAdjust::fitsRectInBox()
+{
+    const QRectF tall(0, 0, 100, 200);
+    // A 2:1 image in a 1:2 box: full width, centred down.
+    QCOMPARE(fitRect(2.0, tall), QRectF(0, 75, 100, 50));
+    // A 1:4 image: full height.
+    QCOMPARE(fitRect(0.25, tall), QRectF(25, 0, 50, 200));
+    QCOMPARE(fitRect(0.5, tall), tall);
+    QCOMPARE(fitRect(2.0, tall, Qt::AlignTop | Qt::AlignLeft), QRectF(0, 0, 100, 50));
+}
+
+void TestAdjust::fillShareCutsOverflowEvenly()
+{
+    // 3:2 image in a 1:1 frame: a third of the width goes, half of it on each side.
+    QVERIFY(same(fillShare(1.5, 1.0), QRectF(1.0 / 6.0, 0.0, 2.0 / 3.0, 1.0)));
+    // 1:2 image in a 1:1 frame: keep the middle half of the height.
+    QVERIFY(same(fillShare(0.5, 1.0), QRectF(0.0, 0.25, 1.0, 0.5)));
+    QVERIFY(same(fillShare(1.5, 1.5), QRectF(0, 0, 1, 1)));
+}
+
+QTEST_GUILESS_MAIN(TestAdjust)
+#include "tst_adjust.moc"

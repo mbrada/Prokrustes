@@ -66,6 +66,7 @@ private slots:
     void layoutLabelsSitBelowImage();
     void layoutLeavesOutUnwantedMarks();
     void layoutOfInvalidPlanKeepsError();
+    void layoutShowsAdjustedImage();
 };
 
 void TestPoster::fitsOnOneSheet()
@@ -434,6 +435,23 @@ void TestPoster::layoutOfInvalidPlanKeepsError()
     const Layout layout = posterLayout(plan);
     QCOMPARE(layout.error, plan.error);
     QCOMPARE(layout.sheetCount(), 0);
+}
+
+void TestPoster::layoutShowsAdjustedImage()
+{
+    ImageAdjust adjust;
+    adjust.quarterTurns = 1;
+    adjust.crop = QRectF(0.0, 0.5, 1.0, 0.5); // bottom half of the turned image
+    const Layout layout = posterLayout(twoByTwo(), {}, adjust);
+
+    QRectF covered;
+    for (const Sheet &sheet : layout.sheets) {
+        QCOMPARE(sheet.placements.front().quarterTurns, 1);
+        covered |= sheet.placements.front().source;
+    }
+    // The bottom half of the turned image is the right half of the stored one.
+    QVERIFY(near(covered.left(), 0.5) && near(covered.right(), 1.0));
+    QVERIFY(near(covered.top(), 0.0) && near(covered.bottom(), 1.0));
 }
 
 QTEST_GUILESS_MAIN(TestPoster)
