@@ -28,3 +28,6 @@ of the main window from `tst_mainwindow`. Check PDF output with `pdfinfo`, `qpdf
 - Keep code portable: MSVC builds with `/W4 /utf-8`, no POSIX or Win32 calls outside guarded,
   dedicated files.
 - Repository texts (code, comments, docs, UI strings) are in English; UI strings go through `tr()`.
+- License GPL-3.0-or-later, copyright Miloslav Brada. Every new source and CMake file starts
+  with the two SPDX lines (`SPDX-FileCopyrightText`, `SPDX-License-Identifier`) as the
+  existing files do. Third-party code must be GPL-3.0 compatible (no GPL-2.0-only).

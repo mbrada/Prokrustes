@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "app/mainwindow.h"
 
 #include "app/pagepreview.h"
@@ -398,10 +401,19 @@ void MainWindow::print()
 
 void MainWindow::about()
 {
-    QMessageBox::about(this, tr("About BleedBuddy"),
-                       tr("<h3>BleedBuddy %1</h3>"
-                          "<p>Print layout studio for posters, bleeds and contact sheets.</p>")
-                           .arg(QStringLiteral(BLEEDBUDDY_VERSION)));
+    QMessageBox::about(
+        this, tr("About BleedBuddy"),
+        tr("<h3>BleedBuddy %1</h3>"
+           "<p>Print layout studio for posters, bleeds and contact sheets.</p>"
+           "<p>Copyright © 2026 Miloslav Brada</p>"
+           "<p>This program is free software: you can redistribute it and/or modify it "
+           "under the terms of the GNU General Public License as published by the Free "
+           "Software Foundation, either version 3 of the License, or (at your option) any "
+           "later version.</p>"
+           "<p>It comes with ABSOLUTELY NO WARRANTY. See the "
+           "<a href=\"https://www.gnu.org/licenses/gpl-3.0.html\">GNU General Public "
+           "License</a> for details.</p>")
+            .arg(QStringLiteral(BLEEDBUDDY_VERSION)));
 }
 
 } // namespace bb::app

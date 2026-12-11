@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 qt_add_executable(bleedbuddy-cli main.cpp)
 target_link_libraries(bleedbuddy-cli PRIVATE BleedBuddy::Render bb_project_options)
 

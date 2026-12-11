@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
 function(bb_add_test name)

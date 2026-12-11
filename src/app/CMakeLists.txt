@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # The UI lives in a library so tests can drive it; main.cpp stays thin.
 add_library(bleedbuddy_ui STATIC
     mainwindow.cpp mainwindow.h

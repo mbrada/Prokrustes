@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "core/poster.h"
 
 #include <QCoreApplication>
