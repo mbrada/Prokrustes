@@ -14,6 +14,7 @@
 
 class QAction;
 class QActionGroup;
+class QCheckBox;
 class QComboBox;
 class QFormLayout;
 class QLabel;
@@ -82,6 +83,9 @@ private:
     LengthSpinBox *m_paperHeight = nullptr;
     QComboBox *m_orientation = nullptr;
     LengthSpinBox *m_margin = nullptr;
+    LengthSpinBox *m_bleed = nullptr;
+    QCheckBox *m_cropMarks = nullptr;
+    QCheckBox *m_registrationMarks = nullptr;
     QTabWidget *m_modes = nullptr;
     QList<ModePanel *> m_panels;
     QSpinBox *m_sheet = nullptr;

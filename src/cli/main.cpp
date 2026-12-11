@@ -79,6 +79,14 @@ struct Options
         QStringLiteral("x,y,w,h"));
     QCommandLineOption noMarks = makeOption(
         QStringLiteral("no-marks"), QStringLiteral("Leave out crop marks, guides and labels."));
+    QCommandLineOption bleed = makeOption(
+        QStringLiteral("bleed"),
+        QStringLiteral("Picture past the cut on every side (posters: outer edges), e.g. 3mm "
+                       "(default 0)."),
+        QStringLiteral("length"), QStringLiteral("0"));
+    QCommandLineOption registrationMarks = makeOption(
+        QStringLiteral("registration-marks"),
+        QStringLiteral("photo: add registration marks for a printing press."));
     // poster
     QCommandLineOption width = makeOption(
         QStringLiteral("width"),
@@ -114,8 +122,9 @@ struct Options
 
     QList<QCommandLineOption> all() const
     {
-        return {output, paper,   margin, orientation, rotate,  crop, noMarks, width,
-                height, columns, rows,   overlap,     size,    fill, align};
+        return {output,  paper,  margin, orientation, rotate, crop, noMarks, bleed,
+                width,   height, columns, rows,       overlap, size, fill,    align,
+                registrationMarks};
     }
 };
 
@@ -184,6 +193,7 @@ struct Job
     QMarginsF margins;
     core::OrientationMode orientation = core::OrientationMode::Auto;
     core::MarkOptions marks;
+    double bleed = 0.0;
     QString output;
 
     double aspectRatio() const { return adjustedPixels.width() / adjustedPixels.height(); }
@@ -234,6 +244,11 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         }
         job.adjust.crop = *crop;
     }
+    const auto bleed = lengthValue(parser, options.bleed);
+    if (!bleed)
+        return std::nullopt;
+    job.bleed = *bleed;
+    job.marks.registrationMarks = parser.isSet(options.registrationMarks);
     if (parser.isSet(options.noMarks))
         job.marks = core::MarkOptions::none();
 
@@ -280,6 +295,7 @@ int runPoster(const QCommandLineParser &parser, const Options &options, const Jo
     spec.margins = job.margins;
     spec.overlap = *overlap;
     spec.orientation = job.orientation;
+    spec.bleed = job.bleed;
 
     const double aspectRatio = job.aspectRatio();
     core::PosterPlan plan;
@@ -343,6 +359,7 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, const Job
     spec.paperSize = job.paperSize;
     spec.margins = job.margins;
     spec.orientation = job.orientation;
+    spec.bleed = job.bleed;
     if (parser.isSet(options.size)) {
         const std::optional<QSizeF> size = core::parsePaperSize(parser.value(options.size));
         if (!size)
@@ -425,7 +442,8 @@ int main(int argc, char *argv[])
     // Options of the other command are a mistake, not something to ignore.
     const QList<QCommandLineOption> posterOnly = {options.width, options.height, options.columns,
                                                   options.rows, options.overlap};
-    const QList<QCommandLineOption> photoOnly = {options.size, options.fill, options.align};
+    const QList<QCommandLineOption> photoOnly = {options.size, options.fill, options.align,
+                                                 options.registrationMarks};
     for (const QCommandLineOption &option : command == u"poster" ? photoOnly : posterOnly) {
         if (parser.isSet(option))
             return fail(QStringLiteral("%1 does not apply to %2").arg(optionName(option), command));

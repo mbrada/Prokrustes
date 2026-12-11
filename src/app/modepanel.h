@@ -25,6 +25,7 @@ struct LayoutInput
 {
     QSizeF paperSize;
     QMarginsF margins;
+    double bleed = 0.0;
     core::OrientationMode orientation = core::OrientationMode::Auto;
     QSize imagePixels; // as stored, after the EXIF orientation
     core::ImageAdjust adjust;
@@ -76,6 +77,9 @@ signals:
 
 // "Image 1600 × 1200 px, 150 dpi", and a warning when that is too soft for print.
 QString imageSummary(const LayoutInput &input, double dpi);
+
+// A note when the margins left out marks that were asked for; empty otherwise.
+QString marksSummary(const LayoutInput &input, const core::Layout &layout);
 
 // Selects the combo box entry whose data reads as `data`, as settings give it back;
 // unknown values leave the box as it is.

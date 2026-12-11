@@ -113,6 +113,7 @@ core::PosterPlan PosterPanel::plan(const LayoutInput &input) const
     spec.margins = input.margins;
     spec.overlap = m_overlap->points();
     spec.orientation = input.orientation;
+    spec.bleed = input.bleed;
 
     const double aspectRatio = input.aspectRatio();
     if (sizeMode() == SizeMode::FitToSheets) {
@@ -158,6 +159,10 @@ LayoutResult PosterPanel::compute(const LayoutInput &input) const
         text += tr("\nThe last row is only %1 tall.%2")
                     .arg(formatLength(plan.tiles.back().source.height(), input.unit), fitHint);
     }
+    // Posters get no registration marks: their sheets are lined up by the guides.
+    LayoutInput marksInput = input;
+    marksInput.marks.registrationMarks = false;
+    text += marksSummary(marksInput, result.layout);
     result.summary = text;
     return result;
 }

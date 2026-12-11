@@ -18,6 +18,7 @@
 #include <QCloseEvent>
 #include <QActionGroup>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QFileDialog>
@@ -113,6 +114,12 @@ void MainWindow::saveSettings() const
     settings.setValue(QStringLiteral("margin"), m_margin->points());
     settings.endGroup();
 
+    settings.beginGroup(QStringLiteral("marks"));
+    settings.setValue(QStringLiteral("bleed"), m_bleed->points());
+    settings.setValue(QStringLiteral("cropMarks"), m_cropMarks->isChecked());
+    settings.setValue(QStringLiteral("registrationMarks"), m_registrationMarks->isChecked());
+    settings.endGroup();
+
     for (const ModePanel *panel : m_panels) {
         settings.beginGroup(panel->key());
         panel->saveSettings(settings);
@@ -143,6 +150,16 @@ void MainWindow::restoreSettings()
     restoreComboData(m_orientation, settings.value(QStringLiteral("orientation")));
     if (settings.contains(QStringLiteral("margin")))
         m_margin->setPoints(settings.value(QStringLiteral("margin")).toDouble());
+    settings.endGroup();
+
+    settings.beginGroup(QStringLiteral("marks"));
+    if (settings.contains(QStringLiteral("bleed")))
+        m_bleed->setPoints(settings.value(QStringLiteral("bleed")).toDouble());
+    if (settings.contains(QStringLiteral("cropMarks")))
+        m_cropMarks->setChecked(settings.value(QStringLiteral("cropMarks")).toBool());
+    if (settings.contains(QStringLiteral("registrationMarks")))
+        m_registrationMarks->setChecked(
+            settings.value(QStringLiteral("registrationMarks")).toBool());
     settings.endGroup();
 
     for (ModePanel *panel : m_panels) {
@@ -271,6 +288,24 @@ QWidget *MainWindow::createSettingsPanel()
     m_paperForm->addRow(tr("Margin:"), m_margin);
     updatePaperControls();
 
+    // Marks and bleed, also shared.
+    m_bleed = createLengthBox(QStringLiteral("bleed"), 0.0, 20.0, 0.0);
+    m_bleed->setToolTip(tr("How far the picture runs past the cut, so a slightly uneven cut "
+                           "leaves no white edge. Print shops usually ask for 3 mm."));
+    m_cropMarks = new QCheckBox(tr("Crop marks"));
+    m_cropMarks->setObjectName(QStringLiteral("cropMarks"));
+    m_cropMarks->setChecked(true);
+    m_registrationMarks = new QCheckBox(tr("Registration marks"));
+    m_registrationMarks->setObjectName(QStringLiteral("registrationMarks"));
+    m_registrationMarks->setToolTip(tr("Targets for lining up colours on a printing press. "
+                                       "Posters have none: their guides do that job."));
+
+    auto *marksGroup = new QGroupBox(tr("Marks"));
+    auto *marksForm = new QFormLayout(marksGroup);
+    marksForm->addRow(tr("Bleed:"), m_bleed);
+    marksForm->addRow(m_cropMarks);
+    marksForm->addRow(m_registrationMarks);
+
     // One tab per layout mode.
     m_modes = new QTabWidget;
     m_modes->setObjectName(QStringLiteral("modes"));
@@ -300,6 +335,7 @@ QWidget *MainWindow::createSettingsPanel()
     auto *layout = new QVBoxLayout(panel);
     layout->addWidget(m_modes);
     layout->addWidget(paperGroup);
+    layout->addWidget(marksGroup);
     layout->addLayout(viewForm);
     layout->addWidget(m_summary);
     layout->addStretch();
@@ -310,8 +346,10 @@ QWidget *MainWindow::createSettingsPanel()
         updateLayout();
     });
     connect(m_orientation, &QComboBox::currentIndexChanged, this, &MainWindow::updateLayout);
-    for (LengthSpinBox *box : {m_paperWidth, m_paperHeight, m_margin})
+    for (LengthSpinBox *box : {m_paperWidth, m_paperHeight, m_margin, m_bleed})
         connect(box, &LengthSpinBox::pointsChanged, this, &MainWindow::updateLayout);
+    for (QCheckBox *box : {m_cropMarks, m_registrationMarks})
+        connect(box, &QCheckBox::toggled, this, &MainWindow::updateLayout);
     connect(m_sheet, &QSpinBox::valueChanged, this,
             [this](int value) { m_preview->setSheet(value - 1); });
 
@@ -407,6 +445,9 @@ LayoutInput MainWindow::currentInput() const
     }
     const double margin = m_margin->points();
     input.margins = QMarginsF(margin, margin, margin, margin);
+    input.bleed = m_bleed->points();
+    input.marks.cropMarks = m_cropMarks->isChecked();
+    input.marks.registrationMarks = m_registrationMarks->isChecked();
     input.orientation = static_cast<core::OrientationMode>(m_orientation->currentData().toInt());
     input.imagePixels = m_image.size();
     input.adjust = m_adjust;

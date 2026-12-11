@@ -111,6 +111,7 @@ core::PhotoPlan PhotoPanel::plan(const LayoutInput &input) const
     spec.margins = input.margins;
     spec.orientation = input.orientation;
     spec.alignment = Qt::Alignment(m_position->currentData().toInt());
+    spec.bleed = input.bleed;
 
     const QString size = m_size->currentData().toString();
     if (size == kFill) {
@@ -146,6 +147,7 @@ LayoutResult PhotoPanel::compute(const LayoutInput &input) const
     const double cut = 1.0 - plan.share.width() * plan.share.height();
     if (cut > 0.005)
         text += tr("\n%1 % of the image is cut off to fill the print.").arg(100.0 * cut, 0, 'f', 0);
+    text += marksSummary(input, result.layout);
     result.summary = text;
     return result;
 }

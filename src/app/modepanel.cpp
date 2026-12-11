@@ -47,6 +47,26 @@ QString imageSummary(const LayoutInput &input, double dpi)
     return text;
 }
 
+QString marksSummary(const LayoutInput &input, const core::Layout &layout)
+{
+    constexpr size_t kAllCropMarks = 8;
+    constexpr size_t kAllRegistrationMarks = 4;
+    bool cropMissing = false;
+    bool registrationMissing = false;
+    for (const core::Sheet &sheet : layout.sheets) {
+        cropMissing |= input.marks.cropMarks && sheet.cropMarks.size() < kAllCropMarks;
+        registrationMissing |= input.marks.registrationMarks
+                               && sheet.registrationMarks.size() < kAllRegistrationMarks;
+    }
+    QString text;
+    if (cropMissing)
+        text += ModePanel::tr("\nSome crop marks are left out: the margins are too narrow.");
+    if (registrationMissing)
+        text += ModePanel::tr("\nSome registration marks are left out: the margins are too "
+                              "narrow.");
+    return text;
+}
+
 void restoreComboData(QComboBox *box, const QVariant &data)
 {
     if (!data.isValid())

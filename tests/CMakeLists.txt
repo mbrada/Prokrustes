@@ -73,3 +73,10 @@ bb_add_cli_test(cli_photo_fill photo --fill --orientation portrait
 bb_add_cli_test(cli_rejects_poster_option photo --columns 2 WILL_FAIL)
 bb_add_cli_test(cli_rejects_size_and_fill photo --size 100x150mm --fill WILL_FAIL)
 bb_add_cli_test(cli_rejects_photo_too_large photo --size 300x400mm WILL_FAIL)
+bb_add_cli_test(cli_photo_bleed photo --size 100x150mm --bleed 3mm --registration-marks
+    EXPECT "150 .+ 100 mm on A4 portrait")
+bb_add_cli_test(cli_poster_bleed poster --columns 2 --bleed 3mm
+    EXPECT "2 .+ 2 = 4 sheets")
+bb_add_cli_test(cli_rejects_bleed_past_margin poster --columns 2 --bleed 20mm WILL_FAIL)
+bb_add_cli_test(cli_rejects_registration_for_poster poster --columns 2 --registration-marks
+    WILL_FAIL)

@@ -271,7 +271,8 @@ void TestRender::pageSizeFollowsEachSheet()
     for (const QSizeF size : {a4, a4.transposed(), a4}) {
         core::Sheet sheet;
         sheet.size = size;
-        sheet.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(QPointF(50, 50), size / 2), {}, 0});
+        const QRectF trim(QPointF(50, 50), size / 2);
+        sheet.placements.push_back({0, QRectF(0, 0, 1, 1), trim, {}, 0});
         layout.sheets.push_back(sheet);
     }
 

@@ -6,6 +6,7 @@
 #include "app/modepanel.h"
 #include "core/units.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -103,6 +104,7 @@ private slots:
     void unitsChangeOnlyTheDisplay();
     void remembersSettings();
     void rotatesAndCropsTheImage();
+    void bleedAndMarks();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -305,6 +307,38 @@ void TestMainWindow::rotatesAndCropsTheImage()
     const QString path = writeSamplePhoto(w.dir);
     QVERIFY(w.window.openImage(path));
     QCOMPARE(w.window.adjust(), bb::core::ImageAdjust{});
+}
+
+void TestMainWindow::bleedAndMarks()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(1);
+    auto *size = child<QComboBox>(w.window, "photoSize");
+    size->setCurrentIndex(size->findData(QStringLiteral("10x15cm")));
+    auto *bleed = child<bb::app::LengthSpinBox>(w.window, "bleed");
+    auto *cropMarks = child<QCheckBox>(w.window, "cropMarks");
+    auto *registration = child<QCheckBox>(w.window, "registrationMarks");
+    QVERIFY(bleed && cropMarks && registration);
+
+    bleed->setValue(3.0);
+    registration->setChecked(true);
+    const bb::core::Sheet &sheet = w.window.layout().sheets.front();
+    const double b = bb::core::mmToPt(3.0);
+    QCOMPARE(sheet.placements.front().bleed, QMarginsF(b, b, b, b));
+    QCOMPARE(sheet.registrationMarks.size(), size_t(4));
+    QCOMPARE(sheet.cropMarks.size(), size_t(8));
+    QVERIFY(!summaryText(w.window).contains(QStringLiteral("left out")));
+
+    // Filling the sheet leaves no room for marks inside the margins, and says so.
+    size->setCurrentIndex(size->findData(QStringLiteral("fill")));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("crop marks are left out")),
+             qPrintable(summaryText(w.window)));
+
+    cropMarks->setChecked(false);
+    registration->setChecked(false);
+    QVERIFY(w.window.layout().sheets.front().cropMarks.empty());
+    QVERIFY(!summaryText(w.window).contains(QStringLiteral("left out")));
 }
 
 QTEST_MAIN(TestMainWindow)

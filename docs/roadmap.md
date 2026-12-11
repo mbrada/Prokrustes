@@ -70,7 +70,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 - [x] **Marks**: crop marks offset by the bleed plus a gap, registration marks (cross in a circle)
       beside the middle of each edge; marks that do not fit in the margin are left out. Cut
       lines move to Phase 3, where grids need them.
-- [ ] **UI and CLI**: bleed and mark settings, and a summary note when marks do not fit.
+- [x] **UI and CLI**: bleed and mark settings, and a summary note when marks do not fit.
 - [ ] **ADR 0002** on PDF post-processing with qpdf.
 - [ ] **`render/pdf_boxes`** behind `exportPdf()`: exact `MediaBox`, `TrimBox` and `BleedBox`.
       Qt flips the y axis against the page height rounded to whole points (842 instead of
