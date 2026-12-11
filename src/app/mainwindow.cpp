@@ -4,20 +4,24 @@
 #include "app/mainwindow.h"
 
 #include "app/imagefiledialog.h"
+#include "app/lengthspinbox.h"
 #include "app/pagepreview.h"
+#include "app/photopanel.h"
+#include "app/posterpanel.h"
 #include "core/paper.h"
 #include "core/units.h"
 #include "render/imageio.h"
 #include "render/sheet_renderer.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QComboBox>
 #include <QDir>
-#include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QGroupBox>
 #include <QIcon>
 #include <QLabel>
 #include <QMenuBar>
@@ -29,44 +33,29 @@
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QTabWidget>
 #include <QToolBar>
+#include <QVBoxLayout>
 
 #include <algorithm>
 
 namespace bb::app {
 namespace {
 
-constexpr double kDefaultPosterWidthMm = 841.0; // A0
-constexpr int kDefaultSheetsAcross = 3;
-constexpr int kDefaultSheetsDown = 3;
-constexpr int kMaxSheetsPerDirection = 50;
-constexpr double kDefaultOverlapMm = 10.0;
 constexpr double kDefaultMarginMm = 10.0;
-constexpr double kLowResolutionDpi = 100.0;
+constexpr double kDefaultCustomWidthMm = 300.0;
+constexpr double kDefaultCustomHeightMm = 400.0;
 constexpr int kStatusTimeoutMs = 5000;
 
-QDoubleSpinBox *createLengthBox(const QString &name, double minimum, double maximum,
-                                double value)
-{
-    auto *box = new QDoubleSpinBox;
-    box->setObjectName(name);
-    box->setRange(minimum, maximum);
-    box->setDecimals(1);
-    box->setSuffix(QStringLiteral(" mm"));
-    box->setValue(value);
-    box->setKeyboardTracking(false);
-    return box;
-}
+const QString kCustomPaper = QStringLiteral("custom");
 
-// 0 shows as "any": that direction is not limited.
-QSpinBox *createSheetCountBox(const QString &name, int value)
+LengthSpinBox *createLengthBox(const QString &name, double minimumMm, double maximumMm,
+                               double valueMm)
 {
-    auto *box = new QSpinBox;
+    auto *box = new LengthSpinBox;
     box->setObjectName(name);
-    box->setRange(0, kMaxSheetsPerDirection);
-    box->setSpecialValueText(MainWindow::tr("any"));
-    box->setValue(value);
-    box->setKeyboardTracking(false);
+    box->setPointRange(core::mmToPt(minimumMm), core::mmToPt(maximumMm));
+    box->setPoints(core::mmToPt(valueMm));
     return box;
 }
 
@@ -92,7 +81,7 @@ MainWindow::MainWindow(QWidget *parent)
     setCentralWidget(splitter);
 
     createActions();
-    updatePlan();
+    updateLayout();
 }
 
 void MainWindow::createActions()
@@ -123,6 +112,23 @@ void MainWindow::createActions()
     quit->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Q));
     connect(quit, &QAction::triggered, this, &QWidget::close);
 
+    QMenu *viewMenu = menuBar()->addMenu(tr("&View"));
+    QMenu *unitsMenu = viewMenu->addMenu(tr("&Units"));
+    m_unitActions = new QActionGroup(this);
+    const std::pair<core::LengthUnit, QString> units[] = {
+        {core::LengthUnit::Millimeter, tr("&Millimetres")},
+        {core::LengthUnit::Centimeter, tr("&Centimetres")},
+        {core::LengthUnit::Inch, tr("&Inches")},
+    };
+    for (const auto &[unit, text] : units) {
+        QAction *action = unitsMenu->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(unit == m_unit);
+        action->setData(static_cast<int>(unit));
+        m_unitActions->addAction(action);
+        connect(action, &QAction::triggered, this, [this, unit] { setUnit(unit); });
+    }
+
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
     QAction *aboutAction =
         helpMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::HelpAbout), tr("&About BleedBuddy"));
@@ -135,36 +141,55 @@ void MainWindow::createActions()
 
 QWidget *MainWindow::createSettingsPanel()
 {
-    auto *panel = new QWidget;
-    m_form = new QFormLayout(panel);
-
+    // Paper settings every mode shares.
     m_paper = new QComboBox;
-    for (const core::PaperFormat &format : core::paperFormats()) {
+    m_paper->setObjectName(QStringLiteral("paper"));
+    for (const core::PaperFormat &format : core::paperFormats())
         m_paper->addItem(QString::fromUtf8(format.label), QString::fromLatin1(format.key));
-    }
+    m_paper->addItem(tr("Custom size"), kCustomPaper);
     m_paper->setCurrentIndex(m_paper->findData(QStringLiteral("A4")));
 
+    m_paperWidth = createLengthBox(QStringLiteral("paperWidth"), 10.0, 10000.0,
+                                   kDefaultCustomWidthMm);
+    m_paperHeight = createLengthBox(QStringLiteral("paperHeight"), 10.0, 10000.0,
+                                    kDefaultCustomHeightMm);
+
     m_orientation = new QComboBox;
-    m_orientation->addItem(tr("Automatic (fewest sheets)"),
-                           static_cast<int>(core::OrientationMode::Auto));
+    m_orientation->setObjectName(QStringLiteral("orientation"));
+    // The automatic entry changes its text with the mode: leave room for the longest,
+    // "Automatic (largest poster)".
+    m_orientation->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    m_orientation->setMinimumContentsLength(26);
+    m_orientation->addItem(QString(), static_cast<int>(core::OrientationMode::Auto));
     m_orientation->addItem(tr("Portrait"), static_cast<int>(core::OrientationMode::Portrait));
     m_orientation->addItem(tr("Landscape"), static_cast<int>(core::OrientationMode::Landscape));
 
-    m_sizeMode = new QComboBox;
-    m_sizeMode->setObjectName(QStringLiteral("sizeMode"));
-    m_sizeMode->addItem(tr("Poster width"), static_cast<int>(SizeMode::PosterWidth));
-    m_sizeMode->addItem(tr("Fit to sheets"), static_cast<int>(SizeMode::FitToSheets));
-    m_sizeMode->setToolTip(tr("“Fit to sheets” makes the poster as large as fits on the "
-                              "given number of sheets, without a half-empty last row."));
-
-    m_posterWidth =
-        createLengthBox(QStringLiteral("posterWidth"), 10.0, 100000.0, kDefaultPosterWidthMm);
-    m_sheetsAcross = createSheetCountBox(QStringLiteral("sheetsAcross"), kDefaultSheetsAcross);
-    m_sheetsDown = createSheetCountBox(QStringLiteral("sheetsDown"), kDefaultSheetsDown);
-    m_overlap = createLengthBox(QStringLiteral("overlap"), 0.0, 200.0, kDefaultOverlapMm);
     m_margin = createLengthBox(QStringLiteral("margin"), 0.0, 100.0, kDefaultMarginMm);
+    m_margin->setToolTip(tr("Border of each sheet kept free for crop marks and the printer."));
+
+    auto *paperGroup = new QGroupBox(tr("Paper"));
+    m_paperForm = new QFormLayout(paperGroup);
+    m_paperForm->addRow(tr("Format:"), m_paper);
+    m_paperForm->addRow(tr("Width:"), m_paperWidth);
+    m_paperForm->addRow(tr("Height:"), m_paperHeight);
+    m_paperForm->addRow(tr("Orientation:"), m_orientation);
+    m_paperForm->addRow(tr("Margin:"), m_margin);
+    updatePaperControls();
+
+    // One tab per layout mode.
+    m_modes = new QTabWidget;
+    m_modes->setObjectName(QStringLiteral("modes"));
+    m_modes->setDocumentMode(true);
+    m_modes->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+    m_panels = {new PosterPanel, new PhotoPanel};
+    for (ModePanel *panel : m_panels) {
+        panel->setObjectName(panel->key() + QStringLiteral("Panel"));
+        m_modes->addTab(panel, panel->title());
+        connect(panel, &ModePanel::changed, this, &MainWindow::updateLayout);
+    }
 
     m_sheet = new QSpinBox;
+    m_sheet->setObjectName(QStringLiteral("sheet"));
     m_sheet->setRange(1, 1);
 
     m_summary = new QLabel;
@@ -173,47 +198,51 @@ QWidget *MainWindow::createSettingsPanel()
     m_summary->setTextFormat(Qt::PlainText);
     m_summary->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
-    m_form->addRow(tr("Paper:"), m_paper);
-    m_form->addRow(tr("Orientation:"), m_orientation);
-    m_form->addRow(tr("Size:"), m_sizeMode);
-    m_form->addRow(tr("Poster width:"), m_posterWidth);
-    m_form->addRow(tr("Sheets across:"), m_sheetsAcross);
-    m_form->addRow(tr("Sheets down:"), m_sheetsDown);
-    m_form->addRow(tr("Overlap:"), m_overlap);
-    m_form->addRow(tr("Margin:"), m_margin);
-    m_form->addRow(tr("Sheet:"), m_sheet);
-    m_form->addRow(m_summary);
-    updateSizeControls();
+    auto *viewForm = new QFormLayout;
+    viewForm->addRow(tr("Show sheet:"), m_sheet);
 
-    connect(m_paper, &QComboBox::currentIndexChanged, this, &MainWindow::updatePlan);
-    connect(m_orientation, &QComboBox::currentIndexChanged, this, &MainWindow::updatePlan);
-    connect(m_sizeMode, &QComboBox::currentIndexChanged, this, [this] {
-        updateSizeControls();
-        updatePlan();
+    auto *panel = new QWidget;
+    auto *layout = new QVBoxLayout(panel);
+    layout->addWidget(m_modes);
+    layout->addWidget(paperGroup);
+    layout->addLayout(viewForm);
+    layout->addWidget(m_summary);
+    layout->addStretch();
+
+    connect(m_modes, &QTabWidget::currentChanged, this, &MainWindow::updateLayout);
+    connect(m_paper, &QComboBox::currentIndexChanged, this, [this] {
+        updatePaperControls();
+        updateLayout();
     });
-    for (QDoubleSpinBox *box : {m_posterWidth, m_overlap, m_margin})
-        connect(box, &QDoubleSpinBox::valueChanged, this, &MainWindow::updatePlan);
-    for (QSpinBox *box : {m_sheetsAcross, m_sheetsDown})
-        connect(box, &QSpinBox::valueChanged, this, &MainWindow::updatePlan);
+    connect(m_orientation, &QComboBox::currentIndexChanged, this, &MainWindow::updateLayout);
+    for (LengthSpinBox *box : {m_paperWidth, m_paperHeight, m_margin})
+        connect(box, &LengthSpinBox::pointsChanged, this, &MainWindow::updateLayout);
     connect(m_sheet, &QSpinBox::valueChanged, this,
             [this](int value) { m_preview->setSheet(value - 1); });
 
     return panel;
 }
 
-MainWindow::SizeMode MainWindow::sizeMode() const
+ModePanel *MainWindow::currentPanel() const
 {
-    return static_cast<SizeMode>(m_sizeMode->currentData().toInt());
+    return m_panels.value(m_modes->currentIndex());
 }
 
-void MainWindow::updateSizeControls()
+void MainWindow::setUnit(core::LengthUnit unit)
 {
-    const bool fit = sizeMode() == SizeMode::FitToSheets;
-    m_form->setRowVisible(m_posterWidth, !fit);
-    m_form->setRowVisible(m_sheetsAcross, fit);
-    m_form->setRowVisible(m_sheetsDown, fit);
-    m_orientation->setItemText(0, fit ? tr("Automatic (largest poster)")
-                                      : tr("Automatic (fewest sheets)"));
+    m_unit = unit;
+    for (LengthSpinBox *box : findChildren<LengthSpinBox *>())
+        box->setUnit(unit);
+    for (QAction *action : m_unitActions->actions())
+        action->setChecked(action->data().toInt() == static_cast<int>(unit));
+    updateLayout();
+}
+
+void MainWindow::updatePaperControls()
+{
+    const bool custom = m_paper->currentData().toString() == kCustomPaper;
+    m_paperForm->setRowVisible(m_paperWidth, custom);
+    m_paperForm->setRowVisible(m_paperHeight, custom);
 }
 
 bool MainWindow::openImage(const QString &path, QString *error)
@@ -226,8 +255,9 @@ bool MainWindow::openImage(const QString &path, QString *error)
     m_previewImage = render::makePreviewImage(m_image);
     m_imagePath = path;
     m_imageDirectory = QFileInfo(path).absolutePath();
+    m_adjust = {};
     setWindowTitle(tr("%1 — BleedBuddy").arg(QFileInfo(path).fileName()));
-    updatePlan();
+    updateLayout();
     return true;
 }
 
@@ -249,102 +279,56 @@ void MainWindow::openImageDialog()
     }
 }
 
-core::PosterSpec MainWindow::currentSpec() const
+LayoutInput MainWindow::currentInput() const
 {
-    core::PosterSpec spec;
-    const double widthPt = core::mmToPt(m_posterWidth->value());
-    spec.posterSize = QSizeF(widthPt, widthPt * m_image.height() / m_image.width());
-    if (const core::PaperFormat *paper = core::findPaperFormat(m_paper->currentData().toString()))
-        spec.paperSize = paper->sizePt();
-    const double margin = core::mmToPt(m_margin->value());
-    spec.margins = QMarginsF(margin, margin, margin, margin);
-    spec.overlap = core::mmToPt(m_overlap->value());
-    spec.orientation = static_cast<core::OrientationMode>(m_orientation->currentData().toInt());
-    return spec;
+    LayoutInput input;
+    if (m_paper->currentData().toString() == kCustomPaper) {
+        input.paperSize = QSizeF(m_paperWidth->points(), m_paperHeight->points());
+    } else if (const core::PaperFormat *paper =
+                   core::findPaperFormat(m_paper->currentData().toString())) {
+        input.paperSize = paper->sizePt();
+    }
+    const double margin = m_margin->points();
+    input.margins = QMarginsF(margin, margin, margin, margin);
+    input.orientation = static_cast<core::OrientationMode>(m_orientation->currentData().toInt());
+    input.imagePixels = m_image.size();
+    input.adjust = m_adjust;
+    input.unit = m_unit;
+    return input;
 }
 
-core::PosterPlan MainWindow::computePlan(const core::PosterSpec &spec) const
+void MainWindow::updateLayout()
 {
-    if (sizeMode() == SizeMode::FitToSheets) {
-        const double aspectRatio = static_cast<double>(m_image.width()) / m_image.height();
-        return core::planPosterToFit(spec, aspectRatio, m_sheetsAcross->value(),
-                                     m_sheetsDown->value());
-    }
-    return core::planPoster(spec);
-}
+    ModePanel *panel = currentPanel();
+    if (!panel)
+        return;
+    m_orientation->setItemText(0, panel->autoOrientationText());
 
-void MainWindow::updatePlan()
-{
-    m_plan = m_image.isNull() ? core::PosterPlan{} : computePlan(currentSpec());
+    m_result = m_image.isNull() ? LayoutResult{} : panel->compute(currentInput());
+    panel->adopt(m_result);
 
-    // Keep the width box in step, so switching back to "Poster width" keeps the size.
-    if (sizeMode() == SizeMode::FitToSheets && m_plan.isValid()) {
-        const QSignalBlocker blocker(m_posterWidth);
-        m_posterWidth->setValue(core::ptToMm(m_plan.posterSize.width()));
-    }
-
-    const int sheets = m_plan.isValid() ? m_plan.sheetCount() : 0;
+    const int sheets = m_result.layout.sheetCount();
     {
         const QSignalBlocker blocker(m_sheet);
         m_sheet->setRange(1, std::max(1, sheets));
     }
     m_sheet->setEnabled(sheets > 1);
-    m_preview->setContent(core::posterLayout(m_plan), render::singleImage(m_previewImage));
+    m_preview->setContent(m_result.layout, render::singleImage(m_previewImage));
     m_preview->setSheet(m_sheet->value() - 1);
+    m_summary->setText(m_result.summary);
 
     const bool ready = !m_image.isNull() && sheets > 0;
-    m_exportAction->setEnabled(ready);
-    m_printAction->setEnabled(ready);
-    updateSummary();
-}
-
-void MainWindow::updateSummary()
-{
-    if (m_image.isNull()) {
-        m_summary->clear();
-        return;
+    if (m_exportAction) {
+        m_exportAction->setEnabled(ready);
+        m_printAction->setEnabled(ready);
     }
-    if (!m_plan.isValid()) {
-        m_summary->setText(m_plan.error);
-        return;
-    }
-    const double dpi =
-        m_image.width() / (m_plan.posterSize.width() / core::kPointsPerInch);
-    QString text = tr("Poster %1 × %2 mm\n%3 × %4 = %5 sheets, %6\nImage %7 × %8 px, %9 dpi")
-                       .arg(core::ptToMm(m_plan.posterSize.width()), 0, 'f', 0)
-                       .arg(core::ptToMm(m_plan.posterSize.height()), 0, 'f', 0)
-                       .arg(m_plan.columns)
-                       .arg(m_plan.rows)
-                       .arg(m_plan.sheetCount())
-                       .arg(m_plan.orientation == core::Orientation::Portrait ? tr("portrait")
-                                                                              : tr("landscape"))
-                       .arg(m_image.width())
-                       .arg(m_image.height())
-                       .arg(dpi, 0, 'f', 0);
-    if (dpi < kLowResolutionDpi)
-        text += tr("\nLow resolution: the print will look soft.");
-
-    const QString fitHint = sizeMode() == SizeMode::PosterWidth
-                                ? tr(" “Fit to sheets” avoids that.")
-                                : QString();
-    if (m_plan.lastColumnUsage() < core::kThinStripUsage) {
-        const auto &tile = m_plan.tiles[static_cast<size_t>(m_plan.columns - 1)];
-        text += tr("\nThe last column is only %1 mm wide.%2")
-                    .arg(core::ptToMm(tile.source.width()), 0, 'f', 0)
-                    .arg(fitHint);
-    }
-    if (m_plan.lastRowUsage() < core::kThinStripUsage) {
-        text += tr("\nThe last row is only %1 mm tall.%2")
-                    .arg(core::ptToMm(m_plan.tiles.back().source.height()), 0, 'f', 0)
-                    .arg(fitHint);
-    }
-    m_summary->setText(text);
 }
 
 void MainWindow::exportPdf()
 {
     const QFileInfo source(m_imagePath);
-    const QString suggested = source.dir().filePath(source.completeBaseName() + "-poster.pdf");
+    const QString suggested = source.dir().filePath(source.completeBaseName() + u'-'
+                                                    + currentPanel()->key() + ".pdf");
     QString path = QFileDialog::getSaveFileName(this, tr("Export PDF"), suggested,
                                                 tr("PDF documents (*.pdf)"));
     if (path.isEmpty())
@@ -354,8 +338,7 @@ void MainWindow::exportPdf()
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QString error;
-    const bool ok =
-        render::exportPdf(path, core::posterLayout(m_plan), render::singleImage(m_image), &error);
+    const bool ok = render::exportPdf(path, m_result.layout, render::singleImage(m_image), &error);
     QApplication::restoreOverrideCursor();
 
     if (ok)
@@ -367,11 +350,11 @@ void MainWindow::exportPdf()
 
 void MainWindow::print()
 {
-    core::PosterSpec spec = currentSpec();
+    LayoutInput input = currentInput();
 
     QPrinter printer(QPrinter::HighResolution);
     printer.setDocName(QFileInfo(m_imagePath).completeBaseName());
-    printer.setPageSize(QPageSize(spec.paperSize, QPageSize::Point, QString(),
+    printer.setPageSize(QPageSize(input.paperSize, QPageSize::Point, QString(),
                                   QPageSize::FuzzyMatch));
     QPrintDialog dialog(&printer, this);
     dialog.setOptions(QAbstractPrintDialog::PrintToFile | QAbstractPrintDialog::PrintShowPageSize);
@@ -379,25 +362,26 @@ void MainWindow::print()
         return;
 
     // The dialog may have changed the paper, and the printer cannot print to the
-    // edge: re-plan with its page size and at least its hardware margins.
-    QPageLayout layout = printer.pageLayout();
-    layout.setUnits(QPageLayout::Point);
-    const QMarginsF hardware = layout.minimumMargins();
-    const double margin = std::max({spec.margins.left(), hardware.left(), hardware.top(),
+    // edge: lay out again with its page size and at least its hardware margins.
+    QPageLayout pageLayout = printer.pageLayout();
+    pageLayout.setUnits(QPageLayout::Point);
+    const QMarginsF hardware = pageLayout.minimumMargins();
+    const double margin = std::max({input.margins.left(), hardware.left(), hardware.top(),
                                     hardware.right(), hardware.bottom()});
-    spec.paperSize = layout.pageSize().size(QPageSize::Point);
-    spec.margins = QMarginsF(margin, margin, margin, margin);
-    const core::PosterPlan plan = computePlan(spec);
+    input.paperSize = pageLayout.pageSize().size(QPageSize::Point);
+    input.margins = QMarginsF(margin, margin, margin, margin);
+    const LayoutResult result = currentPanel()->compute(input);
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QString error;
-    const bool ok = render::renderLayout(printer, core::posterLayout(plan),
-                                         render::singleImage(m_image), &error);
+    const bool ok =
+        render::renderLayout(printer, result.layout, render::singleImage(m_image), &error);
     QApplication::restoreOverrideCursor();
 
     if (ok)
-        statusBar()->showMessage(tr("Sent %1 sheets to the printer.").arg(plan.sheetCount()),
-                                 kStatusTimeoutMs);
+        statusBar()->showMessage(
+            tr("Sent %n sheet(s) to the printer.", nullptr, result.layout.sheetCount()),
+            kStatusTimeoutMs);
     else
         QMessageBox::warning(this, tr("Print"), error);
 }
@@ -407,7 +391,7 @@ void MainWindow::about()
     QMessageBox::about(
         this, tr("About BleedBuddy"),
         tr("<h3>BleedBuddy %1</h3>"
-           "<p>Print layout studio for posters, bleeds and contact sheets.</p>"
+           "<p>Print layout studio for posters, photos, bleeds and contact sheets.</p>"
            "<p>Copyright © 2026 Miloslav Brada</p>"
            "<p>This program is free software: you can redistribute it and/or modify it "
            "under the terms of the GNU General Public License as published by the Free "

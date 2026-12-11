@@ -1,0 +1,152 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "app/photopanel.h"
+
+#include "app/lengthspinbox.h"
+#include "core/paper.h"
+#include "core/units.h"
+
+#include <QComboBox>
+#include <QFormLayout>
+
+namespace bb::app {
+namespace {
+
+const QString kFit = QStringLiteral("fit");
+const QString kFill = QStringLiteral("fill");
+const QString kCustom = QStringLiteral("custom");
+
+// Common print sizes: key for parsePaperSize() and label.
+struct PrintSize
+{
+    const char *key;
+    const char *label;
+};
+
+constexpr PrintSize kPrintSizes[] = {
+    {"10x15cm", "10 × 15 cm"}, {"13x18cm", "13 × 18 cm"}, {"15x20cm", "15 × 20 cm"},
+    {"20x30cm", "20 × 30 cm"}, {"4x6in", "4 × 6 in"},     {"5x7in", "5 × 7 in"},
+    {"8x10in", "8 × 10 in"},
+};
+
+constexpr double kDefaultWidthMm = 100.0;
+constexpr double kDefaultHeightMm = 150.0;
+
+} // namespace
+
+PhotoPanel::PhotoPanel(QWidget *parent)
+    : ModePanel(parent)
+{
+    m_size = new QComboBox;
+    m_size->setObjectName(QStringLiteral("photoSize"));
+    m_size->addItem(tr("As large as fits"), kFit);
+    m_size->addItem(tr("Fill the sheet"), kFill);
+    for (const PrintSize &size : kPrintSizes)
+        m_size->addItem(QString::fromUtf8(size.label), QString::fromLatin1(size.key));
+    m_size->addItem(tr("Custom size"), kCustom);
+    m_size->setToolTip(tr("A print size turns to match the photo; the photo is cut to the "
+                          "shape of the print."));
+
+    m_width = new LengthSpinBox;
+    m_width->setObjectName(QStringLiteral("photoWidth"));
+    m_width->setPointRange(core::mmToPt(1.0), core::mmToPt(10000.0));
+    m_width->setPoints(core::mmToPt(kDefaultWidthMm));
+    m_height = new LengthSpinBox;
+    m_height->setObjectName(QStringLiteral("photoHeight"));
+    m_height->setPointRange(core::mmToPt(1.0), core::mmToPt(10000.0));
+    m_height->setPoints(core::mmToPt(kDefaultHeightMm));
+
+    m_position = new QComboBox;
+    m_position->setObjectName(QStringLiteral("photoPosition"));
+    m_position->addItem(tr("Centre"), static_cast<int>(Qt::AlignCenter));
+    m_position->addItem(tr("Top left"), static_cast<int>(Qt::AlignTop | Qt::AlignLeft));
+    m_position->setToolTip(tr("Top left keeps the rest of the sheet in one piece."));
+
+    m_form = new QFormLayout(this);
+    m_form->addRow(tr("Print size:"), m_size);
+    m_form->addRow(tr("Width:"), m_width);
+    m_form->addRow(tr("Height:"), m_height);
+    m_form->addRow(tr("Position:"), m_position);
+    updateSizeControls();
+
+    connect(m_size, &QComboBox::currentIndexChanged, this, [this] {
+        updateSizeControls();
+        emit changed();
+    });
+    connect(m_position, &QComboBox::currentIndexChanged, this, &ModePanel::changed);
+    for (LengthSpinBox *box : {m_width, m_height})
+        connect(box, &LengthSpinBox::pointsChanged, this, &ModePanel::changed);
+}
+
+QString PhotoPanel::key() const
+{
+    return QStringLiteral("photo");
+}
+
+QString PhotoPanel::title() const
+{
+    return tr("Photo");
+}
+
+QString PhotoPanel::autoOrientationText() const
+{
+    return tr("Automatic (largest print)");
+}
+
+void PhotoPanel::updateSizeControls()
+{
+    const bool custom = m_size->currentData().toString() == kCustom;
+    m_form->setRowVisible(m_width, custom);
+    m_form->setRowVisible(m_height, custom);
+    // Filling the sheet leaves nowhere to move the photo.
+    m_position->setEnabled(m_size->currentData().toString() != kFill);
+}
+
+core::PhotoPlan PhotoPanel::plan(const LayoutInput &input) const
+{
+    core::PhotoSpec spec;
+    spec.paperSize = input.paperSize;
+    spec.margins = input.margins;
+    spec.orientation = input.orientation;
+    spec.alignment = Qt::Alignment(m_position->currentData().toInt());
+
+    const QString size = m_size->currentData().toString();
+    if (size == kFill) {
+        spec.sizing = core::PhotoSizing::FillPage;
+    } else if (size == kCustom) {
+        spec.sizing = core::PhotoSizing::Exact;
+        spec.exactSize = QSizeF(m_width->points(), m_height->points());
+    } else if (size != kFit) {
+        spec.sizing = core::PhotoSizing::Exact;
+        spec.exactSize = core::parsePaperSize(size).value_or(QSizeF());
+    }
+    return core::planPhoto(spec, input.aspectRatio());
+}
+
+LayoutResult PhotoPanel::compute(const LayoutInput &input) const
+{
+    const core::PhotoPlan plan = this->plan(input);
+    LayoutResult result;
+    result.layout = core::photoLayout(plan, input.marks, input.adjust);
+    if (!plan.isValid()) {
+        result.summary = plan.error;
+        return result;
+    }
+    result.printSize = plan.frame.size();
+
+    const double shownPixels = input.adjustedPixels().width() * plan.share.width();
+    const double dpi = shownPixels / (plan.frame.width() / core::kPointsPerInch);
+    QString text = tr("Photo %1 on a %2 sheet\n")
+                       .arg(formatSize(plan.frame.size(), input.unit),
+                            plan.orientation == core::Orientation::Portrait ? tr("portrait")
+                                                                            : tr("landscape"));
+    text += imageSummary(input, dpi);
+    const double cut = 1.0 - plan.share.width() * plan.share.height();
+    if (cut > 0.005)
+        text += tr("\n%1 % of the image is cut off to fill the print.").arg(100.0 * cut, 0, 'f', 0);
+    result.summary = text;
+    return result;
+}
+
+} // namespace bb::app

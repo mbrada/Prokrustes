@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "app/modepanel.h"
+
+#include <cmath>
+
+namespace bb::app {
+namespace {
+
+constexpr double kLowResolutionDpi = 100.0;
+
+} // namespace
+
+QSizeF LayoutInput::adjustedPixels() const
+{
+    return core::adjustedSize(QSizeF(imagePixels), adjust);
+}
+
+double LayoutInput::aspectRatio() const
+{
+    const QSizeF pixels = adjustedPixels();
+    return pixels.height() > 0.0 ? pixels.width() / pixels.height() : 0.0;
+}
+
+void ModePanel::adopt(const LayoutResult &)
+{
+}
+
+QString imageSummary(const LayoutInput &input, double dpi)
+{
+    const QSizeF pixels = input.adjustedPixels();
+    QString text = ModePanel::tr("Image %1 × %2 px, %3 dpi")
+                       .arg(std::lround(pixels.width()))
+                       .arg(std::lround(pixels.height()))
+                       .arg(dpi, 0, 'f', 0);
+    if (dpi < kLowResolutionDpi)
+        text += ModePanel::tr("\nLow resolution: the print will look soft.");
+    return text;
+}
+
+} // namespace bb::app

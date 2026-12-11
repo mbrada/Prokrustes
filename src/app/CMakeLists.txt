@@ -6,7 +6,10 @@ add_library(bleedbuddy_ui STATIC
     imagefiledialog.cpp imagefiledialog.h
     lengthspinbox.cpp lengthspinbox.h
     mainwindow.cpp mainwindow.h
+    modepanel.cpp modepanel.h
     pagepreview.cpp pagepreview.h
+    photopanel.cpp photopanel.h
+    posterpanel.cpp posterpanel.h
 )
 add_library(BleedBuddy::Ui ALIAS bleedbuddy_ui)
 

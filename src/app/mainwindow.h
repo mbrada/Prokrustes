@@ -3,21 +3,26 @@
 
 #pragma once
 
-#include "core/poster.h"
+#include "app/modepanel.h"
+#include "core/adjust.h"
+#include "core/layout.h"
 
 #include <QImage>
+#include <QList>
 #include <QMainWindow>
 #include <QString>
 
 class QAction;
+class QActionGroup;
 class QComboBox;
-class QDoubleSpinBox;
 class QFormLayout;
 class QLabel;
 class QSpinBox;
+class QTabWidget;
 
 namespace bb::app {
 
+class LengthSpinBox;
 class PagePreview;
 
 class MainWindow : public QMainWindow
@@ -29,7 +34,12 @@ public:
 
     // No dialogs: callers decide how to report the error.
     bool openImage(const QString &path, QString *error = nullptr);
-    const core::PosterPlan &plan() const { return m_plan; }
+
+    // What the preview shows and Export writes.
+    const core::Layout &layout() const { return m_result.layout; }
+
+    ModePanel *currentPanel() const;
+    void setUnit(core::LengthUnit unit);
 
 private:
     void createActions();
@@ -40,35 +50,32 @@ private:
     void print();
     void about();
 
-    enum class SizeMode { PosterWidth, FitToSheets };
-    SizeMode sizeMode() const;
-
-    core::PosterSpec currentSpec() const;
-    core::PosterPlan computePlan(const core::PosterSpec &spec) const;
-    void updateSizeControls();
-    void updatePlan();
-    void updateSummary();
+    LayoutInput currentInput() const;
+    void updatePaperControls();
+    void updateLayout();
 
     QImage m_image;
     QImage m_previewImage;
     QString m_imagePath;
     QString m_imageDirectory; // where the open dialog starts
-    core::PosterPlan m_plan;
+    core::ImageAdjust m_adjust;
+    core::LengthUnit m_unit = core::LengthUnit::Millimeter;
+    LayoutResult m_result;
 
     PagePreview *m_preview = nullptr;
-    QFormLayout *m_form = nullptr;
+    QFormLayout *m_paperForm = nullptr;
     QComboBox *m_paper = nullptr;
+    LengthSpinBox *m_paperWidth = nullptr;
+    LengthSpinBox *m_paperHeight = nullptr;
     QComboBox *m_orientation = nullptr;
-    QComboBox *m_sizeMode = nullptr;
-    QDoubleSpinBox *m_posterWidth = nullptr;
-    QSpinBox *m_sheetsAcross = nullptr;
-    QSpinBox *m_sheetsDown = nullptr;
-    QDoubleSpinBox *m_overlap = nullptr;
-    QDoubleSpinBox *m_margin = nullptr;
+    LengthSpinBox *m_margin = nullptr;
+    QTabWidget *m_modes = nullptr;
+    QList<ModePanel *> m_panels;
     QSpinBox *m_sheet = nullptr;
     QLabel *m_summary = nullptr;
     QAction *m_exportAction = nullptr;
     QAction *m_printAction = nullptr;
+    QActionGroup *m_unitActions = nullptr;
 };
 
 } // namespace bb::app

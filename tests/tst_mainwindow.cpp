@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "app/lengthspinbox.h"
 #include "app/mainwindow.h"
+#include "app/modepanel.h"
 #include "core/units.h"
 
 #include <QComboBox>
@@ -10,6 +12,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QSpinBox>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -49,6 +52,27 @@ T *child(QObject &parent, const char *name)
     return parent.findChild<T *>(QString::fromLatin1(name));
 }
 
+QString summaryText(QObject &window)
+{
+    QLabel *summary = child<QLabel>(window, "summary");
+    return summary ? summary->text() : QString();
+}
+
+// A shown window with the 4:3 sample photo open.
+struct OpenWindow
+{
+    QTemporaryDir dir;
+    bb::app::MainWindow window;
+
+    bool open()
+    {
+        const QString path = writeSamplePhoto(dir);
+        window.resize(1100, 750);
+        window.show();
+        return !path.isEmpty() && QTest::qWaitForWindowExposed(&window) && window.openImage(path);
+    }
+};
+
 } // namespace
 
 class TestMainWindow : public QObject
@@ -59,6 +83,9 @@ private slots:
     void opensImageAndPlansPoster();
     void fitsPosterToSheets();
     void reportsUnreadableImage();
+    void photoModeLaysOutOneSheet();
+    void customPaperSize();
+    void unitsChangeOnlyTheDisplay();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -74,10 +101,10 @@ void TestMainWindow::opensImageAndPlansPoster()
 
     QString error;
     QVERIFY2(window.openImage(path, &error), qPrintable(error));
-    QVERIFY2(window.plan().isValid(), qPrintable(window.plan().error));
+    QVERIFY2(window.layout().isValid(), qPrintable(window.layout().error));
     // Default: 841 mm wide, 4:3, on A4 with 10 mm margins and overlap -> 5 x 3.
-    QCOMPARE(window.plan().columns, 5);
-    QCOMPARE(window.plan().rows, 3);
+    QCOMPARE(window.layout().sheetCount(), 15);
+    QVERIFY(summaryText(window).contains(QStringLiteral("5 × 3 = 15 sheets")));
     QVERIFY(!window.grab().isNull());
     saveScreenshot(window, QStringLiteral("mainwindow.png"));
 }
@@ -105,7 +132,7 @@ void TestMainWindow::fitsPosterToSheets()
 
     // 560 mm across needs a fourth portrait column for the last 20 mm.
     posterWidth->setValue(560.0);
-    QCOMPARE(window.plan().columns, 4);
+    QVERIFY(summary->text().contains(QStringLiteral("4 × 2 = 8 sheets")));
     QVERIFY2(summary->text().contains(QStringLiteral("last column is only 20 mm")),
              qPrintable(summary->text()));
     saveScreenshot(window, QStringLiteral("mainwindow-thin-strip.png"));
@@ -116,19 +143,16 @@ void TestMainWindow::fitsPosterToSheets()
     QVERIFY(across->isVisibleTo(&window));
     across->setValue(3);
     down->setValue(2);
-    const bb::core::PosterPlan &plan = window.plan();
-    QVERIFY2(plan.isValid(), qPrintable(plan.error));
-    QCOMPARE(plan.columns, 3);
-    QCOMPARE(plan.rows, 2);
-    QCOMPARE(bb::core::ptToMm(plan.posterSize.width()), 550.0);
+    QVERIFY2(window.layout().isValid(), qPrintable(window.layout().error));
+    QVERIFY2(summary->text().contains(QStringLiteral("Poster 550 × 413 mm\n3 × 2 = 6 sheets")),
+             qPrintable(summary->text()));
     QVERIFY2(!summary->text().contains(QStringLiteral("only")), qPrintable(summary->text()));
     QCOMPARE(posterWidth->value(), 550.0);
     saveScreenshot(window, QStringLiteral("mainwindow-fit.png"));
 
     // Back to "Poster width": the fitted size stays.
     sizeMode->setCurrentIndex(0);
-    QCOMPARE(window.plan().columns, 3);
-    QCOMPARE(window.plan().rows, 2);
+    QVERIFY(summary->text().contains(QStringLiteral("3 × 2 = 6 sheets")));
 }
 
 void TestMainWindow::reportsUnreadableImage()
@@ -137,7 +161,78 @@ void TestMainWindow::reportsUnreadableImage()
     QString error;
     QVERIFY(!window.openImage(QStringLiteral("/nonexistent/photo.png"), &error));
     QVERIFY(!error.isEmpty());
-    QVERIFY(window.plan().tiles.empty());
+    QVERIFY(window.layout().sheets.empty());
+}
+
+void TestMainWindow::photoModeLaysOutOneSheet()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *modes = child<QTabWidget>(w.window, "modes");
+    auto *orientation = child<QComboBox>(w.window, "orientation");
+    auto *sheet = child<QSpinBox>(w.window, "sheet");
+    QVERIFY(modes && orientation && sheet);
+
+    modes->setCurrentIndex(1);
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("photo"));
+    QCOMPARE(w.window.layout().sheetCount(), 1);
+    QVERIFY(!sheet->isEnabled());
+    QVERIFY(orientation->itemText(0).contains(QStringLiteral("largest print")));
+    // As large as fits: a 4:3 photo fills the height of landscape A4 inside 10 mm margins.
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("Photo 253 × 190 mm")),
+             qPrintable(summaryText(w.window)));
+
+    // A 10 x 15 cm print lies down for a landscape photo; 4:3 loses a strip to 3:2.
+    auto *size = child<QComboBox>(w.window, "photoSize");
+    QVERIFY(size);
+    size->setCurrentIndex(size->findData(QStringLiteral("10x15cm")));
+    const QString text = summaryText(w.window);
+    QVERIFY2(text.contains(QStringLiteral("Photo 150 × 100 mm")), qPrintable(text));
+    QVERIFY2(text.contains(QStringLiteral("11 % of the image is cut off")), qPrintable(text));
+    const bb::core::Placement &placement = w.window.layout().sheets.front().placements.front();
+    QCOMPARE(qRound(bb::core::ptToMm(placement.trim.width())), 150);
+    saveScreenshot(w.window, QStringLiteral("mainwindow-photo.png"));
+
+    // Back on the poster tab, the poster comes back.
+    modes->setCurrentIndex(0);
+    QCOMPARE(w.window.layout().sheetCount(), 15);
+}
+
+void TestMainWindow::customPaperSize()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *paper = child<QComboBox>(w.window, "paper");
+    auto *width = child<bb::app::LengthSpinBox>(w.window, "paperWidth");
+    auto *height = child<bb::app::LengthSpinBox>(w.window, "paperHeight");
+    QVERIFY(paper && width && height);
+    QVERIFY(!width->isVisibleTo(&w.window));
+
+    paper->setCurrentIndex(paper->findData(QStringLiteral("custom")));
+    QVERIFY(width->isVisibleTo(&w.window));
+    width->setValue(500.0);
+    height->setValue(700.0);
+    const QSizeF sheet = w.window.layout().sheets.front().size;
+    QCOMPARE(qRound(bb::core::ptToMm(std::min(sheet.width(), sheet.height()))), 500);
+    QCOMPARE(qRound(bb::core::ptToMm(std::max(sheet.width(), sheet.height()))), 700);
+}
+
+void TestMainWindow::unitsChangeOnlyTheDisplay()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *posterWidth = child<bb::app::LengthSpinBox>(w.window, "posterWidth");
+    QVERIFY(posterWidth);
+
+    w.window.setUnit(bb::core::LengthUnit::Centimeter);
+    QCOMPARE(posterWidth->suffix(), QStringLiteral(" cm"));
+    QCOMPARE(posterWidth->value(), 84.1);
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("Poster 84.1 × 63.1 cm")),
+             qPrintable(summaryText(w.window)));
+    QCOMPARE(w.window.layout().sheetCount(), 15);
+
+    w.window.setUnit(bb::core::LengthUnit::Millimeter);
+    QCOMPARE(posterWidth->value(), 841.0);
 }
 
 QTEST_MAIN(TestMainWindow)
