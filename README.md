@@ -26,7 +26,7 @@ overlaps, crop marks, and paper layouts without needing heavy DTP software.
 ## Building
 
 Requirements: a C++20 compiler, CMake 3.25+, Ninja and Qt 6.8 or newer
-(Core, Gui, Widgets, PrintSupport, Test).
+(Core, Gui, Widgets, PrintSupport, Concurrent, Test).
 
 On Debian or Ubuntu:
 

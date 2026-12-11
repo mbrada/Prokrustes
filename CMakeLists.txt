@@ -14,7 +14,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # 6.8 brings PDF/X-4, PDF output intents and CMYK images in QtGui.
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets PrintSupport)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets PrintSupport Concurrent)
 qt_standard_project_setup(REQUIRES 6.8)
 
 include(CTest)

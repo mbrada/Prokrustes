@@ -3,6 +3,7 @@
 
 #include "app/mainwindow.h"
 
+#include "app/imagefiledialog.h"
 #include "app/pagepreview.h"
 #include "core/paper.h"
 #include "core/units.h"
@@ -18,7 +19,6 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QIcon>
-#include <QImageReader>
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -27,6 +27,7 @@
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QSplitter>
+#include <QStandardPaths>
 #include <QStatusBar>
 #include <QToolBar>
 
@@ -69,12 +70,10 @@ QSpinBox *createSheetCountBox(const QString &name, int value)
     return box;
 }
 
-QString imageFileFilter()
+QString defaultImageDirectory()
 {
-    QStringList patterns;
-    for (const QByteArray &format : QImageReader::supportedImageFormats())
-        patterns << QStringLiteral("*.") + QString::fromLatin1(format);
-    return MainWindow::tr("Images (%1)").arg(patterns.join(u' '));
+    const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    return QFileInfo(pictures).isDir() ? pictures : QDir::homePath();
 }
 
 } // namespace
@@ -230,6 +229,7 @@ bool MainWindow::openImage(const QString &path, QString *error)
     m_image = std::move(image);
     m_previewImage = render::makePreviewImage(m_image);
     m_imagePath = path;
+    m_imageDirectory = QFileInfo(path).absolutePath();
     setWindowTitle(tr("%1 — BleedBuddy").arg(QFileInfo(path).fileName()));
     updatePlan();
     return true;
@@ -237,8 +237,13 @@ bool MainWindow::openImage(const QString &path, QString *error)
 
 void MainWindow::openImageDialog()
 {
-    const QString path = QFileDialog::getOpenFileName(this, tr("Open Image"), QString(),
-                                                      imageFileFilter());
+    ImageFileDialog dialog(this, m_imageDirectory.isEmpty() ? defaultImageDirectory()
+                                                            : m_imageDirectory);
+    if (!m_imagePath.isEmpty())
+        dialog.preselectFile(m_imagePath);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const QString path = dialog.selectedFiles().value(0);
     if (path.isEmpty())
         return;
     QString error;

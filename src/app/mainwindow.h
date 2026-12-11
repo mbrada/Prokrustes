@@ -52,6 +52,7 @@ private:
     QImage m_image;
     QImage m_previewImage;
     QString m_imagePath;
+    QString m_imageDirectory; // where the open dialog starts
     core::PosterPlan m_plan;
 
     PagePreview *m_preview = nullptr;

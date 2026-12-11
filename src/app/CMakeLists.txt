@@ -3,13 +3,14 @@
 
 # The UI lives in a library so tests can drive it; main.cpp stays thin.
 add_library(bleedbuddy_ui STATIC
+    imagefiledialog.cpp imagefiledialog.h
     mainwindow.cpp mainwindow.h
     pagepreview.cpp pagepreview.h
 )
 add_library(BleedBuddy::Ui ALIAS bleedbuddy_ui)
 
 target_link_libraries(bleedbuddy_ui
-    PUBLIC BleedBuddy::Render Qt6::Widgets Qt6::PrintSupport
+    PUBLIC BleedBuddy::Render Qt6::Widgets Qt6::PrintSupport Qt6::Concurrent
     PRIVATE bb_project_options)
 
 qt_add_executable(bleedbuddy WIN32 main.cpp)

@@ -4,9 +4,21 @@
 #pragma once
 
 #include <QImage>
+#include <QSize>
 #include <QString>
 
 namespace bb::render {
+
+struct ImagePreview
+{
+    QImage thumbnail; // at most maxSide on its longer side, EXIF orientation applied
+    QSize pixelSize;  // size of the full image, EXIF orientation applied
+    QString error;    // set when the file cannot be read as an image
+};
+
+// Reads a thumbnail. Formats that can decode at a reduced size (JPEG) do so,
+// which keeps previews of large photos fast. Safe to call from any thread.
+ImagePreview loadImagePreview(const QString &path, int maxSide);
 
 // Loads an image with its EXIF orientation applied. Posters need big sources,
 // so Qt's default 256 MiB allocation limit is raised.
