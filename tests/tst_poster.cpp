@@ -66,6 +66,9 @@ private slots:
     void layoutLeavesOutUnwantedMarks();
     void layoutOfInvalidPlanKeepsError();
     void layoutShowsAdjustedImage();
+    void bleedOnlyOnOuterEdges();
+    void bleedKeepsTilesInLine();
+    void bleedMustFitTheMargins();
 };
 
 void TestPoster::fitsOnOneSheet()
@@ -437,6 +440,61 @@ void TestPoster::layoutShowsAdjustedImage()
     // The bottom half of the turned image is the right half of the stored one.
     QVERIFY(near(covered.left(), 0.5) && near(covered.right(), 1.0));
     QVERIFY(near(covered.top(), 0.0) && near(covered.bottom(), 1.0));
+}
+
+void TestPoster::bleedOnlyOnOuterEdges()
+{
+    PosterSpec spec = a4Spec(300.0, 400.0, 10.0, 10.0, OrientationMode::Portrait);
+    spec.bleed = mmToPt(3.0);
+    const PosterPlan plan = planPoster(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    const Layout layout = posterLayout(plan);
+    const double b = mmToPt(3.0);
+
+    // 2 x 2: every sheet has two outer edges.
+    QCOMPARE(layout.sheets[0].placements.front().bleed, QMarginsF(b, b, 0, 0));
+    QCOMPARE(layout.sheets[1].placements.front().bleed, QMarginsF(0, b, b, 0));
+    QCOMPARE(layout.sheets[3].placements.front().bleed, QMarginsF(0, 0, b, b));
+    QCOMPARE(layout.sheets[3].bleedBox, plan.tiles.back().target.marginsAdded({0, 0, b, b}));
+    // The label moves below the bleed.
+    QVERIFY(layout.sheets[3].labels.front().box.top() >= plan.tiles.back().target.bottom() + b);
+}
+
+void TestPoster::bleedKeepsTilesInLine()
+{
+    PosterSpec spec = a4Spec(300.0, 400.0, 10.0, 10.0, OrientationMode::Portrait);
+    spec.bleed = mmToPt(3.0);
+    const PosterPlan plan = planPoster(spec);
+    const Layout layout = posterLayout(plan);
+
+    // One picture scale on every sheet, so the tiles still meet.
+    QRectF covered;
+    double scale = 0.0;
+    for (int i = 0; i < layout.sheetCount(); ++i) {
+        const Placement &p = layout.sheets[static_cast<size_t>(i)].placements.front();
+        const double s = p.source.width() / p.drawn().width();
+        if (i == 0)
+            scale = s;
+        QVERIFY(near(s, scale));
+        covered |= p.source;
+    }
+    // Without picture beyond the image, the bleed takes all of it.
+    QVERIFY(near(covered.left(), 0.0) || near(covered.top(), 0.0));
+    QVERIFY(covered.left() >= -1e-9 && covered.right() <= 1.0 + 1e-9);
+    QVERIFY(covered.top() >= -1e-9 && covered.bottom() <= 1.0 + 1e-9);
+    // Neighbours: the second column starts one step after the first, in picture terms.
+    const QRectF a1 = layout.sheets[0].placements.front().source;
+    const QRectF a2 = layout.sheets[1].placements.front().source;
+    QVERIFY(near(a2.left() - (a1.left() + mmToPt(3.0) * scale), mmToPt(180.0) * scale));
+}
+
+void TestPoster::bleedMustFitTheMargins()
+{
+    PosterSpec spec = a4Spec(300.0, 400.0, 2.0);
+    spec.bleed = mmToPt(3.0);
+    QVERIFY(!planPoster(spec).isValid());
+    spec.bleed = -1.0;
+    QVERIFY(!planPoster(spec).isValid());
 }
 
 QTEST_GUILESS_MAIN(TestPoster)

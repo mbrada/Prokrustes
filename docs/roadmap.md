@@ -64,11 +64,13 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 
 ## Phase 2: bleeds, crop and registration marks, PDF boxes
 
-- [ ] **Bleed**: the image grows to cover trim plus bleed, using image content beyond the trim
-      instead of stretching. Posters: optional, outer edges only.
-- [ ] **Marks**: crop marks offset by the bleed plus a gap, registration marks (cross in a circle)
-      centred in the margins, cut lines. A mark that does not fit in the margin is left out and the
-      summary says so, as sheet labels already do.
+- [x] **Bleed**: picture beyond the trim, past a crop too, where the image has it; otherwise the
+      picture grows just enough to cover the bleed. Posters: outer edges only, with one scale
+      for the whole poster so the tiles still meet.
+- [x] **Marks**: crop marks offset by the bleed plus a gap, registration marks (cross in a circle)
+      beside the middle of each edge; marks that do not fit in the margin are left out. Cut
+      lines move to Phase 3, where grids need them.
+- [ ] **UI and CLI**: bleed and mark settings, and a summary note when marks do not fit.
 - [ ] **ADR 0002** on PDF post-processing with qpdf.
 - [ ] **`render/pdf_boxes`** behind `exportPdf()`: exact `MediaBox`, `TrimBox` and `BleedBox`.
       Qt flips the y axis against the page height rounded to whole points (842 instead of

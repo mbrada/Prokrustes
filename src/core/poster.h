@@ -26,6 +26,9 @@ struct PosterSpec
     QMarginsF margins;
     double overlap = 0.0; // how far neighbouring sheets overlap, for gluing
     OrientationMode orientation = OrientationMode::Auto;
+    // Picture past the outer edges of the poster, in the margins of the outer sheets,
+    // so trimming the assembled poster leaves no white edge.
+    double bleed = 0.0;
 };
 
 struct PosterTile
@@ -43,6 +46,7 @@ struct PosterPlan
     QSizeF sheetSize; // paper size in the chosen orientation
     QMarginsF margins;
     double overlap = 0.0;
+    double bleed = 0.0;
     QSizeF posterSize;
     int columns = 0;
     int rows = 0;
@@ -72,7 +76,8 @@ PosterPlan planPosterToFit(const PosterSpec &spec, double aspectRatio, int colum
 // The sheets of a valid plan, one per tile, ready to render. Crop marks sit at the
 // corners of the image area, guides show where the next sheet overlaps, and the bottom
 // margin carries the assembly label ("B2  ·  5 / 12") when it is wide enough. The
-// poster shows the image after `adjust`; plan it with the adjusted aspect ratio.
+// poster shows the image after `adjust`; plan it with the adjusted aspect ratio. With a
+// bleed, the outer sheets carry picture past the poster's edges.
 // An invalid plan gives a layout with its error.
 Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks = {},
                     const ImageAdjust &adjust = {});

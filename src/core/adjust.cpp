@@ -59,6 +59,42 @@ ImageAdjust turned(const ImageAdjust &adjust, int turns)
     return result;
 }
 
+QRectF uncroppedArea(const ImageAdjust &adjust)
+{
+    const QRectF &crop = adjust.crop;
+    return {-crop.x() / crop.width(), -crop.y() / crop.height(), 1.0 / crop.width(),
+            1.0 / crop.height()};
+}
+
+QRectF bleedShare(const QRectF &share, QSizeF trimSize, const QMarginsF &bleed,
+                  const QRectF &available)
+{
+    if (bleed.isNull())
+        return share;
+    // Share units per point; the same picture scale on both axes.
+    const double sx = share.width() / trimSize.width();
+    const double sy = share.height() / trimSize.height();
+    const QRectF wanted = share.adjusted(-bleed.left() * sx, -bleed.top() * sy,
+                                         bleed.right() * sx, bleed.bottom() * sy);
+    const QRectF slack = available.adjusted(-kEpsilon, -kEpsilon, kEpsilon, kEpsilon);
+    if (slack.contains(wanted))
+        return wanted;
+
+    // Enlarge the picture: fewer share units per point, the same on both axes.
+    const double f = std::min({1.0, available.width() / wanted.width(),
+                               available.height() / wanted.height()});
+    QRectF r(0.0, 0.0, wanted.width() * f, wanted.height() * f);
+    // The trim's middle shows the same picture as before; the bleed sits around it.
+    const QPointF shift((bleed.right() - bleed.left()) / 2.0 * sx * f,
+                        (bleed.bottom() - bleed.top()) / 2.0 * sy * f);
+    r.moveCenter(share.center() + shift);
+    r.moveLeft(std::clamp(r.left(), available.left(),
+                          std::max(available.left(), available.right() - r.width())));
+    r.moveTop(std::clamp(r.top(), available.top(),
+                         std::max(available.top(), available.bottom() - r.height())));
+    return r;
+}
+
 QRectF dragCropEdges(const QRectF &crop, int edges, QPointF point, const QRectF &bounds,
                      double aspectRatio, double minimum)
 {

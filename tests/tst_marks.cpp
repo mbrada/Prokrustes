@@ -39,6 +39,8 @@ private slots:
     void marksStayOffTheTrim();
     void marksShrinkToTheRoom();
     void sideWithoutRoomHasNoMarks();
+    void marksStartPastTheBleed();
+    void registrationMarksBesideEachEdge();
 };
 
 void TestMarks::twoMarksAtEveryCorner()
@@ -90,6 +92,39 @@ void TestMarks::sideWithoutRoomHasNoMarks()
         QVERIFY(std::min(line.x1(), line.x2()) >= kTrim.left() - kTolerance);
 
     QVERIFY(cropMarks(kTrim, QMarginsF()).empty());
+}
+
+void TestMarks::marksStartPastTheBleed()
+{
+    const QMarginsF bleed(9, 9, 0, 0); // left and top only
+    const std::vector<QLineF> lines = cropMarks(kTrim, uniformRoom(50.0), bleed);
+    QCOMPARE(lines.size(), size_t(8));
+    const double near = 9.0 + kCropMarkOffset;
+    QVERIFY(hasLine(lines, QLineF(100.0 - near - kCropMarkLength, 100.0, 100.0 - near, 100.0)));
+    // No bleed on the right: the usual gap.
+    QVERIFY(hasLine(lines, QLineF(300.0 + kCropMarkOffset, 100.0,
+                                  300.0 + kCropMarkOffset + kCropMarkLength, 100.0)));
+
+    // The bleed eats into the room: 12 pt beside the trim leaves no space for a mark.
+    QMarginsF room = uniformRoom(50.0);
+    room.setLeft(12.0);
+    QCOMPARE(cropMarks(kTrim, room, QMarginsF(9, 9, 9, 9)).size(), size_t(6));
+}
+
+void TestMarks::registrationMarksBesideEachEdge()
+{
+    const std::vector<QPointF> marks = registrationMarks(kTrim, uniformRoom(50.0));
+    QCOMPARE(marks.size(), size_t(4));
+    const double centre = kCropMarkOffset + kRegistrationMarkRadius;
+    QVERIFY(std::find(marks.begin(), marks.end(), QPointF(100.0 - centre, 250.0)) != marks.end());
+    QVERIFY(std::find(marks.begin(), marks.end(), QPointF(200.0, 400.0 + centre)) != marks.end());
+
+    // Past a 9 pt bleed, a 20 pt margin is too narrow for a whole mark.
+    const std::vector<QPointF> tight =
+        registrationMarks(kTrim, QMarginsF(20, 50, 50, 50), QMarginsF(9, 9, 9, 9));
+    QCOMPARE(tight.size(), size_t(3));
+    for (const QPointF &p : tight)
+        QVERIFY(p.x() > kTrim.left());
 }
 
 QTEST_MAIN(TestMarks)

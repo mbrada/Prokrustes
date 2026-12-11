@@ -30,6 +30,7 @@ struct PhotoSpec
     PhotoSizing sizing = PhotoSizing::FitPage;
     QSizeF exactSize; // for PhotoSizing::Exact, turned to the orientation of the image
     Qt::Alignment alignment = Qt::AlignCenter;
+    double bleed = 0.0; // picture past each edge of the print, inside the margins too
 };
 
 struct PhotoPlan
@@ -40,6 +41,7 @@ struct PhotoPlan
     QMarginsF margins;
     QRectF frame; // where the photo lands on the sheet: its size after cutting
     QRectF share; // the part of the adjusted image in the frame, in 0..1
+    double bleed = 0.0;
 
     bool isValid() const { return error.isEmpty(); }
 };
@@ -49,8 +51,9 @@ struct PhotoPlan
 // wins, portrait on a tie.
 PhotoPlan planPhoto(const PhotoSpec &spec, double aspectRatio);
 
-// The sheet of a valid plan, with crop marks around the frame where the margins leave
-// room. An invalid plan gives a layout with its error.
+// The sheet of a valid plan: the picture runs into the bleed around the frame, and
+// marks sit past the bleed where the margins leave room. An invalid plan gives a
+// layout with its error.
 Layout photoLayout(const PhotoPlan &plan, const MarkOptions &marks = {},
                    const ImageAdjust &adjust = {});
 

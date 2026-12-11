@@ -47,9 +47,14 @@ PhotoPlan planFor(const PhotoSpec &spec, double aspectRatio, Orientation orienta
     plan.sheetSize = orientedSize(portraitPaper, orientation);
     plan.margins = spec.margins;
 
-    const QRectF area = printableArea(plan.sheetSize, spec.margins);
+    plan.bleed = spec.bleed;
+
+    // The bleed has to print too, so the frame stays that far inside the margins.
+    const double b = spec.bleed;
+    const QRectF area = printableArea(plan.sheetSize, spec.margins).marginsRemoved({b, b, b, b});
     if (area.width() <= kEpsilon || area.height() <= kEpsilon) {
-        plan.error = tr("The margins leave no room for the photo on the sheet.");
+        plan.error = b > 0.0 ? tr("The margins and the bleed leave no room for the photo.")
+                             : tr("The margins leave no room for the photo on the sheet.");
         return plan;
     }
 
@@ -66,6 +71,9 @@ PhotoPlan planFor(const PhotoSpec &spec, double aspectRatio, Orientation orienta
         const QSizeF size = frameFor(spec.exactSize, aspectRatio);
         if (size.width() > area.width() + kEpsilon || size.height() > area.height() + kEpsilon) {
             plan.error = tr("The photo is larger than the sheet inside its margins.");
+            if (b > 0.0)
+                plan.error = tr("The photo and its bleed are larger than the sheet inside "
+                                "its margins.");
             return plan;
         }
         plan.frame = alignedRect(size, area, spec.alignment);
@@ -90,6 +98,8 @@ PhotoPlan planPhoto(const PhotoSpec &spec, double aspectRatio)
     QString error = checkSheet(spec.paperSize, spec.margins);
     if (error.isEmpty() && !(aspectRatio > 0.0 && std::isfinite(aspectRatio)))
         error = tr("The image aspect ratio must be positive.");
+    if (error.isEmpty() && spec.bleed < 0.0)
+        error = tr("The bleed cannot be negative.");
     if (error.isEmpty() && spec.sizing == PhotoSizing::Exact
         && !(spec.exactSize.width() > 0.0 && spec.exactSize.height() > 0.0))
         error = tr("The photo size must be positive.");
@@ -114,18 +124,24 @@ Layout photoLayout(const PhotoPlan &plan, const MarkOptions &marks, const ImageA
         layout.error = plan.error;
         return layout;
     }
+    const QRectF &frame = plan.frame;
+    const QMarginsF bleed(plan.bleed, plan.bleed, plan.bleed, plan.bleed);
+    const QRectF share = bleedShare(plan.share, frame.size(), bleed, uncroppedArea(adjust));
+
     Sheet sheet;
     sheet.size = plan.sheetSize;
-    sheet.placements.push_back(
-        {0, storedShare(plan.share, adjust), plan.frame, adjust.quarterTurns});
-    if (marks.cropMarks) {
-        // Marks must stay inside the margins, where the printer reaches.
-        const QRectF area = printableArea(plan.sheetSize, plan.margins);
-        const QRectF &frame = plan.frame;
-        const QMarginsF room(frame.left() - area.left(), frame.top() - area.top(),
-                             area.right() - frame.right(), area.bottom() - frame.bottom());
-        sheet.cropMarks = cropMarks(frame, room);
-    }
+    sheet.placements.push_back({0, storedShare(share, adjust), frame, bleed, adjust.quarterTurns});
+    sheet.trimBox = frame;
+    sheet.bleedBox = frame.marginsAdded(bleed);
+
+    // Marks must stay inside the margins, where the printer reaches.
+    const QRectF area = printableArea(plan.sheetSize, plan.margins);
+    const QMarginsF room(frame.left() - area.left(), frame.top() - area.top(),
+                         area.right() - frame.right(), area.bottom() - frame.bottom());
+    if (marks.cropMarks)
+        sheet.cropMarks = cropMarks(frame, room, bleed);
+    if (marks.registrationMarks)
+        sheet.registrationMarks = registrationMarks(frame, room, bleed);
     layout.sheets.push_back(std::move(sheet));
     return layout;
 }

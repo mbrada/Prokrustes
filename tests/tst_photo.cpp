@@ -62,6 +62,8 @@ private slots:
     void layoutPlacesTheAdjustedImage();
     void layoutMarksStayInsideMargins();
     void layoutOfInvalidPlanKeepsError();
+    void bleedStaysInsideTheMargins();
+    void layoutDrawsIntoTheBleed();
 };
 
 void TestPhoto::fitPicksTheLargerOrientation()
@@ -233,6 +235,55 @@ void TestPhoto::layoutOfInvalidPlanKeepsError()
     const Layout layout = photoLayout(plan);
     QCOMPARE(layout.error, plan.error);
     QCOMPARE(layout.sheetCount(), 0);
+}
+
+void TestPhoto::bleedStaysInsideTheMargins()
+{
+    // Filling the sheet with 3 mm of bleed: the trim is 3 mm in from the margins.
+    PhotoSpec spec = a4Spec(PhotoSizing::FillPage, OrientationMode::Portrait);
+    spec.bleed = mmToPt(3.0);
+    const PhotoPlan plan = planPhoto(spec, 1.5);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QVERIFY(nearMm(plan.frame.left(), 13.0));
+    QVERIFY(nearMm(plan.frame.width(), 184.0));
+
+    // 190 mm wide inside the margins: a 186 mm print fits, but not with 3 mm of bleed.
+    PhotoSpec exact = exactSpec(186.0, 100.0);
+    exact.orientation = OrientationMode::Portrait;
+    QVERIFY(planPhoto(exact, 1.86).isValid());
+    exact.bleed = mmToPt(3.0);
+    QVERIFY(!planPhoto(exact, 1.86).isValid());
+
+    exact.bleed = -1.0;
+    QVERIFY(!planPhoto(exact, 1.86).isValid());
+}
+
+void TestPhoto::layoutDrawsIntoTheBleed()
+{
+    PhotoSpec spec = exactSpec(100.0, 100.0);
+    spec.bleed = mmToPt(3.0);
+    MarkOptions marks;
+    marks.registrationMarks = true;
+    const PhotoPlan plan = planPhoto(spec, 1.5);
+    const Layout layout = photoLayout(plan, marks);
+    const Sheet &sheet = layout.sheets.front();
+    const Placement &placement = sheet.placements.front();
+
+    const double b = mmToPt(3.0);
+    QCOMPARE(placement.bleed, QMarginsF(b, b, b, b));
+    QCOMPARE(placement.drawn(), plan.frame.marginsAdded(placement.bleed));
+    QCOMPARE(sheet.trimBox, plan.frame);
+    QCOMPARE(sheet.bleedBox, placement.drawn());
+    // The square cut of a 3:2 image has picture to spare across, not down: the picture
+    // grows by 106 / 100 so the bleed above and below is covered too.
+    QVERIFY(near(placement.source.height(), 1.0));
+    QVERIFY(near(placement.source.width(), 2.0 / 3.0));
+    // Crop marks start past the bleed; registration marks sit on all four sides.
+    for (const QLineF &line : sheet.cropMarks) {
+        const QRectF clear = plan.frame.marginsAdded(placement.bleed);
+        QVERIFY(!clear.contains(line.p1()) && !clear.contains(line.p2()));
+    }
+    QCOMPARE(sheet.registrationMarks.size(), size_t(4));
 }
 
 QTEST_GUILESS_MAIN(TestPhoto)

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <QMarginsF>
 #include <QRectF>
 #include <QSizeF>
 #include <QStringView>
@@ -36,6 +37,17 @@ QRectF storedShare(const QRectF &share, const ImageAdjust &adjust);
 // The adjustment with the image turned `turns` more quarters clockwise. The crop turns
 // with it, so the same part of the picture stays selected.
 ImageAdjust turned(const ImageAdjust &adjust, int turns);
+
+// The whole turned image in the coordinates of shares of the adjusted image: a crop
+// leaves picture outside 0..1 that a bleed can still use.
+QRectF uncroppedArea(const ImageAdjust &adjust);
+
+// The part of the adjusted image to draw into a trim of `trimSize` grown by `bleed`,
+// when `share` fills the trim. It takes picture from beyond the share, past a crop
+// too, as far as `available` reaches; where that runs out, the picture is enlarged
+// just enough to cover the bleed and moved as little as it has to.
+QRectF bleedShare(const QRectF &share, QSizeF trimSize, const QMarginsF &bleed,
+                  const QRectF &available);
 
 // Edges of a crop that a drag moves; combine them for corners.
 enum CropEdge { CropLeft = 1, CropTop = 2, CropRight = 4, CropBottom = 8 };

@@ -71,6 +71,7 @@ PosterPlan planFor(const PosterSpec &spec, Orientation orientation, QSizeF portr
     plan.sheetSize = orientedSize(portraitPaper, orientation);
     plan.margins = spec.margins;
     plan.overlap = spec.overlap;
+    plan.bleed = spec.bleed;
     plan.posterSize = spec.posterSize;
 
     const QSizeF content = contentSize(plan.sheetSize, spec.margins);
@@ -142,6 +143,11 @@ QString validateSheet(const PosterSpec &spec)
         return error;
     if (spec.overlap < 0.0)
         return tr("The overlap cannot be negative.");
+    if (spec.bleed < 0.0)
+        return tr("The bleed cannot be negative.");
+    const QMarginsF &m = spec.margins;
+    if (spec.bleed > std::min({m.left(), m.top(), m.right(), m.bottom()}))
+        return tr("The bleed of the poster's outer edges must fit in the margins.");
     return {};
 }
 
@@ -164,13 +170,22 @@ std::vector<QLineF> overlapGuides(const PosterPlan &plan, const PosterTile &tile
     return lines;
 }
 
-// Below the image and between the bottom crop marks, so the two never collide.
-SheetLabel assemblyLabel(const PosterPlan &plan, const PosterTile &tile, int tileIndex)
+// Bleed only where the tile is at the edge of the poster.
+QMarginsF tileBleed(const PosterPlan &plan, const PosterTile &tile)
+{
+    const double b = plan.bleed;
+    return {tile.column == 0 ? b : 0.0, tile.row == 0 ? b : 0.0,
+            tile.column + 1 == plan.columns ? b : 0.0, tile.row + 1 == plan.rows ? b : 0.0};
+}
+
+// Below the image and its bleed, between the bottom crop marks, so they never collide.
+SheetLabel assemblyLabel(const PosterPlan &plan, const PosterTile &tile, int tileIndex,
+                         double bleed)
 {
     const double inset = kCropMarkOffset;
-    const QRectF box(tile.target.left() + inset, tile.target.bottom(),
-                     tile.target.width() - 2.0 * inset,
-                     plan.sheetSize.height() - tile.target.bottom());
+    const double top = tile.target.bottom() + bleed;
+    const QRectF box(tile.target.left() + inset, top, tile.target.width() - 2.0 * inset,
+                     plan.sheetSize.height() - top);
     const QString text = QStringLiteral("%1  ·  %2 / %3")
                              .arg(tileLabel(tile.row, tile.column))
                              .arg(tileIndex + 1)
@@ -237,24 +252,40 @@ Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks, const Imag
         layout.error = plan.error;
         return layout;
     }
+    // The whole poster with its bleed takes one part of the image, so the outer edges
+    // grow the same on every sheet and the tiles still line up.
     const QSizeF poster = plan.posterSize;
-    const bool labels = marks.labels && plan.margins.bottom() >= kMinLabelMargin;
+    const double b = plan.bleed;
+    const QRectF whole = bleedShare(QRectF(0.0, 0.0, 1.0, 1.0), poster, QMarginsF(b, b, b, b),
+                                    uncroppedArea(adjust));
+    const double width = poster.width() + 2.0 * b;
+    const double height = poster.height() + 2.0 * b;
+    // A rectangle in poster points to a share of the adjusted image. Dividing first
+    // keeps posters without bleed exactly where they were.
+    const auto shareOf = [&](const QRectF &r) {
+        return QRectF(whole.x() + (r.x() + b) / width * whole.width(),
+                      whole.y() + (r.y() + b) / height * whole.height(),
+                      r.width() / width * whole.width(), r.height() / height * whole.height());
+    };
+
     layout.sheets.reserve(plan.tiles.size());
     for (int i = 0; i < plan.sheetCount(); ++i) {
         const PosterTile &tile = plan.tiles[static_cast<size_t>(i)];
+        const QMarginsF bleed = tileBleed(plan, tile);
         Sheet sheet;
         sheet.size = plan.sheetSize;
-        const QRectF share(tile.source.x() / poster.width(), tile.source.y() / poster.height(),
-                           tile.source.width() / poster.width(),
-                           tile.source.height() / poster.height());
+        const QRectF share = shareOf(tile.source.marginsAdded(bleed));
         sheet.placements.push_back(
-            {0, storedShare(share, adjust), tile.target, adjust.quarterTurns});
+            {0, storedShare(share, adjust), tile.target, bleed, adjust.quarterTurns});
+        sheet.trimBox = tile.target;
+        sheet.bleedBox = tile.target.marginsAdded(bleed);
         if (marks.cropMarks)
-            sheet.cropMarks = cropMarks(tile.target, plan.margins);
+            sheet.cropMarks = cropMarks(tile.target, plan.margins, bleed);
         if (marks.guides)
             sheet.guides = overlapGuides(plan, tile);
-        if (labels)
-            sheet.labels.push_back(assemblyLabel(plan, tile, i));
+        const double labelRoom = plan.margins.bottom() - bleed.bottom();
+        if (marks.labels && labelRoom >= kMinLabelMargin)
+            sheet.labels.push_back(assemblyLabel(plan, tile, i, bleed.bottom()));
         layout.sheets.push_back(std::move(sheet));
     }
     return layout;

@@ -39,6 +39,9 @@ private slots:
     void turningKeepsTheSamePicture();
     void parsesCropPercent_data();
     void parsesCropPercent();
+    void uncroppedAreaReachesPastTheCrop();
+    void bleedUsesPictureBeyondTheCrop();
+    void bleedEnlargesWhenThePictureEnds();
     void dragsFreeEdges();
     void dragsCornerKeepingShape();
     void dragsEdgeKeepingShape();
@@ -148,6 +151,41 @@ void TestAdjust::parsesCropPercent()
     QCOMPARE(result.has_value(), valid);
     if (valid)
         QVERIFY2(same(*result, crop), qPrintable(describe(*result)));
+}
+
+void TestAdjust::uncroppedAreaReachesPastTheCrop()
+{
+    ImageAdjust adjust;
+    adjust.crop = QRectF(0.25, 0.0, 0.5, 1.0);
+    QVERIFY(same(uncroppedArea(adjust), QRectF(-0.5, 0.0, 2.0, 1.0)));
+    QVERIFY(same(uncroppedArea({}), QRectF(0, 0, 1, 1)));
+}
+
+void TestAdjust::bleedUsesPictureBeyondTheCrop()
+{
+    // The middle 60 % of the image fills a 60 x 60 pt trim; a 6 pt bleed takes the
+    // next 10 % of the crop's size from outside it, without any scaling.
+    ImageAdjust adjust;
+    adjust.crop = QRectF(0.2, 0.2, 0.6, 0.6);
+    const QRectF share = bleedShare(QRectF(0, 0, 1, 1), QSizeF(60, 60), QMarginsF(6, 6, 6, 6),
+                                    uncroppedArea(adjust));
+    QVERIFY2(same(share, QRectF(-0.1, -0.1, 1.2, 1.2)), qPrintable(describe(share)));
+    // Back in the stored image that is 0.14 to 0.86.
+    QVERIFY(same(storedShare(share, adjust), QRectF(0.14, 0.14, 0.72, 0.72)));
+    QCOMPARE(bleedShare(QRectF(0, 0, 1, 1), QSizeF(60, 60), QMarginsF(), QRectF(0, 0, 1, 1)),
+             QRectF(0, 0, 1, 1));
+}
+
+void TestAdjust::bleedEnlargesWhenThePictureEnds()
+{
+    // A 2:1 image filling a 100 x 50 pt trim with 5 pt of bleed: 110 x 60 pt to cover,
+    // so the picture grows by 60 / 50 and loses a little at the sides.
+    const QRectF share = bleedShare(QRectF(0, 0, 1, 1), QSizeF(100, 50), QMarginsF(5, 5, 5, 5),
+                                    QRectF(0, 0, 1, 1));
+    QVERIFY2(same(share, QRectF((1.0 - 110.0 / 120.0) / 2.0, 0.0, 110.0 / 120.0, 1.0)),
+             qPrintable(describe(share)));
+    // The same scale on both axes: 110 pt across take as many pixels per point as 60 down.
+    QVERIFY(qAbs(share.width() * 2.0 / 110.0 - share.height() / 60.0) < kTolerance);
 }
 
 // The crop editor works in screen coordinates: a 400 x 300 image at (10, 20).

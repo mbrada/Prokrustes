@@ -125,6 +125,8 @@ private slots:
     void sourceIsShareOfAnyResolution();
     void drawsTurnedPlacements_data();
     void drawsTurnedPlacements();
+    void drawsIntoTheBleed();
+    void drawsRegistrationMarks();
     void exportsOnePagePerSheet();
     void pageSizeFollowsEachSheet();
     void printerPathMatchesPdfExport();
@@ -201,7 +203,7 @@ void TestRender::drawsTurnedPlacements()
     const QSizeF size = turns % 2 ? QSizeF(100, 200) : QSizeF(200, 100);
     core::Sheet sheet;
     sheet.size = QSizeF(300, 300);
-    sheet.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(QPointF(50, 50), size), turns});
+    sheet.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(QPointF(50, 50), size), {}, turns});
     const QImage page = renderSheet(sheet, splitImage(200, 100));
 
     const QRectF trim = sheet.placements.front().trim;
@@ -219,6 +221,27 @@ void TestRender::drawsTurnedPlacements()
              QColor(Qt::white));
     QCOMPARE(QColor(page.pixel(toPixel(QPointF(trim.center().x(), trim.bottom() + 5)))),
              QColor(Qt::white));
+}
+
+void TestRender::drawsIntoTheBleed()
+{
+    core::Sheet sheet;
+    sheet.size = QSizeF(300, 300);
+    sheet.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(100, 100, 100, 100),
+                                QMarginsF(10, 10, 10, 10), 0});
+    const QImage page = renderSheet(sheet, solidImage(Qt::red));
+    QCOMPARE(QColor(page.pixel(toPixel(QPointF(95, 150)))), QColor(Qt::red));
+    QCOMPARE(QColor(page.pixel(toPixel(QPointF(85, 150)))), QColor(Qt::white));
+}
+
+void TestRender::drawsRegistrationMarks()
+{
+    core::Sheet sheet;
+    sheet.size = QSizeF(300, 300);
+    sheet.registrationMarks = {QPointF(150, 30)};
+    const QImage page = renderSheet(sheet, QImage());
+    QVERIFY(hasInk(page, QRectF(149, 22, 2, 16)));   // the vertical bar
+    QVERIFY(!hasInk(page, QRectF(130, 10, 5, 5)));    // nothing far off
 }
 
 void TestRender::exportsOnePagePerSheet()
@@ -248,7 +271,7 @@ void TestRender::pageSizeFollowsEachSheet()
     for (const QSizeF size : {a4, a4.transposed(), a4}) {
         core::Sheet sheet;
         sheet.size = size;
-        sheet.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(QPointF(50, 50), size / 2)});
+        sheet.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(QPointF(50, 50), size / 2), {}, 0});
         layout.sheets.push_back(sheet);
     }
 

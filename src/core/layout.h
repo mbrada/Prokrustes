@@ -4,6 +4,8 @@
 #pragma once
 
 #include <QLineF>
+#include <QMarginsF>
+#include <QPointF>
 #include <QRectF>
 #include <QSizeF>
 #include <QString>
@@ -15,10 +17,15 @@ namespace bb::core {
 // An image, or part of one, on a sheet.
 struct Placement
 {
-    int image = 0;        // index into the images the layout was made for
-    QRectF source;        // part of the image as stored, in 0..1 of its width and height
-    QRectF trim;          // where that part lands on the sheet: its size after cutting
+    int image = 0; // index into the images the layout was made for
+    // Part of the image as stored, in 0..1 of its width and height, that covers the
+    // trim and its bleed.
+    QRectF source;
+    QRectF trim;          // the picture's size after cutting, on the sheet
+    QMarginsF bleed;      // how far the picture runs past each edge of the trim
     int quarterTurns = 0; // clockwise turns of the part on the sheet, 0 to 3
+
+    QRectF drawn() const { return trim.marginsAdded(bleed); }
 };
 
 // Text the renderer centres in `box`, such as the assembly label of a poster sheet.
@@ -34,9 +41,14 @@ struct Sheet
 {
     QSizeF size; // as printed: wider than tall means landscape
     std::vector<Placement> placements;
-    std::vector<QLineF> cropMarks; // show where to cut
-    std::vector<QLineF> guides;    // on the image, e.g. where the next poster sheet goes
+    std::vector<QLineF> cropMarks;          // show where to cut
+    std::vector<QPointF> registrationMarks; // centres of targets for lining up
+    std::vector<QLineF> guides;             // on the image, e.g. where the next poster sheet goes
     std::vector<SheetLabel> labels;
+    // The finished piece and its bleed, for the PDF's TrimBox and BleedBox; empty when
+    // the sheet has no single piece to cut out.
+    QRectF trimBox;
+    QRectF bleedBox;
 };
 
 // The sheets of one print job. Painting, PDF export and printing all work from this.
@@ -55,6 +67,9 @@ struct MarkOptions
     bool cropMarks = true;
     bool guides = true;
     bool labels = true;
+    bool registrationMarks = false; // for printing presses; home printers need none
+
+    static MarkOptions none() { return {false, false, false, false}; }
 };
 
 } // namespace bb::core

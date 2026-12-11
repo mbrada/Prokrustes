@@ -235,7 +235,7 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         job.adjust.crop = *crop;
     }
     if (parser.isSet(options.noMarks))
-        job.marks = {false, false, false};
+        job.marks = core::MarkOptions::none();
 
     job.output = parser.isSet(options.output)
                      ? parser.value(options.output)

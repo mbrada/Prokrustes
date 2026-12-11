@@ -4,6 +4,7 @@
 #include "render/sheet_renderer.h"
 
 #include "core/adjust.h"
+#include "core/marks.h"
 #include "core/units.h"
 
 #include <QCoreApplication>
@@ -52,6 +53,22 @@ void drawCropMarks(QPainter &painter, const std::vector<QLineF> &marks)
     painter.drawLines(toList(marks));
 }
 
+// A circle with a cross through it, for lining up separations on a press.
+void drawRegistrationMarks(QPainter &painter, const std::vector<QPointF> &centres)
+{
+    if (centres.empty())
+        return;
+    const double radius = core::kRegistrationMarkRadius;
+    const double inner = radius * 0.6;
+    painter.setPen(QPen(Qt::black, kMarkWidthPt));
+    painter.setBrush(Qt::NoBrush);
+    for (const QPointF &c : centres) {
+        painter.drawEllipse(c, inner, inner);
+        painter.drawLine(QPointF(c.x() - radius, c.y()), QPointF(c.x() + radius, c.y()));
+        painter.drawLine(QPointF(c.x(), c.y() - radius), QPointF(c.x(), c.y() + radius));
+    }
+}
+
 // Dashed, with white underneath, so guides stay visible on dark images.
 void drawGuides(QPainter &painter, const std::vector<QLineF> &guides)
 {
@@ -81,15 +98,16 @@ void drawPlacement(QPainter &painter, const core::Placement &placement, const QI
     const QRectF &share = placement.source;
     const QRectF pixels(share.x() * image.width(), share.y() * image.height(),
                         share.width() * image.width(), share.height() * image.height());
+    const QRectF target = placement.drawn();
     const int turns = core::normalizedTurns(placement.quarterTurns);
     if (turns == 0) {
-        painter.drawImage(placement.trim, image, pixels);
+        painter.drawImage(target, image, pixels);
         return;
     }
     // Draw upright into a frame turned back by the same amount, then turn it into place.
-    const QSizeF size = core::turnedSize(placement.trim.size(), turns);
+    const QSizeF size = core::turnedSize(target.size(), turns);
     painter.save();
-    painter.translate(placement.trim.center());
+    painter.translate(target.center());
     painter.rotate(90.0 * turns);
     painter.drawImage(QRectF(QPointF(-size.width() / 2.0, -size.height() / 2.0), size), image,
                       pixels);
@@ -120,6 +138,7 @@ bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &
     }
     drawGuides(painter, sheet.guides);
     drawCropMarks(painter, sheet.cropMarks);
+    drawRegistrationMarks(painter, sheet.registrationMarks);
     drawLabels(painter, sheet.labels);
 
     painter.restore();
