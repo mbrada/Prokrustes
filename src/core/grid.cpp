@@ -4,9 +4,11 @@
 #include "core/grid.h"
 
 #include "core/fit.h"
+#include "core/marks.h"
 
 #include <QCoreApplication>
 
+#include <algorithm>
 #include <cmath>
 
 namespace bb::core {
@@ -156,16 +158,101 @@ GridPlan bestPlanFor(const GridSpec &spec, Orientation orientation, QSizeF portr
     return !plan.isValid() || isBetter(turned, plan, aspectRatio) ? turned : plan;
 }
 
+// Which cells of one sheet hold a photo.
+class Occupancy
+{
+public:
+    explicit Occupancy(const GridPlan &plan)
+        : m_columns(plan.columns), m_rows(plan.rows),
+          m_cells(static_cast<size_t>(plan.cellsPerSheet()), false)
+    {}
+
+    void fill(int index) { m_cells[static_cast<size_t>(index)] = true; }
+
+    // False outside the grid.
+    bool at(int column, int row) const
+    {
+        return column >= 0 && column < m_columns && row >= 0 && row < m_rows
+            && m_cells[static_cast<size_t>(row * m_columns + column)];
+    }
+
+private:
+    int m_columns;
+    int m_rows;
+    std::vector<bool> m_cells;
+};
+
 // The bleed past each edge of the cell in `column` and `row`: on every edge between two
-// cuts, on the outside of the grid only where neighbours share one cut.
-QMarginsF cellBleed(const GridPlan &plan, int column, int row)
+// cuts, and where neighbours share one cut, only on edges with no photo beyond them.
+QMarginsF cellBleed(const GridPlan &plan, const Occupancy &occupied, int column, int row)
 {
     const double b = plan.bleed;
     const bool columnCuts = !isOneCut(plan.columnGap);
     const bool rowCuts = !isOneCut(plan.rowGap);
-    return QMarginsF(columnCuts || column == 0 ? b : 0.0, rowCuts || row == 0 ? b : 0.0,
-                     columnCuts || column == plan.columns - 1 ? b : 0.0,
-                     rowCuts || row == plan.rows - 1 ? b : 0.0);
+    return QMarginsF(columnCuts || !occupied.at(column - 1, row) ? b : 0.0,
+                     rowCuts || !occupied.at(column, row - 1) ? b : 0.0,
+                     columnCuts || !occupied.at(column + 1, row) ? b : 0.0,
+                     rowCuts || !occupied.at(column, row + 1) ? b : 0.0);
+}
+
+// Where the cuts go across cells `first` to `last` of a row or column, whose edges
+// `startOf` and `endOf` give: between neighbours once with no gap, twice with one.
+template <typename StartOf, typename EndOf>
+std::vector<double> cutsAcross(int first, int last, bool oneCut, StartOf startOf, EndOf endOf)
+{
+    std::vector<double> cuts;
+    for (int i = first; i <= last; ++i) {
+        cuts.push_back(startOf(i));
+        if (!oneCut)
+            cuts.push_back(endOf(i));
+    }
+    if (oneCut)
+        cuts.push_back(endOf(last));
+    return cuts;
+}
+
+// Crop marks, registration marks and cut lines around the cells in use.
+void addMarks(Sheet &sheet, const GridPlan &plan, const Occupancy &occupied,
+              const MarkOptions &marks)
+{
+    int firstColumn = plan.columns, lastColumn = -1, firstRow = plan.rows, lastRow = -1;
+    for (int row = 0; row < plan.rows; ++row) {
+        for (int column = 0; column < plan.columns; ++column) {
+            if (!occupied.at(column, row))
+                continue;
+            firstColumn = std::min(firstColumn, column);
+            lastColumn = std::max(lastColumn, column);
+            firstRow = std::min(firstRow, row);
+            lastRow = std::max(lastRow, row);
+        }
+    }
+    if (lastColumn < 0)
+        return;
+
+    const auto cell = [&plan](int column, int row) -> const QRectF & {
+        return plan.cells[static_cast<size_t>(row * plan.columns + column)];
+    };
+    const std::vector<double> xs = cutsAcross(
+        firstColumn, lastColumn, isOneCut(plan.columnGap),
+        [&](int column) { return cell(column, 0).left(); },
+        [&](int column) { return cell(column, 0).right(); });
+    const std::vector<double> ys = cutsAcross(
+        firstRow, lastRow, isOneCut(plan.rowGap), [&](int row) { return cell(0, row).top(); },
+        [&](int row) { return cell(0, row).bottom(); });
+
+    const QRectF block = cell(firstColumn, firstRow).united(cell(lastColumn, lastRow));
+    const double b = plan.bleed;
+    const QMarginsF bleed(b, b, b, b);
+    // Marks must stay inside the margins, where the printer reaches.
+    const QRectF area = printableArea(plan.sheetSize, plan.margins);
+    const QMarginsF room(block.left() - area.left(), block.top() - area.top(),
+                         area.right() - block.right(), area.bottom() - block.bottom());
+    if (marks.cropMarks)
+        sheet.cropMarks = cutMarks(xs, ys, block, room, bleed);
+    if (marks.registrationMarks)
+        sheet.registrationMarks = registrationMarks(block, room, bleed);
+    if (marks.cutLines)
+        sheet.cutLines = cutLines(xs, ys, block.marginsAdded(bleed));
 }
 
 // The bleed of the cell on the edges the photo reaches: a photo fitted inside its cell
@@ -213,10 +300,13 @@ GridPlan planGrid(const GridSpec &spec, double aspectRatio)
         [&](Orientation orientation) {
             return bestPlanFor(spec, orientation, portrait, aspectRatio);
         },
-        [aspectRatio](const GridPlan &a, const GridPlan &b) { return isBetter(a, b, aspectRatio); });
+        [aspectRatio](const GridPlan &a, const GridPlan &b) {
+            return isBetter(a, b, aspectRatio);
+        });
 }
 
-Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images)
+Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
+                  const MarkOptions &marks)
 {
     Layout layout;
     if (!plan.isValid()) {
@@ -229,31 +319,45 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images)
     }
 
     const int perSheet = plan.cellsPerSheet();
-    for (int i = 0; i < static_cast<int>(images.size()); ++i) {
-        const int index = i % perSheet;
-        if (index == 0) {
-            Sheet sheet;
-            sheet.size = plan.sheetSize;
-            layout.sheets.push_back(std::move(sheet));
-        }
-        const GridImage &image = images[static_cast<size_t>(i)];
-        ImageAdjust adjust = image.adjust;
-        QSizeF size = adjustedSize(image.size, adjust);
-        if (size.isEmpty() || !std::isfinite(size.width() / size.height()))
-            continue;
-        const QRectF &cell = plan.cells[static_cast<size_t>(index)];
-        if (turnsPhoto(plan, size.width() / size.height(), cell.size())) {
-            adjust = turned(adjust, 1);
-            size = size.transposed();
+    const int count = static_cast<int>(images.size());
+    const auto hasSize = [](const GridImage &image) {
+        const QSizeF size = adjustedSize(image.size, image.adjust);
+        return !size.isEmpty() && std::isfinite(size.width() / size.height());
+    };
+    for (int first = 0; first < count; first += perSheet) {
+        const int onSheet = std::min(perSheet, count - first);
+        Occupancy occupied(plan);
+        for (int index = 0; index < onSheet; ++index) {
+            if (hasSize(images[static_cast<size_t>(first + index)]))
+                occupied.fill(index);
         }
 
-        const CellFill fill = fillCell(cell, plan.sizing, size.width() / size.height());
-        const QMarginsF bleed = photoBleed(
-            cellBleed(plan, index % plan.columns, index / plan.columns), fill.trim, cell);
-        const QRectF share = bleedShare(fill.share, fill.trim.size(), bleed,
-                                        uncroppedArea(adjust));
-        layout.sheets.back().placements.push_back(
-            {i, storedShare(share, adjust), fill.trim, bleed, adjust.quarterTurns});
+        Sheet sheet;
+        sheet.size = plan.sheetSize;
+        for (int index = 0; index < onSheet; ++index) {
+            const int column = index % plan.columns;
+            const int row = index / plan.columns;
+            if (!occupied.at(column, row))
+                continue;
+            const GridImage &image = images[static_cast<size_t>(first + index)];
+            ImageAdjust adjust = image.adjust;
+            QSizeF size = adjustedSize(image.size, adjust);
+            const QRectF &cell = plan.cells[static_cast<size_t>(index)];
+            if (turnsPhoto(plan, size.width() / size.height(), cell.size())) {
+                adjust = turned(adjust, 1);
+                size = size.transposed();
+            }
+
+            const CellFill fill = fillCell(cell, plan.sizing, size.width() / size.height());
+            const QMarginsF bleed = photoBleed(cellBleed(plan, occupied, column, row),
+                                               fill.trim, cell);
+            const QRectF share = bleedShare(fill.share, fill.trim.size(), bleed,
+                                            uncroppedArea(adjust));
+            sheet.placements.push_back(
+                {first + index, storedShare(share, adjust), fill.trim, bleed, adjust.quarterTurns});
+        }
+        addMarks(sheet, plan, occupied, marks);
+        layout.sheets.push_back(std::move(sheet));
     }
     return layout;
 }

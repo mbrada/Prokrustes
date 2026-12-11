@@ -42,6 +42,7 @@ struct Sheet
     QSizeF size; // as printed: wider than tall means landscape
     std::vector<Placement> placements;
     std::vector<QLineF> cropMarks;          // show where to cut
+    std::vector<QLineF> cutLines;           // where to cut, drawn across the pieces
     std::vector<QPointF> registrationMarks; // centres of targets for lining up
     std::vector<QLineF> guides;             // on the image, e.g. where the next poster sheet goes
     std::vector<SheetLabel> labels;
@@ -68,8 +69,9 @@ struct MarkOptions
     bool guides = true;
     bool labels = true;
     bool registrationMarks = false; // for printing presses; home printers need none
+    bool cutLines = false;          // for scissors or a trimmer, where crop marks find no room
 
-    static MarkOptions none() { return {false, false, false, false}; }
+    static MarkOptions none() { return {false, false, false, false, false}; }
 };
 
 } // namespace bb::core

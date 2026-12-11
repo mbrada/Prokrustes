@@ -61,6 +61,7 @@ private slots:
     void rejectsInvalidInput();
     void layoutPlacesTheAdjustedImage();
     void layoutMarksStayInsideMargins();
+    void layoutCutLinesFollowTheTrim();
     void layoutOfInvalidPlanKeepsError();
     void bleedStaysInsideTheMargins();
     void layoutDrawsIntoTheBleed();
@@ -227,6 +228,25 @@ void TestPhoto::layoutMarksStayInsideMargins()
     none.cropMarks = false;
     QVERIFY(photoLayout(planPhoto(exactSpec(100.0, 100.0), 1.5), none).sheets.front().cropMarks
                 .empty());
+}
+
+void TestPhoto::layoutCutLinesFollowTheTrim()
+{
+    PhotoSpec spec = exactSpec(100.0, 100.0);
+    spec.bleed = mmToPt(3.0);
+    const PhotoPlan plan = planPhoto(spec, 1.0);
+    QVERIFY(photoLayout(plan).sheets.front().cutLines.empty());
+
+    MarkOptions marks;
+    marks.cutLines = true;
+    const Sheet sheet = photoLayout(plan, marks).sheets.front();
+    QCOMPARE(sheet.cutLines.size(), size_t(4));
+    // Down the left and right edges, then along the top and bottom, across the bleed.
+    const QRectF bleedBox = plan.frame.marginsAdded(QMarginsF(1, 1, 1, 1) * mmToPt(3.0));
+    QCOMPARE(sheet.cutLines[0], QLineF(plan.frame.left(), bleedBox.top(), plan.frame.left(),
+                                       bleedBox.bottom()));
+    QCOMPARE(sheet.cutLines[3], QLineF(bleedBox.left(), plan.frame.bottom(), bleedBox.right(),
+                                       plan.frame.bottom()));
 }
 
 void TestPhoto::layoutOfInvalidPlanKeepsError()

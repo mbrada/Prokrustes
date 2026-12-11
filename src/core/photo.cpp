@@ -138,6 +138,9 @@ Layout photoLayout(const PhotoPlan &plan, const MarkOptions &marks, const ImageA
         sheet.cropMarks = cropMarks(frame, room, bleed);
     if (marks.registrationMarks)
         sheet.registrationMarks = registrationMarks(frame, room, bleed);
+    if (marks.cutLines)
+        sheet.cutLines = cutLines({frame.left(), frame.right()}, {frame.top(), frame.bottom()},
+                                  sheet.bleedBox);
     layout.sheets.push_back(std::move(sheet));
     return layout;
 }

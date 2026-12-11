@@ -9,7 +9,13 @@ namespace bb::core {
 
 std::vector<QLineF> cropMarks(const QRectF &trim, const QMarginsF &room, const QMarginsF &bleed)
 {
-    // Distance from the trim to where marks start, and how long they get, per side.
+    return cutMarks({trim.left(), trim.right()}, {trim.top(), trim.bottom()}, trim, room, bleed);
+}
+
+std::vector<QLineF> cutMarks(const std::vector<double> &xs, const std::vector<double> &ys,
+                             const QRectF &block, const QMarginsF &room, const QMarginsF &bleed)
+{
+    // Distance from the block to where marks start, and how long they get, per side.
     const QMarginsF start = bleed + QMarginsF(kCropMarkOffset, kCropMarkOffset, kCropMarkOffset,
                                               kCropMarkOffset);
     const auto lengthIn = [](double space, double offset) {
@@ -22,25 +28,37 @@ std::vector<QLineF> cropMarks(const QRectF &trim, const QMarginsF &room, const Q
 
     std::vector<QLineF> lines;
     if (left > 0.0) {
-        const double x = trim.left() - start.left();
-        for (double y : {trim.top(), trim.bottom()})
+        const double x = block.left() - start.left();
+        for (double y : ys)
             lines.emplace_back(x - left, y, x, y);
     }
     if (right > 0.0) {
-        const double x = trim.right() + start.right();
-        for (double y : {trim.top(), trim.bottom()})
+        const double x = block.right() + start.right();
+        for (double y : ys)
             lines.emplace_back(x, y, x + right, y);
     }
     if (top > 0.0) {
-        const double y = trim.top() - start.top();
-        for (double x : {trim.left(), trim.right()})
+        const double y = block.top() - start.top();
+        for (double x : xs)
             lines.emplace_back(x, y - top, x, y);
     }
     if (bottom > 0.0) {
-        const double y = trim.bottom() + start.bottom();
-        for (double x : {trim.left(), trim.right()})
+        const double y = block.bottom() + start.bottom();
+        for (double x : xs)
             lines.emplace_back(x, y, x, y + bottom);
     }
+    return lines;
+}
+
+std::vector<QLineF> cutLines(const std::vector<double> &xs, const std::vector<double> &ys,
+                             const QRectF &area)
+{
+    std::vector<QLineF> lines;
+    lines.reserve(xs.size() + ys.size());
+    for (double x : xs)
+        lines.emplace_back(x, area.top(), x, area.bottom());
+    for (double y : ys)
+        lines.emplace_back(area.left(), y, area.right(), y);
     return lines;
 }
 

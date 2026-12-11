@@ -141,6 +141,7 @@ private slots:
     void drawsTurnedPlacements_data();
     void drawsTurnedPlacements();
     void drawsIntoTheBleed();
+    void drawsCutLines();
     void drawsRegistrationMarks();
     void exportsOnePagePerSheet();
     void pageSizeFollowsEachSheet();
@@ -248,6 +249,18 @@ void TestRender::drawsIntoTheBleed()
     const QImage page = renderSheet(sheet, solidImage(Qt::red));
     QCOMPARE(QColor(page.pixel(toPixel(QPointF(95, 150)))), QColor(Qt::red));
     QCOMPARE(QColor(page.pixel(toPixel(QPointF(85, 150)))), QColor(Qt::white));
+}
+
+void TestRender::drawsCutLines()
+{
+    core::Sheet sheet;
+    sheet.size = QSizeF(300, 300);
+    sheet.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(50, 50, 200, 200), {}, 0});
+    sheet.cutLines = {QLineF(150, 40, 150, 260)};
+    const QImage page = renderSheet(sheet, solidImage(Qt::yellow));
+    QVERIFY(hasInk(page, QRectF(149.5, 100, 1, 1))); // over the picture
+    QVERIFY(hasInk(page, QRectF(149.5, 45, 1, 1)));  // and past it
+    QVERIFY(!hasInk(page, QRectF(140, 100, 5, 5)));
 }
 
 void TestRender::drawsRegistrationMarks()

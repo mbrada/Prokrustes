@@ -89,7 +89,9 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 - [x] **Auto-rotation**: pick the sheet and cell orientation that fits more cells, and turn a photo
       by 90° when its orientation does not match the cell. Mixed portrait and landscape cells on
       one sheet (bin packing) is a later extension.
-- [ ] Shared crop marks between neighbouring cells without duplicates; cut lines for a guillotine.
+- [x] Shared crop marks between neighbouring cells without duplicates; cut lines for a guillotine.
+      One mark per cut on each side of the cells in use; a photo bleeds into an empty
+      neighbouring cell, so a half-full last sheet cuts cleanly too.
 - [ ] **Contact sheet**: caption under each photo (file name, pixel size), header with the folder
       and page number.
 - [ ] **Memory**: `loadImageForPrint(path, targetPixels)` with `QImageReader::setScaledSize`, behind

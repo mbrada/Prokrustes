@@ -44,14 +44,16 @@ QList<QLineF> toList(const std::vector<QLineF> &lines)
     return QList<QLineF>(lines.begin(), lines.end());
 }
 
-void drawCropMarks(QPainter &painter, const std::vector<QLineF> &marks)
+// Crop marks and cut lines: thin and solid, since anything wider would show on the
+// edge of a cut piece.
+void drawHairlines(QPainter &painter, const std::vector<QLineF> &lines)
 {
-    if (marks.empty())
+    if (lines.empty())
         return;
     QPen pen(Qt::black, kMarkWidthPt);
     pen.setCapStyle(Qt::FlatCap);
     painter.setPen(pen);
-    painter.drawLines(toList(marks));
+    painter.drawLines(toList(lines));
 }
 
 // A circle with a cross through it, for lining up separations on a press.
@@ -137,8 +139,9 @@ bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &
         }
         drawPlacement(painter, placement, image);
     }
+    drawHairlines(painter, sheet.cutLines);
     drawGuides(painter, sheet.guides);
-    drawCropMarks(painter, sheet.cropMarks);
+    drawHairlines(painter, sheet.cropMarks);
     drawRegistrationMarks(painter, sheet.registrationMarks);
     drawLabels(painter, sheet.labels);
 

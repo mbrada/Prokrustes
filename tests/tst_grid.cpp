@@ -8,6 +8,8 @@
 
 #include <QTest>
 
+#include <algorithm>
+
 using namespace bb::core;
 
 namespace {
@@ -99,6 +101,11 @@ private slots:
     void cellsTurnToFitMore();
     void photosTurnToTheirCell();
     void layoutErrors();
+    void bleedRunsWhereNoPhotoFollows();
+    void cropMarksShowEachCutOnce();
+    void cropMarksForTwoCuts();
+    void marksSurroundTheCellsInUse();
+    void registrationMarksAndCutLines();
 };
 
 void TestGrid::countSharesTheSheet()
@@ -485,6 +492,123 @@ void TestGrid::layoutErrors()
 
     layout = gridLayout(planGrid(countSpec(2, 2)), {});
     QVERIFY(!layout.isValid());
+}
+
+void TestGrid::bleedRunsWhereNoPhotoFollows()
+{
+    // Three photos in 2 x 2 cells with one cut between them: the second and third run
+    // into the empty fourth cell, the edges they share with photos get no bleed.
+    GridSpec spec = countSpec(2, 2);
+    spec.bleed = mmToPt(3.0);
+    const Layout layout = gridLayout(planGrid(spec), photos(3));
+    const auto &placements = layout.sheets[0].placements;
+    QVERIFY(nearMm(placements[0].bleed, 3, 3, 0, 0));
+    QVERIFY(nearMm(placements[1].bleed, 0, 3, 3, 3));
+    QVERIFY(nearMm(placements[2].bleed, 3, 0, 3, 3));
+
+    // An image without a size leaves a hole its neighbours bleed into.
+    std::vector<GridImage> images = photos(4);
+    images[3].size = QSizeF();
+    QCOMPARE(gridLayout(planGrid(spec), images).sheets[0].placements[2].bleed,
+             placements[2].bleed);
+}
+
+void TestGrid::cropMarksShowEachCutOnce()
+{
+    // 2 x 2 cells of 9 x 13 cm, one cut between them: three cuts each way. The block is
+    // 5 mm from the margins at the sides, 8.5 mm at the top and bottom.
+    const GridPlan plan = planGrid(sizeSpec(90.0, 130.0));
+    const Sheet sheet = gridLayout(plan, photos(4)).sheets[0];
+    QCOMPARE(sheet.cropMarks.size(), size_t(12));
+    QVector<double> xs, ys;
+    for (const QLineF &mark : sheet.cropMarks) {
+        if (mark.x1() == mark.x2()) {
+            xs << ptToMm(mark.x1());
+            QVERIFY(mark.y2() <= plan.cells[0].top() || mark.y1() >= plan.cells[3].bottom());
+        } else {
+            ys << ptToMm(mark.y1());
+            QVERIFY(mark.x2() <= plan.cells[0].left() || mark.x1() >= plan.cells[3].right());
+        }
+    }
+    std::sort(xs.begin(), xs.end());
+    std::sort(ys.begin(), ys.end());
+    const QVector<double> expectedXs{15, 15, 105, 105, 195, 195};
+    const QVector<double> expectedYs{18.5, 18.5, 148.5, 148.5, 278.5, 278.5};
+    for (int i = 0; i < 6; ++i) {
+        QVERIFY(qAbs(xs[i] - expectedXs[i]) < kTolerance);
+        QVERIFY(qAbs(ys[i] - expectedYs[i]) < kTolerance);
+    }
+    // Inside the margins: 5 mm leave 3.5 mm for a mark past its 1.5 mm offset.
+    const QRectF area = printableArea(plan.sheetSize, plan.margins);
+    for (const QLineF &mark : sheet.cropMarks) {
+        QVERIFY(area.contains(mark.p1()) && area.contains(mark.p2()));
+        if (mark.y1() == mark.y2())
+            QVERIFY(nearMm(qAbs(mark.dx()), 3.5));
+    }
+}
+
+void TestGrid::cropMarksForTwoCuts()
+{
+    GridSpec spec = sizeSpec(90.0, 130.0);
+    spec.columnGap = mmToPt(4.0);
+    const GridPlan plan = planGrid(spec);
+    QCOMPARE(plan.cellsPerSheet(), 4);
+    const Sheet sheet = gridLayout(plan, photos(4)).sheets[0];
+    // Four cuts down (two per column) and three across: 4 x 2 + 3 x 2 marks.
+    QCOMPARE(sheet.cropMarks.size(), size_t(14));
+}
+
+void TestGrid::marksSurroundTheCellsInUse()
+{
+    // The second sheet holds one photo in the top-left cell: the marks of one piece.
+    const GridPlan plan = planGrid(sizeSpec(90.0, 130.0));
+    const Layout layout = gridLayout(plan, photos(5));
+    QCOMPARE(layout.sheetCount(), 2);
+    const Sheet &last = layout.sheets[1];
+    QCOMPARE(last.cropMarks.size(), size_t(8));
+    const QRectF cell = plan.cells[0];
+    const auto onEdge = [](double at, double a, double b) {
+        return qAbs(at - a) < kTolerance || qAbs(at - b) < kTolerance;
+    };
+    for (const QLineF &mark : last.cropMarks) {
+        if (mark.x1() == mark.x2())
+            QVERIFY(onEdge(mark.x1(), cell.left(), cell.right()));
+        else
+            QVERIFY(onEdge(mark.y1(), cell.top(), cell.bottom()));
+    }
+
+    // A sheet whose photos have no size gets no marks.
+    std::vector<GridImage> images = photos(1);
+    images[0].size = QSizeF();
+    const Layout empty = gridLayout(plan, images);
+    QCOMPARE(empty.sheetCount(), 1);
+    QVERIFY(empty.sheets[0].cropMarks.empty());
+    QVERIFY(empty.sheets[0].placements.empty());
+
+    // A grid filling the sheet inside its margins leaves no room for marks.
+    QVERIFY(gridLayout(planGrid(countSpec(2, 2)), photos(4)).sheets[0].cropMarks.empty());
+    QVERIFY(gridLayout(plan, photos(4), MarkOptions::none()).sheets[0].cropMarks.empty());
+}
+
+void TestGrid::registrationMarksAndCutLines()
+{
+    GridSpec spec = sizeSpec(90.0, 130.0);
+    spec.bleed = mmToPt(1.0);
+    const GridPlan plan = planGrid(spec);
+    MarkOptions marks;
+    marks.registrationMarks = true;
+    marks.cutLines = true;
+    const Sheet sheet = gridLayout(plan, photos(4), marks).sheets[0];
+    // Only the 8.5 mm above and below the block fit a mark 1 + 1.5 + 2 x 2.5 mm deep.
+    QCOMPARE(sheet.registrationMarks.size(), size_t(2));
+    // Three cuts each way, right across the block and its bleed.
+    QCOMPARE(sheet.cutLines.size(), size_t(6));
+    const QRectF block = plan.cells[0].united(plan.cells[3]);
+    const QLineF &down = sheet.cutLines[1];
+    QVERIFY(qAbs(down.x1() - plan.cells[1].left()) < kTolerance);
+    QVERIFY(nearMm(block.top() - down.y1(), 1.0));
+    QVERIFY(nearMm(down.y2() - block.bottom(), 1.0));
+    QVERIFY(gridLayout(plan, photos(4)).sheets[0].cutLines.empty());
 }
 
 QTEST_GUILESS_MAIN(TestGrid)

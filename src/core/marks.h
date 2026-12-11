@@ -25,6 +25,19 @@ inline constexpr double kRegistrationMarkRadius = mmToPt(2.5);
 std::vector<QLineF> cropMarks(const QRectF &trim, const QMarginsF &room,
                               const QMarginsF &bleed = {});
 
+// Crop marks for straight cuts right across `block`, as a guillotine makes them: for
+// each x in `xs` one above the block and one below it, for each y in `ys` one on
+// either side, in line with the cut. They start past the bleed and fit `room` as
+// cropMarks() does; a block's four edges give exactly the marks of cropMarks().
+std::vector<QLineF> cutMarks(const std::vector<double> &xs, const std::vector<double> &ys,
+                             const QRectF &block, const QMarginsF &room,
+                             const QMarginsF &bleed = {});
+
+// Lines for cuts right across `area` (a block of pieces with their bleed): one down
+// it at each x in `xs`, one along it at each y in `ys`.
+std::vector<QLineF> cutLines(const std::vector<double> &xs, const std::vector<double> &ys,
+                             const QRectF &area);
+
 // Centres of registration marks beside the middle of each edge of `trim`, past the
 // bleed, on every side whose room fits a whole mark.
 std::vector<QPointF> registrationMarks(const QRectF &trim, const QMarginsF &room,

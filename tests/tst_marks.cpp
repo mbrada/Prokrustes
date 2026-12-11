@@ -41,6 +41,8 @@ private slots:
     void sideWithoutRoomHasNoMarks();
     void marksStartPastTheBleed();
     void registrationMarksBesideEachEdge();
+    void cutMarksShowEachCutOnce();
+    void cutLinesCrossTheArea();
 };
 
 void TestMarks::twoMarksAtEveryCorner()
@@ -125,6 +127,38 @@ void TestMarks::registrationMarksBesideEachEdge()
     QCOMPARE(tight.size(), size_t(3));
     for (const QPointF &p : tight)
         QVERIFY(p.x() > kTrim.left());
+}
+
+void TestMarks::cutMarksShowEachCutOnce()
+{
+    // Three cuts down a 200 x 100 pt block, two across it.
+    const QRectF block(100, 100, 200, 100);
+    const double room = 50.0;
+    const std::vector<QLineF> marks = cutMarks({100, 200, 300}, {100, 200}, block,
+                                               QMarginsF(room, room, room, room));
+    QCOMPARE(marks.size(), size_t(3 * 2 + 2 * 2));
+    const double start = kCropMarkOffset;
+    const double end = kCropMarkOffset + kCropMarkLength;
+    // Beside the block for each y, then above and below it for each x.
+    QCOMPARE(marks[0], QLineF(100 - end, 100, 100 - start, 100));
+    QCOMPARE(marks[3], QLineF(300 + start, 200, 300 + end, 200));
+    QCOMPARE(marks[5], QLineF(200, 100 - end, 200, 100 - start));
+    QCOMPARE(marks[9], QLineF(300, 200 + start, 300, 200 + end));
+
+    // The block's own edges give the marks of cropMarks().
+    const QMarginsF bleed(3, 4, 5, 6);
+    QCOMPARE(cutMarks({100, 300}, {100, 200}, block, QMarginsF(room, room, room, room), bleed),
+             cropMarks(block, QMarginsF(room, room, room, room), bleed));
+}
+
+void TestMarks::cutLinesCrossTheArea()
+{
+    const QRectF area(10, 20, 100, 50);
+    const std::vector<QLineF> lines = cutLines({30, 60}, {40}, area);
+    QCOMPARE(lines.size(), size_t(3));
+    QCOMPARE(lines[0], QLineF(30, 20, 30, 70));
+    QCOMPARE(lines[1], QLineF(60, 20, 60, 70));
+    QCOMPARE(lines[2], QLineF(10, 40, 110, 40));
 }
 
 QTEST_MAIN(TestMarks)

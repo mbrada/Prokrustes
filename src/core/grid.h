@@ -87,8 +87,11 @@ struct GridImage
 };
 
 // One cell per image, in order, on as many sheets as they need; Placement::image is
-// the index into `images`. The cell of an image without a size stays empty. An
-// invalid plan, or no images, gives a layout with an error.
-Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images);
+// the index into `images`. The cell of an image without a size stays empty. A photo
+// bleeds on every edge with a gap, or with no photo, beyond it. Marks show each cut
+// once, around the cells in use, as far as the margins leave room. An invalid plan,
+// or no images, gives a layout with an error.
+Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
+                  const MarkOptions &marks = {});
 
 } // namespace bb::core
