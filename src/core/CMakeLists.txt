@@ -5,6 +5,7 @@
 add_library(bleedbuddy_core STATIC
     adjust.cpp adjust.h
     fit.cpp fit.h
+    grid.cpp grid.h
     layout.h
     marks.cpp marks.h
     paper.cpp paper.h

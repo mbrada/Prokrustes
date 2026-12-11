@@ -1,0 +1,88 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include "core/adjust.h"
+#include "core/layout.h"
+#include "core/sheet.h"
+
+#include <QMarginsF>
+#include <QRectF>
+#include <QSizeF>
+#include <QString>
+
+#include <vector>
+
+namespace bb::core {
+
+// How the cells of a grid are given.
+enum class GridCells {
+    Count, // GridSpec::columns × GridSpec::rows cells share the sheet inside its margins
+    Size,  // cells of GridSpec::cellSize, as many as fit
+};
+
+// How a photo fills its cell, which is always the piece that gets cut out.
+enum class CellSizing {
+    Fit,  // the whole photo, as large as fits; paper shows beside it in the cell
+    Fill, // covers the cell; the photo is cut to the cell's shape
+};
+
+// Input for printing photos in a grid of equal cells, as many sheets as they need.
+// Lengths in points.
+struct GridSpec
+{
+    QSizeF paperSize; // either orientation; it is normalised
+    QMarginsF margins;
+    OrientationMode orientation = OrientationMode::Auto;
+    GridCells cells = GridCells::Count;
+    int columns = 2; // for GridCells::Count
+    int rows = 2;
+    QSizeF cellSize; // for GridCells::Size, width × height
+    // Paper between neighbouring cells. 0 means one cut between them, so the bleed runs
+    // round the outside of the grid only; otherwise every cell is cut out on its own and
+    // the gap must hold the bleed of both cells.
+    double columnGap = 0.0;
+    double rowGap = 0.0;
+    CellSizing sizing = CellSizing::Fill;
+    double bleed = 0.0;
+};
+
+struct GridPlan
+{
+    QString error; // empty when the plan is usable
+    Orientation orientation = Orientation::Portrait;
+    QSizeF sheetSize; // paper size in the chosen orientation
+    QMarginsF margins;
+    int columns = 0;
+    int rows = 0;
+    QSizeF cellSize;
+    double columnGap = 0.0;
+    double rowGap = 0.0;
+    CellSizing sizing = CellSizing::Fill;
+    double bleed = 0.0;
+    // The cells of every sheet, row by row from the top-left corner: where the cuts go.
+    std::vector<QRectF> cells;
+
+    bool isValid() const { return error.isEmpty(); }
+    int cellsPerSheet() const { return columns * rows; }
+};
+
+// Places the grid of cells on a sheet, centred inside the margins with the bleed kept
+// inside them too. With OrientationMode::Auto the orientation with more cells wins,
+// then the one that prints a photo with `aspectRatio` (width / height) larger.
+GridPlan planGrid(const GridSpec &spec, double aspectRatio = 1.5);
+
+// A photo for a grid: its size as stored (in pixels, or any unit) and the adjustment.
+struct GridImage
+{
+    QSizeF size;
+    ImageAdjust adjust;
+};
+
+// One cell per image, in order, on as many sheets as they need; Placement::image is
+// the index into `images`. The cell of an image without a size stays empty. An
+// invalid plan, or no images, gives a layout with an error.
+Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images);
+
+} // namespace bb::core

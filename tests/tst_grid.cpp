@@ -1,0 +1,407 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "core/fit.h"
+#include "core/grid.h"
+#include "core/paper.h"
+#include "core/units.h"
+
+#include <QTest>
+
+using namespace bb::core;
+
+namespace {
+
+constexpr double kTolerance = 1e-6;
+
+bool nearMm(double pt, double mm)
+{
+    return qAbs(ptToMm(pt) - mm) < kTolerance;
+}
+
+bool nearMm(const QRectF &rect, double x, double y, double width, double height)
+{
+    return nearMm(rect.x(), x) && nearMm(rect.y(), y) && nearMm(rect.width(), width)
+        && nearMm(rect.height(), height);
+}
+
+bool nearMm(const QMarginsF &margins, double left, double top, double right, double bottom)
+{
+    return nearMm(margins.left(), left) && nearMm(margins.top(), top)
+        && nearMm(margins.right(), right) && nearMm(margins.bottom(), bottom);
+}
+
+// A4 with 10 mm margins: 190 x 277 mm inside them (277 x 190 mm in landscape).
+GridSpec a4Spec(OrientationMode mode = OrientationMode::Portrait)
+{
+    GridSpec spec;
+    spec.paperSize = findPaperFormat(u"A4")->sizePt();
+    const double margin = mmToPt(10.0);
+    spec.margins = QMarginsF(margin, margin, margin, margin);
+    spec.orientation = mode;
+    return spec;
+}
+
+GridSpec countSpec(int columns, int rows, OrientationMode mode = OrientationMode::Portrait)
+{
+    GridSpec spec = a4Spec(mode);
+    spec.cells = GridCells::Count;
+    spec.columns = columns;
+    spec.rows = rows;
+    return spec;
+}
+
+GridSpec sizeSpec(double widthMm, double heightMm,
+                  OrientationMode mode = OrientationMode::Portrait)
+{
+    GridSpec spec = a4Spec(mode);
+    spec.cells = GridCells::Size;
+    spec.cellSize = QSizeF(mmToPt(widthMm), mmToPt(heightMm));
+    return spec;
+}
+
+void setGaps(GridSpec &spec, double mm)
+{
+    spec.columnGap = mmToPt(mm);
+    spec.rowGap = mmToPt(mm);
+}
+
+// `count` photos of 300 x 200 px (3:2 landscape).
+std::vector<GridImage> photos(int count)
+{
+    return std::vector<GridImage>(static_cast<size_t>(count), GridImage{QSizeF(300, 200), {}});
+}
+
+} // namespace
+
+class TestGrid : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void countSharesTheSheet();
+    void countLeavesTheGaps();
+    void sizeFitsAsManyAsPossible();
+    void sizeCountsTheGaps();
+    void autoPicksMoreCells();
+    void autoPicksTheLargerPhoto();
+    void bleedStaysInsideTheMargins();
+    void gapMustHoldTheBleed();
+    void rejectsInvalidInput();
+    void layoutFillsCellsInOrder();
+    void layoutFillCutsThePhoto();
+    void layoutFitKeepsTheWholePhoto();
+    void layoutOneCutBleedsOutside();
+    void layoutTwoCutsBleedEveryCell();
+    void layoutFitBleedsWherePhotoReachesTheCut();
+    void layoutAppliesTheAdjustment();
+    void layoutSkipsImagesWithoutSize();
+    void layoutErrors();
+};
+
+void TestGrid::countSharesTheSheet()
+{
+    const GridPlan plan = planGrid(countSpec(2, 3));
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.columns, 2);
+    QCOMPARE(plan.rows, 3);
+    QCOMPARE(plan.cellsPerSheet(), 6);
+    QCOMPARE(plan.cells.size(), size_t(6));
+    // 190 / 2 by 277 / 3 mm, row by row from the top-left corner of the margins.
+    QVERIFY(nearMm(plan.cells[0], 10.0, 10.0, 95.0, 277.0 / 3.0));
+    QVERIFY(nearMm(plan.cells[1], 105.0, 10.0, 95.0, 277.0 / 3.0));
+    QVERIFY(nearMm(plan.cells[2], 10.0, 10.0 + 277.0 / 3.0, 95.0, 277.0 / 3.0));
+    QVERIFY(nearMm(plan.cells[5].bottomRight().x(), 200.0));
+    QVERIFY(nearMm(plan.cells[5].bottomRight().y(), 287.0));
+}
+
+void TestGrid::countLeavesTheGaps()
+{
+    GridSpec spec = countSpec(2, 2);
+    spec.columnGap = mmToPt(4.0);
+    spec.rowGap = mmToPt(7.0);
+    const GridPlan plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    // (190 - 4) / 2 = 93 mm wide, (277 - 7) / 2 = 135 mm tall.
+    QVERIFY(nearMm(plan.cells[0], 10.0, 10.0, 93.0, 135.0));
+    QVERIFY(nearMm(plan.cells[1], 107.0, 10.0, 93.0, 135.0));
+    QVERIFY(nearMm(plan.cells[2], 10.0, 152.0, 93.0, 135.0));
+}
+
+void TestGrid::sizeFitsAsManyAsPossible()
+{
+    // 9 x 13 cm: 2 x 2 in 190 x 277 mm, the 180 x 260 mm block centred.
+    const GridPlan plan = planGrid(sizeSpec(90.0, 130.0));
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.columns, 2);
+    QCOMPARE(plan.rows, 2);
+    QVERIFY(nearMm(plan.cells[0], 15.0, 18.5, 90.0, 130.0));
+    QVERIFY(nearMm(plan.cells[3], 105.0, 148.5, 90.0, 130.0));
+
+    // Exactly as wide as the room still fits.
+    const GridPlan exact = planGrid(sizeSpec(95.0, 277.0));
+    QVERIFY2(exact.isValid(), qPrintable(exact.error));
+    QCOMPARE(exact.cellsPerSheet(), 2);
+}
+
+void TestGrid::sizeCountsTheGaps()
+{
+    GridSpec spec = sizeSpec(90.0, 130.0);
+    setGaps(spec, 10.0);
+    GridPlan plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.cellsPerSheet(), 4); // 190 and 270 mm with the gaps
+    QVERIFY(nearMm(plan.cells[1].left() - plan.cells[0].right(), 10.0));
+    QVERIFY(nearMm(plan.cells[2].top() - plan.cells[0].bottom(), 10.0));
+
+    setGaps(spec, 11.0); // 191 mm: one column only
+    plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.columns, 1);
+    QCOMPARE(plan.rows, 2);
+}
+
+void TestGrid::autoPicksMoreCells()
+{
+    // 10 x 15 cm: one on portrait A4, two side by side on landscape.
+    GridPlan plan = planGrid(sizeSpec(100.0, 150.0, OrientationMode::Auto));
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.orientation, Orientation::Landscape);
+    QCOMPARE(plan.cellsPerSheet(), 2);
+
+    // 9 x 13 cm: four on portrait, three on landscape.
+    plan = planGrid(sizeSpec(90.0, 130.0, OrientationMode::Auto));
+    QCOMPARE(plan.orientation, Orientation::Portrait);
+    QCOMPARE(plan.cellsPerSheet(), 4);
+}
+
+void TestGrid::autoPicksTheLargerPhoto()
+{
+    // 2 x 2 cells are tall on portrait A4 and wide on landscape A4.
+    GridSpec spec = countSpec(2, 2, OrientationMode::Auto);
+    spec.sizing = CellSizing::Fit;
+    QCOMPARE(planGrid(spec, 1.5).orientation, Orientation::Landscape);
+    QCOMPARE(planGrid(spec, 2.0 / 3.0).orientation, Orientation::Portrait);
+    // Filling shows more of the photo in the cell closer to its shape.
+    spec.sizing = CellSizing::Fill;
+    QCOMPARE(planGrid(spec, 1.5).orientation, Orientation::Landscape);
+    QCOMPARE(planGrid(spec, 2.0 / 3.0).orientation, Orientation::Portrait);
+}
+
+void TestGrid::bleedStaysInsideTheMargins()
+{
+    GridSpec spec = countSpec(2, 2);
+    spec.bleed = mmToPt(3.0);
+    GridPlan plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    // The grid shrinks by the bleed on every side: 184 x 271 mm.
+    QVERIFY(nearMm(plan.cells[0], 13.0, 13.0, 92.0, 135.5));
+    QVERIFY(nearMm(plan.bleed, 3.0));
+
+    // 95 mm cells fit twice into 190 mm, but not with 3 mm of bleed on both sides.
+    spec = sizeSpec(95.0, 130.0);
+    QCOMPARE(planGrid(spec).columns, 2);
+    spec.bleed = mmToPt(3.0);
+    QCOMPARE(planGrid(spec).columns, 1);
+
+    spec = sizeSpec(190.0, 130.0);
+    spec.bleed = mmToPt(3.0);
+    plan = planGrid(spec);
+    QVERIFY(!plan.isValid());
+    QVERIFY(plan.error.contains(u"bleed"));
+}
+
+void TestGrid::gapMustHoldTheBleed()
+{
+    GridSpec spec = sizeSpec(60.0, 80.0);
+    spec.bleed = mmToPt(3.0);
+    for (double gap : {0.0, 6.0, 10.0}) {
+        setGaps(spec, gap);
+        const GridPlan plan = planGrid(spec);
+        QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    }
+    spec.columnGap = mmToPt(3.0);
+    spec.rowGap = 0.0;
+    GridPlan plan = planGrid(spec);
+    QVERIFY(!plan.isValid());
+    QVERIFY(plan.error.contains(u"columns"));
+    spec.columnGap = 0.0;
+    spec.rowGap = mmToPt(5.9);
+    plan = planGrid(spec);
+    QVERIFY(!plan.isValid());
+    QVERIFY(plan.error.contains(u"rows"));
+
+    // A single column has no gap between columns to check.
+    spec = countSpec(1, 3);
+    spec.bleed = mmToPt(3.0);
+    spec.columnGap = mmToPt(3.0);
+    plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+}
+
+void TestGrid::rejectsInvalidInput()
+{
+    QVERIFY(!planGrid(countSpec(0, 2)).isValid());
+    QVERIFY(!planGrid(countSpec(2, -1)).isValid());
+    QVERIFY(!planGrid(sizeSpec(0.0, 100.0)).isValid());
+    QVERIFY(!planGrid(countSpec(2, 2), 0.0).isValid());
+
+    GridSpec spec = countSpec(2, 2);
+    spec.columnGap = -1.0;
+    QVERIFY(!planGrid(spec).isValid());
+    spec = countSpec(2, 2);
+    spec.bleed = -1.0;
+    QVERIFY(!planGrid(spec).isValid());
+    spec = countSpec(2, 2);
+    spec.paperSize = QSizeF();
+    QVERIFY(!planGrid(spec).isValid());
+
+    // 100 columns with 2 mm between them need 198 mm before any cell.
+    spec = countSpec(100, 1);
+    spec.columnGap = mmToPt(2.0);
+    const GridPlan plan = planGrid(spec);
+    QVERIFY(!plan.isValid());
+    QVERIFY(plan.error.contains(u"fewer"));
+
+    spec = countSpec(2, 2);
+    const double huge = mmToPt(150.0);
+    spec.margins = QMarginsF(huge, huge, huge, huge);
+    QVERIFY(!planGrid(spec).isValid());
+}
+
+void TestGrid::layoutFillsCellsInOrder()
+{
+    const GridPlan plan = planGrid(countSpec(2, 2));
+    const Layout layout = gridLayout(plan, photos(5));
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    QCOMPARE(layout.sheetCount(), 2);
+    QCOMPARE(layout.sheets[0].placements.size(), size_t(4));
+    QCOMPARE(layout.sheets[1].placements.size(), size_t(1));
+    for (int i = 0; i < 4; ++i) {
+        const Placement &placement = layout.sheets[0].placements[size_t(i)];
+        QCOMPARE(placement.image, i);
+        QCOMPARE(placement.trim, plan.cells[size_t(i)]);
+    }
+    QCOMPARE(layout.sheets[1].placements[0].image, 4);
+    QCOMPARE(layout.sheets[1].placements[0].trim, plan.cells[0]);
+    for (const Sheet &sheet : layout.sheets) {
+        QCOMPARE(sheet.size, plan.sheetSize);
+        QVERIFY(sheet.trimBox.isEmpty());
+    }
+}
+
+void TestGrid::layoutFillCutsThePhoto()
+{
+    // 95 x 138.5 mm cells: a 3:2 photo shows its middle part.
+    const GridPlan plan = planGrid(countSpec(2, 2));
+    const Layout layout = gridLayout(plan, photos(1));
+    const Placement &placement = layout.sheets[0].placements[0];
+    QCOMPARE(placement.trim, plan.cells[0]);
+    const QRectF expected = fillShare(1.5, 95.0 / 138.5);
+    QVERIFY(qAbs(placement.source.width() - expected.width()) < kTolerance);
+    QVERIFY(qAbs(placement.source.center().x() - 0.5) < kTolerance);
+    QCOMPARE(placement.source.height(), 1.0);
+    QCOMPARE(placement.bleed, QMarginsF());
+}
+
+void TestGrid::layoutFitKeepsTheWholePhoto()
+{
+    GridSpec spec = countSpec(2, 2);
+    spec.sizing = CellSizing::Fit;
+    const GridPlan plan = planGrid(spec);
+    const Layout layout = gridLayout(plan, photos(1));
+    const Placement &placement = layout.sheets[0].placements[0];
+    // 95 x 63.3 mm, centred in the 95 x 138.5 mm cell.
+    QVERIFY(nearMm(placement.trim.width(), 95.0));
+    QVERIFY(nearMm(placement.trim.height(), 95.0 / 1.5));
+    QVERIFY((placement.trim.center() - plan.cells[0].center()).manhattanLength() < kTolerance);
+    QCOMPARE(placement.source, QRectF(0, 0, 1, 1));
+}
+
+void TestGrid::layoutOneCutBleedsOutside()
+{
+    GridSpec spec = countSpec(3, 2);
+    spec.bleed = mmToPt(3.0);
+    const Layout layout = gridLayout(planGrid(spec), photos(6));
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    const auto &placements = layout.sheets[0].placements;
+    QVERIFY(nearMm(placements[0].bleed, 3, 3, 0, 0));
+    QVERIFY(nearMm(placements[1].bleed, 0, 3, 0, 0));
+    QVERIFY(nearMm(placements[2].bleed, 0, 3, 3, 0));
+    QVERIFY(nearMm(placements[3].bleed, 3, 0, 0, 3));
+    QVERIFY(nearMm(placements[4].bleed, 0, 0, 0, 3));
+    QVERIFY(nearMm(placements[5].bleed, 0, 0, 3, 3));
+    // The picture runs into the bleed: the source covers more than the trim's share.
+    const QRectF plain = fillShare(1.5, placements[0].trim.width() / placements[0].trim.height());
+    QVERIFY(placements[0].source.height() > plain.height() - kTolerance);
+    QVERIFY(placements[0].source.width() > plain.width());
+}
+
+void TestGrid::layoutTwoCutsBleedEveryCell()
+{
+    GridSpec spec = countSpec(2, 2);
+    spec.bleed = mmToPt(3.0);
+    spec.columnGap = mmToPt(6.0);
+    const Layout layout = gridLayout(planGrid(spec), photos(4));
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    const auto &placements = layout.sheets[0].placements;
+    // Two cuts between columns, one between rows.
+    QVERIFY(nearMm(placements[0].bleed, 3, 3, 3, 0));
+    QVERIFY(nearMm(placements[1].bleed, 3, 3, 3, 0));
+    QVERIFY(nearMm(placements[3].bleed, 3, 0, 3, 3));
+    // Neighbouring bleeds meet in the gap without overlapping.
+    QVERIFY(placements[0].drawn().right() <= placements[1].drawn().left() + kTolerance);
+}
+
+void TestGrid::layoutFitBleedsWherePhotoReachesTheCut()
+{
+    GridSpec spec = countSpec(2, 2);
+    spec.sizing = CellSizing::Fit;
+    spec.bleed = mmToPt(3.0);
+    setGaps(spec, 6.0);
+    const Layout layout = gridLayout(planGrid(spec), photos(1));
+    // A 3:2 photo spans the width of a tall cell; paper stays above and below it.
+    QVERIFY(nearMm(layout.sheets[0].placements[0].bleed, 3, 0, 3, 0));
+}
+
+void TestGrid::layoutAppliesTheAdjustment()
+{
+    // Turned once, 300 x 200 px stands up as 2:3, then the left half is kept: 1:3.
+    ImageAdjust adjust;
+    adjust.quarterTurns = 1;
+    adjust.crop = QRectF(0.0, 0.0, 0.5, 1.0);
+    GridSpec spec = countSpec(2, 2);
+    spec.sizing = CellSizing::Fit;
+    const GridPlan plan = planGrid(spec);
+    const Layout layout = gridLayout(plan, {GridImage{QSizeF(300, 200), adjust}});
+    const Placement &placement = layout.sheets[0].placements[0];
+    QCOMPARE(placement.quarterTurns, 1);
+    QVERIFY(qAbs(placement.trim.width() / placement.trim.height() - 1.0 / 3.0) < kTolerance);
+    QCOMPARE(placement.source, storedShare(QRectF(0, 0, 1, 1), adjust));
+}
+
+void TestGrid::layoutSkipsImagesWithoutSize()
+{
+    std::vector<GridImage> images = photos(3);
+    images[1].size = QSizeF();
+    const Layout layout = gridLayout(planGrid(countSpec(2, 2)), images);
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    const auto &placements = layout.sheets[0].placements;
+    QCOMPARE(placements.size(), size_t(2));
+    QCOMPARE(placements[1].image, 2);
+    QCOMPARE(placements[1].trim, planGrid(countSpec(2, 2)).cells[2]);
+}
+
+void TestGrid::layoutErrors()
+{
+    GridPlan invalid = planGrid(countSpec(0, 2));
+    Layout layout = gridLayout(invalid, photos(2));
+    QCOMPARE(layout.error, invalid.error);
+    QCOMPARE(layout.sheetCount(), 0);
+
+    layout = gridLayout(planGrid(countSpec(2, 2)), {});
+    QVERIFY(!layout.isValid());
+}
+
+QTEST_GUILESS_MAIN(TestGrid)
+#include "tst_grid.moc"

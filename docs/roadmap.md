@@ -82,7 +82,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 
 ## Phase 3: photo grids and contact sheets
 
-- [ ] **`core::planGrid()`**: cells from rows × columns or from a fixed cell size (9×13 cm, as many
+- [x] **`core::planGrid()`**: cells from rows × columns or from a fixed cell size (9×13 cm, as many
       as fit), horizontal and vertical gaps, fit or fill per cell, several pages for N images.
       Gap 0 means one cut between cells and bleed on the outside only; a gap of at least twice
       the bleed means a double cut; anything in between is an error.
