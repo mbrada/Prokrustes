@@ -68,7 +68,7 @@ void TestPresetStore::builtInPresetsLayOut()
     const std::vector<core::GridImage> images(7, core::GridImage{QSizeF(3000, 2000), {}, {}});
     for (const core::LayoutPreset &preset : presets) {
         const core::Layout layout = core::presetLayout(preset, images);
-        QVERIFY2(layout.isValid(), qPrintable(preset.name + u": " + layout.error));
+        QVERIFY2(layout.isValid(), qPrintable(preset.name + QStringLiteral(": ") + layout.error));
         // Each survives a file.
         const std::optional<core::LayoutPreset> read =
             core::presetFromJson(core::presetToJson(preset));
