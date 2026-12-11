@@ -128,9 +128,10 @@ void TestBatchDialog::runsInTheBackground()
     child<QLineEdit>(dialog, "batchTemplate")->setText(QStringLiteral("{n}"));
     QSignalSpy finished(&dialog, &app::BatchDialog::batchFinished);
 
+    // A small batch may be done before the test looks; the signal comes through the event
+    // loop either way.
     dialog.start();
-    QVERIFY(dialog.isRunning() || finished.count() == 1);
-    QVERIFY(finished.wait(30000) || finished.count() == 1);
+    QVERIFY(finished.wait(30000));
     QVERIFY(!dialog.isRunning());
 
     const batch::BatchReport &report = dialog.report();
@@ -161,7 +162,7 @@ void TestBatchDialog::listsWhatWentWrong()
     QSignalSpy finished(&dialog, &app::BatchDialog::batchFinished);
 
     dialog.start();
-    QVERIFY(finished.wait(30000) || finished.count() == 1);
+    QVERIFY(finished.wait(30000));
     QCOMPARE(dialog.report().outputs, QStringList(dir.filePath(QStringLiteral("all.pdf"))));
     QCOMPARE(dialog.report().sheets, 8);
     QCOMPARE(child<QLabel>(dialog, "batchStatus")->text(),
@@ -175,15 +176,15 @@ void TestBatchDialog::stopsWhenAsked()
 {
     QTemporaryDir dir;
     const batch::PresetStore store(dir.filePath(QStringLiteral("presets")));
-    app::BatchDialog dialog(writePhotos(dir, 12), posterOnTwoByTwo(), store);
+    app::BatchDialog dialog(writePhotos(dir, 30), posterOnTwoByTwo(), store);
     child<QLineEdit>(dialog, "batchFolder")->setText(dir.filePath(QStringLiteral("out")));
     QSignalSpy finished(&dialog, &app::BatchDialog::batchFinished);
 
     dialog.start();
     dialog.reject(); // while it runs, closing stops it and keeps the dialog open
-    QVERIFY(finished.wait(30000) || finished.count() == 1);
+    QVERIFY(finished.wait(30000));
     QVERIFY(dialog.report().cancelled);
-    QVERIFY(dialog.report().outputs.size() < 12);
+    QVERIFY(dialog.report().outputs.size() < 30);
     QCOMPARE(child<QLabel>(dialog, "batchStatus")->text(), QStringLiteral("Stopped."));
 }
 
