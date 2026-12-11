@@ -32,7 +32,8 @@ with `gh run watch` and fix a red build before moving on.
 - All lengths are `double` PostScript points. Convert from mm, cm and inches only at the
   UI/CLI boundary (`core/units.h`).
 - `src/render` holds the only drawing code. Preview, PDF and printer use the same functions.
-  Never special-case an output device inside drawing code.
+  Never special-case an output device inside drawing code. Colour conversion (lcms2,
+  `render/colour`) happens in the `ImageSource`, before drawing.
 - Painter contract for render functions: units are points, the origin is the top-left corner
   of the sheet. Font sizes must go through `fontSizeFor()`, because the painter is scaled.
 - `src/batch`: presets and job files on disk and batch runs, on top of core and render;

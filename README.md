@@ -42,14 +42,15 @@ Screenshots and an overview are on the website,
 ## Building
 
 Requirements: a C++20 compiler, CMake 3.25+, Ninja, Qt 6.8 or newer
-(Core, Gui, Widgets, PrintSupport, Concurrent, Test) and qpdf 11 or newer, which writes exact
-trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md); configure with
-`-DBB_WITH_QPDF=OFF` to build without it).
+(Core, Gui, Widgets, PrintSupport, Concurrent, Test), lcms2 2.8 or newer, which converts
+pictures to CMYK ([ADR 0003](docs/adr/0003-colour-management.md)), and qpdf 11 or newer, which
+writes exact trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md);
+configure with `-DBB_WITH_QPDF=OFF` to build without it).
 
 On Debian or Ubuntu:
 
 ```sh
-sudo apt install build-essential cmake ninja-build qt6-base-dev libqpdf-dev
+sudo apt install build-essential cmake ninja-build qt6-base-dev liblcms2-dev libqpdf-dev
 # optional: HEIF, AVIF, JPEG XL and RAW support
 sudo apt install kimageformat6-plugins
 ```
@@ -69,7 +70,7 @@ Qt 6.8, which it installs into `~/Qt` through [uv](https://docs.astral.sh/uv/) a
 aqtinstall when missing, and under AddressSanitizer and UBSan, with warnings as errors.
 
 Windows builds use the same presets from a Visual Studio developer prompt, with Qt installed
-by the Qt Online Installer or `aqtinstall`, and qpdf from [vcpkg](https://vcpkg.io): set
+by the Qt Online Installer or `aqtinstall`, and lcms2 and qpdf from [vcpkg](https://vcpkg.io): set
 `CMAKE_TOOLCHAIN_FILE` to vcpkg's `scripts/buildsystems/vcpkg.cmake` and it installs what
 `vcpkg.json` lists while CMake configures.
 
@@ -106,7 +107,7 @@ See `bleedbuddy-cli --help`.
 | Folder | Contents |
 |---|---|
 | `src/core` | Layout math: units, paper sizes, posters, photos, grids, presets. Qt Core only, no painting. |
-| `src/render` | QPainter rendering shared by the preview, PDF export and printing. |
+| `src/render` | QPainter rendering shared by the preview, PDF export and printing; colour conversion. |
 | `src/batch` | Presets and job files on disk, and batch runs. |
 | `src/app` | Qt Widgets application (`bleedbuddy`). |
 | `src/cli` | Command-line tool (`bleedbuddy-cli`). |
@@ -122,3 +123,6 @@ BleedBuddy is free software: you can redistribute it and/or modify it under the 
 GNU General Public License as published by the Free Software Foundation, either version 3 of
 the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY;
 see [LICENSE](LICENSE) for the full text.
+
+The built-in CMYK profiles in `src/render/profiles` are by basICColor GmbH, under the zlib
+licence; see the [README there](src/render/profiles/README.md).

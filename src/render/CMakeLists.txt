@@ -3,6 +3,7 @@
 
 # QPainter code shared by the screen preview, PDF export and printing.
 add_library(bleedbuddy_render STATIC
+    colour.cpp colour.h
     imageio.cpp imageio.h
     pdf_boxes.cpp pdf_boxes.h
     printimages.cpp printimages.h
@@ -13,6 +14,29 @@ add_library(BleedBuddy::Render ALIAS bleedbuddy_render)
 target_link_libraries(bleedbuddy_render
     PUBLIC BleedBuddy::Core Qt6::Gui
     PRIVATE bb_project_options)
+
+# CMYK printer profiles built into the program; see profiles/README.md.
+qt_add_resources(bleedbuddy_render "profiles"
+    PREFIX "/bleedbuddy/profiles"
+    BASE profiles
+    FILES profiles/ISOcoated_v2_bas.ICC profiles/PSO_Uncoated_ISO12647_bas.ICC)
+
+# lcms2 converts pictures to CMYK; see docs/adr/0003-colour-management.md. vcpkg provides
+# a CMake package, Linux distributions a pkg-config file.
+find_package(lcms2 CONFIG QUIET)
+if(TARGET lcms2::lcms2)
+    target_link_libraries(bleedbuddy_render PRIVATE lcms2::lcms2)
+else()
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(LCMS2 QUIET IMPORTED_TARGET lcms2>=2.8)
+    endif()
+    if(NOT LCMS2_FOUND)
+        message(FATAL_ERROR "lcms2 2.8 or newer was not found. Install it (Debian, Ubuntu: "
+                            "liblcms2-dev; Windows: vcpkg with this project's vcpkg.json).")
+    endif()
+    target_link_libraries(bleedbuddy_render PRIVATE PkgConfig::LCMS2)
+endif()
 
 if(BB_WITH_QPDF)
     find_package(qpdf CONFIG QUIET)

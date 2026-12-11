@@ -147,14 +147,18 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       to us (RGB images stay DeviceRGB in the CMYK colour model).
 - [ ] **PDF/X-4**: `QPdfWriter::setPdfVersion(PdfVersion_X4)` with `setOutputIntent()` and
       `setColorModel()`; needs the exact boxes from Phase 2.
-- [ ] **CMYK conversion with lcms2** in render: source profile from the image (`QColorSpace`,
+- [x] **CMYK conversion with lcms2** in render: source profile from the image (`QColorSpace`,
       sRGB when there is none) to the output profile, with a choice of rendering intent and black
       point compensation, into `QImage::Format_CMYK8888`. Qt can also convert to CMYK
       (`QImage::convertedToColorSpace(space, Format_CMYK8888)`), but it offers no intent and no
       black point compensation. Conversion happens in the `ImageSource`, never inside drawing code.
-- [ ] **Profiles**: bundle the free basICColor profiles (Zlib licence, Debian
+      `render::ColourConverter` keeps one lcms2 transform per source profile for any number of
+      threads; `printImages()` converts each image once and caches the result.
+- [x] **Profiles**: bundle the free basICColor profiles (Zlib licence, Debian
       `icc-profiles-free`): `ISOcoated_v2_bas.ICC` (FOGRA39) and `PSO_Uncoated_ISO12647_bas.ICC`
       as defaults, and let the user pick any `.icc` file, e.g. the one a print shop provides.
+      Built in as Qt resources with keys `fogra39` and `fogra47`; `readOutputProfile()` accepts
+      CMYK printer profiles only, and only ones Qt can write into a PDF output intent.
 - [ ] **Marks in CMYK**: crop and registration marks in registration colour (100 % C, M, Y and K),
       labels in black only. Mark colours come from the render options, the same for preview and
       PDF.

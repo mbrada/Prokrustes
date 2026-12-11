@@ -64,7 +64,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libqpdf-dev qpdf
+          sudo apt-get install -y --no-install-recommends libqpdf-dev qpdf liblcms2-dev
 
       # vcpkg reads vcpkg.json while CMake configures; built packages are kept between runs.
       - name: Restore vcpkg packages (Windows)
