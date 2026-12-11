@@ -120,10 +120,12 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       `{name}`, `{folder}`, `{mode}`, `{preset}` and `{n}`; a grid or a contact sheet is one
       document, and names two images would share get " (2)". Images are read one at a time
       at print size; a file that cannot be read is listed and the batch goes on.
-- [ ] **Background run** with `QtConcurrent` and `QFutureWatcher`: progress, cancel, one image in
+- [x] **Background run** with `QtConcurrent` and `QFutureWatcher`: progress, cancel, one image in
       memory at a time. A broken file does not stop the batch; the summary lists it at the end.
       Painting on a `QPrinter` from a worker thread is supported; the print dialog stays on the
-      GUI thread.
+      GUI thread. File › Batch… opens `BatchDialog` for the images of the list with the current
+      settings or a named preset; stopping uses a flag of its own, because a cancelled
+      `QFuture` drops the report.
 - [ ] **Job file `.bbjob`**: images with paths relative to the job file, their crops and the preset.
 - [ ] CLI: `bleedbuddy-cli batch --preset … -o outdir *.jpg` and `--job file.bbjob`.
 

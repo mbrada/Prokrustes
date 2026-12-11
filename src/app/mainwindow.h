@@ -4,6 +4,7 @@
 #pragma once
 
 #include "app/modepanel.h"
+#include "batch/batch.h"
 #include "batch/presetstore.h"
 #include "core/adjust.h"
 #include "core/layout.h"
@@ -64,6 +65,8 @@ public:
     bool savePreset(const QString &name, QString *error = nullptr);
     bool deletePreset(const QString &name, QString *error = nullptr);
     QMenu *presetMenu() const { return m_presetMenu; }
+    // The images of the list as a batch takes them.
+    std::vector<batch::BatchImage> batchImages() const;
 
     // Turns and crop of the current image; every image has its own.
     core::ImageAdjust adjust() const;
@@ -93,6 +96,7 @@ private:
     void cropImage();
     void exportPdf();
     void print();
+    void openBatchDialog();
     void about();
 
     void saveSettings() const;
@@ -136,6 +140,7 @@ private:
     QSplitter *m_splitter = nullptr;
     QAction *m_exportAction = nullptr;
     QAction *m_printAction = nullptr;
+    QAction *m_batchAction = nullptr;
     QList<QAction *> m_imageActions; // need a current image
     QActionGroup *m_unitActions = nullptr;
     QMenu *m_presetMenu = nullptr;

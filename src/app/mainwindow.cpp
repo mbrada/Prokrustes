@@ -3,6 +3,7 @@
 
 #include "app/mainwindow.h"
 
+#include "app/batchdialog.h"
 #include "app/contactpanel.h"
 #include "app/cropdialog.h"
 #include "app/gridpanel.h"
@@ -228,6 +229,11 @@ void MainWindow::createActions()
         fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::DocumentPrint), tr("&Print…"));
     m_printAction->setShortcut(QKeySequence::Print);
     connect(m_printAction, &QAction::triggered, this, &MainWindow::print);
+    m_batchAction = fileMenu->addAction(tr("&Batch…"));
+    m_batchAction->setObjectName(QStringLiteral("batchAction"));
+    m_batchAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
+    m_batchAction->setToolTip(tr("Apply one preset to every image of the list"));
+    connect(m_batchAction, &QAction::triggered, this, &MainWindow::openBatchDialog);
 
     fileMenu->addSeparator();
     QAction *quit =
@@ -847,6 +853,7 @@ void MainWindow::updateLayout()
     if (m_exportAction) {
         m_exportAction->setEnabled(ready);
         m_printAction->setEnabled(ready);
+        m_batchAction->setEnabled(m_images->count() > 0);
     }
     const ImageEntry *current = m_images->currentEntry();
     for (QAction *action : m_imageActions)
@@ -921,6 +928,20 @@ void MainWindow::print()
             kStatusTimeoutMs);
     else
         QMessageBox::warning(this, tr("Print"), error);
+}
+
+std::vector<batch::BatchImage> MainWindow::batchImages() const
+{
+    std::vector<batch::BatchImage> images;
+    for (int i = 0; i < m_images->count(); ++i)
+        images.push_back({m_images->entry(i)->path, m_images->entry(i)->adjust});
+    return images;
+}
+
+void MainWindow::openBatchDialog()
+{
+    BatchDialog dialog(batchImages(), currentPreset(), m_presetStore, this);
+    dialog.exec();
 }
 
 void MainWindow::about()

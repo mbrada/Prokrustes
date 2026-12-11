@@ -3,6 +3,7 @@
 
 # The UI lives in a library so tests can drive it; main.cpp stays thin.
 add_library(bleedbuddy_ui STATIC
+    batchdialog.cpp batchdialog.h
     contactpanel.cpp contactpanel.h
     cropdialog.cpp cropdialog.h
     cropeditor.cpp cropeditor.h
