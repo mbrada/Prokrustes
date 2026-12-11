@@ -136,9 +136,10 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       that change the sheet are refused for `batch`, because the preset decides.
 - [x] **Print resolution** as a setting instead of a fixed 300 dpi: `LayoutPreset::printDpi`
       (50–2400, default 300) is `"dpi"` in preset and job files (older versions ignore it),
-      Resolution in the Paper group of the window, and `--dpi` on the command line, where it
-      also replaces a batch preset's. Images are loaded only as large as that needs, now for
-      posters and photos on the command line too; the summary says when one is reduced.
+      Resolution in the Paper group of the window (100 to 720 dpi from a list, or Custom for
+      any other), and `--dpi` on the command line, where it also replaces a batch preset's.
+      Images are loaded only as large as that needs, now for posters and photos on the
+      command line too; the summary says when one is reduced.
 
 ## Phase 5: print-ready PDF (CMYK) and printing
 

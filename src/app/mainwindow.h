@@ -113,6 +113,11 @@ private:
 
     LayoutInput currentInput() const;
     void updatePaperControls();
+    void updatePrintDpiControls();
+    // The print resolution chosen, from the list or as a custom value.
+    int printDpi() const;
+    // Chooses `dpi` from the list when it is there, otherwise as a custom value.
+    void setPrintDpi(int dpi);
     void updateLayout();
     // Images for the preview: thumbnails, or the current image larger.
     render::ImageSource previewImages() const;
@@ -135,7 +140,8 @@ private:
     LengthSpinBox *m_paperHeight = nullptr;
     QComboBox *m_orientation = nullptr;
     LengthSpinBox *m_margin = nullptr;
-    QSpinBox *m_printDpi = nullptr;
+    QComboBox *m_printDpi = nullptr; // the usual resolutions, and Custom
+    QSpinBox *m_customDpi = nullptr;  // for Custom; follows the others otherwise
     LengthSpinBox *m_bleed = nullptr;
     QCheckBox *m_cropMarks = nullptr;
     QCheckBox *m_registrationMarks = nullptr;
