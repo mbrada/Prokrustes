@@ -1,0 +1,12 @@
+# Layout math only. Links Qt6::Core and nothing that paints: keep it that way.
+add_library(bleedbuddy_core STATIC
+    paper.cpp paper.h
+    poster.cpp poster.h
+    units.cpp units.h
+)
+add_library(BleedBuddy::Core ALIAS bleedbuddy_core)
+
+target_include_directories(bleedbuddy_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(bleedbuddy_core
+    PUBLIC Qt6::Core
+    PRIVATE bb_project_options)

@@ -1,0 +1,15 @@
+# The UI lives in a library so tests can drive it; main.cpp stays thin.
+add_library(bleedbuddy_ui STATIC
+    mainwindow.cpp mainwindow.h
+    pagepreview.cpp pagepreview.h
+)
+add_library(BleedBuddy::Ui ALIAS bleedbuddy_ui)
+
+target_link_libraries(bleedbuddy_ui
+    PUBLIC BleedBuddy::Render Qt6::Widgets Qt6::PrintSupport
+    PRIVATE bb_project_options)
+
+qt_add_executable(bleedbuddy WIN32 main.cpp)
+target_link_libraries(bleedbuddy PRIVATE BleedBuddy::Ui bb_project_options)
+
+install(TARGETS bleedbuddy RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

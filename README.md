@@ -1,0 +1,74 @@
+# BleedBuddy 🖨️✂️
+
+A lightweight, cross-platform open-source print layout studio for Linux and Windows.
+
+BleedBuddy takes the headache out of printing photos, multi-page tiled posters, contact sheets,
+and batch print jobs. Designed with precision in mind, it gives you full control over bleeds,
+overlaps, crop marks, and paper layouts without needing heavy DTP software.
+
+> **Status:** early development. Poster tiling works end to end (preview, PDF export, printing,
+> command line); everything else below is the plan.
+
+## Features
+
+- **Multi-page poster tiling** — split large images across standard sheets (A4, A3, Letter, …)
+  with overlap margins for easy assembly and gluing. *(working: overlap guides, crop marks,
+  sheet labels, automatic orientation)*
+- **Precision bleeds & crop marks** — exact bleed areas, cut lines and registration marks.
+- **Photo grids & contact sheets** — rows, columns, gutters and auto-rotation to save paper.
+- **Batch processing** — queue images and apply one layout, scaling and margin preset.
+- **Smart scaling & cropping** — fit, fill, exact physical sizes (mm/cm/in), non-destructive
+  interactive cropping.
+- **Direct print & PDF export** — system printer or high-resolution print-ready PDF.
+- **Cross-platform** — native on Linux and Windows.
+
+## Building
+
+Requirements: a C++20 compiler, CMake 3.25+, Ninja and Qt 6.8 or newer
+(Core, Gui, Widgets, PrintSupport, Test).
+
+On Debian or Ubuntu:
+
+```sh
+sudo apt install build-essential cmake ninja-build qt6-base-dev
+# optional: HEIF, AVIF, JPEG XL and RAW support
+sudo apt install kimageformat6-plugins
+```
+
+Build and test:
+
+```sh
+cmake --preset debug
+cmake --build --preset debug
+ctest --preset debug
+```
+
+Run the app with `build/debug/src/app/bleedbuddy [image]`.
+
+Windows builds use the same presets from a Visual Studio developer prompt, with Qt installed
+by the Qt Online Installer or `aqtinstall`.
+
+## Command line
+
+```sh
+bleedbuddy-cli poster photo.jpg --width 841mm -o poster.pdf
+bleedbuddy-cli poster photo.jpg --height 100cm --paper A3 --overlap 15mm --orientation landscape
+```
+
+Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too.
+See `bleedbuddy-cli --help`.
+
+## Project layout
+
+| Folder | Contents |
+|---|---|
+| `src/core` | Layout math: units, paper sizes, poster tiling. Qt Core only, no painting. |
+| `src/render` | QPainter rendering shared by the preview, PDF export and printing. |
+| `src/app` | Qt Widgets application (`bleedbuddy`). |
+| `src/cli` | Command-line tool (`bleedbuddy-cli`). |
+| `tests` | Qt Test unit and smoke tests. |
+| `docs/adr` | Architecture decisions. |
+
+## License
+
+Not decided yet.

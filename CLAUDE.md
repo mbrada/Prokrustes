@@ -1,0 +1,30 @@
+# BleedBuddy
+
+Print layout studio in C++20 + Qt 6 Widgets. Linux first; the Windows build must keep working.
+Why this stack: `docs/adr/0001-tech-stack.md`.
+
+## Build and test
+
+```sh
+cmake --preset debug && cmake --build --preset debug && ctest --preset debug
+```
+
+Tests run with `QT_QPA_PLATFORM=offscreen`. Set `BB_TEST_ARTIFACTS=<dir>` to save a screenshot
+of the main window from `tst_mainwindow`. Check PDF output with `pdfinfo`, `qpdf --check` and
+`pdftoppm -png` when rendering changes.
+
+## Architecture rules
+
+- `src/core` is layout math only and links Qt6::Core alone: no QtGui, no painting.
+  Every algorithm there gets unit tests.
+- All lengths are `double` PostScript points. Convert from mm, cm and inches only at the
+  UI/CLI boundary (`core/units.h`).
+- `src/render` holds the only drawing code. Preview, PDF and printer use the same functions.
+  Never special-case an output device inside drawing code.
+- Painter contract for render functions: units are points, the origin is the top-left corner
+  of the sheet. Font sizes must go through `fontSizeFor()`, because the painter is scaled.
+- `src/app`: the UI is the `bleedbuddy_ui` library, so tests can drive `MainWindow`;
+  `main.cpp` stays thin. `src/cli`: `bleedbuddy-cli` on top of core and render.
+- Keep code portable: MSVC builds with `/W4 /utf-8`, no POSIX or Win32 calls outside guarded,
+  dedicated files.
+- Repository texts (code, comments, docs, UI strings) are in English; UI strings go through `tr()`.

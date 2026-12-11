@@ -1,0 +1,193 @@
+#include "core/paper.h"
+#include "core/poster.h"
+#include "core/units.h"
+
+#include <QTest>
+
+using namespace bb::core;
+
+namespace {
+
+constexpr double kTolerance = 1e-6;
+
+bool near(double a, double b)
+{
+    return qAbs(a - b) < kTolerance;
+}
+
+PosterSpec a4Spec(double widthMm, double heightMm, double marginMm = 10.0,
+                  double overlapMm = 10.0, OrientationMode mode = OrientationMode::Auto)
+{
+    PosterSpec spec;
+    spec.posterSize = QSizeF(mmToPt(widthMm), mmToPt(heightMm));
+    spec.paperSize = findPaperFormat(u"A4")->sizePt();
+    const double margin = mmToPt(marginMm);
+    spec.margins = QMarginsF(margin, margin, margin, margin);
+    spec.overlap = mmToPt(overlapMm);
+    spec.orientation = mode;
+    return spec;
+}
+
+} // namespace
+
+// A4 with 10 mm margins shows 190 x 277 mm; with 10 mm overlap every further sheet
+// adds 180 mm across and 267 mm down (portrait), or 267 / 180 mm (landscape).
+class TestPoster : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void fitsOnOneSheet();
+    void a0OnA4PicksPortrait();
+    void forcedLandscape();
+    void exactFitDoesNotAddSheet();
+    void tilesCoverPosterWithOverlap();
+    void paperOrientationIsNormalised();
+    void overlapIgnoredOnSingleSheet();
+    void rejectsInvalidInput();
+    void tileLabels();
+    void paperLookup();
+};
+
+void TestPoster::fitsOnOneSheet()
+{
+    const PosterPlan plan = planPoster(a4Spec(190.0, 277.0));
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.columns, 1);
+    QCOMPARE(plan.rows, 1);
+    QCOMPARE(plan.orientation, Orientation::Portrait);
+
+    const PosterTile &tile = plan.tiles.front();
+    QCOMPARE(tile.source, QRectF(QPointF(0, 0), plan.posterSize));
+    QCOMPARE(tile.target.topLeft(), QPointF(mmToPt(10.0), mmToPt(10.0)));
+    QCOMPARE(tile.target.size(), plan.posterSize);
+}
+
+void TestPoster::a0OnA4PicksPortrait()
+{
+    // Portrait: 5 x 5 = 25 sheets, landscape: 4 x 7 = 28.
+    const PosterPlan plan = planPoster(a4Spec(841.0, 1189.0));
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.orientation, Orientation::Portrait);
+    QCOMPARE(plan.columns, 5);
+    QCOMPARE(plan.rows, 5);
+    QCOMPARE(plan.sheetCount(), 25);
+    QVERIFY(plan.sheetSize.width() < plan.sheetSize.height());
+}
+
+void TestPoster::forcedLandscape()
+{
+    const PosterPlan plan =
+        planPoster(a4Spec(841.0, 1189.0, 10.0, 10.0, OrientationMode::Landscape));
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.orientation, Orientation::Landscape);
+    QCOMPARE(plan.columns, 4);
+    QCOMPARE(plan.rows, 7);
+    QVERIFY(plan.sheetSize.width() > plan.sheetSize.height());
+}
+
+void TestPoster::exactFitDoesNotAddSheet()
+{
+    // 190 + 180 = 370 mm is exactly two columns, despite the mm -> pt rounding.
+    PosterPlan plan = planPoster(a4Spec(370.0, 277.0, 10.0, 10.0, OrientationMode::Portrait));
+    QCOMPARE(plan.columns, 2);
+    QCOMPARE(plan.rows, 1);
+
+    plan = planPoster(a4Spec(370.5, 277.0, 10.0, 10.0, OrientationMode::Portrait));
+    QCOMPARE(plan.columns, 3);
+}
+
+void TestPoster::tilesCoverPosterWithOverlap()
+{
+    const PosterPlan plan = planPoster(a4Spec(841.0, 1189.0));
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.sheetCount(), plan.columns * plan.rows);
+
+    const QPointF contentOrigin(mmToPt(10.0), mmToPt(10.0));
+    for (int i = 0; i < plan.sheetCount(); ++i) {
+        const PosterTile &tile = plan.tiles[static_cast<size_t>(i)];
+        QCOMPARE(tile.row, i / plan.columns);
+        QCOMPARE(tile.column, i % plan.columns);
+        QCOMPARE(tile.target.topLeft(), contentOrigin);
+        QCOMPARE(tile.target.size(), tile.source.size());
+
+        if (tile.column > 0) {
+            const PosterTile &left = plan.tiles[static_cast<size_t>(i - 1)];
+            QVERIFY(near(left.source.right() - tile.source.left(), plan.overlap));
+        }
+        if (tile.row > 0) {
+            const PosterTile &above = plan.tiles[static_cast<size_t>(i - plan.columns)];
+            QVERIFY(near(above.source.bottom() - tile.source.top(), plan.overlap));
+        }
+        if (tile.column == plan.columns - 1)
+            QVERIFY(near(tile.source.right(), plan.posterSize.width()));
+        if (tile.row == plan.rows - 1)
+            QVERIFY(near(tile.source.bottom(), plan.posterSize.height()));
+    }
+}
+
+void TestPoster::paperOrientationIsNormalised()
+{
+    PosterSpec spec = a4Spec(100.0, 100.0, 10.0, 10.0, OrientationMode::Portrait);
+    spec.paperSize = spec.paperSize.transposed(); // landscape A4 given
+    const PosterPlan plan = planPoster(spec);
+    QVERIFY(plan.sheetSize.width() < plan.sheetSize.height());
+}
+
+void TestPoster::overlapIgnoredOnSingleSheet()
+{
+    const PosterPlan plan = planPoster(a4Spec(100.0, 100.0, 10.0, 500.0));
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.sheetCount(), 1);
+}
+
+void TestPoster::rejectsInvalidInput()
+{
+    QVERIFY(!planPoster(a4Spec(0.0, 100.0)).isValid());
+    QVERIFY(!planPoster(a4Spec(100.0, 100.0, -1.0)).isValid());
+    QVERIFY(!planPoster(a4Spec(100.0, 100.0, 10.0, -1.0)).isValid());
+
+    PosterSpec noPaper = a4Spec(100.0, 100.0);
+    noPaper.paperSize = QSizeF();
+    QVERIFY(!planPoster(noPaper).isValid());
+
+    // 150 mm margins on both sides of a 210 mm sheet leave nothing.
+    QVERIFY(!planPoster(a4Spec(100.0, 100.0, 150.0)).isValid());
+
+    // A 190 mm overlap on 190 mm of content would never advance.
+    QVERIFY(!planPoster(a4Spec(1000.0, 1000.0, 10.0, 190.0, OrientationMode::Portrait))
+                 .isValid());
+
+    // 100 x 100 m would need hundreds of thousands of A4 sheets.
+    const PosterPlan huge = planPoster(a4Spec(100000.0, 100000.0));
+    QVERIFY(!huge.isValid());
+    QVERIFY(huge.tiles.empty());
+}
+
+void TestPoster::tileLabels()
+{
+    QCOMPARE(tileLabel(0, 0), QStringLiteral("A1"));
+    QCOMPARE(tileLabel(1, 2), QStringLiteral("B3"));
+    QCOMPARE(tileLabel(25, 0), QStringLiteral("Z1"));
+    QCOMPARE(tileLabel(26, 0), QStringLiteral("AA1"));
+    QCOMPARE(tileLabel(27, 9), QStringLiteral("AB10"));
+    QCOMPARE(tileLabel(701, 0), QStringLiteral("ZZ1"));
+    QCOMPARE(tileLabel(702, 0), QStringLiteral("AAA1"));
+}
+
+void TestPoster::paperLookup()
+{
+    const PaperFormat *a4 = findPaperFormat(u"a4");
+    QVERIFY(a4);
+    QCOMPARE(a4->widthMm, 210.0);
+    QCOMPARE(a4->heightMm, 297.0);
+
+    const PaperFormat *letter = findPaperFormat(u"LETTER");
+    QVERIFY(letter);
+    QCOMPARE(letter->sizePt(), QSizeF(612.0, 792.0));
+
+    QVERIFY(!findPaperFormat(u"B5"));
+}
+
+QTEST_GUILESS_MAIN(TestPoster)
+#include "tst_poster.moc"
