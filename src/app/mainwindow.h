@@ -72,6 +72,13 @@ public:
     // Keeps the images of the list, their crops and the current settings in a job file.
     bool saveJob(const QString &path, QString *error = nullptr) const;
 
+    // The colour of PDFs: RGB, or CMYK with a built-in profile or a profile file.
+    core::ColourSettings colourSettings() const;
+    void setColourSettings(const core::ColourSettings &colour);
+    // Offers a CMYK profile file among the colours and chooses it; false, with the error,
+    // when it is no CMYK printer profile.
+    bool chooseProfileFile(const QString &path, QString *error = nullptr);
+
     // The images of the list as a batch takes them.
     std::vector<batch::BatchImage> batchImages() const;
 
@@ -113,6 +120,10 @@ private:
 
     LayoutInput currentInput() const;
     void updatePaperControls();
+    void updateColourControls();
+    void colourChanged();
+    void showProfileFile(const QString &path, const QString &name);
+    void chooseProfileFileDialog();
     void updatePrintDpiControls();
     // The print resolution chosen, from the list or as a custom value.
     int printDpi() const;
@@ -121,8 +132,10 @@ private:
     void updateLayout();
     // Images for the preview: thumbnails, or the current image larger.
     render::ImageSource previewImages() const;
-    // Image files for export and printing, loaded as large as `layout` needs.
-    render::ImageSource printImages(const core::Layout &layout) const;
+    // Image files for export and printing, loaded as large as `layout` needs and passed
+    // through `convert`.
+    render::ImageSource printImages(const core::Layout &layout,
+                                    const render::ImageConversion &convert = {}) const;
     // Whether the current mode has what it needs from the image list.
     bool hasImages() const;
 
@@ -146,6 +159,10 @@ private:
     QCheckBox *m_cropMarks = nullptr;
     QCheckBox *m_registrationMarks = nullptr;
     QCheckBox *m_cutLines = nullptr;
+    QComboBox *m_pdfColour = nullptr;
+    int m_pdfColourIndex = 0; // the last colour chosen, for when choosing a file fails
+    QComboBox *m_intent = nullptr;
+    QCheckBox *m_blackPoint = nullptr;
     QTabWidget *m_modes = nullptr;
     QList<ModePanel *> m_panels;
     QSpinBox *m_sheet = nullptr;

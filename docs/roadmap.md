@@ -152,7 +152,10 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       characterisation (`FOGRA39`) and a file's by its description. The qpdf post-processing
       also maps the DeviceRGB that QPdfWriter selects on every page to DeviceCMYK. The colour
       is part of the preset (`"colour"` in preset and job files, left out for RGB), so batches
-      follow it; the command line takes `--cmyk`, `--profile`, `--intent` and `--no-bpc`.
+      follow it; the command line takes `--cmyk`, `--profile`, `--intent` and `--no-bpc`. The
+      window has a PDF colour group (RGB, the built-in profiles or a profile file, intent and
+      black point compensation), remembered and taken from presets; the settings now scroll
+      when the window is too short for them.
 - [x] **CMYK conversion with lcms2** in render: source profile from the image (`QColorSpace`,
       sRGB when there is none) to the output profile, with a choice of rendering intent and black
       point compensation, into `QImage::Format_CMYK8888`. Qt can also convert to CMYK

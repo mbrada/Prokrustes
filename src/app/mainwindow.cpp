@@ -16,6 +16,7 @@
 #include "core/paper.h"
 #include "core/resolution.h"
 #include "core/units.h"
+#include "render/colour.h"
 #include "render/imageio.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
@@ -45,6 +46,8 @@
 #include <QMessageBox>
 #include <QPrintDialog>
 #include <QPrinter>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QSpinBox>
@@ -71,6 +74,8 @@ constexpr int kPreviewSide = 2048;
 const QString kCustomPaper = QStringLiteral("custom");
 // The data of the Custom entry of the resolutions; the others hold their dpi.
 constexpr int kCustomDpi = 0;
+// The colour choice that asks for a profile file.
+const QString kProfileFile = QStringLiteral("*file");
 
 LengthSpinBox *createLengthBox(const QString &name, double minimumMm, double maximumMm,
                                double valueMm)
@@ -101,7 +106,17 @@ MainWindow::MainWindow(QWidget *parent)
     m_images->setObjectName(QStringLiteral("images"));
     m_splitter = new QSplitter;
     m_splitter->setObjectName(QStringLiteral("splitter"));
-    m_splitter->addWidget(createSettingsPanel());
+    // The settings scroll when the window is too short for all of them.
+    QWidget *settings = createSettingsPanel();
+    auto *settingsScroll = new QScrollArea;
+    settingsScroll->setObjectName(QStringLiteral("settingsScroll"));
+    settingsScroll->setWidget(settings);
+    settingsScroll->setWidgetResizable(true);
+    settingsScroll->setFrameShape(QFrame::NoFrame);
+    settingsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    settingsScroll->setMinimumWidth(settings->sizeHint().width()
+                                    + settingsScroll->verticalScrollBar()->sizeHint().width());
+    m_splitter->addWidget(settingsScroll);
     m_splitter->addWidget(createPreviewPane());
     m_splitter->addWidget(m_images);
     m_splitter->setStretchFactor(1, 1);
@@ -144,6 +159,14 @@ void MainWindow::saveSettings() const
     settings.setValue(QStringLiteral("dpi"), printDpi());
     settings.endGroup();
 
+    const core::ColourSettings colour = colourSettings();
+    settings.beginGroup(QStringLiteral("colour"));
+    settings.setValue(QStringLiteral("cmyk"), colour.cmyk);
+    settings.setValue(QStringLiteral("profile"), colour.profile);
+    settings.setValue(QStringLiteral("intent"), core::intentKey(colour.intent));
+    settings.setValue(QStringLiteral("blackPointCompensation"), colour.blackPointCompensation);
+    settings.endGroup();
+
     settings.beginGroup(QStringLiteral("marks"));
     settings.setValue(QStringLiteral("bleed"), m_bleed->points());
     settings.setValue(QStringLiteral("cropMarks"), m_cropMarks->isChecked());
@@ -183,6 +206,17 @@ void MainWindow::restoreSettings()
         m_margin->setPoints(settings.value(QStringLiteral("margin")).toDouble());
     if (settings.contains(QStringLiteral("dpi")))
         setPrintDpi(settings.value(QStringLiteral("dpi")).toInt());
+    settings.endGroup();
+
+    settings.beginGroup(QStringLiteral("colour"));
+    core::ColourSettings colour;
+    colour.cmyk = settings.value(QStringLiteral("cmyk"), false).toBool();
+    colour.profile = settings.value(QStringLiteral("profile")).toString();
+    colour.intent = core::intentFromKey(settings.value(QStringLiteral("intent")).toString())
+                        .value_or(colour.intent);
+    colour.blackPointCompensation =
+        settings.value(QStringLiteral("blackPointCompensation"), true).toBool();
+    setColourSettings(colour);
     settings.endGroup();
 
     settings.beginGroup(QStringLiteral("marks"));
@@ -401,6 +435,46 @@ QWidget *MainWindow::createSettingsPanel()
     marksForm->addRow(m_registrationMarks);
     marksForm->addRow(m_cutLines);
 
+    // The colour of PDFs; printing on a printer always sends RGB.
+    m_pdfColour = new QComboBox;
+    m_pdfColour->setObjectName(QStringLiteral("pdfColour"));
+    m_pdfColour->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    m_pdfColour->setMinimumContentsLength(26);
+    m_pdfColour->addItem(tr("RGB (home and office printers)"), QString());
+    for (const render::OutputProfile &profile : render::builtInProfiles())
+        m_pdfColour->addItem(tr("CMYK: %1").arg(profile.displayName()), profile.key);
+    m_pdfColour->addItem(tr("CMYK: profile file…"), kProfileFile);
+    m_pdfColour->setToolTip(
+        tr("RGB suits printers at home and in offices, which convert colours themselves. "
+           "CMYK writes a PDF/X-4 for a print shop: pictures converted to the colours of the "
+           "press, marks in registration colour. Ask the print shop for its profile; ISO "
+           "Coated v2 suits coated paper, PSO Uncoated plain paper. Printing on a printer "
+           "always sends RGB."));
+    m_intent = new QComboBox;
+    m_intent->setObjectName(QStringLiteral("intent"));
+    for (const QString &key : core::intentKeys()) {
+        const core::RenderingIntent intent = *core::intentFromKey(key);
+        m_intent->addItem(core::intentName(intent), static_cast<int>(intent));
+    }
+    m_intent->setCurrentIndex(
+        m_intent->findData(static_cast<int>(core::RenderingIntent::RelativeColorimetric)));
+    m_intent->setToolTip(tr("How colours the press cannot print are brought into its range. "
+                            "Relative colorimetric keeps every colour it can print as it is; "
+                            "perceptual shifts all colours a little to keep their "
+                            "differences, which can suit very saturated photos."));
+    m_blackPoint = new QCheckBox(tr("Black point compensation"));
+    m_blackPoint->setObjectName(QStringLiteral("blackPoint"));
+    m_blackPoint->setChecked(true);
+    m_blackPoint->setToolTip(tr("Keeps detail in the shadows when the deepest black of the "
+                                "press is lighter than the picture's."));
+
+    auto *colourGroup = new QGroupBox(tr("PDF colour"));
+    auto *colourForm = new QFormLayout(colourGroup);
+    colourForm->addRow(tr("Colour:"), m_pdfColour);
+    colourForm->addRow(tr("Intent:"), m_intent);
+    colourForm->addRow(m_blackPoint);
+    updateColourControls();
+
     // One tab per layout mode.
     m_modes = new QTabWidget;
     m_modes->setObjectName(QStringLiteral("modes"));
@@ -424,6 +498,7 @@ QWidget *MainWindow::createSettingsPanel()
     layout->addWidget(m_modes);
     layout->addWidget(paperGroup);
     layout->addWidget(marksGroup);
+    layout->addWidget(colourGroup);
     layout->addWidget(m_summary);
     layout->addStretch();
 
@@ -442,7 +517,102 @@ QWidget *MainWindow::createSettingsPanel()
     connect(m_customDpi, &QSpinBox::valueChanged, this, &MainWindow::updateLayout);
     for (QCheckBox *box : {m_cropMarks, m_registrationMarks, m_cutLines})
         connect(box, &QCheckBox::toggled, this, &MainWindow::updateLayout);
+    connect(m_pdfColour, &QComboBox::currentIndexChanged, this, [this] {
+        if (m_pdfColour->currentData().toString() == kProfileFile)
+            return; // activated() asks for the file
+        m_pdfColourIndex = m_pdfColour->currentIndex();
+        updateColourControls();
+    });
+    connect(m_pdfColour, &QComboBox::activated, this, [this] {
+        if (m_pdfColour->currentData().toString() == kProfileFile)
+            chooseProfileFileDialog();
+    });
+    connect(m_intent, &QComboBox::currentIndexChanged, this, &MainWindow::colourChanged);
+    connect(m_blackPoint, &QCheckBox::toggled, this, &MainWindow::colourChanged);
     return panel;
+}
+
+core::ColourSettings MainWindow::colourSettings() const
+{
+    core::ColourSettings colour;
+    const QString choice = m_pdfColour->currentData().toString();
+    colour.cmyk = !choice.isEmpty() && choice != kProfileFile;
+    if (colour.cmyk)
+        colour.profile = choice;
+    colour.intent = static_cast<core::RenderingIntent>(m_intent->currentData().toInt());
+    colour.blackPointCompensation = m_blackPoint->isChecked();
+    return colour;
+}
+
+void MainWindow::setColourSettings(const core::ColourSettings &colour)
+{
+    m_intent->setCurrentIndex(m_intent->findData(static_cast<int>(colour.intent)));
+    m_blackPoint->setChecked(colour.blackPointCompensation);
+    if (!colour.cmyk) {
+        m_pdfColour->setCurrentIndex(0);
+        return;
+    }
+    const QString profile =
+        colour.profile.isEmpty() ? render::defaultOutputProfile().key : colour.profile;
+    for (const render::OutputProfile &builtIn : render::builtInProfiles()) {
+        if (profile.compare(builtIn.key, Qt::CaseInsensitive) == 0) {
+            m_pdfColour->setCurrentIndex(m_pdfColour->findData(builtIn.key));
+            return;
+        }
+    }
+    // A file that cannot be read now still shows; exporting says what is wrong with it.
+    const std::optional<render::OutputProfile> file = render::readOutputProfile(profile);
+    showProfileFile(profile, file ? file->displayName() : QFileInfo(profile).fileName());
+}
+
+bool MainWindow::chooseProfileFile(const QString &path, QString *error)
+{
+    const std::optional<render::OutputProfile> profile = render::readOutputProfile(path, error);
+    if (!profile)
+        return false;
+    showProfileFile(path, profile->displayName());
+    return true;
+}
+
+// One profile file at a time: before the entry that asks for another.
+void MainWindow::showProfileFile(const QString &path, const QString &name)
+{
+    const int ask = m_pdfColour->findData(kProfileFile);
+    const int firstFile = 1 + static_cast<int>(render::builtInProfiles().size());
+    if (ask > firstFile)
+        m_pdfColour->removeItem(firstFile);
+    m_pdfColour->insertItem(firstFile, tr("CMYK: %1").arg(name), path);
+    m_pdfColour->setItemData(firstFile, QDir::toNativeSeparators(path), Qt::ToolTipRole);
+    m_pdfColour->setCurrentIndex(firstFile);
+}
+
+void MainWindow::chooseProfileFileDialog()
+{
+    const QString current = m_pdfColour->itemData(m_pdfColourIndex).toString();
+    const QString start = QFileInfo(current).isFile() ? QFileInfo(current).absolutePath()
+                                                      : QDir::homePath();
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("CMYK Profile"), start, tr("Colour profiles (*.icc *.icm);;All files (*)"));
+    QString error;
+    if (!path.isEmpty() && chooseProfileFile(path, &error))
+        return;
+    m_pdfColour->setCurrentIndex(m_pdfColourIndex);
+    if (!path.isEmpty())
+        QMessageBox::warning(this, tr("CMYK Profile"),
+                             tr("%1 cannot be used: %2")
+                                 .arg(QDir::toNativeSeparators(path), error));
+}
+
+void MainWindow::updateColourControls()
+{
+    const bool cmyk = colourSettings().cmyk;
+    m_intent->setEnabled(cmyk);
+    m_blackPoint->setEnabled(cmyk);
+    colourChanged();
+}
+
+void MainWindow::colourChanged()
+{
 }
 
 QWidget *MainWindow::createPreviewPane()
@@ -541,6 +711,7 @@ void MainWindow::applyPreset(const core::LayoutPreset &preset)
     m_margin->setPoints(
         std::max({margins.left(), margins.top(), margins.right(), margins.bottom()}));
     setPrintDpi(preset.printDpi);
+    setColourSettings(preset.colour);
     // Marks the mode has no use for stay as they are, for the modes that do.
     const MarkSupport support = panel->markSupport();
     if (support.bleed)
@@ -845,6 +1016,7 @@ LayoutInput MainWindow::currentInput() const
     input.marks.cutLines = support.cutLines && m_cutLines->isChecked();
     input.orientation = static_cast<core::OrientationMode>(m_orientation->currentData().toInt());
     input.printDpi = printDpi();
+    input.colour = colourSettings();
     if (const ImageEntry *current = m_images->currentEntry(); current && current->isReady()) {
         input.imagePixels = current->pixels;
         input.adjust = current->adjust;
@@ -887,13 +1059,15 @@ render::ImageSource MainWindow::previewImages() const
     return render::singleImage(m_currentPreview.isNull() ? current->thumbnail : m_currentPreview);
 }
 
-render::ImageSource MainWindow::printImages(const core::Layout &layout) const
+render::ImageSource MainWindow::printImages(const core::Layout &layout,
+                                            const render::ImageConversion &convert) const
 {
     const int dpi = printDpi();
     if (currentPanel()->usesAllImages())
-        return render::printImages(m_images->paths(), layout, dpi);
+        return render::printImages(m_images->paths(), layout, dpi, 2, convert);
     const ImageEntry *current = m_images->currentEntry();
-    return render::printImages(QStringList{current ? current->path : QString()}, layout, dpi);
+    return render::printImages(QStringList{current ? current->path : QString()}, layout, dpi, 2,
+                               convert);
 }
 
 void MainWindow::updateLayout()
@@ -938,6 +1112,14 @@ void MainWindow::updateLayout()
 
 void MainWindow::exportPdf()
 {
+    // A profile that cannot be used is reported before asking where to save.
+    QString error;
+    const std::optional<render::ColourConverter> cmyk =
+        render::pdfConverter(colourSettings(), &error);
+    if (!cmyk) {
+        QMessageBox::warning(this, tr("Export PDF"), error);
+        return;
+    }
     // Named after the image, or after the folder when the mode prints them all.
     const ImageEntry *current = m_images->currentEntry();
     const QFileInfo source(current ? current->path : m_images->paths().value(0));
@@ -954,16 +1136,21 @@ void MainWindow::exportPdf()
         path += QStringLiteral(".pdf");
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    QString error;
-    const bool ok =
-        render::exportPdf(path, m_result.layout, printImages(m_result.layout), {}, &error);
+    const bool ok = render::exportPdf(path, m_result.layout,
+                                      printImages(m_result.layout, render::cmykConversion(*cmyk)),
+                                      *cmyk, &error);
     QApplication::restoreOverrideCursor();
 
-    if (ok)
-        statusBar()->showMessage(tr("Saved %1").arg(QDir::toNativeSeparators(path)),
-                                 kStatusTimeoutMs);
-    else
+    if (!ok) {
         QMessageBox::warning(this, tr("Export PDF"), error);
+        return;
+    }
+    const QString saved = QDir::toNativeSeparators(path);
+    statusBar()->showMessage(
+        cmyk->isValid()
+            ? tr("Saved %1 as CMYK for %2").arg(saved, cmyk->settings().profile.displayName())
+            : tr("Saved %1").arg(saved),
+        kStatusTimeoutMs);
 }
 
 void MainWindow::print()

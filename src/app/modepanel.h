@@ -48,6 +48,7 @@ struct LayoutInput
     QString folder; // the name of the folder the first image is in
     core::MarkOptions marks;
     int printDpi = core::kDefaultPrintDpi; // images are reduced to this when printed
+    core::ColourSettings colour;             // of PDFs
     core::LengthUnit unit = core::LengthUnit::Millimeter; // for the summary
 
     QSizeF adjustedPixels() const;

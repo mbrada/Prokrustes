@@ -35,6 +35,7 @@ core::LayoutPreset LayoutInput::sheetPreset() const
     preset.bleed = bleed;
     preset.marks = marks;
     preset.printDpi = printDpi;
+    preset.colour = colour;
     return preset;
 }
 

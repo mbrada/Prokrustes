@@ -132,6 +132,7 @@ private slots:
     void rotatesAndCropsTheImage();
     void bleedAndMarks();
     void printResolution();
+    void pdfColour();
     void everyImageHasItsOwnAdjustment();
     void markControlsFollowTheMode();
     void stepsThroughTheSheets();
@@ -310,6 +311,12 @@ void TestMainWindow::remembersSettings()
         auto *dpi = child<QComboBox>(window, "printDpi");
         dpi->setCurrentIndex(dpi->findData(0)); // Custom
         child<QSpinBox>(window, "customDpi")->setValue(450);
+        auto *colour = child<QComboBox>(window, "pdfColour");
+        colour->setCurrentIndex(colour->findData(QStringLiteral("fogra47")));
+        auto *intent = child<QComboBox>(window, "intent");
+        intent->setCurrentIndex(
+            intent->findData(static_cast<int>(bb::core::RenderingIntent::Perceptual)));
+        child<QCheckBox>(window, "blackPoint")->setChecked(false);
         child<QTabWidget>(window, "modes")->setCurrentIndex(1);
         window.setUnit(bb::core::LengthUnit::Centimeter);
         window.close();
@@ -328,6 +335,12 @@ void TestMainWindow::remembersSettings()
     QCOMPARE(child<QSpinBox>(window, "sheetsAcross")->value(), 4);
     QCOMPARE(child<QComboBox>(window, "printDpi")->currentData().toInt(), 0);
     QCOMPARE(child<QSpinBox>(window, "customDpi")->value(), 450);
+    bb::core::ColourSettings colour;
+    colour.cmyk = true;
+    colour.profile = QStringLiteral("fogra47");
+    colour.intent = bb::core::RenderingIntent::Perceptual;
+    colour.blackPointCompensation = false;
+    QCOMPARE(window.colourSettings(), colour);
 }
 
 void TestMainWindow::rotatesAndCropsTheImage()
@@ -430,6 +443,69 @@ void TestMainWindow::printResolution()
     QVERIFY(!custom->isHidden());
     QCOMPARE(w.window.currentPreset().printDpi, 450);
     saveScreenshot(w.window, QStringLiteral("mainwindow-dpi.png"));
+}
+
+void TestMainWindow::pdfColour()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *colour = child<QComboBox>(w.window, "pdfColour");
+    auto *intent = child<QComboBox>(w.window, "intent");
+    auto *blackPoint = child<QCheckBox>(w.window, "blackPoint");
+    QVERIFY(colour && intent && blackPoint);
+
+    // RGB by default, so the conversion settings are off.
+    QCOMPARE(w.window.colourSettings(), bb::core::ColourSettings());
+    QVERIFY(!intent->isEnabled());
+    QVERIFY(!blackPoint->isEnabled());
+
+    colour->setCurrentIndex(colour->findData(QStringLiteral("fogra39")));
+    QVERIFY(intent->isEnabled());
+    QVERIFY(blackPoint->isEnabled());
+    QCOMPARE(colour->currentText(), QStringLiteral("CMYK: ISO Coated v2 (FOGRA39)"));
+    const bb::core::LayoutPreset preset = w.window.currentPreset();
+    QVERIFY(preset.colour.cmyk);
+    QCOMPARE(preset.colour.profile, QStringLiteral("fogra39"));
+    QCOMPARE(preset.colour.intent, bb::core::RenderingIntent::RelativeColorimetric);
+    QVERIFY(preset.colour.blackPointCompensation);
+
+    // A print shop's profile joins the list, one file at a time.
+    const QString profile = w.dir.filePath(QStringLiteral("shop.icc"));
+    QVERIFY(QFile::copy(QStringLiteral(":/bleedbuddy/profiles/PSO_Uncoated_ISO12647_bas.ICC"),
+                        profile));
+    const int entries = colour->count();
+    QString error;
+    QVERIFY2(w.window.chooseProfileFile(profile, &error), qPrintable(error));
+    QCOMPARE(colour->count(), entries + 1);
+    QCOMPARE(colour->currentText(), QStringLiteral("CMYK: PSO Uncoated ISO12647 (basICColor)"));
+    QCOMPARE(w.window.colourSettings().profile, profile);
+    QVERIFY(w.window.chooseProfileFile(profile));
+    QCOMPARE(colour->count(), entries + 1);
+
+    // Anything else is refused, and the choice stays.
+    QVERIFY(!w.window.chooseProfileFile(w.dir.filePath(QStringLiteral("photo.png")), &error));
+    QCOMPARE(error, QStringLiteral("This is not a colour profile."));
+    QCOMPARE(w.window.colourSettings().profile, profile);
+
+    // Presets bring their colour along.
+    bb::core::LayoutPreset rgb = preset;
+    rgb.colour = {};
+    w.window.applyPreset(rgb);
+    QCOMPARE(colour->currentIndex(), 0);
+    QVERIFY(!intent->isEnabled());
+    bb::core::LayoutPreset press = preset;
+    press.colour.profile = profile;
+    press.colour.intent = bb::core::RenderingIntent::Saturation;
+    w.window.applyPreset(press);
+    QCOMPARE(w.window.colourSettings(), press.colour);
+    QCOMPARE(intent->currentText(), QStringLiteral("Saturation"));
+    // A preset whose file has gone still shows it; exporting reports the problem.
+    press.colour.profile = w.dir.filePath(QStringLiteral("gone.icc"));
+    w.window.applyPreset(press);
+    QCOMPARE(colour->currentText(), QStringLiteral("CMYK: gone.icc"));
+    QCOMPARE(w.window.colourSettings().profile, press.colour.profile);
+    QCOMPARE(colour->count(), entries + 1);
+    saveScreenshot(w.window, QStringLiteral("pdf-colour.png"));
 }
 
 void TestMainWindow::everyImageHasItsOwnAdjustment()
