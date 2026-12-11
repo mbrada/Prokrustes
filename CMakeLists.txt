@@ -19,6 +19,10 @@ qt_standard_project_setup(REQUIRES 6.8)
 
 include(CTest)
 
+# QPdfWriter rounds the page size and writes no trim or bleed box; qpdf fixes that
+# afterwards. See docs/adr/0002-pdf-page-boxes.md.
+option(BB_WITH_QPDF "Write exact MediaBox, TrimBox and BleedBox into PDFs (needs qpdf)" ON)
+
 # Settings shared by every BleedBuddy target.
 add_library(bb_project_options INTERFACE)
 target_compile_definitions(bb_project_options INTERFACE

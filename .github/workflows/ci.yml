@@ -40,6 +40,8 @@ jobs:
             os: windows-latest
             qt: "6.10.*"
             arch: win64_msvc2022_64
+            # vcpkg builds qpdf; static, so no DLL has to sit next to the programs.
+            cmake_args: -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
 
     steps:
       - uses: actions/checkout@v7
@@ -58,8 +60,32 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
 
+      - name: Libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libqpdf-dev qpdf
+
+      # vcpkg reads vcpkg.json while CMake configures; built packages are kept between runs.
+      - name: Restore vcpkg packages (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+          restore-keys: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-
+
+      - name: Use vcpkg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $cache = "${{ github.workspace }}/vcpkg-cache"
+          New-Item -ItemType Directory -Force $cache | Out-Null
+          "CMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" >> $env:GITHUB_ENV
+          "VCPKG_BINARY_SOURCES=clear;files,$cache,readwrite" >> $env:GITHUB_ENV
+
       - name: Configure
-        run: cmake --preset debug -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+        run: cmake --preset debug -DCMAKE_COMPILE_WARNING_AS_ERROR=ON ${{ matrix.cmake_args }}
 
       - name: Build
         run: cmake --build --preset debug

@@ -37,6 +37,7 @@ QPageLayout pageLayoutFor(const core::Sheet &sheet);
 bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
                   const ImageSource &images, QString *error = nullptr);
 
+// Writes the layout as a PDF with exact page, trim and bleed boxes (writePageBoxes()).
 bool exportPdf(const QString &path, const core::Layout &layout, const ImageSource &images,
                QString *error = nullptr);
 

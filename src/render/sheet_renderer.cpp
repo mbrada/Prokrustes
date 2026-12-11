@@ -6,6 +6,7 @@
 #include "core/adjust.h"
 #include "core/marks.h"
 #include "core/units.h"
+#include "render/pdf_boxes.h"
 
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -214,11 +215,16 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
 bool exportPdf(const QString &path, const core::Layout &layout, const ImageSource &images,
                QString *error)
 {
-    QPdfWriter writer(path);
-    writer.setResolution(kPdfResolution);
-    writer.setCreator(QStringLiteral("BleedBuddy " BLEEDBUDDY_VERSION));
-    writer.setTitle(QFileInfo(path).completeBaseName());
-    return renderLayout(writer, layout, images, error);
+    {
+        // The writer finishes the file when it goes out of scope.
+        QPdfWriter writer(path);
+        writer.setResolution(kPdfResolution);
+        writer.setCreator(QStringLiteral("BleedBuddy " BLEEDBUDDY_VERSION));
+        writer.setTitle(QFileInfo(path).completeBaseName());
+        if (!renderLayout(writer, layout, images, error))
+            return false;
+    }
+    return writePageBoxes(path, layout, error);
 }
 
 } // namespace bb::render

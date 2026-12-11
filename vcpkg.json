@@ -1,0 +1,8 @@
+{
+  "name": "bleedbuddy",
+  "version-string": "0.1.0",
+  "description": "Libraries BleedBuddy needs beyond Qt, for builds that use vcpkg (Windows).",
+  "dependencies": [
+    "qpdf"
+  ]
+}

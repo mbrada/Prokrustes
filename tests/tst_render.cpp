@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "core/paper.h"
+#include "core/photo.h"
 #include "core/poster.h"
 #include "core/units.h"
+#include "render/pdf_boxes.h"
 #include "render/sheet_renderer.h"
 
 #include <QFile>
@@ -91,14 +93,27 @@ int pdfPageCount(const QByteArray &pdf)
     return static_cast<int>(QString::fromLatin1(pdf).count(page));
 }
 
+// A box of every page, in the order the pages appear in the file, as PDF writes it:
+// lower-left and upper-right corners, y up.
+QList<QRectF> pdfBoxes(const QByteArray &pdf, const QString &name)
+{
+    const QString number = QStringLiteral(R"(\s*(-?[\d.]+))");
+    const QRegularExpression box(u'/' + name + QStringLiteral(R"(\s*\[)") + number + number
+                                 + number + number + QStringLiteral(R"(\s*\])"));
+    QList<QRectF> boxes;
+    for (const QRegularExpressionMatch &m : box.globalMatch(QString::fromLatin1(pdf))) {
+        boxes << QRectF(QPointF(m.captured(1).toDouble(), m.captured(2).toDouble()),
+                        QPointF(m.captured(3).toDouble(), m.captured(4).toDouble()));
+    }
+    return boxes;
+}
+
 // Page sizes in the order the pages appear in the file.
 QList<QSizeF> pdfMediaBoxes(const QByteArray &pdf)
 {
-    static const QRegularExpression box(
-        QStringLiteral(R"(/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\])"));
     QList<QSizeF> sizes;
-    for (const QRegularExpressionMatch &match : box.globalMatch(QString::fromLatin1(pdf)))
-        sizes << QSizeF(match.captured(1).toDouble(), match.captured(2).toDouble());
+    for (const QRectF &box : pdfBoxes(pdf, QStringLiteral("MediaBox")))
+        sizes << box.size();
     return sizes;
 }
 
@@ -130,6 +145,7 @@ private slots:
     void exportsOnePagePerSheet();
     void pageSizeFollowsEachSheet();
     void printerPathMatchesPdfExport();
+    void writesExactPageBoxes();
     void failsWhenImageIsMissing();
     void rejectsEmptyLayout();
 
@@ -308,6 +324,54 @@ void TestRender::printerPathMatchesPdfExport()
     const QSizeF media = pdfMediaBox(pdf);
     QVERIFY(qAbs(media.width() - mmToPt(210.0)) < 1.0);
     QVERIFY(qAbs(media.height() - mmToPt(297.0)) < 1.0);
+}
+
+void TestRender::writesExactPageBoxes()
+{
+    if (!render::canWritePageBoxes())
+        QSKIP("Built without qpdf (BB_WITH_QPDF=OFF).");
+
+    // A 100 x 150 mm photo with 3 mm of bleed, centred on portrait A4.
+    core::PhotoSpec spec;
+    spec.paperSize = core::findPaperFormat(u"A4")->sizePt();
+    const double margin = mmToPt(10.0);
+    spec.margins = QMarginsF(margin, margin, margin, margin);
+    spec.orientation = core::OrientationMode::Portrait;
+    spec.sizing = core::PhotoSizing::Exact;
+    spec.exactSize = QSizeF(mmToPt(100.0), mmToPt(150.0));
+    spec.bleed = mmToPt(3.0);
+    const core::PhotoPlan plan = core::planPhoto(spec, 2.0 / 3.0);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+
+    const QString path = m_dir.filePath(QStringLiteral("boxes.pdf"));
+    QString error;
+    QVERIFY2(render::exportPdf(path, core::photoLayout(plan),
+                               render::singleImage(solidImage(Qt::blue)), &error),
+             qPrintable(error));
+    const QByteArray pdf = readFile(path);
+    QVERIFY(pdf.startsWith("%PDF-"));
+
+    const QList<QRectF> media = pdfBoxes(pdf, QStringLiteral("MediaBox"));
+    const QList<QRectF> trim = pdfBoxes(pdf, QStringLiteral("TrimBox"));
+    const QList<QRectF> bleed = pdfBoxes(pdf, QStringLiteral("BleedBox"));
+    QCOMPARE(media.size(), 1);
+    QCOMPARE(trim.size(), 1);
+    QCOMPARE(bleed.size(), 1);
+
+    // The whole A4, not 595 x 842, to the precision the file keeps.
+    constexpr double kPrecision = 1e-4;
+    QVERIFY2(qAbs(media[0].width() - mmToPt(210.0)) < kPrecision,
+             qPrintable(QString::number(media[0].width(), 'f', 6)));
+    QVERIFY(qAbs(media[0].height() - mmToPt(297.0)) < kPrecision);
+    // The trim is the photo: its size, and as far from the sheet's top-left corner as
+    // the plan says (PDF counts y from the bottom).
+    QVERIFY(qAbs(trim[0].width() - mmToPt(100.0)) < kPrecision);
+    QVERIFY(qAbs(trim[0].height() - mmToPt(150.0)) < kPrecision);
+    QVERIFY(qAbs(trim[0].left() - media[0].left() - plan.frame.left()) < kPrecision);
+    QVERIFY(qAbs(media[0].bottom() - trim[0].bottom() - plan.frame.top()) < kPrecision);
+    // The bleed box is 3 mm larger on every side.
+    QVERIFY(qAbs(bleed[0].width() - trim[0].width() - 2.0 * mmToPt(3.0)) < kPrecision);
+    QVERIFY(qAbs(trim[0].left() - bleed[0].left() - mmToPt(3.0)) < kPrecision);
 }
 
 void TestRender::failsWhenImageIsMissing()

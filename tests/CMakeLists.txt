@@ -80,3 +80,16 @@ bb_add_cli_test(cli_poster_bleed poster --columns 2 --bleed 3mm
 bb_add_cli_test(cli_rejects_bleed_past_margin poster --columns 2 --bleed 20mm WILL_FAIL)
 bb_add_cli_test(cli_rejects_registration_for_poster poster --columns 2 --registration-marks
     WILL_FAIL)
+
+# The qpdf tool checks the structure of PDFs the CLI tests wrote, page boxes included.
+find_program(QPDF_EXECUTABLE qpdf)
+if(QPDF_EXECUTABLE)
+    foreach(source cli_photo_bleed cli_poster_bleed)
+        set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdf)
+        add_test(NAME pdf_check_${source}
+            COMMAND ${QPDF_EXECUTABLE} --check ${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf)
+        set_tests_properties(pdf_check_${source} PROPERTIES
+            FIXTURES_REQUIRED ${source}_pdf
+            PASS_REGULAR_EXPRESSION "No syntax or stream encoding errors")
+    endforeach()
+endif()

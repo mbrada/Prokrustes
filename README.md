@@ -19,6 +19,7 @@ overlaps, crop marks, and paper layouts without needing heavy DTP software.
   sheets and let it grow as large as fits, so no sheet carries only a thin strip.
   *(working: fit to sheets, overlap guides, crop marks, sheet labels, automatic orientation)*
 - **Precision bleeds & crop marks** — exact bleed areas, cut lines and registration marks.
+  *(working: bleed, crop and registration marks, exact MediaBox, TrimBox and BleedBox in PDFs)*
 - **Photo grids & contact sheets** — rows, columns, gutters and auto-rotation to save paper.
 - **Batch processing** — queue images and apply one layout, scaling and margin preset.
 - **Smart scaling & cropping** — fit, fill, exact physical sizes (mm/cm/in), non-destructive
@@ -30,13 +31,15 @@ overlaps, crop marks, and paper layouts without needing heavy DTP software.
 
 ## Building
 
-Requirements: a C++20 compiler, CMake 3.25+, Ninja and Qt 6.8 or newer
-(Core, Gui, Widgets, PrintSupport, Concurrent, Test).
+Requirements: a C++20 compiler, CMake 3.25+, Ninja, Qt 6.8 or newer
+(Core, Gui, Widgets, PrintSupport, Concurrent, Test) and qpdf 11 or newer, which writes exact
+trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md); configure with
+`-DBB_WITH_QPDF=OFF` to build without it).
 
 On Debian or Ubuntu:
 
 ```sh
-sudo apt install build-essential cmake ninja-build qt6-base-dev
+sudo apt install build-essential cmake ninja-build qt6-base-dev libqpdf-dev
 # optional: HEIF, AVIF, JPEG XL and RAW support
 sudo apt install kimageformat6-plugins
 ```
@@ -52,7 +55,9 @@ ctest --preset debug
 Run the app with `build/debug/src/app/bleedbuddy [image]`.
 
 Windows builds use the same presets from a Visual Studio developer prompt, with Qt installed
-by the Qt Online Installer or `aqtinstall`.
+by the Qt Online Installer or `aqtinstall`, and qpdf from [vcpkg](https://vcpkg.io): set
+`CMAKE_TOOLCHAIN_FILE` to vcpkg's `scripts/buildsystems/vcpkg.cmake` and it installs what
+`vcpkg.json` lists while CMake configures.
 
 ## Command line
 

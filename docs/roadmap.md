@@ -71,13 +71,14 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       beside the middle of each edge; marks that do not fit in the margin are left out. Cut
       lines move to Phase 3, where grids need them.
 - [x] **UI and CLI**: bleed and mark settings, and a summary note when marks do not fit.
-- [ ] **ADR 0002** on PDF post-processing with qpdf.
-- [ ] **`render/pdf_boxes`** behind `exportPdf()`: exact `MediaBox`, `TrimBox` and `BleedBox`.
+- [x] **ADR 0002** on PDF post-processing with qpdf.
+- [x] **`render/pdf_boxes`** behind `exportPdf()`: exact `MediaBox`, `TrimBox` and `BleedBox`.
       Qt flips the y axis against the page height rounded to whole points (842 instead of
-      841.89 pt for A4); `MediaBox [0 0.11 595.28 842]` keeps the content in place, since a
-      MediaBox need not start at zero. Verify on real output.
-- [ ] Tests: mark positions and counts in core, bleed pixels beyond the trim, boxes read back from
-      the PDF, `qpdf --check`.
+      841.89 pt for A4); `MediaBox [0 0.110236 595.275591 842]` keeps the content in place,
+      since a MediaBox need not start at zero. Verified on real output; it also fixes the
+      bottom edge Qt cut off sheets whose height rounds down.
+- [x] Tests: mark positions and counts in core, bleed pixels beyond the trim, boxes read back from
+      the PDF, `qpdf --check` on CLI output where the qpdf tool is installed.
 
 ## Phase 3: photo grids and contact sheets
 
