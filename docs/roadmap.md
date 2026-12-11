@@ -126,7 +126,9 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       GUI thread. File › Batch… opens `BatchDialog` for the images of the list with the current
       settings or a named preset; stopping uses a flag of its own, because a cancelled
       `QFuture` drops the report.
-- [ ] **Job file `.bbjob`**: images with paths relative to the job file, their crops and the preset.
+- [x] **Job file `.bbjob`**: images with paths relative to the job file, their crops and the preset.
+      Turns are written as `"rotate": 90` and crops as shares of the image, both only when they
+      change something. File › Open Job… and Save Job…; `bleedbuddy holiday.bbjob` opens one.
 - [ ] CLI: `bleedbuddy-cli batch --preset … -o outdir *.jpg` and `--job file.bbjob`.
 
 ## Phase 5: print-ready PDF (CMYK) and printing

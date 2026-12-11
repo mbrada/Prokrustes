@@ -5,6 +5,7 @@
 
 #include "app/modepanel.h"
 #include "batch/batch.h"
+#include "batch/jobfile.h"
 #include "batch/presetstore.h"
 #include "core/adjust.h"
 #include "core/layout.h"
@@ -65,6 +66,12 @@ public:
     bool savePreset(const QString &name, QString *error = nullptr);
     bool deletePreset(const QString &name, QString *error = nullptr);
     QMenu *presetMenu() const { return m_presetMenu; }
+    // Replaces the images, their crops and the settings with those of a job file;
+    // the images are read in the background.
+    bool openJob(const QString &path, QString *error = nullptr);
+    // Keeps the images of the list, their crops and the current settings in a job file.
+    bool saveJob(const QString &path, QString *error = nullptr) const;
+
     // The images of the list as a batch takes them.
     std::vector<batch::BatchImage> batchImages() const;
 
@@ -97,6 +104,8 @@ private:
     void exportPdf();
     void print();
     void openBatchDialog();
+    void openJobDialog();
+    void saveJobDialog();
     void about();
 
     void saveSettings() const;
@@ -141,6 +150,7 @@ private:
     QAction *m_exportAction = nullptr;
     QAction *m_printAction = nullptr;
     QAction *m_batchAction = nullptr;
+    QAction *m_saveJobAction = nullptr;
     QList<QAction *> m_imageActions; // need a current image
     QActionGroup *m_unitActions = nullptr;
     QMenu *m_presetMenu = nullptr;

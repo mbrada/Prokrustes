@@ -219,6 +219,15 @@ void MainWindow::createActions()
                                        tr("&Add Images…"));
     add->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
     connect(add, &QAction::triggered, this, &MainWindow::addImagesDialog);
+    fileMenu->addSeparator();
+    QAction *openJob = fileMenu->addAction(tr("Open &Job…"));
+    openJob->setObjectName(QStringLiteral("openJobAction"));
+    connect(openJob, &QAction::triggered, this, &MainWindow::openJobDialog);
+    m_saveJobAction = fileMenu->addAction(tr("Sa&ve Job…"));
+    m_saveJobAction->setObjectName(QStringLiteral("saveJobAction"));
+    m_saveJobAction->setToolTip(tr("Keep the images, their crops and the settings in a file"));
+    connect(m_saveJobAction, &QAction::triggered, this, &MainWindow::saveJobDialog);
+    fileMenu->addSeparator();
 
     m_exportAction = fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::DocumentSaveAs),
                                          tr("&Export PDF…"));
@@ -854,6 +863,7 @@ void MainWindow::updateLayout()
         m_exportAction->setEnabled(ready);
         m_printAction->setEnabled(ready);
         m_batchAction->setEnabled(m_images->count() > 0);
+        m_saveJobAction->setEnabled(m_images->count() > 0);
     }
     const ImageEntry *current = m_images->currentEntry();
     for (QAction *action : m_imageActions)
@@ -936,6 +946,69 @@ std::vector<batch::BatchImage> MainWindow::batchImages() const
     for (int i = 0; i < m_images->count(); ++i)
         images.push_back({m_images->entry(i)->path, m_images->entry(i)->adjust});
     return images;
+}
+
+bool MainWindow::openJob(const QString &path, QString *error)
+{
+    const std::optional<batch::Job> job = batch::readJobFile(path, error);
+    if (!job)
+        return false;
+    QStringList paths;
+    for (const batch::BatchImage &image : job->images)
+        paths << image.path;
+    m_images->clear();
+    m_images->addFiles(paths);
+    for (int i = 0; i < static_cast<int>(job->images.size()); ++i)
+        m_images->setAdjust(i, job->images[static_cast<size_t>(i)].adjust);
+    m_images->setCurrentIndex(0);
+    applyPreset(job->preset);
+    m_imageDirectory = QFileInfo(path).absolutePath();
+    return true;
+}
+
+bool MainWindow::saveJob(const QString &path, QString *error) const
+{
+    batch::Job job;
+    job.preset = currentPreset();
+    job.images = batchImages();
+    return batch::writeJobFile(path, job, error);
+}
+
+void MainWindow::openJobDialog()
+{
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("Open Job"), m_imageDirectory,
+        tr("BleedBuddy jobs (*.%1)").arg(QLatin1StringView(batch::kJobSuffix)));
+    if (path.isEmpty())
+        return;
+    QString error;
+    if (!openJob(path, &error)) {
+        QMessageBox::warning(this, tr("Open Job"),
+                             tr("Cannot open %1:\n%2").arg(QDir::toNativeSeparators(path), error));
+        return;
+    }
+    statusBar()->showMessage(tr("Opened %1").arg(QDir::toNativeSeparators(path)),
+                             kStatusTimeoutMs);
+}
+
+void MainWindow::saveJobDialog()
+{
+    const QFileInfo first(m_images->paths().value(0));
+    const QString suffix = QLatin1StringView(batch::kJobSuffix);
+    const QString suggested =
+        first.dir().filePath(first.absoluteDir().dirName() + u'.' + suffix);
+    QString path = QFileDialog::getSaveFileName(this, tr("Save Job"), suggested,
+                                                tr("BleedBuddy jobs (*.%1)").arg(suffix));
+    if (path.isEmpty())
+        return;
+    if (!path.endsWith(u'.' + suffix, Qt::CaseInsensitive))
+        path += u'.' + suffix;
+    QString error;
+    if (!saveJob(path, &error)) {
+        QMessageBox::warning(this, tr("Save Job"), error);
+        return;
+    }
+    statusBar()->showMessage(tr("Saved %1").arg(QDir::toNativeSeparators(path)), kStatusTimeoutMs);
 }
 
 void MainWindow::openBatchDialog()

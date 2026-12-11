@@ -14,6 +14,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QFile>
 #include <QDoubleSpinBox>
 #include <QJsonObject>
 #include <QLabel>
@@ -137,6 +138,7 @@ private slots:
     void contactSheetOfTheImages();
     void appliesBuiltInPresets();
     void savesAndDeletesPresets();
+    void savesAndOpensJobs();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -663,6 +665,40 @@ void TestMainWindow::savesAndDeletesPresets()
     QVERIFY2(window.deletePreset(QStringLiteral("wall-door"), &error), qPrintable(error));
     emit menu->aboutToShow();
     QVERIFY(!menuAction(menu, QStringLiteral("Wall && door")));
+}
+
+void TestMainWindow::savesAndOpensJobs()
+{
+    QTemporaryDir dir;
+    const QString first = writeSamplePhoto(dir);
+    QVERIFY(QFile::copy(first, dir.filePath(QStringLiteral("second.png"))));
+    const QString jobPath = dir.filePath(QStringLiteral("holiday.bbjob"));
+    {
+        bb::app::MainWindow window;
+        window.addImages({first, dir.filePath(QStringLiteral("second.png"))});
+        QTRY_VERIFY(!window.imageList()->isLoading());
+        window.imageList()->setCurrentIndex(1);
+        window.rotate(1);
+        bb::core::LayoutPreset contact = bb::batch::builtInPresets()[2];
+        contact.contact.title = QStringLiteral("Holiday");
+        window.applyPreset(contact);
+        QString error;
+        QVERIFY2(window.saveJob(jobPath, &error), qPrintable(error));
+    }
+
+    bb::app::MainWindow window;
+    QString error;
+    QVERIFY(!window.openJob(dir.filePath(QStringLiteral("missing.bbjob")), &error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY2(window.openJob(jobPath, &error), qPrintable(error));
+    QCOMPARE(window.imageList()->count(), 2);
+    QTRY_VERIFY(!window.imageList()->isLoading());
+    QCOMPARE(window.imageList()->entry(0)->adjust.quarterTurns, 0);
+    QCOMPARE(window.imageList()->entry(1)->adjust.quarterTurns, 1);
+    QCOMPARE(window.currentPanel()->key(), QStringLiteral("contact"));
+    QCOMPARE(child<QLineEdit>(window, "contactTitle")->text(), QStringLiteral("Holiday"));
+    QVERIFY2(window.layout().isValid(), qPrintable(window.layout().error));
+    QCOMPARE(window.layout().sheets.front().placements.size(), size_t(2));
 }
 
 QTEST_MAIN(TestMainWindow)

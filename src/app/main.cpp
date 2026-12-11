@@ -22,15 +22,21 @@ int main(int argc, char *argv[])
                                         "contact sheets."));
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addPositionalArgument(QStringLiteral("images"),
-                                 QApplication::translate("main", "Images to open."),
-                                 QStringLiteral("[image...]"));
+    parser.addPositionalArgument(
+        QStringLiteral("images"),
+        QApplication::translate("main", "Images to open, or a job file (.bbjob)."),
+        QStringLiteral("[image...]"));
     parser.process(app);
 
     bb::app::MainWindow window;
     window.resize(1100, 750);
     const QStringList images = parser.positionalArguments();
-    if (images.size() == 1) {
+    if (images.size() == 1 && images.constFirst().endsWith(QStringLiteral(".bbjob"))) {
+        QString error;
+        if (!window.openJob(images.constFirst(), &error))
+            qWarning("Cannot open %s: %s", qPrintable(QDir::toNativeSeparators(images.constFirst())),
+                     qPrintable(error));
+    } else if (images.size() == 1) {
         QString error;
         if (!window.openImage(images.constFirst(), &error))
             qWarning("Cannot open %s: %s", qPrintable(QDir::toNativeSeparators(images.constFirst())),

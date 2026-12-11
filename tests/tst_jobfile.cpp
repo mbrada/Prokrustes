@@ -1,0 +1,163 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "batch/jobfile.h"
+#include "batch/presetstore.h"
+
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace bb;
+
+namespace {
+
+batch::Job sampleJob(const QString &folder)
+{
+    batch::Job job;
+    job.preset = batch::builtInPresets().front();
+    batch::BatchImage turned{QDir(folder).filePath(QStringLiteral("photos/a.jpg")), {}};
+    turned.adjust.quarterTurns = 3;
+    turned.adjust.crop = QRectF(0.1, 0.0, 0.8, 0.5);
+    job.images = {turned, {QDir(folder).filePath(QStringLiteral("b.png")), {}}};
+    return job;
+}
+
+} // namespace
+
+class TestJobFile : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void writesRelativePaths();
+    void roundTripsThroughAFile();
+    void movesWithItsPhotos();
+    void rejectsBadJobs_data();
+    void rejectsBadJobs();
+    void reportsUnreadableFiles();
+};
+
+void TestJobFile::writesRelativePaths()
+{
+    const QString folder = QDir::cleanPath(QDir::tempPath() + QStringLiteral("/jobs"));
+    batch::Job job = sampleJob(folder);
+    job.images.push_back({QDir::cleanPath(folder + QStringLiteral("/../elsewhere/c.tif")), {}});
+    const QJsonObject json = batch::jobToJson(job, folder);
+    QCOMPARE(json.value(u"format").toString(), QStringLiteral("bleedbuddy-job"));
+    QCOMPARE(json.value(u"version").toInt(), 1);
+    QCOMPARE(json.value(u"preset").toObject(), core::presetToJson(job.preset));
+    const QJsonArray images = json.value(u"images").toArray();
+    QCOMPARE(images.size(), 3);
+    QCOMPARE(images[0].toObject(),
+             QJsonDocument::fromJson(R"({"path": "photos/a.jpg", "rotate": 270,
+                 "crop": {"left": 0.1, "top": 0, "width": 0.8, "height": 0.5}})")
+                 .object());
+    QCOMPARE(images[1].toObject(),
+             QJsonDocument::fromJson(R"({"path": "b.png"})").object());
+    QCOMPARE(images[2].toObject().value(u"path").toString(), QStringLiteral("../elsewhere/c.tif"));
+}
+
+void TestJobFile::roundTripsThroughAFile()
+{
+    QTemporaryDir dir;
+    const batch::Job job = sampleJob(dir.path());
+    const QString path = dir.filePath(QStringLiteral("wall.bbjob"));
+    QString error;
+    QVERIFY2(batch::writeJobFile(path, job, &error), qPrintable(error));
+    const std::optional<batch::Job> read = batch::readJobFile(path, &error);
+    QVERIFY2(read, qPrintable(error));
+    QCOMPARE(core::presetToJson(read->preset), core::presetToJson(job.preset));
+    QCOMPARE(read->images.size(), job.images.size());
+    for (size_t i = 0; i < job.images.size(); ++i) {
+        QCOMPARE(read->images[i].path, job.images[i].path);
+        QCOMPARE(read->images[i].adjust, job.images[i].adjust);
+    }
+}
+
+void TestJobFile::movesWithItsPhotos()
+{
+    QTemporaryDir first;
+    QTemporaryDir second;
+    const QString name = QStringLiteral("job.bbjob");
+    QVERIFY(batch::writeJobFile(QDir(first.path()).filePath(name), sampleJob(first.path())));
+    QVERIFY(QFile::copy(QDir(first.path()).filePath(name), QDir(second.path()).filePath(name)));
+
+    const std::optional<batch::Job> moved = batch::readJobFile(QDir(second.path()).filePath(name));
+    QVERIFY(moved);
+    QCOMPARE(moved->images[0].path, QDir(second.path()).filePath(QStringLiteral("photos/a.jpg")));
+    QCOMPARE(moved->images[1].path, QDir(second.path()).filePath(QStringLiteral("b.png")));
+}
+
+void TestJobFile::rejectsBadJobs_data()
+{
+    QTest::addColumn<QByteArray>("text");
+    QTest::addColumn<QString>("error");
+
+    const QByteArray preset = R"("preset": {"format": "bleedbuddy-preset", "version": 1,
+                                            "mode": "photo"})";
+    QTest::newRow("preset file")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "photo"})")
+        << QStringLiteral("This is not a BleedBuddy job.");
+    QTest::newRow("newer") << QByteArray(R"({"format": "bleedbuddy-job", "version": 7})")
+                           << QStringLiteral("The job needs a newer BleedBuddy (format version 7).");
+    QTest::newRow("no preset") << QByteArray(R"({"format": "bleedbuddy-job", "version": 1})")
+                               << QStringLiteral("The job has no preset.");
+    QTest::newRow("bad preset")
+        << QByteArray(R"({"format": "bleedbuddy-job", "version": 1,
+                          "preset": {"format": "bleedbuddy-preset", "version": 1}})")
+        << QStringLiteral("The preset has no mode.");
+    QTest::newRow("no images")
+        << QByteArray(R"({"format": "bleedbuddy-job", "version": 1, )" + preset + "}")
+        << QStringLiteral("The job lists no images.");
+    QTest::newRow("no path")
+        << QByteArray(R"({"format": "bleedbuddy-job", "version": 1, )" + preset
+                      + R"(, "images": [{"path": "a.jpg"}, {"rotate": 90}]})")
+        << QStringLiteral("Image 2 of the job has no path.");
+    QTest::newRow("rotate")
+        << QByteArray(R"({"format": "bleedbuddy-job", "version": 1, )" + preset
+                      + R"(, "images": [{"path": "a.jpg", "rotate": 45}]})")
+        << QStringLiteral("Image 1 of the job turns by 90, 180 or 270 degrees only.");
+    QTest::newRow("crop")
+        << QByteArray(R"({"format": "bleedbuddy-job", "version": 1, )" + preset
+                      + R"(, "images": [{"path": "a.jpg", "crop": {"left": 0.5, "width": 0.7}}]})")
+        << QStringLiteral("The crop of image 1 of the job leaves the image.");
+}
+
+void TestJobFile::rejectsBadJobs()
+{
+    QFETCH(QByteArray, text);
+    QFETCH(QString, error);
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(text, &parseError);
+    QVERIFY2(parseError.error == QJsonParseError::NoError, qPrintable(parseError.errorString()));
+    QString message;
+    QVERIFY(!batch::jobFromJson(document.object(), QDir::tempPath(), &message));
+    QCOMPARE(message, error);
+}
+
+void TestJobFile::reportsUnreadableFiles()
+{
+    QTemporaryDir dir;
+    QString error;
+    QVERIFY(!batch::readJobFile(dir.filePath(QStringLiteral("none.bbjob")), &error));
+    QVERIFY(!error.isEmpty());
+
+    const QString broken = dir.filePath(QStringLiteral("broken.bbjob"));
+    QFile file(broken);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("{\"format\": \"bleedbuddy-job\",");
+    file.close();
+    QVERIFY(!batch::readJobFile(broken, &error));
+    QVERIFY2(error.startsWith(QStringLiteral("This is not JSON:")), qPrintable(error));
+
+    QVERIFY(!batch::writeJobFile(dir.filePath(QStringLiteral("no/such/folder.bbjob")),
+                                 batch::Job(), &error));
+    QVERIFY(!error.isEmpty());
+}
+
+QTEST_GUILESS_MAIN(TestJobFile)
+#include "tst_jobfile.moc"
