@@ -26,6 +26,32 @@ int fail(const QString &message)
     return 1;
 }
 
+// Reads a length option; reports the error and returns nullopt if it is not a length.
+std::optional<double> lengthValue(const QCommandLineParser &parser,
+                                  const QCommandLineOption &option)
+{
+    const QString text = parser.value(option);
+    const std::optional<double> value = bb::core::parseLength(text);
+    if (!value)
+        fail(QStringLiteral("invalid length for --%1: %2").arg(option.names().constLast(), text));
+    return value;
+}
+
+// Reads a sheet count: 0 when the option is not given, otherwise 1 or more.
+std::optional<int> countValue(const QCommandLineParser &parser, const QCommandLineOption &option)
+{
+    if (!parser.isSet(option))
+        return 0;
+    bool ok = false;
+    const int value = parser.value(option).toInt(&ok);
+    if (!ok || value < 1) {
+        fail(QStringLiteral("--%1 needs a whole number of sheets, 1 or more: %2")
+                 .arg(option.names().constLast(), parser.value(option)));
+        return std::nullopt;
+    }
+    return value;
+}
+
 std::optional<bb::core::OrientationMode> parseOrientation(const QString &text)
 {
     if (text == u"auto")
@@ -55,6 +81,8 @@ int main(int argc, char *argv[])
         "BleedBuddy on the command line.\n\n"
         "Commands:\n"
         "  poster   Split an image across several sheets and write a PDF.\n\n"
+        "Size the poster with --width or --height, or let --columns and/or --rows\n"
+        "make it as large as fits on that many sheets.\n\n"
         "Lengths take a unit: mm (default), cm, in or pt; a decimal comma works too."));
     parser.addHelpOption();
     parser.addVersionOption();
@@ -76,6 +104,13 @@ int main(int argc, char *argv[])
     const QCommandLineOption heightOption(QStringLiteral("height"),
                                           QStringLiteral("Poster height, instead of --width."),
                                           QStringLiteral("length"));
+    const QCommandLineOption columnsOption(
+        QStringLiteral("columns"),
+        QStringLiteral("Largest poster that fits this many sheets across."),
+        QStringLiteral("count"));
+    const QCommandLineOption rowsOption(
+        QStringLiteral("rows"), QStringLiteral("Largest poster that fits this many sheets down."),
+        QStringLiteral("count"));
     const QCommandLineOption overlapOption(
         QStringLiteral("overlap"), QStringLiteral("Overlap of neighbouring sheets (default 10mm)."),
         QStringLiteral("length"), QStringLiteral("10mm"));
@@ -85,18 +120,21 @@ int main(int argc, char *argv[])
         QStringLiteral("length"), QStringLiteral("10mm"));
     const QCommandLineOption orientationOption(
         QStringLiteral("orientation"),
-        QStringLiteral("auto (fewest sheets, default), portrait or landscape."),
+        QStringLiteral("portrait, landscape or auto (default): fewest sheets, or with "
+                       "--columns/--rows the largest poster."),
         QStringLiteral("mode"), QStringLiteral("auto"));
     const QCommandLineOption noMarksOption(
         QStringLiteral("no-marks"), QStringLiteral("Leave out crop marks, guides and labels."));
-    parser.addOptions({outputOption, paperOption, widthOption, heightOption, overlapOption,
-                       marginOption, orientationOption, noMarksOption});
+    parser.addOptions({outputOption, paperOption, widthOption, heightOption, columnsOption,
+                       rowsOption, overlapOption, marginOption, orientationOption,
+                       noMarksOption});
     parser.process(app);
 
     const QStringList arguments = parser.positionalArguments();
     if (arguments.size() != 2 || arguments[0] != u"poster")
-        return fail(QStringLiteral("usage: bleedbuddy-cli poster <image> --width <length> "
-                                   "[options]; see --help"));
+        return fail(QStringLiteral("usage: bleedbuddy-cli poster <image> "
+                                   "(--width <length> | --columns <count>) [options]; "
+                                   "see --help"));
     const QString imagePath = arguments[1];
 
     const bb::core::PaperFormat *paper = bb::core::findPaperFormat(parser.value(paperOption));
@@ -107,21 +145,31 @@ int main(int argc, char *argv[])
     if (!orientation)
         return fail(QStringLiteral("unknown orientation: %1").arg(parser.value(orientationOption)));
 
-    if (parser.isSet(widthOption) == parser.isSet(heightOption))
-        return fail(QStringLiteral("give exactly one of --width and --height"));
-    const QCommandLineOption &sizeOption = parser.isSet(widthOption) ? widthOption : heightOption;
+    const bool bySize = parser.isSet(widthOption) || parser.isSet(heightOption);
+    const bool bySheets = parser.isSet(columnsOption) || parser.isSet(rowsOption);
+    if (bySize == bySheets)
+        return fail(QStringLiteral("give the poster size with --width or --height, "
+                                   "or the sheets with --columns and/or --rows"));
+    if (parser.isSet(widthOption) && parser.isSet(heightOption))
+        return fail(QStringLiteral("give only one of --width and --height"));
 
-    double lengths[3] = {};
-    const QCommandLineOption *lengthOptions[3] = {&sizeOption, &overlapOption, &marginOption};
-    for (int i = 0; i < 3; ++i) {
-        const QString text = parser.value(*lengthOptions[i]);
-        const auto value = bb::core::parseLength(text);
-        if (!value)
-            return fail(QStringLiteral("invalid length for --%1: %2")
-                            .arg(lengthOptions[i]->names().constLast(), text));
-        lengths[i] = *value;
+    const auto overlap = lengthValue(parser, overlapOption);
+    const auto margin = lengthValue(parser, marginOption);
+    if (!overlap || !margin)
+        return 1;
+    std::optional<double> size;
+    std::optional<int> columns = 0;
+    std::optional<int> rows = 0;
+    if (bySize) {
+        size = lengthValue(parser, parser.isSet(widthOption) ? widthOption : heightOption);
+        if (!size)
+            return 1;
+    } else {
+        columns = countValue(parser, columnsOption);
+        rows = countValue(parser, rowsOption);
+        if (!columns || !rows)
+            return 1;
     }
-    const auto [size, overlap, margin] = lengths;
 
     QString error;
     const QImage image = bb::render::loadImage(imagePath, &error);
@@ -129,16 +177,21 @@ int main(int argc, char *argv[])
         return fail(QStringLiteral("cannot open %1: %2")
                         .arg(QDir::toNativeSeparators(imagePath), error));
 
-    const double aspect = static_cast<double>(image.height()) / image.width();
+    const double aspectRatio = static_cast<double>(image.width()) / image.height();
     bb::core::PosterSpec spec;
-    spec.posterSize = parser.isSet(widthOption) ? QSizeF(size, size * aspect)
-                                                : QSizeF(size / aspect, size);
     spec.paperSize = paper->sizePt();
-    spec.margins = QMarginsF(margin, margin, margin, margin);
-    spec.overlap = overlap;
+    spec.margins = QMarginsF(*margin, *margin, *margin, *margin);
+    spec.overlap = *overlap;
     spec.orientation = *orientation;
 
-    const bb::core::PosterPlan plan = bb::core::planPoster(spec);
+    bb::core::PosterPlan plan;
+    if (bySheets) {
+        plan = bb::core::planPosterToFit(spec, aspectRatio, *columns, *rows);
+    } else {
+        spec.posterSize = parser.isSet(widthOption) ? QSizeF(*size, *size / aspectRatio)
+                                                    : QSizeF(*size * aspectRatio, *size);
+        plan = bb::core::planPoster(spec);
+    }
     if (!plan.isValid())
         return fail(plan.error);
 
@@ -166,5 +219,20 @@ int main(int argc, char *argv[])
                  .arg(dpi, 0, 'f', 0)
                  .arg(QDir::toNativeSeparators(output))
           << Qt::endl;
+
+    const QString hint = bySize ? QStringLiteral("; --columns/--rows avoid that") : QString();
+    if (plan.lastColumnUsage() < bb::core::kThinStripUsage) {
+        const auto &tile = plan.tiles[static_cast<size_t>(plan.columns - 1)];
+        out() << QStringLiteral("note: the last column is only %1 mm wide%2")
+                     .arg(bb::core::ptToMm(tile.source.width()), 0, 'f', 0)
+                     .arg(hint)
+              << Qt::endl;
+    }
+    if (plan.lastRowUsage() < bb::core::kThinStripUsage) {
+        out() << QStringLiteral("note: the last row is only %1 mm tall%2")
+                     .arg(bb::core::ptToMm(plan.tiles.back().source.height()), 0, 'f', 0)
+                     .arg(hint)
+              << Qt::endl;
+    }
     return 0;
 }

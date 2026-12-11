@@ -4,6 +4,8 @@
 
 #include <QTest>
 
+#include <limits>
+
 using namespace bb::core;
 
 namespace {
@@ -45,6 +47,14 @@ private slots:
     void paperOrientationIsNormalised();
     void overlapIgnoredOnSingleSheet();
     void rejectsInvalidInput();
+    void lastStripUsage();
+    void fitToColumns();
+    void fitToRows();
+    void fitToBothUsesTighterLimit();
+    void fitAutoPicksLargerPoster();
+    void fitSingleSheetIgnoresOverlap();
+    void fitNeverExceedsGridAndFillsIt();
+    void fitRejectsInvalidInput();
     void tileLabels();
     void paperLookup();
 };
@@ -162,6 +172,125 @@ void TestPoster::rejectsInvalidInput()
     const PosterPlan huge = planPoster(a4Spec(100000.0, 100000.0));
     QVERIFY(!huge.isValid());
     QVERIFY(huge.tiles.empty());
+}
+
+void TestPoster::lastStripUsage()
+{
+    // A0 on A4 portrait: the last column and row keep 841 - 4 * 180 = 121 mm
+    // and 1189 - 4 * 267 = 121 mm.
+    const PosterPlan plan = planPoster(a4Spec(841.0, 1189.0));
+    QVERIFY(near(plan.lastColumnUsage(), 121.0 / 190.0));
+    QVERIFY(near(plan.lastRowUsage(), 121.0 / 277.0));
+
+    const PosterPlan single = planPoster(a4Spec(100.0, 100.0));
+    QCOMPARE(single.lastColumnUsage(), 1.0);
+    QCOMPARE(single.lastRowUsage(), 1.0);
+}
+
+void TestPoster::fitToColumns()
+{
+    // Three portrait columns cover 190 + 2 * 180 = 550 mm.
+    const PosterSpec spec = a4Spec(1.0, 1.0, 10.0, 10.0, OrientationMode::Portrait);
+    const PosterPlan plan = planPosterToFit(spec, 1.0, 3, 0);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.columns, 3);
+    QVERIFY(near(ptToMm(plan.posterSize.width()), 550.0));
+    QVERIFY(near(ptToMm(plan.posterSize.height()), 550.0));
+    QVERIFY(near(plan.lastColumnUsage(), 1.0));
+}
+
+void TestPoster::fitToRows()
+{
+    // Two portrait rows cover 277 + 267 = 544 mm; at 1:2 the poster is 272 mm wide.
+    const PosterSpec spec = a4Spec(1.0, 1.0, 10.0, 10.0, OrientationMode::Portrait);
+    const PosterPlan plan = planPosterToFit(spec, 0.5, 0, 2);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.rows, 2);
+    QCOMPARE(plan.columns, 2);
+    QVERIFY(near(ptToMm(plan.posterSize.height()), 544.0));
+    QVERIFY(near(ptToMm(plan.posterSize.width()), 272.0));
+    QVERIFY(near(plan.lastRowUsage(), 1.0));
+}
+
+void TestPoster::fitToBothUsesTighterLimit()
+{
+    // 2 x 2 portrait allows 370 x 544 mm; a 2:1 image is limited by the width.
+    const PosterSpec spec = a4Spec(1.0, 1.0, 10.0, 10.0, OrientationMode::Portrait);
+    const PosterPlan plan = planPosterToFit(spec, 2.0, 2, 2);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QVERIFY(near(ptToMm(plan.posterSize.width()), 370.0));
+    QVERIFY(near(ptToMm(plan.posterSize.height()), 185.0));
+    QCOMPARE(plan.columns, 2);
+    QCOMPARE(plan.rows, 1);
+}
+
+void TestPoster::fitAutoPicksLargerPoster()
+{
+    // 3:2 on 2 x 2: portrait gives 370 mm across, landscape 277 + 267 = 544 mm.
+    const PosterPlan plan = planPosterToFit(a4Spec(1.0, 1.0), 1.5, 2, 2);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.orientation, Orientation::Landscape);
+    QVERIFY(near(ptToMm(plan.posterSize.width()), 544.0));
+    QCOMPARE(plan.columns, 2);
+    QCOMPARE(plan.rows, 2);
+}
+
+void TestPoster::fitSingleSheetIgnoresOverlap()
+{
+    const PosterSpec spec = a4Spec(1.0, 1.0, 10.0, 500.0, OrientationMode::Portrait);
+    const PosterPlan plan = planPosterToFit(spec, 1.0, 1, 1);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.sheetCount(), 1);
+    QVERIFY(near(ptToMm(plan.posterSize.width()), 190.0));
+}
+
+void TestPoster::fitNeverExceedsGridAndFillsIt()
+{
+    const double aspects[] = {0.2, 0.5, 0.75, 1.0, 4.0 / 3.0, 1.5, 2.0, 5.0};
+    const OrientationMode modes[] = {OrientationMode::Auto, OrientationMode::Portrait,
+                                     OrientationMode::Landscape};
+    for (OrientationMode mode : modes) {
+        const PosterSpec spec = a4Spec(1.0, 1.0, 10.0, 10.0, mode);
+        for (double aspect : aspects) {
+            for (int columns = 0; columns <= 4; ++columns) {
+                for (int rows = 0; rows <= 4; ++rows) {
+                    if (columns == 0 && rows == 0)
+                        continue;
+                    const PosterPlan plan = planPosterToFit(spec, aspect, columns, rows);
+                    const QByteArray where = QStringLiteral("mode %1, aspect %2, %3 x %4")
+                                                 .arg(static_cast<int>(mode))
+                                                 .arg(aspect)
+                                                 .arg(columns)
+                                                 .arg(rows)
+                                                 .toUtf8();
+                    QVERIFY2(plan.isValid(), where.constData());
+                    QVERIFY2(columns == 0 || plan.columns <= columns, where.constData());
+                    QVERIFY2(rows == 0 || plan.rows <= rows, where.constData());
+                    // The limiting direction uses all its sheets, the last one fully.
+                    const bool fullAcross = columns > 0 && plan.columns == columns
+                                            && near(plan.lastColumnUsage(), 1.0);
+                    const bool fullDown =
+                        rows > 0 && plan.rows == rows && near(plan.lastRowUsage(), 1.0);
+                    QVERIFY2(fullAcross || fullDown, where.constData());
+                    QVERIFY(near(plan.posterSize.width() / plan.posterSize.height(), aspect));
+                }
+            }
+        }
+    }
+}
+
+void TestPoster::fitRejectsInvalidInput()
+{
+    const PosterSpec spec = a4Spec(1.0, 1.0, 10.0, 10.0, OrientationMode::Portrait);
+    QVERIFY(!planPosterToFit(spec, 1.0, 0, 0).isValid());
+    QVERIFY(!planPosterToFit(spec, 1.0, -1, 2).isValid());
+    QVERIFY(!planPosterToFit(spec, 0.0, 2, 2).isValid());
+    QVERIFY(!planPosterToFit(spec, std::numeric_limits<double>::quiet_NaN(), 2, 2).isValid());
+    QVERIFY(!planPosterToFit(a4Spec(1.0, 1.0, 150.0), 1.0, 2, 2).isValid());
+    QVERIFY(!planPosterToFit(a4Spec(1.0, 1.0, 10.0, 190.0, OrientationMode::Portrait), 1.0, 2, 0)
+                 .isValid());
+    // A square on 100 columns needs 100 x 68 sheets, over kMaxPosterSheets.
+    QVERIFY(!planPosterToFit(spec, 1.0, 100, 100).isValid());
 }
 
 void TestPoster::tileLabels()

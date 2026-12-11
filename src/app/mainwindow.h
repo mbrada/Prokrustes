@@ -9,6 +9,7 @@
 class QAction;
 class QComboBox;
 class QDoubleSpinBox;
+class QFormLayout;
 class QLabel;
 class QSpinBox;
 
@@ -36,7 +37,12 @@ private:
     void print();
     void about();
 
+    enum class SizeMode { PosterWidth, FitToSheets };
+    SizeMode sizeMode() const;
+
     core::PosterSpec currentSpec() const;
+    core::PosterPlan computePlan(const core::PosterSpec &spec) const;
+    void updateSizeControls();
     void updatePlan();
     void updateSummary();
 
@@ -46,9 +52,13 @@ private:
     core::PosterPlan m_plan;
 
     PagePreview *m_preview = nullptr;
+    QFormLayout *m_form = nullptr;
     QComboBox *m_paper = nullptr;
     QComboBox *m_orientation = nullptr;
+    QComboBox *m_sizeMode = nullptr;
     QDoubleSpinBox *m_posterWidth = nullptr;
+    QSpinBox *m_sheetsAcross = nullptr;
+    QSpinBox *m_sheetsDown = nullptr;
     QDoubleSpinBox *m_overlap = nullptr;
     QDoubleSpinBox *m_margin = nullptr;
     QSpinBox *m_sheet = nullptr;

@@ -46,6 +46,11 @@ struct PosterPlan
 
     bool isValid() const { return error.isEmpty(); }
     int sheetCount() const { return static_cast<int>(tiles.size()); }
+
+    // Share of a full sheet's image width that the last column uses: 1.0 when it
+    // is full or there is only one column. lastRowUsage() is the same for height.
+    double lastColumnUsage() const;
+    double lastRowUsage() const;
 };
 
 // Sheets are filled from the top-left corner of the poster; the last column and
@@ -53,8 +58,18 @@ struct PosterPlan
 // needs fewer sheets wins, portrait on a tie.
 PosterPlan planPoster(const PosterSpec &spec);
 
+// The largest poster with the given aspect ratio (width / height) that fits on
+// at most `columns` x `rows` sheets, so the limited direction fills its sheets
+// completely. 0 leaves that direction unlimited, but not both. spec.posterSize
+// is ignored. With OrientationMode::Auto the orientation that gives the larger
+// poster wins, portrait on a tie.
+PosterPlan planPosterToFit(const PosterSpec &spec, double aspectRatio, int columns, int rows);
+
 // Upper bound on sheets per poster, so a typo in the size cannot hang the app.
 inline constexpr int kMaxPosterSheets = 2500;
+
+// A last column or row using less than this share of its sheets is worth a warning.
+inline constexpr double kThinStripUsage = 0.25;
 
 // Assembly label of a sheet: row letters + column number ("A1", "C12", "AA3").
 QString tileLabel(int row, int column);

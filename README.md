@@ -12,8 +12,9 @@ overlaps, crop marks, and paper layouts without needing heavy DTP software.
 ## Features
 
 - **Multi-page poster tiling** — split large images across standard sheets (A4, A3, Letter, …)
-  with overlap margins for easy assembly and gluing. *(working: overlap guides, crop marks,
-  sheet labels, automatic orientation)*
+  with overlap margins for easy assembly and gluing. Give the poster size, or the number of
+  sheets and let it grow as large as fits, so no sheet carries only a thin strip.
+  *(working: fit to sheets, overlap guides, crop marks, sheet labels, automatic orientation)*
 - **Precision bleeds & crop marks** — exact bleed areas, cut lines and registration marks.
 - **Photo grids & contact sheets** — rows, columns, gutters and auto-rotation to save paper.
 - **Batch processing** — queue images and apply one layout, scaling and margin preset.
@@ -53,6 +54,7 @@ by the Qt Online Installer or `aqtinstall`.
 ```sh
 bleedbuddy-cli poster photo.jpg --width 841mm -o poster.pdf
 bleedbuddy-cli poster photo.jpg --height 100cm --paper A3 --overlap 15mm --orientation landscape
+bleedbuddy-cli poster photo.jpg --columns 4 --rows 3   # largest poster on at most 4 x 3 sheets
 ```
 
 Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too.

@@ -33,17 +33,34 @@ namespace bb::app {
 namespace {
 
 constexpr double kDefaultPosterWidthMm = 841.0; // A0
+constexpr int kDefaultSheetsAcross = 3;
+constexpr int kDefaultSheetsDown = 3;
+constexpr int kMaxSheetsPerDirection = 50;
 constexpr double kDefaultOverlapMm = 10.0;
 constexpr double kDefaultMarginMm = 10.0;
 constexpr double kLowResolutionDpi = 100.0;
 constexpr int kStatusTimeoutMs = 5000;
 
-QDoubleSpinBox *createLengthBox(double minimum, double maximum, double value)
+QDoubleSpinBox *createLengthBox(const QString &name, double minimum, double maximum,
+                                double value)
 {
     auto *box = new QDoubleSpinBox;
+    box->setObjectName(name);
     box->setRange(minimum, maximum);
     box->setDecimals(1);
     box->setSuffix(QStringLiteral(" mm"));
+    box->setValue(value);
+    box->setKeyboardTracking(false);
+    return box;
+}
+
+// 0 shows as "any": that direction is not limited.
+QSpinBox *createSheetCountBox(const QString &name, int value)
+{
+    auto *box = new QSpinBox;
+    box->setObjectName(name);
+    box->setRange(0, kMaxSheetsPerDirection);
+    box->setSpecialValueText(MainWindow::tr("any"));
     box->setValue(value);
     box->setKeyboardTracking(false);
     return box;
@@ -117,7 +134,7 @@ void MainWindow::createActions()
 QWidget *MainWindow::createSettingsPanel()
 {
     auto *panel = new QWidget;
-    auto *form = new QFormLayout(panel);
+    m_form = new QFormLayout(panel);
 
     m_paper = new QComboBox;
     for (const core::PaperFormat &format : core::paperFormats()) {
@@ -135,33 +152,70 @@ QWidget *MainWindow::createSettingsPanel()
     m_orientation->addItem(tr("Portrait"), static_cast<int>(core::OrientationMode::Portrait));
     m_orientation->addItem(tr("Landscape"), static_cast<int>(core::OrientationMode::Landscape));
 
-    m_posterWidth = createLengthBox(10.0, 100000.0, kDefaultPosterWidthMm);
-    m_overlap = createLengthBox(0.0, 200.0, kDefaultOverlapMm);
-    m_margin = createLengthBox(0.0, 100.0, kDefaultMarginMm);
+    m_sizeMode = new QComboBox;
+    m_sizeMode->setObjectName(QStringLiteral("sizeMode"));
+    m_sizeMode->addItem(tr("Poster width"), static_cast<int>(SizeMode::PosterWidth));
+    m_sizeMode->addItem(tr("Fit to sheets"), static_cast<int>(SizeMode::FitToSheets));
+    m_sizeMode->setToolTip(tr("“Fit to sheets” makes the poster as large as fits on the "
+                              "given number of sheets, without a half-empty last row."));
+
+    m_posterWidth =
+        createLengthBox(QStringLiteral("posterWidth"), 10.0, 100000.0, kDefaultPosterWidthMm);
+    m_sheetsAcross = createSheetCountBox(QStringLiteral("sheetsAcross"), kDefaultSheetsAcross);
+    m_sheetsDown = createSheetCountBox(QStringLiteral("sheetsDown"), kDefaultSheetsDown);
+    m_overlap = createLengthBox(QStringLiteral("overlap"), 0.0, 200.0, kDefaultOverlapMm);
+    m_margin = createLengthBox(QStringLiteral("margin"), 0.0, 100.0, kDefaultMarginMm);
 
     m_sheet = new QSpinBox;
     m_sheet->setRange(1, 1);
 
     m_summary = new QLabel;
+    m_summary->setObjectName(QStringLiteral("summary"));
     m_summary->setWordWrap(true);
+    m_summary->setTextFormat(Qt::PlainText);
     m_summary->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
-    form->addRow(tr("Paper:"), m_paper);
-    form->addRow(tr("Orientation:"), m_orientation);
-    form->addRow(tr("Poster width:"), m_posterWidth);
-    form->addRow(tr("Overlap:"), m_overlap);
-    form->addRow(tr("Margin:"), m_margin);
-    form->addRow(tr("Sheet:"), m_sheet);
-    form->addRow(m_summary);
+    m_form->addRow(tr("Paper:"), m_paper);
+    m_form->addRow(tr("Orientation:"), m_orientation);
+    m_form->addRow(tr("Size:"), m_sizeMode);
+    m_form->addRow(tr("Poster width:"), m_posterWidth);
+    m_form->addRow(tr("Sheets across:"), m_sheetsAcross);
+    m_form->addRow(tr("Sheets down:"), m_sheetsDown);
+    m_form->addRow(tr("Overlap:"), m_overlap);
+    m_form->addRow(tr("Margin:"), m_margin);
+    m_form->addRow(tr("Sheet:"), m_sheet);
+    m_form->addRow(m_summary);
+    updateSizeControls();
 
     connect(m_paper, &QComboBox::currentIndexChanged, this, &MainWindow::updatePlan);
     connect(m_orientation, &QComboBox::currentIndexChanged, this, &MainWindow::updatePlan);
+    connect(m_sizeMode, &QComboBox::currentIndexChanged, this, [this] {
+        updateSizeControls();
+        updatePlan();
+    });
     for (QDoubleSpinBox *box : {m_posterWidth, m_overlap, m_margin})
         connect(box, &QDoubleSpinBox::valueChanged, this, &MainWindow::updatePlan);
+    for (QSpinBox *box : {m_sheetsAcross, m_sheetsDown})
+        connect(box, &QSpinBox::valueChanged, this, &MainWindow::updatePlan);
     connect(m_sheet, &QSpinBox::valueChanged, this,
             [this](int value) { m_preview->setSheet(value - 1); });
 
     return panel;
+}
+
+MainWindow::SizeMode MainWindow::sizeMode() const
+{
+    return static_cast<SizeMode>(m_sizeMode->currentData().toInt());
+}
+
+void MainWindow::updateSizeControls()
+{
+    const bool fit = sizeMode() == SizeMode::FitToSheets;
+    m_form->setRowVisible(m_posterWidth, !fit);
+    m_form->setRowVisible(m_sheetsAcross, fit);
+    m_form->setRowVisible(m_sheetsDown, fit);
+    m_orientation->setItemText(0, fit ? tr("Automatic (largest poster)")
+                                      : tr("Automatic (fewest sheets)"));
 }
 
 bool MainWindow::openImage(const QString &path, QString *error)
@@ -205,9 +259,25 @@ core::PosterSpec MainWindow::currentSpec() const
     return spec;
 }
 
+core::PosterPlan MainWindow::computePlan(const core::PosterSpec &spec) const
+{
+    if (sizeMode() == SizeMode::FitToSheets) {
+        const double aspectRatio = static_cast<double>(m_image.width()) / m_image.height();
+        return core::planPosterToFit(spec, aspectRatio, m_sheetsAcross->value(),
+                                     m_sheetsDown->value());
+    }
+    return core::planPoster(spec);
+}
+
 void MainWindow::updatePlan()
 {
-    m_plan = m_image.isNull() ? core::PosterPlan{} : core::planPoster(currentSpec());
+    m_plan = m_image.isNull() ? core::PosterPlan{} : computePlan(currentSpec());
+
+    // Keep the width box in step, so switching back to "Poster width" keeps the size.
+    if (sizeMode() == SizeMode::FitToSheets && m_plan.isValid()) {
+        const QSignalBlocker blocker(m_posterWidth);
+        m_posterWidth->setValue(core::ptToMm(m_plan.posterSize.width()));
+    }
 
     const int sheets = m_plan.isValid() ? m_plan.sheetCount() : 0;
     {
@@ -249,6 +319,21 @@ void MainWindow::updateSummary()
                        .arg(dpi, 0, 'f', 0);
     if (dpi < kLowResolutionDpi)
         text += tr("\nLow resolution: the print will look soft.");
+
+    const QString fitHint = sizeMode() == SizeMode::PosterWidth
+                                ? tr(" “Fit to sheets” avoids that.")
+                                : QString();
+    if (m_plan.lastColumnUsage() < core::kThinStripUsage) {
+        const auto &tile = m_plan.tiles[static_cast<size_t>(m_plan.columns - 1)];
+        text += tr("\nThe last column is only %1 mm wide.%2")
+                    .arg(core::ptToMm(tile.source.width()), 0, 'f', 0)
+                    .arg(fitHint);
+    }
+    if (m_plan.lastRowUsage() < core::kThinStripUsage) {
+        text += tr("\nThe last row is only %1 mm tall.%2")
+                    .arg(core::ptToMm(m_plan.tiles.back().source.height()), 0, 'f', 0)
+                    .arg(fitHint);
+    }
     m_summary->setText(text);
 }
 
@@ -297,7 +382,7 @@ void MainWindow::print()
                                     hardware.right(), hardware.bottom()});
     spec.paperSize = layout.pageSize().size(QPageSize::Point);
     spec.margins = QMarginsF(margin, margin, margin, margin);
-    const core::PosterPlan plan = core::planPoster(spec);
+    const core::PosterPlan plan = computePlan(spec);
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QString error;
