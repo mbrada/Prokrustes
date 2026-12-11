@@ -8,6 +8,9 @@ BleedBuddy takes the headache out of printing photos, multi-page tiled posters, 
 and batch print jobs. Designed with precision in mind, it gives you full control over bleeds,
 overlaps, crop marks, and paper layouts without needing heavy DTP software.
 
+Screenshots and an overview are on the website,
+[bleedbuddy.miloslavbrada.cz](https://bleedbuddy.miloslavbrada.cz).
+
 > **Status:** early development. Poster tiling and single photos work end to end (preview, PDF
 > export, printing, command line); everything else below is planned in
 > [docs/roadmap.md](docs/roadmap.md).
