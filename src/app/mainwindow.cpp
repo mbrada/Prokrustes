@@ -5,6 +5,7 @@
 
 #include "app/cropdialog.h"
 #include "app/imagefiledialog.h"
+#include "app/imagelist.h"
 #include "app/lengthspinbox.h"
 #include "app/pagepreview.h"
 #include "app/photopanel.h"
@@ -12,11 +13,17 @@
 #include "core/paper.h"
 #include "core/units.h"
 #include "render/imageio.h"
+#include "render/printimages.h"
 #include "render/sheet_renderer.h"
 
 #include <QAction>
-#include <QCloseEvent>
 #include <QActionGroup>
+#include <QCloseEvent>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFuture>
+#include <QMimeData>
+#include <QtConcurrent/QtConcurrentRun>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -50,6 +57,8 @@ constexpr double kDefaultMarginMm = 10.0;
 constexpr double kDefaultCustomWidthMm = 300.0;
 constexpr double kDefaultCustomHeightMm = 400.0;
 constexpr int kStatusTimeoutMs = 5000;
+// The current image is shown this large for posters and single photos.
+constexpr int kPreviewSide = 2048;
 
 const QString kCustomPaper = QStringLiteral("custom");
 
@@ -69,6 +78,7 @@ QString defaultImageDirectory()
     return QFileInfo(pictures).isDir() ? pictures : QDir::homePath();
 }
 
+
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
@@ -76,14 +86,24 @@ MainWindow::MainWindow(QWidget *parent)
 {
     setWindowTitle(QStringLiteral("BleedBuddy"));
 
+    // Settings, the sheet as it prints, and the images to print.
+    m_images = new ImageList;
+    m_images->setObjectName(QStringLiteral("images"));
     m_splitter = new QSplitter;
     m_splitter->setObjectName(QStringLiteral("splitter"));
     m_splitter->addWidget(createSettingsPanel());
     m_preview = new PagePreview;
     m_splitter->addWidget(m_preview);
+    m_splitter->addWidget(m_images);
     m_splitter->setStretchFactor(1, 1);
     m_splitter->setCollapsible(1, false);
+    m_splitter->setSizes({350, 550, 200});
     setCentralWidget(m_splitter);
+    setAcceptDrops(true);
+
+    connect(m_images, &ImageList::changed, this, &MainWindow::updateLayout);
+    connect(m_images, &ImageList::currentChanged, this, &MainWindow::currentImageChanged);
+    connect(m_images, &ImageList::addRequested, this, &MainWindow::addImagesDialog);
 
     createActions();
     restoreSettings();
@@ -100,7 +120,7 @@ void MainWindow::saveSettings() const
 {
     QSettings settings;
     settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
-    settings.setValue(QStringLiteral("window/splitter"), m_splitter->saveState());
+    settings.setValue(QStringLiteral("window/panes"), m_splitter->saveState());
     settings.setValue(QStringLiteral("mode"), currentPanel()->key());
     settings.setValue(QStringLiteral("unit"), unitSuffix(m_unit).trimmed());
     if (!m_imageDirectory.isEmpty())
@@ -118,6 +138,7 @@ void MainWindow::saveSettings() const
     settings.setValue(QStringLiteral("bleed"), m_bleed->points());
     settings.setValue(QStringLiteral("cropMarks"), m_cropMarks->isChecked());
     settings.setValue(QStringLiteral("registrationMarks"), m_registrationMarks->isChecked());
+    settings.setValue(QStringLiteral("cutLines"), m_cutLines->isChecked());
     settings.endGroup();
 
     for (const ModePanel *panel : m_panels) {
@@ -131,7 +152,7 @@ void MainWindow::restoreSettings()
 {
     QSettings settings;
     restoreGeometry(settings.value(QStringLiteral("window/geometry")).toByteArray());
-    m_splitter->restoreState(settings.value(QStringLiteral("window/splitter")).toByteArray());
+    m_splitter->restoreState(settings.value(QStringLiteral("window/panes")).toByteArray());
     m_imageDirectory = settings.value(QStringLiteral("imageDirectory")).toString();
 
     const QString unit = settings.value(QStringLiteral("unit")).toString();
@@ -160,6 +181,8 @@ void MainWindow::restoreSettings()
     if (settings.contains(QStringLiteral("registrationMarks")))
         m_registrationMarks->setChecked(
             settings.value(QStringLiteral("registrationMarks")).toBool());
+    if (settings.contains(QStringLiteral("cutLines")))
+        m_cutLines->setChecked(settings.value(QStringLiteral("cutLines")).toBool());
     settings.endGroup();
 
     for (ModePanel *panel : m_panels) {
@@ -182,9 +205,14 @@ void MainWindow::createActions()
     toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 
     QAction *open =
-        fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::DocumentOpen), tr("&Open Image…"));
+        fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::DocumentOpen), tr("&Open Images…"));
     open->setShortcut(QKeySequence::Open);
+    open->setToolTip(tr("Open images in place of those in the list"));
     connect(open, &QAction::triggered, this, &MainWindow::openImageDialog);
+    QAction *add = fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::ListAdd),
+                                       tr("&Add Images…"));
+    add->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
+    connect(add, &QAction::triggered, this, &MainWindow::addImagesDialog);
 
     m_exportAction = fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::DocumentSaveAs),
                                          tr("&Export PDF…"));
@@ -299,12 +327,17 @@ QWidget *MainWindow::createSettingsPanel()
     m_registrationMarks->setObjectName(QStringLiteral("registrationMarks"));
     m_registrationMarks->setToolTip(tr("Targets for lining up colours on a printing press. "
                                        "Posters have none: their guides do that job."));
+    m_cutLines = new QCheckBox(tr("Cut lines"));
+    m_cutLines->setObjectName(QStringLiteral("cutLines"));
+    m_cutLines->setToolTip(tr("Thin lines along every cut, for scissors or a trimmer: they "
+                              "work where the margins leave no room for crop marks."));
 
     auto *marksGroup = new QGroupBox(tr("Marks"));
     auto *marksForm = new QFormLayout(marksGroup);
     marksForm->addRow(tr("Bleed:"), m_bleed);
     marksForm->addRow(m_cropMarks);
     marksForm->addRow(m_registrationMarks);
+    marksForm->addRow(m_cutLines);
 
     // One tab per layout mode.
     m_modes = new QTabWidget;
@@ -348,7 +381,7 @@ QWidget *MainWindow::createSettingsPanel()
     connect(m_orientation, &QComboBox::currentIndexChanged, this, &MainWindow::updateLayout);
     for (LengthSpinBox *box : {m_paperWidth, m_paperHeight, m_margin, m_bleed})
         connect(box, &LengthSpinBox::pointsChanged, this, &MainWindow::updateLayout);
-    for (QCheckBox *box : {m_cropMarks, m_registrationMarks})
+    for (QCheckBox *box : {m_cropMarks, m_registrationMarks, m_cutLines})
         connect(box, &QCheckBox::toggled, this, &MainWindow::updateLayout);
     connect(m_sheet, &QSpinBox::valueChanged, this,
             [this](int value) { m_preview->setSheet(value - 1); });
@@ -380,58 +413,129 @@ void MainWindow::updatePaperControls()
 
 bool MainWindow::openImage(const QString &path, QString *error)
 {
-    QImage image = render::loadImage(path, error);
-    if (image.isNull())
+    const render::ImagePreview preview = render::loadImagePreview(path, kPreviewSide);
+    if (preview.thumbnail.isNull()) {
+        if (error)
+            *error = preview.error;
         return false;
-
-    m_image = std::move(image);
-    m_previewImage = render::makePreviewImage(m_image);
-    m_imagePath = path;
+    }
+    // The larger preview is there already: the list need not read it again.
+    m_currentPreview = preview.thumbnail;
+    m_currentPreviewPath = path;
     m_imageDirectory = QFileInfo(path).absolutePath();
-    m_adjust = {};
-    setWindowTitle(tr("%1 — BleedBuddy").arg(QFileInfo(path).fileName()));
-    updateLayout();
+    m_images->clear();
+    m_images->addLoaded(path, preview);
     return true;
+}
+
+void MainWindow::addImages(const QStringList &paths)
+{
+    if (paths.isEmpty())
+        return;
+    m_imageDirectory = QFileInfo(paths.constFirst()).absolutePath();
+    m_images->addFiles(paths);
+}
+
+void MainWindow::currentImageChanged()
+{
+    const ImageEntry *current = m_images->currentEntry();
+    setWindowTitle(current ? tr("%1 — BleedBuddy").arg(QFileInfo(current->path).fileName())
+                           : QStringLiteral("BleedBuddy"));
+    if (!current) {
+        m_currentPreview = QImage();
+        m_currentPreviewPath.clear();
+    } else if (current->path != m_currentPreviewPath) {
+        // The thumbnail stands in until the larger preview is read.
+        m_currentPreview = QImage();
+        m_currentPreviewPath = current->path;
+        const QString path = current->path;
+        QtConcurrent::run([path] { return render::loadImagePreview(path, kPreviewSide); })
+            .then(this, [this, path](const render::ImagePreview &preview) {
+                if (path != m_currentPreviewPath || preview.thumbnail.isNull())
+                    return;
+                m_currentPreview = preview.thumbnail;
+                m_preview->setContent(m_result.layout, previewImages());
+            });
+    }
+    updateLayout();
+}
+
+core::ImageAdjust MainWindow::adjust() const
+{
+    const ImageEntry *current = m_images->currentEntry();
+    return current ? current->adjust : core::ImageAdjust{};
 }
 
 void MainWindow::setAdjust(const core::ImageAdjust &adjust)
 {
-    m_adjust = adjust;
-    m_adjust.quarterTurns = core::normalizedTurns(adjust.quarterTurns);
-    updateLayout();
+    m_images->setAdjust(m_images->currentIndex(), adjust);
 }
 
 void MainWindow::rotate(int quarterTurns)
 {
-    setAdjust(core::turned(m_adjust, quarterTurns));
+    setAdjust(core::turned(adjust(), quarterTurns));
 }
 
 void MainWindow::cropImage()
 {
-    if (m_image.isNull())
+    const ImageEntry *current = m_images->currentEntry();
+    if (!current || !current->isReady())
         return;
-    CropDialog dialog(m_previewImage, m_adjust, currentPanel()->frameAspect(currentInput()),
-                      this);
+    const QImage image = m_currentPreview.isNull() ? current->thumbnail : m_currentPreview;
+    CropDialog dialog(image, current->adjust, currentPanel()->frameAspect(currentInput()), this);
     if (dialog.exec() == QDialog::Accepted)
         setAdjust(dialog.adjust());
 }
 
-void MainWindow::openImageDialog()
+QStringList MainWindow::chooseImages(const QString &title)
 {
     ImageFileDialog dialog(this, m_imageDirectory.isEmpty() ? defaultImageDirectory()
                                                             : m_imageDirectory);
-    if (!m_imagePath.isEmpty())
-        dialog.preselectFile(m_imagePath);
+    dialog.setWindowTitle(title);
+    dialog.setFileMode(QFileDialog::ExistingFiles);
+    if (const ImageEntry *current = m_images->currentEntry())
+        dialog.preselectFile(current->path);
     if (dialog.exec() != QDialog::Accepted)
+        return {};
+    return dialog.selectedFiles();
+}
+
+void MainWindow::openImageDialog()
+{
+    const QStringList paths = chooseImages(tr("Open Images"));
+    if (paths.size() > 1) {
+        m_images->clear();
+        addImages(paths);
         return;
-    const QString path = dialog.selectedFiles().value(0);
+    }
+    const QString path = paths.value(0);
     if (path.isEmpty())
         return;
     QString error;
     if (!openImage(path, &error)) {
-        QMessageBox::warning(this, tr("Open Image"),
+        QMessageBox::warning(this, tr("Open Images"),
                              tr("Cannot open %1:\n%2").arg(QDir::toNativeSeparators(path), error));
     }
+}
+
+void MainWindow::addImagesDialog()
+{
+    addImages(chooseImages(tr("Add Images")));
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData()->hasUrls())
+        event->acceptProposedAction();
+}
+
+void MainWindow::dropEvent(QDropEvent *event)
+{
+    const QStringList paths = droppedImageFiles(event->mimeData());
+    if (paths.isEmpty())
+        return;
+    event->acceptProposedAction();
+    addImages(paths);
 }
 
 LayoutInput MainWindow::currentInput() const
@@ -445,14 +549,61 @@ LayoutInput MainWindow::currentInput() const
     }
     const double margin = m_margin->points();
     input.margins = QMarginsF(margin, margin, margin, margin);
-    input.bleed = m_bleed->points();
-    input.marks.cropMarks = m_cropMarks->isChecked();
-    input.marks.registrationMarks = m_registrationMarks->isChecked();
+    // Settings the mode has no use for are off, not merely ignored.
+    const MarkSupport support = currentPanel()->markSupport();
+    input.bleed = support.bleed ? m_bleed->points() : 0.0;
+    input.marks.cropMarks = support.cropMarks && m_cropMarks->isChecked();
+    input.marks.registrationMarks = support.registrationMarks && m_registrationMarks->isChecked();
+    input.marks.cutLines = support.cutLines && m_cutLines->isChecked();
     input.orientation = static_cast<core::OrientationMode>(m_orientation->currentData().toInt());
-    input.imagePixels = m_image.size();
-    input.adjust = m_adjust;
+    if (const ImageEntry *current = m_images->currentEntry(); current && current->isReady()) {
+        input.imagePixels = current->pixels;
+        input.adjust = current->adjust;
+    }
+    for (int i = 0; i < m_images->count(); ++i) {
+        const ImageEntry *image = m_images->entry(i);
+        input.images.push_back({image->isReady() ? image->pixels : QSize(), image->adjust,
+                                QFileInfo(image->path).fileName()});
+    }
+    if (m_images->count() > 0)
+        input.folder = QFileInfo(m_images->entry(0)->path).absoluteDir().dirName();
     input.unit = m_unit;
     return input;
+}
+
+bool MainWindow::hasImages() const
+{
+    if (!currentPanel()->usesAllImages()) {
+        const ImageEntry *current = m_images->currentEntry();
+        return current && current->isReady();
+    }
+    for (int i = 0; i < m_images->count(); ++i) {
+        if (m_images->entry(i)->isReady())
+            return true;
+    }
+    return false;
+}
+
+render::ImageSource MainWindow::previewImages() const
+{
+    if (currentPanel()->usesAllImages()) {
+        QList<QImage> thumbnails;
+        for (int i = 0; i < m_images->count(); ++i)
+            thumbnails << m_images->entry(i)->thumbnail;
+        return [thumbnails](int index) { return thumbnails.value(index); };
+    }
+    const ImageEntry *current = m_images->currentEntry();
+    if (!current)
+        return {};
+    return render::singleImage(m_currentPreview.isNull() ? current->thumbnail : m_currentPreview);
+}
+
+render::ImageSource MainWindow::printImages(const core::Layout &layout) const
+{
+    if (currentPanel()->usesAllImages())
+        return render::printImages(m_images->paths(), layout);
+    const ImageEntry *current = m_images->currentEntry();
+    return render::printImages(QStringList{current ? current->path : QString()}, layout);
 }
 
 void MainWindow::updateLayout()
@@ -461,8 +612,14 @@ void MainWindow::updateLayout()
     if (!panel)
         return;
     m_orientation->setItemText(0, panel->autoOrientationText());
+    const MarkSupport support = panel->markSupport();
+    m_bleed->setEnabled(support.bleed);
+    m_cropMarks->setEnabled(support.cropMarks);
+    m_registrationMarks->setEnabled(support.registrationMarks);
+    m_cutLines->setEnabled(support.cutLines);
 
-    m_result = m_image.isNull() ? LayoutResult{} : panel->compute(currentInput());
+    const bool hasImages = this->hasImages();
+    m_result = hasImages ? panel->compute(currentInput()) : LayoutResult{};
     panel->adopt(m_result);
 
     const int sheets = m_result.layout.sheetCount();
@@ -471,24 +628,32 @@ void MainWindow::updateLayout()
         m_sheet->setRange(1, std::max(1, sheets));
     }
     m_sheet->setEnabled(sheets > 1);
-    m_preview->setContent(m_result.layout, render::singleImage(m_previewImage));
+    m_preview->setContent(m_result.layout, previewImages());
     m_preview->setSheet(m_sheet->value() - 1);
     m_summary->setText(m_result.summary);
 
-    const bool ready = !m_image.isNull() && sheets > 0;
+    // Printing all images waits until every one has been read.
+    const bool ready = hasImages && sheets > 0
+                       && !(panel->usesAllImages() && m_images->isLoading());
     if (m_exportAction) {
         m_exportAction->setEnabled(ready);
         m_printAction->setEnabled(ready);
     }
+    const ImageEntry *current = m_images->currentEntry();
     for (QAction *action : m_imageActions)
-        action->setEnabled(!m_image.isNull());
+        action->setEnabled(current && current->isReady());
 }
 
 void MainWindow::exportPdf()
 {
-    const QFileInfo source(m_imagePath);
-    const QString suggested = source.dir().filePath(source.completeBaseName() + u'-'
-                                                    + currentPanel()->key() + ".pdf");
+    // Named after the image, or after the folder when the mode prints them all.
+    const ImageEntry *current = m_images->currentEntry();
+    const QFileInfo source(current ? current->path : m_images->paths().value(0));
+    const QString name = currentPanel()->usesAllImages() && m_images->count() > 1
+                             ? source.absoluteDir().dirName()
+                             : source.completeBaseName();
+    const QString suggested = source.dir().filePath(name + u'-' + currentPanel()->key()
+                                                    + ".pdf");
     QString path = QFileDialog::getSaveFileName(this, tr("Export PDF"), suggested,
                                                 tr("PDF documents (*.pdf)"));
     if (path.isEmpty())
@@ -498,7 +663,7 @@ void MainWindow::exportPdf()
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QString error;
-    const bool ok = render::exportPdf(path, m_result.layout, render::singleImage(m_image), &error);
+    const bool ok = render::exportPdf(path, m_result.layout, printImages(m_result.layout), &error);
     QApplication::restoreOverrideCursor();
 
     if (ok)
@@ -513,7 +678,8 @@ void MainWindow::print()
     LayoutInput input = currentInput();
 
     QPrinter printer(QPrinter::HighResolution);
-    printer.setDocName(QFileInfo(m_imagePath).completeBaseName());
+    if (const ImageEntry *current = m_images->currentEntry())
+        printer.setDocName(QFileInfo(current->path).completeBaseName());
     printer.setPageSize(QPageSize(input.paperSize, QPageSize::Point, QString(),
                                   QPageSize::FuzzyMatch));
     QPrintDialog dialog(&printer, this);
@@ -535,12 +701,14 @@ void MainWindow::print()
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QString error;
     const bool ok =
-        render::renderLayout(printer, result.layout, render::singleImage(m_image), &error);
+        render::renderLayout(printer, result.layout, printImages(result.layout), &error);
     QApplication::restoreOverrideCursor();
 
     if (ok)
         statusBar()->showMessage(
-            tr("Sent %n sheet(s) to the printer.", nullptr, result.layout.sheetCount()),
+            result.layout.sheetCount() == 1
+                ? tr("Sent 1 sheet to the printer.")
+                : tr("Sent %1 sheets to the printer.").arg(result.layout.sheetCount()),
             kStatusTimeoutMs);
     else
         QMessageBox::warning(this, tr("Print"), error);

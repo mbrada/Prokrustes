@@ -159,10 +159,7 @@ LayoutResult PosterPanel::compute(const LayoutInput &input) const
         text += tr("\nThe last row is only %1 tall.%2")
                     .arg(formatLength(plan.tiles.back().source.height(), input.unit), fitHint);
     }
-    // Posters get no registration marks: their sheets are lined up by the guides.
-    LayoutInput marksInput = input;
-    marksInput.marks.registrationMarks = false;
-    text += marksSummary(marksInput, result.layout);
+    text += marksSummary(input, result.layout);
     result.summary = text;
     return result;
 }
@@ -175,6 +172,15 @@ void PosterPanel::adopt(const LayoutResult &result)
         const QSignalBlocker blocker(m_posterWidth);
         m_posterWidth->setPoints(result.printSize.width());
     }
+}
+
+MarkSupport PosterPanel::markSupport() const
+{
+    // The guides line the sheets up, and the overlap is cut by eye.
+    MarkSupport support;
+    support.registrationMarks = false;
+    support.cutLines = false;
+    return support;
 }
 
 void PosterPanel::saveSettings(QSettings &settings) const

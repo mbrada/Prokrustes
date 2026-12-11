@@ -27,6 +27,7 @@ bb_add_test(tst_mainwindow LIBS BleedBuddy::Ui)
 bb_add_test(tst_imagefiledialog LIBS BleedBuddy::Ui)
 bb_add_test(tst_lengthspinbox LIBS BleedBuddy::Ui)
 bb_add_test(tst_cropeditor LIBS BleedBuddy::Ui)
+bb_add_test(tst_imagelist LIBS BleedBuddy::Ui)
 
 # Command-line smoke tests on data/sample.png (300 x 200 px, 3:2), A4 with the
 # default 10 mm margins and overlap: bb_add_cli_test(<name> <command> <options>...).

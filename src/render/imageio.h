@@ -7,6 +7,7 @@
 #include <QSize>
 #include <QSizeF>
 #include <QString>
+#include <QStringList>
 
 namespace bb::render {
 
@@ -34,6 +35,10 @@ QImage loadImage(const QString &path, QString *error = nullptr);
 // (in pixels, after the orientation) nor larger than the file. An empty `minimum`
 // loads the whole image.
 QImage loadImageForPrint(const QString &path, QSizeF minimum, QString *error = nullptr);
+
+// The files in `folder` that look like images Qt can read, by their suffix, in natural
+// order: "2.jpg" before "10.jpg". Not recursive.
+QStringList imageFilesIn(const QString &folder);
 
 // Downscaled copy for the screen. Rendering maps any image onto the poster size,
 // so a preview copy gives the same layout without resampling the original on

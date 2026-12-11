@@ -18,21 +18,25 @@ int main(int argc, char *argv[])
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
-        QApplication::translate("main", "Print layout studio for posters and contact sheets."));
+        QApplication::translate("main", "Print layout studio for posters, photos, grids and "
+                                        "contact sheets."));
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addPositionalArgument(QStringLiteral("image"),
-                                 QApplication::translate("main", "Image to open."),
-                                 QStringLiteral("[image]"));
+    parser.addPositionalArgument(QStringLiteral("images"),
+                                 QApplication::translate("main", "Images to open."),
+                                 QStringLiteral("[image...]"));
     parser.process(app);
 
     bb::app::MainWindow window;
     window.resize(1100, 750);
-    if (const QStringList images = parser.positionalArguments(); !images.isEmpty()) {
+    const QStringList images = parser.positionalArguments();
+    if (images.size() == 1) {
         QString error;
         if (!window.openImage(images.constFirst(), &error))
             qWarning("Cannot open %s: %s", qPrintable(QDir::toNativeSeparators(images.constFirst())),
                      qPrintable(error));
+    } else {
+        window.addImages(images); // read in the background; unreadable ones say so in the list
     }
     window.show();
     return app.exec();

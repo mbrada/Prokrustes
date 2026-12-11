@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "app/imagelist.h"
 #include "app/lengthspinbox.h"
 #include "app/mainwindow.h"
 #include "app/modepanel.h"
@@ -105,6 +106,8 @@ private slots:
     void remembersSettings();
     void rotatesAndCropsTheImage();
     void bleedAndMarks();
+    void everyImageHasItsOwnAdjustment();
+    void markControlsFollowTheMode();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -339,6 +342,66 @@ void TestMainWindow::bleedAndMarks()
     registration->setChecked(false);
     QVERIFY(w.window.layout().sheets.front().cropMarks.empty());
     QVERIFY(!summaryText(w.window).contains(QStringLiteral("left out")));
+}
+
+void TestMainWindow::everyImageHasItsOwnAdjustment()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QImage tall(600, 900, QImage::Format_RGB32);
+    tall.fill(Qt::darkGreen);
+    const QString tallPath = w.dir.filePath(QStringLiteral("tall.png"));
+    QVERIFY(tall.save(tallPath));
+
+    // Added images are read in the background; the first of them becomes current.
+    w.window.addImages({tallPath});
+    bb::app::ImageList *list = w.window.imageList();
+    QCOMPARE(list->count(), 2);
+    QCOMPARE(list->currentIndex(), 1);
+    QTRY_VERIFY(!list->isLoading());
+    QTRY_VERIFY2(summaryText(w.window).contains(QStringLiteral("Image 600 × 900 px")),
+                 qPrintable(summaryText(w.window)));
+    QCOMPARE(w.window.windowTitle(), QStringLiteral("tall.png — BleedBuddy"));
+
+    w.window.rotate(1);
+    QCOMPARE(list->entry(1)->adjust.quarterTurns, 1);
+    QCOMPARE(list->entry(0)->adjust.quarterTurns, 0);
+    QVERIFY(summaryText(w.window).contains(QStringLiteral("Image 900 × 600 px")));
+
+    list->setCurrentIndex(0);
+    QCOMPARE(w.window.adjust(), bb::core::ImageAdjust{});
+    QVERIFY(summaryText(w.window).contains(QStringLiteral("Image 1600 × 1200 px")));
+    saveScreenshot(w.window, QStringLiteral("mainwindow-images.png"));
+
+    // Opening an image replaces the list.
+    QVERIFY(w.window.openImage(tallPath));
+    QCOMPARE(list->count(), 1);
+    list->clear();
+    QVERIFY(w.window.layout().sheets.empty());
+}
+
+void TestMainWindow::markControlsFollowTheMode()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *modes = child<QTabWidget>(w.window, "modes");
+    auto *registration = child<QCheckBox>(w.window, "registrationMarks");
+    auto *cutLines = child<QCheckBox>(w.window, "cutLines");
+    QVERIFY(modes && registration && cutLines);
+
+    // Posters line their sheets up with guides: no registration marks, no cut lines.
+    registration->setChecked(true);
+    cutLines->setChecked(true);
+    QVERIFY(!registration->isEnabled());
+    QVERIFY(!cutLines->isEnabled());
+    for (const bb::core::Sheet &sheet : w.window.layout().sheets)
+        QVERIFY(sheet.registrationMarks.empty() && sheet.cutLines.empty());
+
+    modes->setCurrentIndex(1);
+    QVERIFY(registration->isEnabled());
+    QVERIFY(cutLines->isEnabled());
+    const bb::core::Sheet &sheet = w.window.layout().sheets.front();
+    QCOMPARE(sheet.cutLines.size(), size_t(4));
 }
 
 QTEST_MAIN(TestMainWindow)

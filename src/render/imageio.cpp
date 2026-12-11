@@ -3,6 +3,8 @@
 
 #include "render/imageio.h"
 
+#include <QCollator>
+#include <QDir>
 #include <QImageIOHandler>
 #include <QImageReader>
 
@@ -97,6 +99,22 @@ ImagePreview loadImagePreview(const QString &path, int maxSide)
     }
     preview.thumbnail = makePreviewImage(image, maxSide);
     return preview;
+}
+
+QStringList imageFilesIn(const QString &folder)
+{
+    QStringList patterns;
+    for (const QByteArray &format : QImageReader::supportedImageFormats())
+        patterns << QStringLiteral("*.") + QString::fromLatin1(format);
+    const QDir dir(folder);
+    QStringList names = dir.entryList(patterns, QDir::Files | QDir::Readable);
+    QCollator collator;
+    collator.setNumericMode(true);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    std::sort(names.begin(), names.end(), collator);
+    for (QString &name : names)
+        name = dir.filePath(name);
+    return names;
 }
 
 QImage makePreviewImage(const QImage &image, int maxSide)

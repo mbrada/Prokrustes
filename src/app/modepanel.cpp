@@ -35,6 +35,16 @@ double ModePanel::frameAspect(const LayoutInput &) const
     return 0.0;
 }
 
+bool ModePanel::usesAllImages() const
+{
+    return false;
+}
+
+MarkSupport ModePanel::markSupport() const
+{
+    return {};
+}
+
 QString imageSummary(const LayoutInput &input, double dpi)
 {
     const QSizeF pixels = input.adjustedPixels();

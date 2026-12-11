@@ -13,12 +13,10 @@
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
 
-#include <QCollator>
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
-#include <QImageReader>
 #include <QTextStream>
 
 #include <algorithm>
@@ -275,23 +273,6 @@ std::optional<core::OrientationMode> parseOrientation(const QString &text)
     return std::nullopt;
 }
 
-// The image files in `folder`, in natural order: "2.jpg" before "10.jpg".
-QStringList imagesInFolder(const QString &folder)
-{
-    QStringList patterns;
-    for (const QByteArray &format : QImageReader::supportedImageFormats())
-        patterns << QStringLiteral("*.") + QString::fromLatin1(format);
-    const QDir dir(folder);
-    QStringList names = dir.entryList(patterns, QDir::Files | QDir::Readable);
-    QCollator collator;
-    collator.setNumericMode(true);
-    collator.setCaseSensitivity(Qt::CaseInsensitive);
-    std::sort(names.begin(), names.end(), collator);
-    for (QString &name : names)
-        name = dir.filePath(name);
-    return names;
-}
-
 // A file's name without its suffix, or a folder's name.
 QString sourceName(const QString &path)
 {
@@ -329,7 +310,7 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
     job.arguments = arguments;
     for (const QString &argument : arguments) {
         if (QFileInfo(argument).isDir()) {
-            const QStringList images = imagesInFolder(argument);
+            const QStringList images = render::imageFilesIn(argument);
             if (images.isEmpty())
                 warn(QStringLiteral("no images in %1").arg(native(argument)));
             job.imagePaths += images;

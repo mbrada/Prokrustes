@@ -14,26 +14,47 @@
 #include <QString>
 #include <QWidget>
 
+#include <vector>
+
 class QComboBox;
 class QSettings;
 class QVariant;
 
 namespace bb::app {
 
-// What every mode lays out from: the sheet settings all modes share, and the image.
+// An image of the list as layouts see it.
+struct InputImage
+{
+    QSize pixels; // as stored, after the EXIF orientation; invalid when it cannot be read
+    core::ImageAdjust adjust;
+    QString name; // the file's name, for captions
+};
+
+// What every mode lays out from: the sheet settings all modes share, and the images.
 struct LayoutInput
 {
     QSizeF paperSize;
     QMarginsF margins;
     double bleed = 0.0;
     core::OrientationMode orientation = core::OrientationMode::Auto;
-    QSize imagePixels; // as stored, after the EXIF orientation
-    core::ImageAdjust adjust;
+    QSize imagePixels; // the current image, as stored, after the EXIF orientation
+    core::ImageAdjust adjust; // of the current image
+    std::vector<InputImage> images; // every image of the list, in order
+    QString folder; // the name of the folder the first image is in
     core::MarkOptions marks;
     core::LengthUnit unit = core::LengthUnit::Millimeter; // for the summary
 
     QSizeF adjustedPixels() const;
     double aspectRatio() const;
+};
+
+// Which of the mark settings all modes share a mode can use.
+struct MarkSupport
+{
+    bool bleed = true;
+    bool cropMarks = true;
+    bool registrationMarks = true;
+    bool cutLines = true;
 };
 
 struct LayoutResult
@@ -65,6 +86,12 @@ public:
     // The shape (width / height) the layout cuts the picture to, for the crop editor;
     // 0 when the whole picture prints whatever its shape.
     virtual double frameAspect(const LayoutInput &input) const;
+
+    // True when the layout places every image of the list, Placement::image being its
+    // index there; false when it prints the current image alone, as image 0.
+    virtual bool usesAllImages() const;
+
+    virtual MarkSupport markSupport() const;
 
     // The panel's settings, in the group the window opened for it. Restoring skips
     // values that are missing or no longer valid.

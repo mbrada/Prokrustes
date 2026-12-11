@@ -6,11 +6,13 @@
 #include "app/modepanel.h"
 #include "core/adjust.h"
 #include "core/layout.h"
+#include "render/sheet_renderer.h"
 
 #include <QImage>
 #include <QList>
 #include <QMainWindow>
 #include <QString>
+#include <QStringList>
 
 class QAction;
 class QActionGroup;
@@ -24,6 +26,7 @@ class QTabWidget;
 
 namespace bb::app {
 
+class ImageList;
 class LengthSpinBox;
 class PagePreview;
 
@@ -34,8 +37,12 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
 
-    // No dialogs: callers decide how to report the error.
+    // Replaces the images with this one, read at once. No dialogs: callers decide how
+    // to report the error.
     bool openImage(const QString &path, QString *error = nullptr);
+    // Adds images after those in the list; they are read in the background.
+    void addImages(const QStringList &paths);
+    ImageList *imageList() const { return m_images; }
 
     // What the preview shows and Export writes.
     const core::Layout &layout() const { return m_result.layout; }
@@ -43,19 +50,24 @@ public:
     ModePanel *currentPanel() const;
     void setUnit(core::LengthUnit unit);
 
-    // Turns and crop of the open image; opening another image resets them.
-    const core::ImageAdjust &adjust() const { return m_adjust; }
+    // Turns and crop of the current image; every image has its own.
+    core::ImageAdjust adjust() const;
     void setAdjust(const core::ImageAdjust &adjust);
     void rotate(int quarterTurns);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
 
 private:
     void createActions();
     QWidget *createSettingsPanel();
 
     void openImageDialog();
+    void addImagesDialog();
+    QStringList chooseImages(const QString &title);
+    void currentImageChanged();
     void cropImage();
     void exportPdf();
     void print();
@@ -67,12 +79,17 @@ private:
     LayoutInput currentInput() const;
     void updatePaperControls();
     void updateLayout();
+    // Images for the preview: thumbnails, or the current image larger.
+    render::ImageSource previewImages() const;
+    // Image files for export and printing, loaded as large as `layout` needs.
+    render::ImageSource printImages(const core::Layout &layout) const;
+    // Whether the current mode has what it needs from the image list.
+    bool hasImages() const;
 
-    QImage m_image;
-    QImage m_previewImage;
-    QString m_imagePath;
+    ImageList *m_images = nullptr;
+    QImage m_currentPreview; // the current image, larger than its thumbnail
+    QString m_currentPreviewPath;
     QString m_imageDirectory; // where the open dialog starts
-    core::ImageAdjust m_adjust;
     core::LengthUnit m_unit = core::LengthUnit::Millimeter;
     LayoutResult m_result;
 
@@ -86,6 +103,7 @@ private:
     LengthSpinBox *m_bleed = nullptr;
     QCheckBox *m_cropMarks = nullptr;
     QCheckBox *m_registrationMarks = nullptr;
+    QCheckBox *m_cutLines = nullptr;
     QTabWidget *m_modes = nullptr;
     QList<ModePanel *> m_panels;
     QSpinBox *m_sheet = nullptr;
@@ -93,7 +111,7 @@ private:
     QSplitter *m_splitter = nullptr;
     QAction *m_exportAction = nullptr;
     QAction *m_printAction = nullptr;
-    QList<QAction *> m_imageActions; // need an open image
+    QList<QAction *> m_imageActions; // need a current image
     QActionGroup *m_unitActions = nullptr;
 };
 

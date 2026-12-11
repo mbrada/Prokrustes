@@ -28,6 +28,7 @@ public:
     QString autoOrientationText() const override;
     LayoutResult compute(const LayoutInput &input) const override;
     void adopt(const LayoutResult &result) override;
+    MarkSupport markSupport() const override;
     void saveSettings(QSettings &settings) const override;
     void restoreSettings(const QSettings &settings) override;
 

@@ -6,6 +6,7 @@ add_library(bleedbuddy_ui STATIC
     cropdialog.cpp cropdialog.h
     cropeditor.cpp cropeditor.h
     imagefiledialog.cpp imagefiledialog.h
+    imagelist.cpp imagelist.h
     lengthspinbox.cpp lengthspinbox.h
     mainwindow.cpp mainwindow.h
     modepanel.cpp modepanel.h
