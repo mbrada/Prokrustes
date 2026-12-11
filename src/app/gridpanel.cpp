@@ -169,6 +169,25 @@ void GridPanel::writePreset(core::LayoutPreset &preset) const
                               : core::parsePaperSize(cells).value_or(QSizeF());
 }
 
+void GridPanel::readPreset(const core::LayoutPreset &preset)
+{
+    const core::GridSettings &grid = preset.grid;
+    m_columns->setValue(grid.cells.columns);
+    m_rows->setValue(grid.cells.rows);
+    m_cellWidth->setPoints(grid.cells.cellSize.width());
+    m_cellHeight->setPoints(grid.cells.cellSize.height());
+    m_gap->setPoints(grid.cells.gap);
+    restoreComboData(m_sizing, grid.sizing == core::CellSizing::Fit ? kFit : kFill);
+    m_autoRotate->setChecked(grid.autoRotate);
+    QString cells = kCount;
+    if (grid.cells.cells == core::GridCells::Size) {
+        // Without auto-rotation a cell lies as given, so it must match that way.
+        const QString key = sizeKey(kCellSizes, grid.cells.cellSize, grid.autoRotate);
+        cells = key.isEmpty() ? kCustom : key;
+    }
+    restoreComboData(m_cells, cells);
+}
+
 core::GridPlan GridPanel::plan(const LayoutInput &input) const
 {
     return core::planGrid(preset(input), typicalAspectRatio(input));

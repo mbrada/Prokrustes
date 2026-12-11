@@ -5,6 +5,7 @@
 
 #include "core/adjust.h"
 #include "core/grid.h"
+#include "core/paper.h"
 #include "core/layout.h"
 #include "core/preset.h"
 #include "core/sheet.h"
@@ -16,6 +17,7 @@
 #include <QString>
 #include <QWidget>
 
+#include <optional>
 #include <vector>
 
 class QComboBox;
@@ -88,6 +90,10 @@ public:
     // Sets the panel's mode and its settings in `preset`; the shared ones stay.
     virtual void writePreset(core::LayoutPreset &preset) const = 0;
 
+    // Shows the preset's settings for the panel's mode; the window shows the shared ones.
+    // Settings the panel cannot show are left out.
+    virtual void readPreset(const core::LayoutPreset &preset) = 0;
+
     // The input's sheet settings with the panel's own: what the panel plans from.
     core::LayoutPreset preset(const LayoutInput &input) const;
 
@@ -113,6 +119,9 @@ signals:
     void changed();
 };
 
+// Equal to a hundredth of a point, which unit conversions leave.
+bool sameSize(QSizeF a, QSizeF b);
+
 // "Image 1600 × 1200 px, 150 dpi", and a warning when that is too soft for print.
 QString imageSummary(const LayoutInput &input, double dpi);
 
@@ -134,5 +143,20 @@ QString marksSummary(const LayoutInput &input, const core::Layout &layout);
 // Selects the combo box entry whose data reads as `data`, as settings give it back;
 // unknown values leave the box as it is.
 void restoreComboData(QComboBox *box, const QVariant &data);
+
+// The key of the size in `keys` (as parsePaperSize() reads them) that equals `size`, turned
+// too when `eitherWay`; empty when there is none.
+template <typename Sizes>
+QString sizeKey(const Sizes &keys, QSizeF size, bool eitherWay)
+{
+    for (const auto &entry : keys) {
+        const std::optional<QSizeF> candidate = core::parsePaperSize(QString::fromLatin1(entry.key));
+        if (candidate && (sameSize(*candidate, size)
+                          || (eitherWay && sameSize(candidate->transposed(), size)))) {
+            return QString::fromLatin1(entry.key);
+        }
+    }
+    return {};
+}
 
 } // namespace bb::app

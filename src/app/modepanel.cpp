@@ -134,6 +134,13 @@ QString marksSummary(const LayoutInput &input, const core::Layout &layout)
     return text;
 }
 
+bool sameSize(QSizeF a, QSizeF b)
+{
+    constexpr double kTolerance = 0.01;
+    return std::abs(a.width() - b.width()) < kTolerance
+           && std::abs(a.height() - b.height()) < kTolerance;
+}
+
 void restoreComboData(QComboBox *box, const QVariant &data)
 {
     if (!data.isValid())

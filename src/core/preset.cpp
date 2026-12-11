@@ -6,6 +6,7 @@
 #include "core/adjust.h"
 #include "core/paper.h"
 
+#include <QCoreApplication>
 #include <QJsonValue>
 #include <QLatin1StringView>
 
@@ -17,6 +18,11 @@ namespace bb::core {
 namespace {
 
 const QString kFormat = QStringLiteral("bleedbuddy-preset");
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("bb::core::LayoutPreset", text);
+}
 
 template <typename T>
 struct Choice
@@ -202,7 +208,7 @@ public:
     {
         const QJsonValue value = m_json.value(QLatin1StringView(key));
         if (!value.isUndefined() && !value.isObject())
-            fail(key, QStringLiteral("must be an object"));
+            fail(key, tr("must be an object"));
         return Reader(value.toObject(), m_path + QLatin1StringView(key) + u'.', m_error);
     }
 
@@ -221,7 +227,7 @@ public:
         if (length && std::isfinite(*length))
             target = *length;
         else
-            fail(key, QStringLiteral("must be a length such as \"10 mm\""));
+            fail(key, tr("must be a length such as \"10 mm\""));
     }
 
     void size(const char *key, QSizeF &target) const
@@ -233,7 +239,7 @@ public:
         if (value.isString() && size)
             target = *size;
         else
-            fail(key, QStringLiteral("must be a size such as \"100 x 150 mm\""));
+            fail(key, tr("must be a size such as \"100 x 150 mm\""));
     }
 
     void count(const char *key, int &target, int minimum) const
@@ -246,7 +252,7 @@ public:
             && number == std::floor(number)) {
             target = static_cast<int>(number);
         } else {
-            fail(key, QStringLiteral("must be a whole number, %1 or more").arg(minimum));
+            fail(key, tr("must be a whole number, %1 or more").arg(minimum));
         }
     }
 
@@ -258,7 +264,7 @@ public:
         if (value.isBool())
             target = value.toBool();
         else
-            fail(key, QStringLiteral("must be true or false"));
+            fail(key, tr("must be true or false"));
     }
 
     void text(const char *key, QString &target) const
@@ -269,7 +275,7 @@ public:
         if (value.isString())
             target = value.toString();
         else
-            fail(key, QStringLiteral("must be text"));
+            fail(key, tr("must be text"));
     }
 
     template <typename T>
@@ -286,7 +292,7 @@ public:
         QStringList keys;
         for (const Choice<T> &entry : choices)
             keys << QString::fromLatin1(entry.key);
-        fail(key, QStringLiteral("must be one of %1").arg(keys.join(QStringLiteral(", "))));
+        fail(key, tr("must be one of %1").arg(keys.join(QStringLiteral(", "))));
     }
 
     void fail(const char *key, const QString &problem) const
@@ -438,18 +444,18 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
         return std::nullopt;
     };
     if (json.value(u"format").toString() != kFormat)
-        return failed(QStringLiteral("This is not a BleedBuddy preset."));
+        return failed(tr("This is not a BleedBuddy preset."));
     const QJsonValue version = json.value(u"version");
     if (!version.isDouble() || version.toDouble() < 1.0)
-        return failed(QStringLiteral("The preset has no valid version."));
+        return failed(tr("The preset has no valid version."));
     if (version.toDouble() > kPresetVersion)
-        return failed(QStringLiteral("The preset needs a newer BleedBuddy (format version %1).")
+        return failed(tr("The preset needs a newer BleedBuddy (format version %1).")
                           .arg(version.toDouble()));
 
     LayoutPreset preset;
     const Reader reader(json, QString(), &problem);
     if (!reader.has("mode"))
-        return failed(QStringLiteral("The preset has no mode."));
+        return failed(tr("The preset has no mode."));
     reader.choice<LayoutMode>("mode", kModes, preset.mode);
     reader.text("name", preset.name);
     reader.size("paper", preset.paperSize);
@@ -476,7 +482,7 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
     if (problem.isEmpty())
         readMode(reader, preset);
     if (!problem.isEmpty())
-        return failed(QStringLiteral("Invalid preset: %1.").arg(problem));
+        return failed(tr("Invalid preset: %1.").arg(problem));
     return preset;
 }
 
@@ -538,8 +544,8 @@ Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &im
         const double aspectRatio = firstAspectRatio(images);
         if (aspectRatio <= 0.0) {
             Layout layout;
-            layout.error = images.empty() ? QStringLiteral("There is no image to place.")
-                                          : QStringLiteral("The image has no size.");
+            layout.error = images.empty() ? tr("There is no image to place.")
+                                          : tr("The image has no size.");
             return layout;
         }
         const ImageAdjust &adjust = images.front().adjust;

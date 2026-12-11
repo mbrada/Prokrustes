@@ -111,8 +111,10 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       QtCore, so it may live in core). Lengths are text with a unit ("10 mm"), paper of a known
       size is its key, and a file keeps the settings of its own mode only. The window's panels
       and the command line plan through the preset, so all three lay out alike.
-- [ ] Named presets in `AppConfigLocation`, plus built-in ones (A4 poster 3×3, 10×15 borderless,
-      A4 contact sheet).
+- [x] Named presets in `AppConfigLocation`, plus built-in ones (A4 poster 3×3, 10×15 borderless,
+      A4 contact sheet). `batch::PresetStore` keeps one JSON file per preset, named by its key
+      ("a4-poster-3x3"), which the command line can use too. The Presets menu applies, saves
+      and deletes them; the Poster tab can now size a poster by its height as well.
 - [ ] **Batch queue**: images plus one preset. Output: one PDF per image, one combined PDF, or the
       printer. Output name template such as `{name}-poster.pdf`.
 - [ ] **Background run** with `QtConcurrent` and `QFutureWatcher`: progress, cancel, one image in

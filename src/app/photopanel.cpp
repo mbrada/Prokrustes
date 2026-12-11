@@ -122,6 +122,23 @@ void PhotoPanel::writePreset(core::LayoutPreset &preset) const
     }
 }
 
+void PhotoPanel::readPreset(const core::LayoutPreset &preset)
+{
+    const core::PhotoSettings &photo = preset.photo;
+    restoreComboData(m_position, static_cast<int>(photo.alignment));
+    m_width->setPoints(photo.exactSize.width());
+    m_height->setPoints(photo.exactSize.height());
+    QString size = kCustom;
+    if (photo.sizing == core::PhotoSizing::FitPage) {
+        size = kFit;
+    } else if (photo.sizing == core::PhotoSizing::FillPage) {
+        size = kFill;
+    } else if (const QString key = sizeKey(kPrintSizes, photo.exactSize, true); !key.isEmpty()) {
+        size = key; // a print size turns to match the photo anyway
+    }
+    restoreComboData(m_size, size);
+}
+
 core::PhotoPlan PhotoPanel::plan(const LayoutInput &input) const
 {
     return core::planPhoto(preset(input), input.aspectRatio());

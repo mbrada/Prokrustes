@@ -26,6 +26,7 @@ public:
     QString autoOrientationText() const override;
     LayoutResult compute(const LayoutInput &input) const override;
     void writePreset(core::LayoutPreset &preset) const override;
+    void readPreset(const core::LayoutPreset &preset) override;
     double frameAspect(const LayoutInput &input) const override;
     void saveSettings(QSettings &settings) const override;
     void restoreSettings(const QSettings &settings) override;

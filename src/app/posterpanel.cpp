@@ -8,6 +8,7 @@
 
 #include <QComboBox>
 #include <QFormLayout>
+#include <QLabel>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QSpinBox>
@@ -40,8 +41,9 @@ PosterPanel::PosterPanel(QWidget *parent)
 {
     m_sizeMode = new QComboBox;
     m_sizeMode->setObjectName(QStringLiteral("sizeMode"));
-    m_sizeMode->addItem(tr("Poster width"), static_cast<int>(SizeMode::PosterWidth));
-    m_sizeMode->addItem(tr("Fit to sheets"), static_cast<int>(SizeMode::FitToSheets));
+    m_sizeMode->addItem(tr("Poster width"), static_cast<int>(core::PosterSizing::Width));
+    m_sizeMode->addItem(tr("Poster height"), static_cast<int>(core::PosterSizing::Height));
+    m_sizeMode->addItem(tr("Fit to sheets"), static_cast<int>(core::PosterSizing::Sheets));
     m_sizeMode->setToolTip(tr("“Fit to sheets” makes the poster as large as fits on the "
                               "given number of sheets, without a half-empty last row."));
 
@@ -68,6 +70,12 @@ PosterPanel::PosterPanel(QWidget *parent)
     updateSizeControls();
 
     connect(m_sizeMode, &QComboBox::currentIndexChanged, this, [this] {
+        // The poster keeps the size it had: the box shows that size's side.
+        if (m_lastSize.isValid() && sizing() != core::PosterSizing::Sheets) {
+            const QSignalBlocker blocker(m_posterWidth);
+            m_posterWidth->setPoints(sizing() == core::PosterSizing::Width ? m_lastSize.width()
+                                                                           : m_lastSize.height());
+        }
         updateSizeControls();
         emit changed();
     });
@@ -89,18 +97,22 @@ QString PosterPanel::title() const
 
 QString PosterPanel::autoOrientationText() const
 {
-    return sizeMode() == SizeMode::FitToSheets ? tr("Automatic (largest poster)")
-                                               : tr("Automatic (fewest sheets)");
+    return sizing() == core::PosterSizing::Sheets ? tr("Automatic (largest poster)")
+                                                  : tr("Automatic (fewest sheets)");
 }
 
-PosterPanel::SizeMode PosterPanel::sizeMode() const
+core::PosterSizing PosterPanel::sizing() const
 {
-    return static_cast<SizeMode>(m_sizeMode->currentData().toInt());
+    return static_cast<core::PosterSizing>(m_sizeMode->currentData().toInt());
 }
 
 void PosterPanel::updateSizeControls()
 {
-    const bool fit = sizeMode() == SizeMode::FitToSheets;
+    const bool fit = sizing() == core::PosterSizing::Sheets;
+    if (auto *label = qobject_cast<QLabel *>(m_form->labelForField(m_posterWidth))) {
+        label->setText(sizing() == core::PosterSizing::Height ? tr("Poster height:")
+                                                              : tr("Poster width:"));
+    }
     m_form->setRowVisible(m_posterWidth, !fit);
     m_form->setRowVisible(m_sheetsAcross, fit);
     m_form->setRowVisible(m_sheetsDown, fit);
@@ -110,12 +122,22 @@ void PosterPanel::writePreset(core::LayoutPreset &preset) const
 {
     preset.mode = core::LayoutMode::Poster;
     core::PosterSettings &poster = preset.poster;
-    poster.sizing = sizeMode() == SizeMode::FitToSheets ? core::PosterSizing::Sheets
-                                                        : core::PosterSizing::Width;
+    poster.sizing = sizing();
     poster.length = m_posterWidth->points();
     poster.columns = m_sheetsAcross->value();
     poster.rows = m_sheetsDown->value();
     poster.overlap = m_overlap->points();
+}
+
+void PosterPanel::readPreset(const core::LayoutPreset &preset)
+{
+    const core::PosterSettings &poster = preset.poster;
+    m_lastSize = QSizeF();
+    m_posterWidth->setPoints(poster.length);
+    m_sheetsAcross->setValue(poster.columns);
+    m_sheetsDown->setValue(poster.rows);
+    m_overlap->setPoints(poster.overlap);
+    restoreComboData(m_sizeMode, static_cast<int>(poster.sizing));
 }
 
 core::PosterPlan PosterPanel::plan(const LayoutInput &input) const
@@ -145,7 +167,7 @@ LayoutResult PosterPanel::compute(const LayoutInput &input) const
                                                                             : tr("landscape"));
     text += imageSummary(input, dpi);
 
-    const QString fitHint = sizeMode() == SizeMode::PosterWidth
+    const QString fitHint = sizing() != core::PosterSizing::Sheets
                                 ? tr(" “Fit to sheets” avoids that.")
                                 : QString();
     if (plan.lastColumnUsage() < core::kThinStripUsage) {
@@ -164,9 +186,11 @@ LayoutResult PosterPanel::compute(const LayoutInput &input) const
 
 void PosterPanel::adopt(const LayoutResult &result)
 {
+    if (!result.layout.isValid() || !result.printSize.isValid())
+        return;
+    m_lastSize = result.printSize;
     // Keep the width box in step, so switching back to "Poster width" keeps the size.
-    if (sizeMode() == SizeMode::FitToSheets && result.layout.isValid()
-        && result.printSize.isValid()) {
+    if (sizing() == core::PosterSizing::Sheets) {
         const QSignalBlocker blocker(m_posterWidth);
         m_posterWidth->setPoints(result.printSize.width());
     }
@@ -183,7 +207,7 @@ MarkSupport PosterPanel::markSupport() const
 
 void PosterPanel::saveSettings(QSettings &settings) const
 {
-    settings.setValue(QStringLiteral("fitToSheets"), sizeMode() == SizeMode::FitToSheets);
+    settings.setValue(QStringLiteral("sizing"), static_cast<int>(sizing()));
     settings.setValue(QStringLiteral("width"), m_posterWidth->points());
     settings.setValue(QStringLiteral("sheetsAcross"), m_sheetsAcross->value());
     settings.setValue(QStringLiteral("sheetsDown"), m_sheetsDown->value());
@@ -192,11 +216,12 @@ void PosterPanel::saveSettings(QSettings &settings) const
 
 void PosterPanel::restoreSettings(const QSettings &settings)
 {
-    if (settings.contains(QStringLiteral("fitToSheets"))) {
+    if (settings.contains(QStringLiteral("fitToSheets"))) { // before presets
         const bool fit = settings.value(QStringLiteral("fitToSheets")).toBool();
-        restoreComboData(m_sizeMode, static_cast<int>(fit ? SizeMode::FitToSheets
-                                                           : SizeMode::PosterWidth));
+        restoreComboData(m_sizeMode, static_cast<int>(fit ? core::PosterSizing::Sheets
+                                                           : core::PosterSizing::Width));
     }
+    restoreComboData(m_sizeMode, settings.value(QStringLiteral("sizing")));
     if (settings.contains(QStringLiteral("width")))
         m_posterWidth->setPoints(settings.value(QStringLiteral("width")).toDouble());
     if (settings.contains(QStringLiteral("sheetsAcross")))

@@ -36,7 +36,9 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPrintDialog>
@@ -251,6 +253,11 @@ void MainWindow::createActions()
     connect(resetAdjust, &QAction::triggered, this, [this] { setAdjust({}); });
     m_imageActions = {rotateLeft, rotateRight, crop, resetAdjust};
 
+    m_presetMenu = menuBar()->addMenu(tr("&Presets"));
+    m_presetMenu->setObjectName(QStringLiteral("presetMenu"));
+    connect(m_presetMenu, &QMenu::aboutToShow, this, &MainWindow::updatePresetMenu);
+    updatePresetMenu();
+
     QMenu *viewMenu = menuBar()->addMenu(tr("&View"));
     viewMenu->addAction(m_previousSheet);
     viewMenu->addAction(m_nextSheet);
@@ -450,6 +457,150 @@ void MainWindow::updateSheetControls()
 ModePanel *MainWindow::currentPanel() const
 {
     return m_panels.value(m_modes->currentIndex());
+}
+
+core::LayoutPreset MainWindow::currentPreset() const
+{
+    return currentPanel()->preset(currentInput());
+}
+
+void MainWindow::applyPreset(const core::LayoutPreset &preset)
+{
+    const auto found = std::find_if(m_panels.cbegin(), m_panels.cend(), [&](ModePanel *panel) {
+        return panel->key() == core::modeKey(preset.mode);
+    });
+    if (found == m_panels.cend())
+        return;
+    ModePanel *panel = *found;
+
+    m_applyingPreset = true;
+    if (const core::PaperFormat *format = core::findPaperFormat(preset.paperSize)) {
+        restoreComboData(m_paper, QString::fromLatin1(format->key));
+    } else {
+        restoreComboData(m_paper, kCustomPaper);
+        m_paperWidth->setPoints(preset.paperSize.width());
+        m_paperHeight->setPoints(preset.paperSize.height());
+    }
+    restoreComboData(m_orientation, static_cast<int>(preset.orientation));
+    // One margin for all sides: the widest keeps clear of the printer's border.
+    const QMarginsF &margins = preset.margins;
+    m_margin->setPoints(
+        std::max({margins.left(), margins.top(), margins.right(), margins.bottom()}));
+    // Marks the mode has no use for stay as they are, for the modes that do.
+    const MarkSupport support = panel->markSupport();
+    if (support.bleed)
+        m_bleed->setPoints(preset.bleed);
+    if (support.cropMarks)
+        m_cropMarks->setChecked(preset.marks.cropMarks);
+    if (support.registrationMarks)
+        m_registrationMarks->setChecked(preset.marks.registrationMarks);
+    if (support.cutLines)
+        m_cutLines->setChecked(preset.marks.cutLines);
+    panel->readPreset(preset);
+    m_modes->setCurrentWidget(panel);
+    m_applyingPreset = false;
+
+    updatePaperControls();
+    updateLayout();
+}
+
+void MainWindow::setPresetFolder(const QString &folder)
+{
+    m_presetStore = batch::PresetStore(folder);
+    updatePresetMenu();
+}
+
+bool MainWindow::savePreset(const QString &name, QString *error)
+{
+    core::LayoutPreset preset = currentPreset();
+    preset.name = name.trimmed();
+    return m_presetStore.save(preset, error);
+}
+
+bool MainWindow::deletePreset(const QString &name, QString *error)
+{
+    return m_presetStore.remove(name, error);
+}
+
+// Rebuilt each time the menu opens, so presets saved meanwhile show up. Never call it
+// from one of the menu's own actions: it deletes them.
+void MainWindow::updatePresetMenu()
+{
+    const auto menuText = [](QString text) { return text.replace(u'&', QStringLiteral("&&")); };
+    m_presetMenu->clear();
+    m_presetMenu->setToolTipsVisible(true);
+    QStringList problems;
+    QStringList saved;
+    bool builtIn = true;
+    for (const batch::StoredPreset &stored : m_presetStore.presets(&problems)) {
+        if (builtIn && !stored.isBuiltIn()) {
+            m_presetMenu->addSeparator();
+            builtIn = false;
+        }
+        const core::LayoutPreset preset = stored.preset;
+        QAction *action = m_presetMenu->addAction(menuText(preset.name));
+        connect(action, &QAction::triggered, this, [this, preset] {
+            applyPreset(preset);
+            statusBar()->showMessage(tr("Preset “%1”").arg(preset.name), kStatusTimeoutMs);
+        });
+        if (!stored.isBuiltIn())
+            saved << preset.name;
+    }
+    m_presetMenu->addSeparator();
+    QAction *save = m_presetMenu->addAction(tr("&Save Current Settings as Preset…"));
+    connect(save, &QAction::triggered, this, &MainWindow::savePresetDialog);
+    QMenu *remove = m_presetMenu->addMenu(tr("&Delete Preset"));
+    remove->setEnabled(!saved.isEmpty());
+    for (const QString &name : std::as_const(saved)) {
+        QAction *action = remove->addAction(menuText(name));
+        connect(action, &QAction::triggered, this, [this, name] { deletePresetDialog(name); });
+    }
+    if (!problems.isEmpty()) {
+        QAction *note = m_presetMenu->addAction(
+            problems.size() == 1 ? tr("1 preset file cannot be read")
+                                 : tr("%1 preset files cannot be read").arg(problems.size()));
+        note->setEnabled(false);
+        note->setToolTip(problems.join(u'\n'));
+    }
+}
+
+void MainWindow::savePresetDialog()
+{
+    const QString paper = m_paper->currentData().toString() == kCustomPaper
+                              ? formatSize(QSizeF(m_paperWidth->points(), m_paperHeight->points()),
+                                           m_unit)
+                              : m_paper->currentData().toString();
+    bool ok = false;
+    const QString name =
+        QInputDialog::getText(this, tr("Save Preset"), tr("Name of the preset:"),
+                              QLineEdit::Normal, tr("%1 on %2").arg(currentPanel()->title(), paper),
+                              &ok)
+            .trimmed();
+    if (!ok || name.isEmpty())
+        return;
+    if (const auto existing = m_presetStore.find(name); existing && !existing->isBuiltIn()) {
+        const auto answer = QMessageBox::question(
+            this, tr("Save Preset"), tr("Replace the preset “%1”?").arg(existing->preset.name));
+        if (answer != QMessageBox::Yes)
+            return;
+    }
+    QString error;
+    if (!savePreset(name, &error)) {
+        QMessageBox::warning(this, tr("Save Preset"), error);
+        return;
+    }
+    statusBar()->showMessage(tr("Saved the preset “%1”").arg(name), kStatusTimeoutMs);
+}
+
+void MainWindow::deletePresetDialog(const QString &name)
+{
+    const auto answer = QMessageBox::question(this, tr("Delete Preset"),
+                                              tr("Delete the preset “%1”?").arg(name));
+    if (answer != QMessageBox::Yes)
+        return;
+    QString error;
+    if (!deletePreset(name, &error))
+        QMessageBox::warning(this, tr("Delete Preset"), error);
 }
 
 void MainWindow::setUnit(core::LengthUnit unit)
@@ -667,7 +818,7 @@ render::ImageSource MainWindow::printImages(const core::Layout &layout) const
 void MainWindow::updateLayout()
 {
     ModePanel *panel = currentPanel();
-    if (!panel)
+    if (!panel || m_applyingPreset)
         return;
     m_orientation->setItemText(0, panel->autoOrientationText());
     const MarkSupport support = panel->markSupport();

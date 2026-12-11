@@ -4,8 +4,10 @@
 #pragma once
 
 #include "app/modepanel.h"
+#include "batch/presetstore.h"
 #include "core/adjust.h"
 #include "core/layout.h"
+#include "core/preset.h"
 #include "render/sheet_renderer.h"
 
 #include <QImage>
@@ -20,6 +22,7 @@ class QCheckBox;
 class QComboBox;
 class QFormLayout;
 class QLabel;
+class QMenu;
 class QSpinBox;
 class QSplitter;
 class QTabWidget;
@@ -50,6 +53,18 @@ public:
     ModePanel *currentPanel() const;
     void setUnit(core::LengthUnit unit);
 
+    // The settings on screen: the shared ones and those of the current mode.
+    core::LayoutPreset currentPreset() const;
+    // Shows the preset: its mode becomes the current one.
+    void applyPreset(const core::LayoutPreset &preset);
+    // Named presets, kept in PresetStore::defaultFolder() unless tests choose another.
+    const batch::PresetStore &presetStore() const { return m_presetStore; }
+    void setPresetFolder(const QString &folder);
+    // The current settings under `name`, replacing the user's preset of that name.
+    bool savePreset(const QString &name, QString *error = nullptr);
+    bool deletePreset(const QString &name, QString *error = nullptr);
+    QMenu *presetMenu() const { return m_presetMenu; }
+
     // Turns and crop of the current image; every image has its own.
     core::ImageAdjust adjust() const;
     void setAdjust(const core::ImageAdjust &adjust);
@@ -66,6 +81,10 @@ private:
     QWidget *createPreviewPane();
     void showSheet(int index);
     void updateSheetControls();
+
+    void updatePresetMenu();
+    void savePresetDialog();
+    void deletePresetDialog(const QString &name);
 
     void openImageDialog();
     void addImagesDialog();
@@ -119,6 +138,9 @@ private:
     QAction *m_printAction = nullptr;
     QList<QAction *> m_imageActions; // need a current image
     QActionGroup *m_unitActions = nullptr;
+    QMenu *m_presetMenu = nullptr;
+    batch::PresetStore m_presetStore;
+    bool m_applyingPreset = false; // one layout after all controls changed
 };
 
 } // namespace bb::app

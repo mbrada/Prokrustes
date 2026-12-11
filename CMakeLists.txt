@@ -35,6 +35,7 @@ endif()
 
 add_subdirectory(src/core)
 add_subdirectory(src/render)
+add_subdirectory(src/batch)
 add_subdirectory(src/app)
 add_subdirectory(src/cli)
 

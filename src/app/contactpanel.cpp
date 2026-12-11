@@ -99,6 +99,17 @@ void ContactPanel::writePreset(core::LayoutPreset &preset) const
     contact.title = m_title->text().trimmed();
 }
 
+void ContactPanel::readPreset(const core::LayoutPreset &preset)
+{
+    // Cells of a given size come from the command line only; the tab counts them.
+    const core::ContactSettings &contact = preset.contact;
+    m_columns->setValue(contact.cells.columns);
+    m_rows->setValue(contact.cells.rows);
+    m_gap->setPoints(contact.cells.gap);
+    m_captions->setChecked(contact.captions);
+    m_title->setText(contact.title);
+}
+
 core::ContactPlan ContactPanel::plan(const LayoutInput &input) const
 {
     return core::planContactSheet(preset(input), typicalAspectRatio(input));

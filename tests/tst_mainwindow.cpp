@@ -6,14 +6,19 @@
 #include "app/mainwindow.h"
 #include "app/modepanel.h"
 #include "app/pagepreview.h"
+#include "batch/presetstore.h"
+#include "core/preset.h"
 #include "core/units.h"
 
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QDoubleSpinBox>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPainter>
 #include <QSettings>
 #include <QSpinBox>
@@ -130,6 +135,8 @@ private slots:
     void stepsThroughTheSheets();
     void gridPrintsEveryImage();
     void contactSheetOfTheImages();
+    void appliesBuiltInPresets();
+    void savesAndDeletesPresets();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -182,7 +189,7 @@ void TestMainWindow::fitsPosterToSheets()
     saveScreenshot(window, QStringLiteral("mainwindow-thin-strip.png"));
 
     // Fit to 3 x 2: three portrait columns give 550 mm, the height (412.5 mm) fits two rows.
-    sizeMode->setCurrentIndex(1);
+    sizeMode->setCurrentIndex(2);
     QVERIFY(!posterWidth->isVisibleTo(&window));
     QVERIFY(across->isVisibleTo(&window));
     across->setValue(3);
@@ -194,8 +201,14 @@ void TestMainWindow::fitsPosterToSheets()
     QCOMPARE(posterWidth->value(), 550.0);
     saveScreenshot(window, QStringLiteral("mainwindow-fit.png"));
 
-    // Back to "Poster width": the fitted size stays.
+    // To "Poster height" and back to "Poster width": the fitted size stays.
+    sizeMode->setCurrentIndex(1);
+    QVERIFY(posterWidth->isVisibleTo(&window));
+    QCOMPARE(posterWidth->value(), 412.5);
+    QVERIFY2(summary->text().contains(QStringLiteral("Poster 550 × 413 mm\n3 × 2 = 6 sheets")),
+             qPrintable(summary->text()));
     sizeMode->setCurrentIndex(0);
+    QCOMPARE(posterWidth->value(), 550.0);
     QVERIFY(summary->text().contains(QStringLiteral("3 × 2 = 6 sheets")));
 }
 
@@ -537,6 +550,119 @@ void TestMainWindow::contactSheetOfTheImages()
     QCOMPARE(w.window.layout().sheets.front().labels.front().text, QStringLiteral("Holidays"));
     child<QCheckBox>(w.window, "contactCaptions")->setChecked(false);
     QCOMPARE(w.window.layout().sheets.front().labels.size(), size_t(2));
+}
+
+namespace {
+
+// The preset as a file keeps it, without the marks: the window shows only some of them.
+QJsonObject withoutMarks(const bb::core::LayoutPreset &preset)
+{
+    QJsonObject json = bb::core::presetToJson(preset);
+    json.remove(QStringLiteral("marks"));
+    json.remove(QStringLiteral("name"));
+    return json;
+}
+
+// The "Delete Preset" submenu.
+QMenu *deleteMenu(QMenu *menu)
+{
+    for (QAction *action : menu->actions()) {
+        if (action->menu())
+            return action->menu();
+    }
+    return nullptr;
+}
+
+QAction *menuAction(QMenu *menu, const QString &text)
+{
+    for (QAction *action : menu->actions()) {
+        if (action->text() == text)
+            return action;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+void TestMainWindow::appliesBuiltInPresets()
+{
+    QTemporaryDir dir;
+    const QString path = writeSamplePhoto(dir);
+    bb::app::MainWindow window;
+    window.setPresetFolder(dir.filePath(QStringLiteral("presets")));
+    QVERIFY(window.openImage(path));
+
+    for (const bb::core::LayoutPreset &preset : bb::batch::builtInPresets()) {
+        window.applyPreset(preset);
+        QCOMPARE(window.currentPanel()->key(), bb::core::modeKey(preset.mode));
+        QCOMPARE(withoutMarks(window.currentPreset()), withoutMarks(preset));
+        QVERIFY2(window.layout().isValid(), qPrintable(window.layout().error));
+    }
+    QCOMPARE(window.layout().sheetCount(), 1); // the contact sheet
+
+    // A custom paper size, and one margin for all sides.
+    bb::core::LayoutPreset poster;
+    poster.paperSize = QSizeF(bb::core::mmToPt(300.0), bb::core::mmToPt(400.0));
+    poster.margins = QMarginsF(bb::core::mmToPt(5.0), bb::core::mmToPt(8.0),
+                               bb::core::mmToPt(5.0), bb::core::mmToPt(5.0));
+    poster.poster.sizing = bb::core::PosterSizing::Height;
+    poster.poster.length = bb::core::mmToPt(600.0);
+    poster.marks.cropMarks = false;
+    window.applyPreset(poster);
+    QCOMPARE(child<QComboBox>(window, "paper")->currentData().toString(),
+             QStringLiteral("custom"));
+    QCOMPARE(child<QDoubleSpinBox>(window, "paperWidth")->value(), 300.0);
+    QCOMPARE(child<QDoubleSpinBox>(window, "margin")->value(), 8.0);
+    QVERIFY(!child<QCheckBox>(window, "cropMarks")->isChecked());
+    const bb::core::LayoutPreset shown = window.currentPreset();
+    QCOMPARE(shown.poster.sizing, bb::core::PosterSizing::Height);
+    QVERIFY(std::abs(shown.poster.length - bb::core::mmToPt(600.0)) < 0.01);
+    QVERIFY(std::abs(window.layout().sheets.front().size.height()
+                     - std::max(poster.paperSize.width(), poster.paperSize.height()))
+                < 0.01
+            || std::abs(window.layout().sheets.front().size.width()
+                        - std::max(poster.paperSize.width(), poster.paperSize.height()))
+                   < 0.01);
+}
+
+void TestMainWindow::savesAndDeletesPresets()
+{
+    QTemporaryDir dir;
+    const QString path = writeSamplePhoto(dir);
+    bb::app::MainWindow window;
+    window.setPresetFolder(dir.filePath(QStringLiteral("presets")));
+    QVERIFY(window.openImage(path));
+    QMenu *menu = window.presetMenu();
+    QVERIFY(menuAction(menu, QStringLiteral("A4 poster 3×3")));
+    QVERIFY(deleteMenu(menu) && !deleteMenu(menu)->isEnabled());
+
+    window.applyPreset(bb::batch::builtInPresets().front());
+    child<QSpinBox>(window, "sheetsAcross")->setValue(4);
+    child<QSpinBox>(window, "sheetsDown")->setValue(1);
+    const int sheets = window.layout().sheetCount();
+    QString error;
+    QVERIFY2(window.savePreset(QStringLiteral(" Wall & door "), &error), qPrintable(error));
+    QVERIFY(!window.savePreset(QStringLiteral("A4 contact sheet"), &error));
+    QVERIFY(error.contains(QStringLiteral("built-in")));
+
+    emit menu->aboutToShow();
+    QAction *wall = menuAction(menu, QStringLiteral("Wall && door"));
+    QVERIFY(wall);
+    QVERIFY(deleteMenu(menu)->isEnabled());
+    QVERIFY(menuAction(deleteMenu(menu), QStringLiteral("Wall && door")));
+
+    // Another mode, then the preset brings the poster back.
+    child<QTabWidget>(window, "modes")->setCurrentIndex(1);
+    wall->trigger();
+    QCOMPARE(window.currentPanel()->key(), QStringLiteral("poster"));
+    QCOMPARE(child<QSpinBox>(window, "sheetsAcross")->value(), 4);
+    QCOMPARE(child<QSpinBox>(window, "sheetsDown")->value(), 1);
+    QCOMPARE(window.layout().sheetCount(), sheets);
+    QVERIFY(sheets != 9); // not what the built-in preset gives
+
+    QVERIFY2(window.deletePreset(QStringLiteral("wall-door"), &error), qPrintable(error));
+    emit menu->aboutToShow();
+    QVERIFY(!menuAction(menu, QStringLiteral("Wall && door")));
 }
 
 QTEST_MAIN(TestMainWindow)

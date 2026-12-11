@@ -14,8 +14,8 @@ namespace bb::app {
 
 class LengthSpinBox;
 
-// A poster split across sheets: sized by its width, or as large as fits on a number
-// of sheets.
+// A poster split across sheets: sized by its width or height, or as large as fits on a
+// number of sheets.
 class PosterPanel : public ModePanel
 {
     Q_OBJECT
@@ -28,6 +28,7 @@ public:
     QString autoOrientationText() const override;
     LayoutResult compute(const LayoutInput &input) const override;
     void writePreset(core::LayoutPreset &preset) const override;
+    void readPreset(const core::LayoutPreset &preset) override;
     void adopt(const LayoutResult &result) override;
     MarkSupport markSupport() const override;
     void saveSettings(QSettings &settings) const override;
@@ -36,13 +37,13 @@ public:
     core::PosterPlan plan(const LayoutInput &input) const;
 
 private:
-    enum class SizeMode { PosterWidth, FitToSheets };
-    SizeMode sizeMode() const;
+    core::PosterSizing sizing() const;
     void updateSizeControls();
 
     QFormLayout *m_form = nullptr;
     QComboBox *m_sizeMode = nullptr;
-    LengthSpinBox *m_posterWidth = nullptr;
+    LengthSpinBox *m_posterWidth = nullptr; // the width or the height, as m_sizeMode says
+    QSizeF m_lastSize; // of the poster last shown, so a change of sizing keeps it
     QSpinBox *m_sheetsAcross = nullptr;
     QSpinBox *m_sheetsDown = nullptr;
     LengthSpinBox *m_overlap = nullptr;

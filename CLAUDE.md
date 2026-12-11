@@ -31,8 +31,10 @@ with `gh run watch` and fix a red build before moving on.
   Never special-case an output device inside drawing code.
 - Painter contract for render functions: units are points, the origin is the top-left corner
   of the sheet. Font sizes must go through `fontSizeFor()`, because the painter is scaled.
+- `src/batch`: presets and job files on disk and batch runs, on top of core and render;
+  the window and the command line share it.
 - `src/app`: the UI is the `bleedbuddy_ui` library, so tests can drive `MainWindow`;
-  `main.cpp` stays thin. `src/cli`: `bleedbuddy-cli` on top of core and render.
+  `main.cpp` stays thin. `src/cli`: `bleedbuddy-cli` on top of batch, core and render.
 - Keep code portable: MSVC builds with `/W4 /utf-8`, no POSIX or Win32 calls outside guarded,
   dedicated files.
 - Repository texts (code, comments, docs, UI strings) are in English; UI strings go through `tr()`.
