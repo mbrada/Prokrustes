@@ -35,13 +35,13 @@ struct PrintImageCache
             recent.splice(recent.begin(), recent, hit);
             return recent.front().second;
         }
-        QImage image = loadImageForPrint(paths[index], needed[static_cast<size_t>(index)]);
+        QImage loaded = loadImageForPrint(paths[index], needed[static_cast<size_t>(index)]);
         if (capacity > 0) {
-            recent.emplace_front(index, image);
+            recent.emplace_front(index, loaded);
             if (recent.size() > capacity)
                 recent.pop_back();
         }
-        return image;
+        return loaded;
     }
 };
 
