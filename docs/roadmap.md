@@ -94,7 +94,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       neighbouring cell, so a half-full last sheet cuts cleanly too.
 - [x] **Contact sheet**: caption under each photo (file name, pixel size), header with the folder
       and page number.
-- [ ] **Memory**: `loadImageForPrint(path, targetPixels)` with `QImageReader::setScaledSize`, behind
+- [x] **Memory**: `loadImageForPrint(path, targetPixels)` with `QImageReader::setScaledSize`, behind
       an `ImageSource` with a small cache; a 9×13 cm cell at 300 dpi needs about 1063×1535 px, not
       24 Mpx.
 - [ ] **UI**: image list with thumbnails (add several files, drag and drop, reorder), page

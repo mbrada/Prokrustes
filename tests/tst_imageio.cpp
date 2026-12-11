@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "render/imageio.h"
+#include "render/printimages.h"
 
 #include <QFile>
 #include <QImageWriter>
@@ -21,6 +22,12 @@ private slots:
     void previewAppliesExifOrientation();
     void previewReportsNonImage();
     void loadAppliesExifOrientation();
+    void loadForPrintScalesDown_data();
+    void loadForPrintScalesDown();
+    void loadForPrintNeverEnlarges();
+    void loadForPrintTurnsTheMinimum();
+    void printImagesLoadWhatThePrintNeeds();
+    void printImagesKeepRecentOnes();
 
 private:
     QString writeImage(const QString &name, QSize size, const char *format,
@@ -97,6 +104,84 @@ void TestImageIo::loadAppliesExifOrientation()
     const QString path = writeImage(QStringLiteral("rotated-full.jpg"), QSize(400, 200), "jpeg",
                                     QImageIOHandler::TransformationRotate90);
     QCOMPARE(loadImage(path).size(), QSize(200, 400));
+}
+
+void TestImageIo::loadForPrintScalesDown_data()
+{
+    QTest::addColumn<QString>("format");
+    QTest::newRow("png") << QStringLiteral("png");
+    QTest::newRow("jpeg") << QStringLiteral("jpeg");
+}
+
+void TestImageIo::loadForPrintScalesDown()
+{
+    QFETCH(QString, format);
+    const QString path = writeImage(QStringLiteral("print.") + format, QSize(2000, 1000),
+                                    qPrintable(format));
+    // The wider need decides: a quarter across.
+    QCOMPARE(loadImageForPrint(path, QSizeF(500, 100)).size(), QSize(500, 250));
+    QCOMPARE(loadImageForPrint(path, QSizeF(100, 400)).size(), QSize(800, 400));
+    // Fractions round up, so the image is never short of the minimum.
+    QCOMPARE(loadImageForPrint(path, QSizeF(499.2, 10)).size(), QSize(500, 250));
+    QCOMPARE(loadImageForPrint(path, QSizeF()).size(), QSize(2000, 1000));
+}
+
+void TestImageIo::loadForPrintNeverEnlarges()
+{
+    const QString path = writeImage(QStringLiteral("small-print.png"), QSize(300, 200), "png");
+    QCOMPARE(loadImageForPrint(path, QSizeF(3000, 10)).size(), QSize(300, 200));
+    QString error;
+    QVERIFY(loadImageForPrint(m_dir.filePath(QStringLiteral("missing.png")), QSizeF(10, 10),
+                              &error)
+                .isNull());
+    QVERIFY(!error.isEmpty());
+}
+
+void TestImageIo::loadForPrintTurnsTheMinimum()
+{
+    // Stored 400 x 200, shown 200 x 400: 150 px across what is shown are 3/4 of it.
+    const QString path = writeImage(QStringLiteral("rotated-print.jpg"), QSize(400, 200), "jpeg",
+                                    QImageIOHandler::TransformationRotate90);
+    QCOMPARE(loadImageForPrint(path, QSizeF(150, 100)).size(), QSize(150, 300));
+}
+
+void TestImageIo::printImagesLoadWhatThePrintNeeds()
+{
+    const QString large = writeImage(QStringLiteral("a.png"), QSize(2000, 1000), "png");
+    const QString small = writeImage(QStringLiteral("b.png"), QSize(400, 200), "png");
+    // Image 0 printed 2 x 1 in on two sheets, once whole and once half of it; image 1
+    // whole at 1 x 0.5 in.
+    bb::core::Layout layout;
+    layout.sheets.resize(2);
+    layout.sheets[0].placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(0, 0, 144, 72), {}, 0});
+    layout.sheets[1].placements.push_back({0, QRectF(0, 0, 0.5, 1), QRectF(0, 0, 144, 144), {}, 0});
+    layout.sheets[1].placements.push_back({1, QRectF(0, 0, 1, 1), QRectF(0, 0, 72, 36), {}, 0});
+
+    const ImageSource images = printImages({large, small}, layout, 300.0);
+    // 2 in from half the width needs 1200 px across the whole; 2 in down needs 600.
+    QCOMPARE(images(0).size(), QSize(1200, 600));
+    QCOMPARE(images(1).size(), QSize(300, 150));
+    QVERIFY(images(2).isNull());
+    QVERIFY(images(-1).isNull());
+    QVERIFY(printImages({m_dir.filePath(QStringLiteral("missing.png"))}, layout)(0).isNull());
+}
+
+void TestImageIo::printImagesKeepRecentOnes()
+{
+    const QString a = writeImage(QStringLiteral("c.png"), QSize(40, 20), "png");
+    const QString b = writeImage(QStringLiteral("d.png"), QSize(40, 20), "png");
+    const bb::core::Layout empty;
+
+    const ImageSource images = printImages({a, b}, empty, 300.0, 1);
+    const qint64 first = images(0).cacheKey();
+    QCOMPARE(images(0).cacheKey(), first); // kept
+    const ImageSource copy = images;
+    QCOMPARE(copy(0).cacheKey(), first); // copies share the cache
+    images(1);
+    QVERIFY(images(0).cacheKey() != first); // pushed out by the other image
+
+    const ImageSource uncached = printImages({a}, empty, 300.0, 0);
+    QVERIFY(uncached(0).cacheKey() != uncached(0).cacheKey());
 }
 
 QTEST_MAIN(TestImageIo)

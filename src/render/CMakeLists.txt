@@ -5,6 +5,7 @@
 add_library(bleedbuddy_render STATIC
     imageio.cpp imageio.h
     pdf_boxes.cpp pdf_boxes.h
+    printimages.cpp printimages.h
     sheet_renderer.cpp sheet_renderer.h
 )
 add_library(BleedBuddy::Render ALIAS bleedbuddy_render)

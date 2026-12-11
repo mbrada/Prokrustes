@@ -5,6 +5,7 @@
 
 #include <QImage>
 #include <QSize>
+#include <QSizeF>
 #include <QString>
 
 namespace bb::render {
@@ -23,6 +24,12 @@ ImagePreview loadImagePreview(const QString &path, int maxSide);
 // Loads an image with its EXIF orientation applied. Posters need big sources,
 // so Qt's default 256 MiB allocation limit is raised.
 QImage loadImage(const QString &path, QString *error = nullptr);
+
+// Loads an image with its EXIF orientation applied, decoded at a reduced size where
+// the format can (JPEG) and scaled down otherwise, but never smaller than `minimum`
+// (in pixels, after the orientation) nor larger than the file. An empty `minimum`
+// loads the whole image.
+QImage loadImageForPrint(const QString &path, QSizeF minimum, QString *error = nullptr);
 
 // Downscaled copy for the screen. Rendering maps any image onto the poster size,
 // so a preview copy gives the same layout without resampling the original on

@@ -7,6 +7,7 @@
 #include <QImageReader>
 
 #include <algorithm>
+#include <cmath>
 
 namespace bb::render {
 namespace {
@@ -20,6 +21,30 @@ QImage loadImage(const QString &path, QString *error)
     QImageReader reader(path);
     reader.setAutoTransform(true);
     reader.setAllocationLimit(kAllocationLimitMiB);
+    QImage image = reader.read();
+    if (image.isNull() && error)
+        *error = reader.errorString();
+    return image;
+}
+
+QImage loadImageForPrint(const QString &path, QSizeF minimum, QString *error)
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    reader.setAllocationLimit(kAllocationLimitMiB);
+
+    // Like the header's size, the scaled size is before the EXIF rotation.
+    const QSize stored = reader.size();
+    if (stored.isValid() && !minimum.isEmpty()) {
+        const bool quarterTurn = reader.transformation() & QImageIOHandler::TransformationRotate90;
+        const QSizeF wanted = quarterTurn ? minimum.transposed() : minimum;
+        const double scale = std::max(wanted.width() / stored.width(),
+                                      wanted.height() / stored.height());
+        if (scale < 1.0) {
+            reader.setScaledSize(QSize(static_cast<int>(std::ceil(stored.width() * scale)),
+                                       static_cast<int>(std::ceil(stored.height() * scale))));
+        }
+    }
     QImage image = reader.read();
     if (image.isNull() && error)
         *error = reader.errorString();
