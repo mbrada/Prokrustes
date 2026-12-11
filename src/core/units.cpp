@@ -23,6 +23,11 @@ double toPoints(double value, LengthUnit unit)
     return value;
 }
 
+double fromPoints(double points, LengthUnit unit)
+{
+    return points / toPoints(1.0, unit);
+}
+
 std::optional<double> parseLength(QStringView text, LengthUnit defaultUnit)
 {
     static const QRegularExpression pattern(

@@ -13,6 +13,7 @@ class TestUnits : public QObject
 
 private slots:
     void conversions();
+    void fromPointsInvertsToPoints();
     void parseLength_data();
     void parseLength();
 };
@@ -60,6 +61,16 @@ void TestUnits::parseLength()
     QCOMPARE(result.has_value(), valid);
     if (valid)
         QCOMPARE(*result, points);
+}
+
+void TestUnits::fromPointsInvertsToPoints()
+{
+    for (LengthUnit unit :
+         {LengthUnit::Point, LengthUnit::Millimeter, LengthUnit::Centimeter, LengthUnit::Inch}) {
+        QCOMPARE(fromPoints(toPoints(12.5, unit), unit), 12.5);
+    }
+    QCOMPARE(fromPoints(72.0, LengthUnit::Inch), 1.0);
+    QCOMPARE(fromPoints(mmToPt(210.0), LengthUnit::Centimeter), 21.0);
 }
 
 QTEST_GUILESS_MAIN(TestUnits)

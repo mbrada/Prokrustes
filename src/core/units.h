@@ -34,6 +34,9 @@ constexpr double inToPt(double in)
 
 double toPoints(double value, LengthUnit unit);
 
+// The inverse of toPoints(): a length in points expressed in `unit`.
+double fromPoints(double points, LengthUnit unit);
+
 // Parses a non-negative length such as "210mm", "21 cm", "8.5in", "8.5\"", "72pt"
 // or "12,5" (a decimal comma is accepted). Without a unit, defaultUnit applies.
 // Returns points, or nullopt when the text is not a length.

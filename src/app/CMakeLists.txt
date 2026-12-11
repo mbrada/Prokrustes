@@ -4,6 +4,7 @@
 # The UI lives in a library so tests can drive it; main.cpp stays thin.
 add_library(bleedbuddy_ui STATIC
     imagefiledialog.cpp imagefiledialog.h
+    lengthspinbox.cpp lengthspinbox.h
     mainwindow.cpp mainwindow.h
     pagepreview.cpp pagepreview.h
 )
