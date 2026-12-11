@@ -14,6 +14,10 @@
 #include <QString>
 #include <QWidget>
 
+class QComboBox;
+class QSettings;
+class QVariant;
+
 namespace bb::app {
 
 // What every mode lays out from: the sheet settings all modes share, and the image.
@@ -57,11 +61,20 @@ public:
     // The window now shows `result`; keep the controls in step with it.
     virtual void adopt(const LayoutResult &result);
 
+    // The panel's settings, in the group the window opened for it. Restoring skips
+    // values that are missing or no longer valid.
+    virtual void saveSettings(QSettings &settings) const = 0;
+    virtual void restoreSettings(const QSettings &settings) = 0;
+
 signals:
     void changed();
 };
 
 // "Image 1600 × 1200 px, 150 dpi", and a warning when that is too soft for print.
 QString imageSummary(const LayoutInput &input, double dpi);
+
+// Selects the combo box entry whose data reads as `data`, as settings give it back;
+// unknown values leave the box as it is.
+void restoreComboData(QComboBox *box, const QVariant &data);
 
 } // namespace bb::app

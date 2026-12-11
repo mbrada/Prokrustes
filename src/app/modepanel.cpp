@@ -3,6 +3,9 @@
 
 #include "app/modepanel.h"
 
+#include <QComboBox>
+#include <QVariant>
+
 #include <cmath>
 
 namespace bb::app {
@@ -37,6 +40,20 @@ QString imageSummary(const LayoutInput &input, double dpi)
     if (dpi < kLowResolutionDpi)
         text += ModePanel::tr("\nLow resolution: the print will look soft.");
     return text;
+}
+
+void restoreComboData(QComboBox *box, const QVariant &data)
+{
+    if (!data.isValid())
+        return;
+    // Settings files give numbers back as text, so compare as text.
+    const QString wanted = data.toString();
+    for (int i = 0; i < box->count(); ++i) {
+        if (box->itemData(i).toString() == wanted) {
+            box->setCurrentIndex(i);
+            return;
+        }
+    }
 }
 
 } // namespace bb::app

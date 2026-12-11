@@ -28,6 +28,8 @@ public:
     QString autoOrientationText() const override;
     LayoutResult compute(const LayoutInput &input) const override;
     void adopt(const LayoutResult &result) override;
+    void saveSettings(QSettings &settings) const override;
+    void restoreSettings(const QSettings &settings) override;
 
     core::PosterPlan plan(const LayoutInput &input) const;
 

@@ -18,6 +18,7 @@ class QComboBox;
 class QFormLayout;
 class QLabel;
 class QSpinBox;
+class QSplitter;
 class QTabWidget;
 
 namespace bb::app {
@@ -41,6 +42,9 @@ public:
     ModePanel *currentPanel() const;
     void setUnit(core::LengthUnit unit);
 
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
 private:
     void createActions();
     QWidget *createSettingsPanel();
@@ -49,6 +53,9 @@ private:
     void exportPdf();
     void print();
     void about();
+
+    void saveSettings() const;
+    void restoreSettings();
 
     LayoutInput currentInput() const;
     void updatePaperControls();
@@ -73,6 +80,7 @@ private:
     QList<ModePanel *> m_panels;
     QSpinBox *m_sheet = nullptr;
     QLabel *m_summary = nullptr;
+    QSplitter *m_splitter = nullptr;
     QAction *m_exportAction = nullptr;
     QAction *m_printAction = nullptr;
     QActionGroup *m_unitActions = nullptr;

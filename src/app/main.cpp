@@ -10,6 +10,8 @@
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
+    // Settings live under this name: ~/.config/BleedBuddy/BleedBuddy.conf, or the registry.
+    QApplication::setOrganizationName(QStringLiteral("BleedBuddy"));
     QApplication::setApplicationName(QStringLiteral("BleedBuddy"));
     QApplication::setApplicationVersion(QStringLiteral(BLEEDBUDDY_VERSION));
     QApplication::setDesktopFileName(QStringLiteral("bleedbuddy"));

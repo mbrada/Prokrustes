@@ -11,6 +11,7 @@
 #include <QDoubleSpinBox>
 #include <QLabel>
 #include <QPainter>
+#include <QSettings>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTemporaryDir>
@@ -79,13 +80,28 @@ class TestMainWindow : public QObject
 {
     Q_OBJECT
 
+private:
+    QTemporaryDir m_settingsDir;
+
 private slots:
+    // Settings go to a temporary folder, and every test starts without any.
+    void initTestCase()
+    {
+        QVERIFY(m_settingsDir.isValid());
+        QCoreApplication::setOrganizationName(QStringLiteral("BleedBuddyTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("tst_mainwindow"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settingsDir.path());
+    }
+    void init() { QSettings().clear(); }
+
     void opensImageAndPlansPoster();
     void fitsPosterToSheets();
     void reportsUnreadableImage();
     void photoModeLaysOutOneSheet();
     void customPaperSize();
     void unitsChangeOnlyTheDisplay();
+    void remembersSettings();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -233,6 +249,36 @@ void TestMainWindow::unitsChangeOnlyTheDisplay()
 
     w.window.setUnit(bb::core::LengthUnit::Millimeter);
     QCOMPARE(posterWidth->value(), 841.0);
+}
+
+void TestMainWindow::remembersSettings()
+{
+    {
+        bb::app::MainWindow window;
+        child<QComboBox>(window, "paper")->setCurrentIndex(
+            child<QComboBox>(window, "paper")->findData(QStringLiteral("A3")));
+        child<bb::app::LengthSpinBox>(window, "margin")->setValue(5.0);
+        child<QComboBox>(window, "orientation")->setCurrentIndex(2); // landscape
+        child<QComboBox>(window, "photoSize")->setCurrentIndex(
+            child<QComboBox>(window, "photoSize")->findData(QStringLiteral("13x18cm")));
+        child<QComboBox>(window, "photoPosition")->setCurrentIndex(1); // top left
+        child<QSpinBox>(window, "sheetsAcross")->setValue(4);
+        child<QTabWidget>(window, "modes")->setCurrentIndex(1);
+        window.setUnit(bb::core::LengthUnit::Centimeter);
+        window.close();
+    }
+
+    bb::app::MainWindow window;
+    QCOMPARE(window.currentPanel()->key(), QStringLiteral("photo"));
+    QCOMPARE(child<QComboBox>(window, "paper")->currentData().toString(), QStringLiteral("A3"));
+    auto *margin = child<bb::app::LengthSpinBox>(window, "margin");
+    QCOMPARE(margin->unit(), bb::core::LengthUnit::Centimeter);
+    QCOMPARE(margin->points(), bb::core::mmToPt(5.0));
+    QCOMPARE(child<QComboBox>(window, "orientation")->currentIndex(), 2);
+    QCOMPARE(child<QComboBox>(window, "photoSize")->currentData().toString(),
+             QStringLiteral("13x18cm"));
+    QCOMPARE(child<QComboBox>(window, "photoPosition")->currentIndex(), 1);
+    QCOMPARE(child<QSpinBox>(window, "sheetsAcross")->value(), 4);
 }
 
 QTEST_MAIN(TestMainWindow)

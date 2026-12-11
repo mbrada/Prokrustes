@@ -25,6 +25,8 @@ public:
     QString title() const override;
     QString autoOrientationText() const override;
     LayoutResult compute(const LayoutInput &input) const override;
+    void saveSettings(QSettings &settings) const override;
+    void restoreSettings(const QSettings &settings) override;
 
     core::PhotoPlan plan(const LayoutInput &input) const;
 

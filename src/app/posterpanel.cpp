@@ -8,6 +8,7 @@
 
 #include <QComboBox>
 #include <QFormLayout>
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QSpinBox>
 
@@ -169,6 +170,32 @@ void PosterPanel::adopt(const LayoutResult &result)
         const QSignalBlocker blocker(m_posterWidth);
         m_posterWidth->setPoints(result.printSize.width());
     }
+}
+
+void PosterPanel::saveSettings(QSettings &settings) const
+{
+    settings.setValue(QStringLiteral("fitToSheets"), sizeMode() == SizeMode::FitToSheets);
+    settings.setValue(QStringLiteral("width"), m_posterWidth->points());
+    settings.setValue(QStringLiteral("sheetsAcross"), m_sheetsAcross->value());
+    settings.setValue(QStringLiteral("sheetsDown"), m_sheetsDown->value());
+    settings.setValue(QStringLiteral("overlap"), m_overlap->points());
+}
+
+void PosterPanel::restoreSettings(const QSettings &settings)
+{
+    if (settings.contains(QStringLiteral("fitToSheets"))) {
+        const bool fit = settings.value(QStringLiteral("fitToSheets")).toBool();
+        restoreComboData(m_sizeMode, static_cast<int>(fit ? SizeMode::FitToSheets
+                                                           : SizeMode::PosterWidth));
+    }
+    if (settings.contains(QStringLiteral("width")))
+        m_posterWidth->setPoints(settings.value(QStringLiteral("width")).toDouble());
+    if (settings.contains(QStringLiteral("sheetsAcross")))
+        m_sheetsAcross->setValue(settings.value(QStringLiteral("sheetsAcross")).toInt());
+    if (settings.contains(QStringLiteral("sheetsDown")))
+        m_sheetsDown->setValue(settings.value(QStringLiteral("sheetsDown")).toInt());
+    if (settings.contains(QStringLiteral("overlap")))
+        m_overlap->setPoints(settings.value(QStringLiteral("overlap")).toDouble());
 }
 
 } // namespace bb::app

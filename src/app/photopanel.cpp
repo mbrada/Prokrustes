@@ -9,6 +9,7 @@
 
 #include <QComboBox>
 #include <QFormLayout>
+#include <QSettings>
 
 namespace bb::app {
 namespace {
@@ -147,6 +148,24 @@ LayoutResult PhotoPanel::compute(const LayoutInput &input) const
         text += tr("\n%1 % of the image is cut off to fill the print.").arg(100.0 * cut, 0, 'f', 0);
     result.summary = text;
     return result;
+}
+
+void PhotoPanel::saveSettings(QSettings &settings) const
+{
+    settings.setValue(QStringLiteral("size"), m_size->currentData());
+    settings.setValue(QStringLiteral("width"), m_width->points());
+    settings.setValue(QStringLiteral("height"), m_height->points());
+    settings.setValue(QStringLiteral("position"), m_position->currentData());
+}
+
+void PhotoPanel::restoreSettings(const QSettings &settings)
+{
+    restoreComboData(m_size, settings.value(QStringLiteral("size")));
+    if (settings.contains(QStringLiteral("width")))
+        m_width->setPoints(settings.value(QStringLiteral("width")).toDouble());
+    if (settings.contains(QStringLiteral("height")))
+        m_height->setPoints(settings.value(QStringLiteral("height")).toDouble());
+    restoreComboData(m_position, settings.value(QStringLiteral("position")));
 }
 
 } // namespace bb::app

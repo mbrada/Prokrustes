@@ -54,7 +54,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       (`--paper 100x150mm` on the command line).
 - [x] **`core::planPhoto()`**: one image per sheet at an exact size, or fit or fill, with alignment.
       An exact frame turns to the orientation of the image.
-- [ ] **One-window UI**: split `MainWindow` into a mode switch and per-mode panels (`PosterPanel`,
+- [x] **One-window UI**: split `MainWindow` into a mode switch and per-mode panels (`PosterPanel`,
       `PhotoPanel`) that each return a `Layout`; `MainWindow` only assembles them.
       `LengthSpinBox` shows lengths in mm, cm or in, as the user prefers. `QSettings` keeps the
       last paper, margins, folder and window geometry.

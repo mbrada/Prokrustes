@@ -14,6 +14,7 @@
 #include "render/sheet_renderer.h"
 
 #include <QAction>
+#include <QCloseEvent>
 #include <QActionGroup>
 #include <QApplication>
 #include <QComboBox>
@@ -28,6 +29,7 @@
 #include <QMessageBox>
 #include <QPrintDialog>
 #include <QPrinter>
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QSplitter>
@@ -72,16 +74,86 @@ MainWindow::MainWindow(QWidget *parent)
 {
     setWindowTitle(QStringLiteral("BleedBuddy"));
 
-    auto *splitter = new QSplitter;
-    splitter->addWidget(createSettingsPanel());
+    m_splitter = new QSplitter;
+    m_splitter->setObjectName(QStringLiteral("splitter"));
+    m_splitter->addWidget(createSettingsPanel());
     m_preview = new PagePreview;
-    splitter->addWidget(m_preview);
-    splitter->setStretchFactor(1, 1);
-    splitter->setCollapsible(1, false);
-    setCentralWidget(splitter);
+    m_splitter->addWidget(m_preview);
+    m_splitter->setStretchFactor(1, 1);
+    m_splitter->setCollapsible(1, false);
+    setCentralWidget(m_splitter);
 
     createActions();
+    restoreSettings();
     updateLayout();
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    saveSettings();
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::saveSettings() const
+{
+    QSettings settings;
+    settings.setValue(QStringLiteral("window/geometry"), saveGeometry());
+    settings.setValue(QStringLiteral("window/splitter"), m_splitter->saveState());
+    settings.setValue(QStringLiteral("mode"), currentPanel()->key());
+    settings.setValue(QStringLiteral("unit"), unitSuffix(m_unit).trimmed());
+    if (!m_imageDirectory.isEmpty())
+        settings.setValue(QStringLiteral("imageDirectory"), m_imageDirectory);
+
+    settings.beginGroup(QStringLiteral("paper"));
+    settings.setValue(QStringLiteral("format"), m_paper->currentData());
+    settings.setValue(QStringLiteral("width"), m_paperWidth->points());
+    settings.setValue(QStringLiteral("height"), m_paperHeight->points());
+    settings.setValue(QStringLiteral("orientation"), m_orientation->currentData());
+    settings.setValue(QStringLiteral("margin"), m_margin->points());
+    settings.endGroup();
+
+    for (const ModePanel *panel : m_panels) {
+        settings.beginGroup(panel->key());
+        panel->saveSettings(settings);
+        settings.endGroup();
+    }
+}
+
+void MainWindow::restoreSettings()
+{
+    QSettings settings;
+    restoreGeometry(settings.value(QStringLiteral("window/geometry")).toByteArray());
+    m_splitter->restoreState(settings.value(QStringLiteral("window/splitter")).toByteArray());
+    m_imageDirectory = settings.value(QStringLiteral("imageDirectory")).toString();
+
+    const QString unit = settings.value(QStringLiteral("unit")).toString();
+    for (core::LengthUnit candidate :
+         {core::LengthUnit::Millimeter, core::LengthUnit::Centimeter, core::LengthUnit::Inch}) {
+        if (unit == unitSuffix(candidate).trimmed())
+            setUnit(candidate);
+    }
+
+    settings.beginGroup(QStringLiteral("paper"));
+    restoreComboData(m_paper, settings.value(QStringLiteral("format")));
+    if (settings.contains(QStringLiteral("width")))
+        m_paperWidth->setPoints(settings.value(QStringLiteral("width")).toDouble());
+    if (settings.contains(QStringLiteral("height")))
+        m_paperHeight->setPoints(settings.value(QStringLiteral("height")).toDouble());
+    restoreComboData(m_orientation, settings.value(QStringLiteral("orientation")));
+    if (settings.contains(QStringLiteral("margin")))
+        m_margin->setPoints(settings.value(QStringLiteral("margin")).toDouble());
+    settings.endGroup();
+
+    for (ModePanel *panel : m_panels) {
+        settings.beginGroup(panel->key());
+        panel->restoreSettings(settings);
+        settings.endGroup();
+    }
+    const QString mode = settings.value(QStringLiteral("mode")).toString();
+    for (int i = 0; i < m_panels.size(); ++i) {
+        if (m_panels[i]->key() == mode)
+            m_modes->setCurrentIndex(i);
+    }
 }
 
 void MainWindow::createActions()
