@@ -9,6 +9,7 @@
 #include "batch/presetstore.h"
 #include "core/preset.h"
 #include "core/units.h"
+#include "render/colour.h"
 
 #include <QAction>
 #include <QCheckBox>
@@ -133,6 +134,7 @@ private slots:
     void bleedAndMarks();
     void printResolution();
     void pdfColour();
+    void softProof();
     void everyImageHasItsOwnAdjustment();
     void markControlsFollowTheMode();
     void stepsThroughTheSheets();
@@ -506,6 +508,62 @@ void TestMainWindow::pdfColour()
     QCOMPARE(w.window.colourSettings().profile, press.colour.profile);
     QCOMPARE(colour->count(), entries + 1);
     saveScreenshot(w.window, QStringLiteral("pdf-colour.png"));
+}
+
+void TestMainWindow::softProof()
+{
+    // Pure screen blue, which no press can print.
+    QTemporaryDir dir;
+    QImage blue(600, 400, QImage::Format_RGB32);
+    blue.fill(QColor(0, 0, 255));
+    const QString path = dir.filePath(QStringLiteral("blue.png"));
+    QVERIFY(blue.save(path));
+    bb::app::MainWindow window;
+    window.resize(1100, 750);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QVERIFY(window.openImage(path));
+
+    auto *preview = window.findChild<bb::app::PagePreview *>();
+    auto *softProof = child<QAction>(window, "softProofAction");
+    auto *gamutWarning = child<QAction>(window, "gamutWarningAction");
+    QVERIFY(preview && softProof && gamutWarning);
+    const auto count = [preview](QRgb colour) {
+        const QImage shot = preview->grab().toImage().convertToFormat(QImage::Format_RGB32);
+        int n = 0;
+        for (int y = 0; y < shot.height(); ++y) {
+            for (int x = 0; x < shot.width(); ++x)
+                n += shot.pixel(x, y) == colour;
+        }
+        return n;
+    };
+    const int screenBlue = count(qRgb(0, 0, 255));
+    QVERIFY(screenBlue > 1000);
+
+    // Only CMYK has a press to proof for.
+    QVERIFY(!softProof->isEnabled());
+    QVERIFY(!gamutWarning->isEnabled());
+    auto *colour = child<QComboBox>(window, "pdfColour");
+    colour->setCurrentIndex(colour->findData(QStringLiteral("fogra39")));
+    QVERIFY(softProof->isEnabled());
+    QVERIFY(!gamutWarning->isEnabled());
+
+    auto *label = child<QLabel>(window, "proofLabel");
+    QVERIFY(label->isHidden());
+    softProof->setChecked(true);
+    QVERIFY(gamutWarning->isEnabled());
+    QVERIFY(!label->isHidden());
+    QCOMPARE(label->text(), QStringLiteral("Soft proof: ISO Coated v2 (FOGRA39)"));
+    QCOMPARE(count(qRgb(0, 0, 255)), 0); // duller, as the press prints it
+    gamutWarning->setChecked(true);
+    QVERIFY(count(bb::render::kGamutWarningColour) >= screenBlue);
+    saveScreenshot(window, QStringLiteral("soft-proof.png"));
+
+    // Back to RGB: the screen colours again.
+    colour->setCurrentIndex(0);
+    QVERIFY(!softProof->isEnabled());
+    QVERIFY(label->isHidden());
+    QCOMPARE(count(qRgb(0, 0, 255)), screenBlue);
 }
 
 void TestMainWindow::everyImageHasItsOwnAdjustment()

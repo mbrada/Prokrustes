@@ -171,7 +171,10 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 - [x] **Marks in CMYK**: crop and registration marks in registration colour (100 % C, M, Y and K),
       labels in black only. Mark colours come from the render options, the same for preview and
       PDF. `render::SheetColours`: cut lines too; guides in black ink over paper white.
-- [ ] **Soft proof** in the preview (lcms2 proofing transform), optionally with a gamut warning.
+- [x] **Soft proof** in the preview (lcms2 proofing transform), optionally with a gamut warning.
+      View › Soft Proof (Ctrl+Y) and Gamut Warning (Shift+Ctrl+Y) for CMYK output: preview images
+      go through `ColourConverter::proof()`, cached by image, for an sRGB screen; colours the
+      press cannot print turn magenta, and a label under the preview names the profile.
 - [x] Verify that Qt embeds `Format_CMYK8888` images as DeviceCMYK unchanged and whether it
       recompresses photos as JPEG (`pdfimages -list`); the print resolution setting already
       keeps a poster from a 50 Mpx photo from producing a 500 MB PDF. It does, uninverted, and

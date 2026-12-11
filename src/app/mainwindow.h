@@ -12,6 +12,7 @@
 #include "core/preset.h"
 #include "render/sheet_renderer.h"
 
+#include <QHash>
 #include <QImage>
 #include <QList>
 #include <QMainWindow>
@@ -130,8 +131,10 @@ private:
     // Chooses `dpi` from the list when it is there, otherwise as a custom value.
     void setPrintDpi(int dpi);
     void updateLayout();
-    // Images for the preview: thumbnails, or the current image larger.
+    // Images for the preview: thumbnails, or the current image larger; as they print in
+    // CMYK when the soft proof is on.
     render::ImageSource previewImages() const;
+    QImage proofed(const QImage &image) const;
     // Image files for export and printing, loaded as large as `layout` needs and passed
     // through `convert`.
     render::ImageSource printImages(const core::Layout &layout,
@@ -163,10 +166,15 @@ private:
     int m_pdfColourIndex = 0; // the last colour chosen, for when choosing a file fails
     QComboBox *m_intent = nullptr;
     QCheckBox *m_blackPoint = nullptr;
+    QAction *m_softProofAction = nullptr;
+    QAction *m_gamutWarningAction = nullptr;
+    render::ColourConverter m_proof; // valid while the preview shows a soft proof
+    mutable QHash<qint64, QImage> m_proofs; // by the cache key of the image proofed
     QTabWidget *m_modes = nullptr;
     QList<ModePanel *> m_panels;
     QSpinBox *m_sheet = nullptr;
     QLabel *m_sheetCount = nullptr;
+    QLabel *m_proofLabel = nullptr;
     QAction *m_previousSheet = nullptr;
     QAction *m_nextSheet = nullptr;
     QLabel *m_summary = nullptr;

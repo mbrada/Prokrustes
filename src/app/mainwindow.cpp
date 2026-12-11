@@ -76,6 +76,8 @@ const QString kCustomPaper = QStringLiteral("custom");
 constexpr int kCustomDpi = 0;
 // The colour choice that asks for a profile file.
 const QString kProfileFile = QStringLiteral("*file");
+// Soft proofs of preview images kept at most, by the images' cache keys.
+constexpr qsizetype kMaxProofs = 500;
 
 LengthSpinBox *createLengthBox(const QString &name, double minimumMm, double maximumMm,
                                double valueMm)
@@ -332,6 +334,21 @@ void MainWindow::createActions()
         m_unitActions->addAction(action);
         connect(action, &QAction::triggered, this, [this, unit] { setUnit(unit); });
     }
+    viewMenu->addSeparator();
+    m_softProofAction = viewMenu->addAction(tr("Soft &Proof"));
+    m_softProofAction->setObjectName(QStringLiteral("softProofAction"));
+    m_softProofAction->setCheckable(true);
+    m_softProofAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Y));
+    m_softProofAction->setStatusTip(tr("Show the pictures as the CMYK profile prints them."));
+    m_gamutWarningAction = viewMenu->addAction(tr("&Gamut Warning"));
+    m_gamutWarningAction->setObjectName(QStringLiteral("gamutWarningAction"));
+    m_gamutWarningAction->setCheckable(true);
+    m_gamutWarningAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Y));
+    m_gamutWarningAction->setStatusTip(
+        tr("Show colours the press cannot print in magenta, in the soft proof."));
+    connect(m_softProofAction, &QAction::toggled, this, &MainWindow::colourChanged);
+    connect(m_gamutWarningAction, &QAction::toggled, this, &MainWindow::colourChanged);
+    colourChanged();
 
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
     QAction *aboutAction =
@@ -613,6 +630,29 @@ void MainWindow::updateColourControls()
 
 void MainWindow::colourChanged()
 {
+    // Called while the settings are built, before the actions exist.
+    if (!m_softProofAction)
+        return;
+    const core::ColourSettings colour = colourSettings();
+    m_softProofAction->setEnabled(colour.cmyk);
+    const bool proof = colour.cmyk && m_softProofAction->isChecked();
+    m_gamutWarningAction->setEnabled(proof);
+    m_proof = {};
+    m_proofs.clear();
+    if (proof) {
+        QString error;
+        if (const std::optional<render::ColourConverter> converter =
+                render::pdfConverter(colour, &error)) {
+            m_proof = *converter;
+        } else {
+            statusBar()->showMessage(tr("No soft proof: %1").arg(error), kStatusTimeoutMs);
+        }
+    }
+    m_proofLabel->setText(m_proof.isValid()
+                              ? tr("Soft proof: %1").arg(m_proof.settings().profile.displayName())
+                              : QString());
+    m_proofLabel->setVisible(m_proof.isValid());
+    m_preview->setContent(m_result.layout, previewImages());
 }
 
 QWidget *MainWindow::createPreviewPane()
@@ -654,6 +694,11 @@ QWidget *MainWindow::createPreviewPane()
     bar->addWidget(m_sheetCount);
     bar->addWidget(next);
     bar->addStretch();
+    // Says when the preview shows the print in CMYK instead of the screen colours.
+    m_proofLabel = new QLabel;
+    m_proofLabel->setObjectName(QStringLiteral("proofLabel"));
+    m_proofLabel->hide();
+    bar->addWidget(m_proofLabel);
 
     auto *pane = new QWidget;
     auto *layout = new QVBoxLayout(pane);
@@ -1047,16 +1092,34 @@ bool MainWindow::hasImages() const
 
 render::ImageSource MainWindow::previewImages() const
 {
+    render::ImageSource images;
     if (currentPanel()->usesAllImages()) {
         QList<QImage> thumbnails;
         for (int i = 0; i < m_images->count(); ++i)
             thumbnails << m_images->entry(i)->thumbnail;
-        return [thumbnails](int index) { return thumbnails.value(index); };
+        images = [thumbnails](int index) { return thumbnails.value(index); };
+    } else if (const ImageEntry *current = m_images->currentEntry()) {
+        images = render::singleImage(m_currentPreview.isNull() ? current->thumbnail
+                                                               : m_currentPreview);
     }
-    const ImageEntry *current = m_images->currentEntry();
-    if (!current)
-        return {};
-    return render::singleImage(m_currentPreview.isNull() ? current->thumbnail : m_currentPreview);
+    if (!images || !m_proof.isValid())
+        return images;
+    // The preview lives in this window, so it never outlives it.
+    return [this, images](int index) { return proofed(images(index)); };
+}
+
+QImage MainWindow::proofed(const QImage &image) const
+{
+    if (image.isNull())
+        return image;
+    if (const auto found = m_proofs.constFind(image.cacheKey()); found != m_proofs.cend())
+        return *found;
+    // Thumbnails come and go with the list: keep the proofs from growing without end.
+    if (m_proofs.size() > kMaxProofs)
+        m_proofs.clear();
+    const QImage proof = m_proof.proof(image, m_gamutWarningAction->isChecked());
+    m_proofs.insert(image.cacheKey(), proof);
+    return proof;
 }
 
 render::ImageSource MainWindow::printImages(const core::Layout &layout,
