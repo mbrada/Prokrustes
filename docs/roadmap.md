@@ -92,7 +92,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 - [x] Shared crop marks between neighbouring cells without duplicates; cut lines for a guillotine.
       One mark per cut on each side of the cells in use; a photo bleeds into an empty
       neighbouring cell, so a half-full last sheet cuts cleanly too.
-- [ ] **Contact sheet**: caption under each photo (file name, pixel size), header with the folder
+- [x] **Contact sheet**: caption under each photo (file name, pixel size), header with the folder
       and page number.
 - [ ] **Memory**: `loadImageForPrint(path, targetPixels)` with `QImageReader::setScaledSize`, behind
       an `ImageSource` with a small cache; a 9×13 cm cell at 300 dpi needs about 1063×1535 px, not

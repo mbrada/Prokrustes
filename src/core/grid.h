@@ -84,6 +84,7 @@ struct GridImage
 {
     QSizeF size;
     ImageAdjust adjust;
+    QString caption; // under the photo on a contact sheet
 };
 
 // One cell per image, in order, on as many sheets as they need; Placement::image is

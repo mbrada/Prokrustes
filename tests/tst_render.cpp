@@ -142,6 +142,7 @@ private slots:
     void drawsTurnedPlacements();
     void drawsIntoTheBleed();
     void drawsCutLines();
+    void fitsLabelsIntoTheirBoxes();
     void drawsRegistrationMarks();
     void exportsOnePagePerSheet();
     void pageSizeFollowsEachSheet();
@@ -261,6 +262,28 @@ void TestRender::drawsCutLines()
     QVERIFY(hasInk(page, QRectF(149.5, 100, 1, 1))); // over the picture
     QVERIFY(hasInk(page, QRectF(149.5, 45, 1, 1)));  // and past it
     QVERIFY(!hasInk(page, QRectF(140, 100, 5, 5)));
+}
+
+void TestRender::fitsLabelsIntoTheirBoxes()
+{
+    core::Sheet sheet;
+    sheet.size = QSizeF(300, 300);
+    // A long line in a narrow box loses its middle and stays inside the box.
+    sheet.labels.push_back({QRectF(100, 50, 60, 20), QStringLiteral("a-very-long-file-name-"
+                                                                   "that-will-never-fit.jpg")});
+    // Left and right alignment, larger text.
+    sheet.labels.push_back({QRectF(20, 200, 260, 20), QStringLiteral("Left"),
+                            Qt::AlignLeft | Qt::AlignVCenter, 12.0});
+    sheet.labels.push_back({QRectF(20, 250, 260, 20), QStringLiteral("Right"),
+                            Qt::AlignRight | Qt::AlignVCenter, 12.0});
+    const QImage page = renderSheet(sheet, QImage());
+    QVERIFY(hasInk(page, QRectF(100, 50, 60, 20)));
+    QVERIFY(!hasInk(page, QRectF(60, 50, 39, 20)));
+    QVERIFY(!hasInk(page, QRectF(161, 50, 60, 20)));
+    QVERIFY(hasInk(page, QRectF(20, 200, 15, 20)));
+    QVERIFY(!hasInk(page, QRectF(200, 200, 80, 20)));
+    QVERIFY(hasInk(page, QRectF(265, 250, 15, 20)));
+    QVERIFY(!hasInk(page, QRectF(20, 250, 80, 20)));
 }
 
 void TestRender::drawsRegistrationMarks()

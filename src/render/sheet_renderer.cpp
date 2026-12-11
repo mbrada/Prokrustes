@@ -10,10 +10,13 @@
 
 #include <QCoreApplication>
 #include <QFileInfo>
+#include <QFont>
+#include <QFontMetricsF>
 #include <QList>
 #include <QPagedPaintDevice>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QStringList>
 
 #include <algorithm>
 
@@ -22,7 +25,6 @@ namespace {
 
 constexpr double kMarkWidthPt = 0.25;
 constexpr double kGuideWidthPt = 0.6;
-constexpr double kLabelSizePt = 7.0;
 constexpr int kPdfResolution = 1200;
 
 QString tr(const char *text)
@@ -88,12 +90,18 @@ void drawLabels(QPainter &painter, const std::vector<core::SheetLabel> &labels)
 {
     if (labels.empty())
         return;
-    QFont font = painter.font();
-    font.setPointSizeF(fontSizeFor(painter, kLabelSizePt));
-    painter.setFont(font);
     painter.setPen(Qt::black);
-    for (const core::SheetLabel &label : labels)
-        painter.drawText(label.box, Qt::AlignHCenter | Qt::AlignVCenter, label.text);
+    QFont font = painter.font();
+    for (const core::SheetLabel &label : labels) {
+        font.setPointSizeF(fontSizeFor(painter, label.fontSize));
+        painter.setFont(font);
+        // Measured before the painter's scale, which fontSizeFor() makes points.
+        const QFontMetricsF metrics(font, painter.device());
+        QStringList lines = label.text.split(u'\n');
+        for (QString &line : lines)
+            line = metrics.elidedText(line, Qt::ElideMiddle, label.box.width());
+        painter.drawText(label.box, static_cast<int>(label.alignment), lines.join(u'\n'));
+    }
 }
 
 void drawPlacement(QPainter &painter, const core::Placement &placement, const QImage &image)

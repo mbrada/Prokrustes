@@ -4,6 +4,7 @@
 # Layout math only. Links Qt6::Core and nothing that paints: keep it that way.
 add_library(bleedbuddy_core STATIC
     adjust.cpp adjust.h
+    contact.cpp contact.h
     fit.cpp fit.h
     grid.cpp grid.h
     layout.h

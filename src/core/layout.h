@@ -9,6 +9,7 @@
 #include <QRectF>
 #include <QSizeF>
 #include <QString>
+#include <Qt>
 
 #include <vector>
 
@@ -28,11 +29,17 @@ struct Placement
     QRectF drawn() const { return trim.marginsAdded(bleed); }
 };
 
-// Text the renderer centres in `box`, such as the assembly label of a poster sheet.
+// Height of label text in points, unless a label says otherwise.
+inline constexpr double kLabelFontSize = 7.0;
+
+// Text the renderer places in `box` by `alignment`, such as the assembly label of a
+// poster sheet. A line too long for the box loses its middle.
 struct SheetLabel
 {
     QRectF box;
-    QString text;
+    QString text; // lines separated by '\n'
+    Qt::Alignment alignment = Qt::AlignCenter;
+    double fontSize = kLabelFontSize; // in points
 };
 
 // Everything printed on one sheet, in points with the origin in its top-left corner.
