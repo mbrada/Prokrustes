@@ -26,6 +26,7 @@ class QComboBox;
 class QFormLayout;
 class QLabel;
 class QMenu;
+class QPrinter;
 class QSpinBox;
 class QSplitter;
 class QTabWidget;
@@ -111,6 +112,12 @@ private:
     void cropImage();
     void exportPdf();
     void print();
+    void printCalibrationPage();
+    // Asks for a printer and its paper, starting from the printer used last and
+    // `paperSize`; false when cancelled.
+    bool askForPrinter(QPrinter &printer, const QString &title, QSizeF paperSize);
+    void sendToPrinter(QPrinter &printer, const core::Layout &layout,
+                       const render::ImageSource &images, const QString &title);
     void openBatchDialog();
     void openJobDialog();
     void saveJobDialog();

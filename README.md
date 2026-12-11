@@ -36,7 +36,8 @@ Screenshots and an overview are on the website,
   the shape of the print, photo and custom paper sizes)*
 - **Direct print & PDF export** — system printer or high-resolution print-ready PDF.
   *(working: RGB PDFs, and CMYK PDF/X-4 for a press with built-in FOGRA39 and FOGRA47 profiles
-  or a print shop's, marks in registration colour)*
+  or a print shop's, marks in registration colour, a soft proof with gamut warning; printing
+  at actual size within the printer's margins side by side, and a calibration page)*
   *(working: PDF export and printing at a print resolution of your choice, 300 dpi by
   default: larger photos are reduced to it, so a PDF stays as small as the print allows)*
 - **Cross-platform** — native on Linux and Windows.
@@ -95,6 +96,7 @@ bleedbuddy-cli batch --preset my-preset.json holidays/ -o all.pdf  # every sheet
 bleedbuddy-cli batch --job holiday.bbjob --names "{n}-{name}.pdf" -o prints/
 bleedbuddy-cli poster photo.jpg --columns 3 --bleed 3mm --cmyk     # PDF/X-4 for a press
 bleedbuddy-cli grid holidays/ --cell 9x13cm --profile shop.icc --intent perceptual
+bleedbuddy-cli calibration --paper A4 -o calibration.pdf  # a 100 mm square to measure
 ```
 
 Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--paper` takes a

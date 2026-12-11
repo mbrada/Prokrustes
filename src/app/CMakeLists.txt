@@ -16,6 +16,7 @@ add_library(bleedbuddy_ui STATIC
     pagepreview.cpp pagepreview.h
     photopanel.cpp photopanel.h
     posterpanel.cpp posterpanel.h
+    printing.cpp printing.h
 )
 add_library(BleedBuddy::Ui ALIAS bleedbuddy_ui)
 

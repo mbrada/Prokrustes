@@ -180,9 +180,13 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       keeps a poster from a 50 Mpx photo from producing a 500 MB PDF. It does, uninverted, and
       it compresses every colour picture as JPEG at quality 94. A picture with a colour space
       attached gets the whole profile embedded in its JPEG, so converted pictures have none.
-- [ ] **Printing** stays RGB: hardware margins per side instead of the largest of the four, print
+- [x] **Printing** stays RGB: hardware margins per side instead of the largest of the four, print
       at actual size, remember the printer, a calibration page with a 100 mm square to catch
-      printers that scale.
+      printers that scale. `core::printerMargins()` takes the printer's margins for the paper
+      upright; a landscape sheet takes the larger of the two sides that may turn to each edge,
+      as drivers turn landscape either way. CUPS gets `print-scaling=none` (Qt's private
+      `PPK_CupsOptions` key). File › Print Calibration Page… and `bleedbuddy-cli calibration`
+      draw a 100 mm square (50 mm on small paper) with millimetre scales.
 - [x] Tests: `pdfinfo` (version, boxes), output intent present, CMYK images in the PDF,
       `qpdf --check`; veraPDF in CI if it is practical. veraPDF checks PDF/A and PDF/UA, not
       PDF/X; `tests/check_pdfx.cmake` checks CLI output with qpdf, `pdfimages` and Ghostscript's

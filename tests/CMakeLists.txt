@@ -34,6 +34,7 @@ bb_add_test(tst_lengthspinbox LIBS BleedBuddy::Ui)
 bb_add_test(tst_cropeditor LIBS BleedBuddy::Ui)
 bb_add_test(tst_imagelist LIBS BleedBuddy::Ui)
 bb_add_test(tst_batchdialog LIBS BleedBuddy::Ui)
+bb_add_test(tst_printing LIBS BleedBuddy::Ui)
 
 # The command line runs without a display and with presets of its own, not the user's.
 set(cli_environment "QT_QPA_PLATFORM=offscreen;BLEEDBUDDY_PRESETS=${CMAKE_CURRENT_BINARY_DIR}/presets")
@@ -166,6 +167,23 @@ add_test(NAME cli_batch_folder
     COMMAND bleedbuddy-cli batch --preset 10x15-cm-borderless ${data} ${sample}
             -o ${CMAKE_CURRENT_BINARY_DIR}/cli_batch_folder --names "{n} {preset}")
 add_test(NAME cli_presets COMMAND bleedbuddy-cli presets)
+# A page with a 100 mm square, or 50 mm on small paper, to check the printer's scale.
+add_test(NAME cli_calibration
+    COMMAND bleedbuddy-cli calibration --paper A5
+            -o ${CMAKE_CURRENT_BINARY_DIR}/cli_calibration.pdf)
+add_test(NAME cli_calibration_small
+    COMMAND bleedbuddy-cli calibration --paper 10x15cm
+            -o ${CMAKE_CURRENT_BINARY_DIR}/cli_calibration_small.pdf)
+add_test(NAME cli_rejects_calibration_image COMMAND bleedbuddy-cli calibration ${sample})
+add_test(NAME cli_rejects_calibration_margin COMMAND bleedbuddy-cli calibration --margin 5mm)
+set_tests_properties(cli_calibration cli_calibration_small cli_rejects_calibration_image
+                     cli_rejects_calibration_margin PROPERTIES ENVIRONMENT "${cli_environment}")
+set_tests_properties(cli_calibration PROPERTIES
+    PASS_REGULAR_EXPRESSION "100 .+ 100 mm square on A5 -> ")
+set_tests_properties(cli_calibration_small PROPERTIES
+    PASS_REGULAR_EXPRESSION "50 .+ 50 mm square on 10x15cm -> ")
+set_tests_properties(cli_rejects_calibration_image cli_rejects_calibration_margin PROPERTIES
+    WILL_FAIL TRUE)
 set_tests_properties(cli_batch_job cli_batch_folder cli_presets PROPERTIES
     ENVIRONMENT "${cli_environment}")
 set_tests_properties(cli_batch_job PROPERTIES
@@ -179,7 +197,7 @@ set_tests_properties(cli_presets PROPERTIES
 find_program(QPDF_EXECUTABLE qpdf)
 if(QPDF_EXECUTABLE)
     foreach(source cli_photo_bleed cli_poster_bleed cli_grid_cell cli_contact_folder
-                   cli_batch_builtin cli_batch_job)
+                   cli_batch_builtin cli_batch_job cli_calibration)
         set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdf)
         add_test(NAME pdf_check_${source}
             COMMAND ${QPDF_EXECUTABLE} --check ${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf)

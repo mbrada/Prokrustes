@@ -11,6 +11,7 @@
 #include "core/photo.h"
 #include "core/poster.h"
 #include "core/preset.h"
+#include "core/printing.h"
 #include "core/resolution.h"
 #include "core/units.h"
 #include "render/colour.h"
@@ -822,6 +823,34 @@ int listPresets()
     return 0;
 }
 
+// A page to check that a printer prints at actual size.
+int runCalibration(const QCommandLineParser &parser, const Options &options)
+{
+    for (const QCommandLineOption &option : options.all()) {
+        const QStringList names = option.names();
+        if (parser.isSet(option) && !names.contains(QStringLiteral("paper"))
+            && !names.contains(QStringLiteral("output")))
+            return fail(QStringLiteral("%1 does not apply to calibration").arg(optionName(option)));
+    }
+    const QString paperText = parser.value(options.paper);
+    const std::optional<QSizeF> paper = core::parsePaperSize(paperText);
+    if (!paper)
+        return fail(QStringLiteral("unknown paper format: %1").arg(paperText));
+    const core::Layout layout = core::calibrationLayout(*paper);
+    if (!layout.isValid())
+        return fail(layout.error);
+    const QString output = parser.isSet(options.output) ? parser.value(options.output)
+                                                         : QStringLiteral("calibration.pdf");
+    QString error;
+    if (!render::exportPdf(output, layout, {}, {}, &error))
+        return fail(QStringLiteral("cannot write %1: %2").arg(native(output), error));
+    out() << QStringLiteral("%1 × %1 mm square on %2 -> %3: print it at actual size (100 %) "
+                            "and measure the square")
+                 .arg(mm(core::calibrationSquareSide(*paper)), paperName(*paper), native(output))
+          << Qt::endl;
+    return 0;
+}
+
 int runBatchCommand(const QCommandLineParser &parser, const Options &options,
                     const QStringList &arguments)
 {
@@ -914,7 +943,10 @@ int main(int argc, char *argv[])
         "           names, and a header with the folder and the page number.\n"
         "  batch    Lay out many images with one preset (--preset) or a job file (--job):\n"
         "           a PDF for each in the folder -o names, or one PDF when -o ends in .pdf.\n"
-        "  presets  List the built-in and the saved presets.\n\n"
+        "  presets  List the built-in and the saved presets.\n"
+        "  calibration\n"
+        "           A page with a 100 mm square that shows whether a printer prints at\n"
+        "           actual size: print it at 100 % and measure it. Takes --paper and -o.\n\n"
         "Options marked with commands belong to those only. grid and contact take\n"
         "several images; a folder stands for the images in it. PDFs are RGB unless\n"
         "--cmyk or --profile asks for CMYK (PDF/X-4) for a press.\n"
@@ -922,7 +954,8 @@ int main(int argc, char *argv[])
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addPositionalArgument(QStringLiteral("command"),
-                                 QStringLiteral("poster, photo, grid, contact, batch or presets."));
+                                 QStringLiteral("poster, photo, grid, contact, batch, presets or "
+                                                "calibration."));
     parser.addPositionalArgument(QStringLiteral("image"),
                                  QStringLiteral("Source image; grid and contact take several, "
                                                 "or folders."),
@@ -936,14 +969,17 @@ int main(int argc, char *argv[])
     const QString command = arguments.value(0);
     const QStringList commands = {QStringLiteral("poster"), QStringLiteral("photo"),
                                   QStringLiteral("grid"),   QStringLiteral("contact"),
-                                  QStringLiteral("batch"),  QStringLiteral("presets")};
-    const bool needsImages = command != u"batch" && command != u"presets";
+                                  QStringLiteral("batch"),  QStringLiteral("presets"),
+                                  QStringLiteral("calibration")};
+    const bool needsImages =
+        command != u"batch" && command != u"presets" && command != u"calibration";
     if (!commands.contains(command) || (needsImages && arguments.size() < 2))
         return fail(QStringLiteral("usage: bleedbuddy-cli (poster | photo) <image> [options], "
                                    "bleedbuddy-cli (grid | contact) <image or folder>... "
                                    "[options], bleedbuddy-cli batch (--preset <name> | --job "
                                    "<file>) [<image or folder>...] [-o <folder or file.pdf>], "
-                                   "bleedbuddy-cli presets; see --help"));
+                                   "bleedbuddy-cli presets, bleedbuddy-cli calibration "
+                                   "[--paper <format>] [-o <file.pdf>]; see --help"));
     const bool oneImage = command == u"poster" || command == u"photo";
     if (oneImage && arguments.size() != 2)
         return fail(QStringLiteral("%1 takes one image").arg(command));
@@ -958,6 +994,11 @@ int main(int argc, char *argv[])
         if (arguments.size() > 1)
             return fail(QStringLiteral("presets takes no images"));
         return listPresets();
+    }
+    if (command == u"calibration") {
+        if (arguments.size() > 1)
+            return fail(QStringLiteral("calibration takes no images"));
+        return runCalibration(parser, options);
     }
     if (command == u"batch") {
         // The preset decides the sheet; only where the PDFs go is up to the command line.

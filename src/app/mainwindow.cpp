@@ -13,7 +13,9 @@
 #include "app/pagepreview.h"
 #include "app/photopanel.h"
 #include "app/posterpanel.h"
+#include "app/printing.h"
 #include "core/paper.h"
+#include "core/printing.h"
 #include "core/resolution.h"
 #include "core/units.h"
 #include "render/colour.h"
@@ -46,6 +48,7 @@
 #include <QMessageBox>
 #include <QPrintDialog>
 #include <QPrinter>
+#include <QPrinterInfo>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
@@ -76,6 +79,22 @@ const QString kCustomPaper = QStringLiteral("custom");
 constexpr int kCustomDpi = 0;
 // The colour choice that asks for a profile file.
 const QString kProfileFile = QStringLiteral("*file");
+
+// The printer's hardware margins for the paper upright, as it feeds, in points. Some
+// systems give them for the orientation of the page layout, so that is set upright first;
+// rendering sets each sheet's own orientation again.
+QMarginsF uprightHardwareMargins(QPrinter &printer)
+{
+    printer.setPageOrientation(QPageLayout::Portrait);
+    QPageLayout upright = printer.pageLayout();
+    upright.setUnits(QPageLayout::Point);
+    return upright.minimumMargins();
+}
+
+bool isLandscape(const core::Sheet &sheet)
+{
+    return sheet.size.width() > sheet.size.height();
+}
 // Soft proofs of preview images kept at most, by the images' cache keys.
 constexpr qsizetype kMaxProofs = 500;
 
@@ -280,6 +299,11 @@ void MainWindow::createActions()
         fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::DocumentPrint), tr("&Print…"));
     m_printAction->setShortcut(QKeySequence::Print);
     connect(m_printAction, &QAction::triggered, this, &MainWindow::print);
+    QAction *calibration = fileMenu->addAction(tr("Print &Calibration Page…"));
+    calibration->setObjectName(QStringLiteral("calibrationAction"));
+    calibration->setStatusTip(tr("Print a 100 mm square to check that the printer prints at "
+                                 "actual size."));
+    connect(calibration, &QAction::triggered, this, &MainWindow::printCalibrationPage);
     m_batchAction = fileMenu->addAction(tr("&Batch…"));
     m_batchAction->setObjectName(QStringLiteral("batchAction"));
     m_batchAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
@@ -1216,45 +1240,79 @@ void MainWindow::exportPdf()
         kStatusTimeoutMs);
 }
 
+bool MainWindow::askForPrinter(QPrinter &printer, const QString &title, QSizeF paperSize)
+{
+    // The printer used last, while it is there.
+    const QString last = QSettings().value(QStringLiteral("print/printer")).toString();
+    if (!last.isEmpty() && QPrinterInfo::availablePrinterNames().contains(last))
+        printer.setPrinterName(last);
+    printer.setPageSize(QPageSize(paperSize, QPageSize::Point, QString(), QPageSize::FuzzyMatch));
+    QPrintDialog dialog(&printer, this);
+    dialog.setWindowTitle(title);
+    dialog.setOptions(QAbstractPrintDialog::PrintToFile | QAbstractPrintDialog::PrintShowPageSize);
+    if (dialog.exec() != QDialog::Accepted)
+        return false;
+    printAtActualSize(printer);
+    return true;
+}
+
+void MainWindow::sendToPrinter(QPrinter &printer, const core::Layout &layout,
+                               const render::ImageSource &images, const QString &title)
+{
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    QString error;
+    const bool ok = render::renderLayout(printer, layout, images, &error);
+    QApplication::restoreOverrideCursor();
+    if (!ok) {
+        QMessageBox::warning(this, title, error);
+        return;
+    }
+    if (printer.outputFormat() == QPrinter::NativeFormat)
+        QSettings().setValue(QStringLiteral("print/printer"), printer.printerName());
+    statusBar()->showMessage(layout.sheetCount() == 1
+                                 ? tr("Sent 1 sheet to the printer.")
+                                 : tr("Sent %1 sheets to the printer.").arg(layout.sheetCount()),
+                             kStatusTimeoutMs);
+}
+
 void MainWindow::print()
 {
     LayoutInput input = currentInput();
-
     QPrinter printer(QPrinter::HighResolution);
     if (const ImageEntry *current = m_images->currentEntry())
         printer.setDocName(QFileInfo(current->path).completeBaseName());
-    printer.setPageSize(QPageSize(input.paperSize, QPageSize::Point, QString(),
-                                  QPageSize::FuzzyMatch));
-    QPrintDialog dialog(&printer, this);
-    dialog.setOptions(QAbstractPrintDialog::PrintToFile | QAbstractPrintDialog::PrintShowPageSize);
-    if (dialog.exec() != QDialog::Accepted)
+    if (!askForPrinter(printer, tr("Print"), input.paperSize))
         return;
 
-    // The dialog may have changed the paper, and the printer cannot print to the
-    // edge: lay out again with its page size and at least its hardware margins.
-    QPageLayout pageLayout = printer.pageLayout();
-    pageLayout.setUnits(QPageLayout::Point);
-    const QMarginsF hardware = pageLayout.minimumMargins();
-    const double margin = std::max({input.margins.left(), hardware.left(), hardware.top(),
-                                    hardware.right(), hardware.bottom()});
-    input.paperSize = pageLayout.pageSize().size(QPageSize::Point);
-    input.margins = QMarginsF(margin, margin, margin, margin);
-    const LayoutResult result = currentPanel()->compute(input);
+    // The dialog may have changed the paper, and the printer cannot print to the edge:
+    // lay out again on its paper, clear of its hardware margins side by side.
+    input.paperSize = printer.pageLayout().pageSize().size(QPageSize::Point);
+    const QMarginsF hardware = uprightHardwareMargins(printer);
+    const double margin = input.margins.left(); // the window has one margin for all sides
+    input.margins = core::printerMargins(hardware, core::Orientation::Portrait, margin);
+    LayoutResult result = currentPanel()->compute(input);
+    // A landscape sheet turns the printer's margins with it.
+    if (!result.layout.sheets.empty() && isLandscape(result.layout.sheets.front())) {
+        input.orientation = core::OrientationMode::Landscape;
+        input.margins = core::printerMargins(hardware, core::Orientation::Landscape, margin);
+        result = currentPanel()->compute(input);
+    }
+    sendToPrinter(printer, result.layout, printImages(result.layout), tr("Print"));
+}
 
-    QApplication::setOverrideCursor(Qt::WaitCursor);
-    QString error;
-    const bool ok =
-        render::renderLayout(printer, result.layout, printImages(result.layout), &error);
-    QApplication::restoreOverrideCursor();
-
-    if (ok)
-        statusBar()->showMessage(
-            result.layout.sheetCount() == 1
-                ? tr("Sent 1 sheet to the printer.")
-                : tr("Sent %1 sheets to the printer.").arg(result.layout.sheetCount()),
-            kStatusTimeoutMs);
-    else
-        QMessageBox::warning(this, tr("Print"), error);
+void MainWindow::printCalibrationPage()
+{
+    QPrinter printer(QPrinter::HighResolution);
+    printer.setDocName(tr("Calibration page"));
+    if (!askForPrinter(printer, tr("Print Calibration Page"), currentInput().paperSize))
+        return;
+    const core::Layout layout =
+        core::calibrationLayout(printer.pageLayout().pageSize().size(QPageSize::Point));
+    if (!layout.isValid()) {
+        QMessageBox::warning(this, tr("Print Calibration Page"), layout.error);
+        return;
+    }
+    sendToPrinter(printer, layout, {}, tr("Print Calibration Page"));
 }
 
 std::vector<batch::BatchImage> MainWindow::batchImages() const
