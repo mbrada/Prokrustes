@@ -152,30 +152,26 @@ void GridPanel::updateCellControls()
     m_form->setRowVisible(m_cellHeight, cells == kCustom);
 }
 
+void GridPanel::writePreset(core::LayoutPreset &preset) const
+{
+    preset.mode = core::LayoutMode::Grid;
+    core::GridSettings &grid = preset.grid;
+    grid.cells.gap = m_gap->points();
+    grid.sizing = m_sizing->currentData().toString() == kFit ? core::CellSizing::Fit
+                                                             : core::CellSizing::Fill;
+    grid.autoRotate = m_autoRotate->isChecked();
+    grid.cells.columns = m_columns->value();
+    grid.cells.rows = m_rows->value();
+    const QString cells = m_cells->currentData().toString();
+    grid.cells.cells = cells == kCount ? core::GridCells::Count : core::GridCells::Size;
+    grid.cells.cellSize = cells == kCount || cells == kCustom
+                              ? QSizeF(m_cellWidth->points(), m_cellHeight->points())
+                              : core::parsePaperSize(cells).value_or(QSizeF());
+}
+
 core::GridPlan GridPanel::plan(const LayoutInput &input) const
 {
-    core::GridSpec spec;
-    spec.paperSize = input.paperSize;
-    spec.margins = input.margins;
-    spec.orientation = input.orientation;
-    spec.bleed = input.bleed;
-    spec.columnGap = m_gap->points();
-    spec.rowGap = m_gap->points();
-    spec.sizing = m_sizing->currentData().toString() == kFit ? core::CellSizing::Fit
-                                                             : core::CellSizing::Fill;
-    spec.autoRotate = m_autoRotate->isChecked();
-
-    const QString cells = m_cells->currentData().toString();
-    if (cells == kCount) {
-        spec.cells = core::GridCells::Count;
-        spec.columns = m_columns->value();
-        spec.rows = m_rows->value();
-    } else {
-        spec.cells = core::GridCells::Size;
-        spec.cellSize = cells == kCustom ? QSizeF(m_cellWidth->points(), m_cellHeight->points())
-                                         : core::parsePaperSize(cells).value_or(QSizeF());
-    }
-    return core::planGrid(spec, typicalAspectRatio(input));
+    return core::planGrid(preset(input), typicalAspectRatio(input));
 }
 
 LayoutResult GridPanel::compute(const LayoutInput &input) const

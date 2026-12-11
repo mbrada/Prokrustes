@@ -6,6 +6,7 @@
 #include "core/adjust.h"
 #include "core/grid.h"
 #include "core/layout.h"
+#include "core/preset.h"
 #include "core/sheet.h"
 #include "core/units.h"
 
@@ -48,6 +49,8 @@ struct LayoutInput
 
     QSizeF adjustedPixels() const;
     double aspectRatio() const;
+    // The sheet settings as a preset, for a panel to add its own.
+    core::LayoutPreset sheetPreset() const;
 };
 
 // Which of the mark settings all modes share a mode can use.
@@ -81,6 +84,12 @@ public:
     // The layout and summary for the input. No side effects, so printing can plan
     // again for the paper in the printer.
     virtual LayoutResult compute(const LayoutInput &input) const = 0;
+
+    // Sets the panel's mode and its settings in `preset`; the shared ones stay.
+    virtual void writePreset(core::LayoutPreset &preset) const = 0;
+
+    // The input's sheet settings with the panel's own: what the panel plans from.
+    core::LayoutPreset preset(const LayoutInput &input) const;
 
     // The window now shows `result`; keep the controls in step with it.
     virtual void adopt(const LayoutResult &result);

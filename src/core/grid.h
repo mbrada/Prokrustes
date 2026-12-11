@@ -95,4 +95,8 @@ struct GridImage
 Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
                   const MarkOptions &marks = {});
 
+// The shape (width / height) of the first photo with a size, after its adjustment, for
+// choosing the orientation of a grid; 1.5 when no photo has one.
+double typicalAspectRatio(const std::vector<GridImage> &images);
+
 } // namespace bb::core

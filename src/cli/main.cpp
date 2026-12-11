@@ -7,6 +7,7 @@
 #include "core/paper.h"
 #include "core/photo.h"
 #include "core/poster.h"
+#include "core/preset.h"
 #include "core/resolution.h"
 #include "core/units.h"
 #include "render/imageio.h"
@@ -247,9 +248,9 @@ std::optional<int> countValue(const QCommandLineParser &parser, const QCommandLi
 }
 
 // The format's key, or its size for custom paper: "A4", "100 × 150 mm".
-QString paperName(const QString &text, QSizeF size)
+QString paperName(QSizeF size)
 {
-    if (const core::PaperFormat *format = core::findPaperFormat(text))
+    if (const core::PaperFormat *format = core::findPaperFormat(size))
         return QString::fromLatin1(format->key);
     return QStringLiteral("%1 × %2 mm")
         .arg(core::ptToMm(size.width()), 0, 'f', 0)
@@ -290,12 +291,7 @@ struct Job
     QImage image;           // poster and photo: the one image, loaded
     core::ImageAdjust adjust;
     QSizeF adjustedPixels; // image size after the adjustment
-    QString paperText;
-    QSizeF paperSize;
-    QMarginsF margins;
-    core::OrientationMode orientation = core::OrientationMode::Auto;
-    core::MarkOptions marks;
-    double bleed = 0.0;
+    core::LayoutPreset preset; // the sheet settings; each command adds its own
     QString output;
 
     double aspectRatio() const { return adjustedPixels.width() / adjustedPixels.height(); }
@@ -322,25 +318,27 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         fail(QStringLiteral("no images to print"));
         return std::nullopt;
     }
-    job.paperText = parser.value(options.paper);
-    const std::optional<QSizeF> paperSize = core::parsePaperSize(job.paperText);
+    core::LayoutPreset &preset = job.preset;
+    preset.mode = *core::modeFromKey(command);
+    const QString paperText = parser.value(options.paper);
+    const std::optional<QSizeF> paperSize = core::parsePaperSize(paperText);
     if (!paperSize) {
-        fail(QStringLiteral("unknown paper format: %1").arg(job.paperText));
+        fail(QStringLiteral("unknown paper format: %1").arg(paperText));
         return std::nullopt;
     }
-    job.paperSize = *paperSize;
+    preset.paperSize = *paperSize;
 
     const auto orientation = parseOrientation(parser.value(options.orientation));
     if (!orientation) {
         fail(QStringLiteral("unknown orientation: %1").arg(parser.value(options.orientation)));
         return std::nullopt;
     }
-    job.orientation = *orientation;
+    preset.orientation = *orientation;
 
     const auto margin = lengthValue(parser, options.margin);
     if (!margin)
         return std::nullopt;
-    job.margins = QMarginsF(*margin, *margin, *margin, *margin);
+    preset.margins = QMarginsF(*margin, *margin, *margin, *margin);
 
     if (parser.isSet(options.rotate)) {
         bool ok = false;
@@ -364,11 +362,11 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
     const auto bleed = lengthValue(parser, options.bleed);
     if (!bleed)
         return std::nullopt;
-    job.bleed = *bleed;
-    job.marks.registrationMarks = parser.isSet(options.registrationMarks);
-    job.marks.cutLines = parser.isSet(options.cutLines);
+    preset.bleed = *bleed;
+    preset.marks.registrationMarks = parser.isSet(options.registrationMarks);
+    preset.marks.cutLines = parser.isSet(options.cutLines);
     if (parser.isSet(options.noMarks))
-        job.marks = core::MarkOptions::none();
+        preset.marks = core::MarkOptions::none();
 
     job.output = parser.isSet(options.output)
                      ? parser.value(options.output)
@@ -402,7 +400,7 @@ bool write(const Job &job, const core::Layout &layout)
     return write(job, layout, render::singleImage(job.image));
 }
 
-int runPoster(const QCommandLineParser &parser, const Options &options, const Job &job)
+int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
 {
     const bool bySize = parser.isSet(options.width) || parser.isSet(options.height);
     const bool bySheets = parser.isSet(options.columns) || parser.isSet(options.rows);
@@ -415,34 +413,29 @@ int runPoster(const QCommandLineParser &parser, const Options &options, const Jo
     const auto overlap = lengthValue(parser, options.overlap);
     if (!overlap)
         return 1;
-    core::PosterSpec spec;
-    spec.paperSize = job.paperSize;
-    spec.margins = job.margins;
-    spec.overlap = *overlap;
-    spec.orientation = job.orientation;
-    spec.bleed = job.bleed;
-
-    const double aspectRatio = job.aspectRatio();
-    core::PosterPlan plan;
+    core::PosterSettings &poster = job.preset.poster;
+    poster.overlap = *overlap;
     if (bySheets) {
         const std::optional<int> columns = countValue(parser, options.columns);
         const std::optional<int> rows = countValue(parser, options.rows);
         if (!columns || !rows)
             return 1;
-        plan = core::planPosterToFit(spec, aspectRatio, *columns, *rows);
+        poster.sizing = core::PosterSizing::Sheets;
+        poster.columns = *columns;
+        poster.rows = *rows;
     } else {
         const bool byWidth = parser.isSet(options.width);
         const std::optional<double> size =
             lengthValue(parser, byWidth ? options.width : options.height);
         if (!size)
             return 1;
-        spec.posterSize = byWidth ? QSizeF(*size, *size / aspectRatio)
-                                  : QSizeF(*size * aspectRatio, *size);
-        plan = core::planPoster(spec);
+        poster.sizing = byWidth ? core::PosterSizing::Width : core::PosterSizing::Height;
+        poster.length = *size;
     }
+    const core::PosterPlan plan = core::planPoster(job.preset, job.aspectRatio());
     if (!plan.isValid())
         return fail(plan.error);
-    if (!write(job, core::posterLayout(plan, job.marks, job.adjust)))
+    if (!write(job, core::posterLayout(plan, job.preset.marks, job.adjust)))
         return 1;
 
     const double inches = plan.posterSize.width() / core::kPointsPerInch;
@@ -450,7 +443,7 @@ int runPoster(const QCommandLineParser &parser, const Options &options, const Jo
     out() << QStringLiteral("%1 × %2 mm on %3 %4: %5 × %6 = %7 sheets, %8 dpi -> %9")
                  .arg(core::ptToMm(plan.posterSize.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.posterSize.height()), 0, 'f', 0)
-                 .arg(paperName(job.paperText, job.paperSize), orientationName(plan.orientation))
+                 .arg(paperName(job.preset.paperSize), orientationName(plan.orientation))
                  .arg(plan.columns)
                  .arg(plan.rows)
                  .arg(plan.sheetCount())
@@ -475,16 +468,12 @@ int runPoster(const QCommandLineParser &parser, const Options &options, const Jo
     return 0;
 }
 
-int runPhoto(const QCommandLineParser &parser, const Options &options, const Job &job)
+int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
 {
     if (parser.isSet(options.size) && parser.isSet(options.fill))
         return fail(QStringLiteral("give only one of --size and --fill"));
 
-    core::PhotoSpec spec;
-    spec.paperSize = job.paperSize;
-    spec.margins = job.margins;
-    spec.orientation = job.orientation;
-    spec.bleed = job.bleed;
+    core::PhotoSettings &spec = job.preset.photo;
     if (parser.isSet(options.size)) {
         const std::optional<QSizeF> size = core::parsePaperSize(parser.value(options.size));
         if (!size)
@@ -501,10 +490,10 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, const Job
     else if (align != u"centre" && align != u"center")
         return fail(QStringLiteral("--align takes centre or top-left: %1").arg(align));
 
-    const core::PhotoPlan plan = core::planPhoto(spec, job.aspectRatio());
+    const core::PhotoPlan plan = core::planPhoto(job.preset, job.aspectRatio());
     if (!plan.isValid())
         return fail(plan.error);
-    if (!write(job, core::photoLayout(plan, job.marks, job.adjust)))
+    if (!write(job, core::photoLayout(plan, job.preset.marks, job.adjust)))
         return 1;
 
     const double shownPixels = job.adjustedPixels.width() * plan.share.width();
@@ -512,7 +501,7 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, const Job
     out() << QStringLiteral("%1 × %2 mm on %3 %4, %5 dpi -> %6")
                  .arg(core::ptToMm(plan.frame.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.frame.height()), 0, 'f', 0)
-                 .arg(paperName(job.paperText, job.paperSize), orientationName(plan.orientation))
+                 .arg(paperName(job.preset.paperSize), orientationName(plan.orientation))
                  .arg(dpi, 0, 'f', 0)
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
@@ -524,48 +513,41 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, const Job
     return 0;
 }
 
-// The sheet, cells and gaps of a grid or contact sheet; nullopt after reporting an error.
-std::optional<core::GridSpec> readGridSpec(const QCommandLineParser &parser,
-                                           const Options &options, const Job &job,
-                                           int defaultColumns, int defaultRows,
-                                           const QString &defaultGap)
+// The cells and gaps of a grid or contact sheet; false after reporting an error. Options
+// that are not given keep the values in `cells`.
+bool readCells(const QCommandLineParser &parser, const Options &options, core::CellSettings &cells)
 {
-    core::GridSpec spec;
-    spec.paperSize = job.paperSize;
-    spec.margins = job.margins;
-    spec.orientation = job.orientation;
-    spec.bleed = job.bleed;
     if (parser.isSet(options.cell)) {
         if (parser.isSet(options.columns) || parser.isSet(options.rows)) {
             fail(QStringLiteral("give either --cell or --columns and --rows"));
-            return std::nullopt;
+            return false;
         }
         const std::optional<QSizeF> size = core::parsePaperSize(parser.value(options.cell));
         if (!size) {
             fail(QStringLiteral("--cell needs WIDTHxHEIGHT, e.g. 9x13cm: %1")
                      .arg(parser.value(options.cell)));
-            return std::nullopt;
+            return false;
         }
-        spec.cells = core::GridCells::Size;
-        spec.cellSize = *size;
+        cells.cells = core::GridCells::Size;
+        cells.cellSize = *size;
     } else {
         const std::optional<int> columns = countValue(parser, options.columns);
         const std::optional<int> rows = countValue(parser, options.rows);
         if (!columns || !rows)
-            return std::nullopt;
-        spec.cells = core::GridCells::Count;
-        spec.columns = *columns > 0 ? *columns : defaultColumns;
-        spec.rows = *rows > 0 ? *rows : defaultRows;
+            return false;
+        cells.cells = core::GridCells::Count;
+        if (*columns > 0)
+            cells.columns = *columns;
+        if (*rows > 0)
+            cells.rows = *rows;
     }
-    const QString gapText = parser.isSet(options.gap) ? parser.value(options.gap) : defaultGap;
-    const std::optional<double> gap = core::parseLength(gapText);
-    if (!gap) {
-        fail(QStringLiteral("invalid length for %1: %2").arg(optionName(options.gap), gapText));
-        return std::nullopt;
+    if (parser.isSet(options.gap)) {
+        const std::optional<double> gap = lengthValue(parser, options.gap);
+        if (!gap)
+            return false;
+        cells.gap = *gap;
     }
-    spec.columnGap = *gap;
-    spec.rowGap = *gap;
-    return spec;
+    return true;
 }
 
 // The photos of a grid, sized from their files; a file that cannot be read leaves its
@@ -595,17 +577,6 @@ std::vector<core::GridImage> readGridImages(const Job &job, bool captions)
     return images;
 }
 
-// The shape of the first photo that has one, to choose the orientation by.
-double typicalAspectRatio(const std::vector<core::GridImage> &images)
-{
-    for (const core::GridImage &image : images) {
-        const QSizeF size = core::adjustedSize(image.size, image.adjust);
-        if (!size.isEmpty())
-            return size.width() / size.height();
-    }
-    return 1.5;
-}
-
 // The lowest resolution any photo prints at.
 double lowestDpi(const core::Layout &layout, const std::vector<core::GridImage> &images)
 {
@@ -619,22 +590,21 @@ double lowestDpi(const core::Layout &layout, const std::vector<core::GridImage> 
     return lowest;
 }
 
-int runGrid(const QCommandLineParser &parser, const Options &options, const Job &job)
+int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
 {
-    std::optional<core::GridSpec> spec = readGridSpec(parser, options, job, 2, 2,
-                                                      QStringLiteral("0"));
-    if (!spec)
+    core::GridSettings &grid = job.preset.grid;
+    if (!readCells(parser, options, grid.cells))
         return 1;
-    spec->sizing = parser.isSet(options.fit) ? core::CellSizing::Fit : core::CellSizing::Fill;
-    spec->autoRotate = !parser.isSet(options.noRotate);
+    grid.sizing = parser.isSet(options.fit) ? core::CellSizing::Fit : core::CellSizing::Fill;
+    grid.autoRotate = !parser.isSet(options.noRotate);
     const std::vector<core::GridImage> images = readGridImages(job, false);
     if (images.empty())
         return 1;
 
-    const core::GridPlan plan = core::planGrid(*spec, typicalAspectRatio(images));
+    const core::GridPlan plan = core::planGrid(job.preset, core::typicalAspectRatio(images));
     if (!plan.isValid())
         return fail(plan.error);
-    const core::Layout layout = core::gridLayout(plan, images, job.marks);
+    const core::Layout layout = core::gridLayout(plan, images, job.preset.marks);
     if (!write(job, layout, render::printImages(job.imagePaths, layout)))
         return 1;
 
@@ -643,7 +613,7 @@ int runGrid(const QCommandLineParser &parser, const Options &options, const Job 
                  .arg(plan.columns)
                  .arg(plan.rows)
                  .arg(mm(plan.cellSize.width()), mm(plan.cellSize.height()),
-                      paperName(job.paperText, job.paperSize), orientationName(plan.orientation),
+                      paperName(job.preset.paperSize), orientationName(plan.orientation),
                       counted(static_cast<int>(images.size()), "photo", "photos"),
                       counted(layout.sheetCount(), "sheet", "sheets"))
                  .arg(lowestDpi(layout, images), 0, 'f', 0)
@@ -652,20 +622,18 @@ int runGrid(const QCommandLineParser &parser, const Options &options, const Job 
     return 0;
 }
 
-int runContact(const QCommandLineParser &parser, const Options &options, const Job &job)
+int runContact(const QCommandLineParser &parser, const Options &options, Job job)
 {
-    const std::optional<core::GridSpec> grid = readGridSpec(parser, options, job, 4, 5,
-                                                            QStringLiteral("5mm"));
-    if (!grid)
+    core::ContactSettings &contact = job.preset.contact;
+    if (!readCells(parser, options, contact.cells))
         return 1;
-    core::ContactSpec spec;
-    spec.grid = *grid;
-    spec.captions = !parser.isSet(options.noCaptions);
-    const std::vector<core::GridImage> images = readGridImages(job, spec.captions);
+    contact.captions = !parser.isSet(options.noCaptions);
+    const std::vector<core::GridImage> images = readGridImages(job, contact.captions);
     if (images.empty())
         return 1;
 
-    const core::ContactPlan plan = core::planContactSheet(spec, typicalAspectRatio(images));
+    const core::ContactPlan plan =
+        core::planContactSheet(job.preset, core::typicalAspectRatio(images));
     if (!plan.isValid())
         return fail(plan.error());
     // The folder the photos come from, unless told otherwise.
@@ -681,8 +649,7 @@ int runContact(const QCommandLineParser &parser, const Options &options, const J
     out() << QStringLiteral("%1 × %2 photos per sheet on %3 %4: %5 on %6 -> %7")
                  .arg(plan.grid.columns)
                  .arg(plan.grid.rows)
-                 .arg(paperName(job.paperText, job.paperSize),
-                      orientationName(plan.grid.orientation),
+                 .arg(paperName(job.preset.paperSize), orientationName(plan.grid.orientation),
                       counted(static_cast<int>(images.size()), "photo", "photos"),
                       counted(layout.sheetCount(), "sheet", "sheets"), native(job.output))
           << Qt::endl;

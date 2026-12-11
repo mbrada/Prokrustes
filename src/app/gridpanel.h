@@ -27,6 +27,7 @@ public:
     QString title() const override;
     QString autoOrientationText() const override;
     LayoutResult compute(const LayoutInput &input) const override;
+    void writePreset(core::LayoutPreset &preset) const override;
     double frameAspect(const LayoutInput &input) const override;
     bool usesAllImages() const override;
     void saveSettings(QSettings &settings) const override;

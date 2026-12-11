@@ -12,6 +12,7 @@ add_library(bleedbuddy_core STATIC
     paper.cpp paper.h
     photo.cpp photo.h
     poster.cpp poster.h
+    preset.cpp preset.h
     resolution.cpp resolution.h
     sheet.cpp sheet.h
     units.cpp units.h

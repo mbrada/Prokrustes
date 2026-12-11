@@ -87,19 +87,21 @@ MarkSupport ContactPanel::markSupport() const
     return {false, false, false, false};
 }
 
+void ContactPanel::writePreset(core::LayoutPreset &preset) const
+{
+    preset.mode = core::LayoutMode::Contact;
+    core::ContactSettings &contact = preset.contact;
+    contact.cells.cells = core::GridCells::Count;
+    contact.cells.columns = m_columns->value();
+    contact.cells.rows = m_rows->value();
+    contact.cells.gap = m_gap->points();
+    contact.captions = m_captions->isChecked();
+    contact.title = m_title->text().trimmed();
+}
+
 core::ContactPlan ContactPanel::plan(const LayoutInput &input) const
 {
-    core::ContactSpec spec;
-    spec.grid.paperSize = input.paperSize;
-    spec.grid.margins = input.margins;
-    spec.grid.orientation = input.orientation;
-    spec.grid.cells = core::GridCells::Count;
-    spec.grid.columns = m_columns->value();
-    spec.grid.rows = m_rows->value();
-    spec.grid.columnGap = m_gap->points();
-    spec.grid.rowGap = m_gap->points();
-    spec.captions = m_captions->isChecked();
-    return core::planContactSheet(spec, typicalAspectRatio(input));
+    return core::planContactSheet(preset(input), typicalAspectRatio(input));
 }
 
 LayoutResult ContactPanel::compute(const LayoutInput &input) const

@@ -26,6 +26,24 @@ double LayoutInput::aspectRatio() const
     return pixels.height() > 0.0 ? pixels.width() / pixels.height() : 0.0;
 }
 
+core::LayoutPreset LayoutInput::sheetPreset() const
+{
+    core::LayoutPreset preset;
+    preset.paperSize = paperSize;
+    preset.margins = margins;
+    preset.orientation = orientation;
+    preset.bleed = bleed;
+    preset.marks = marks;
+    return preset;
+}
+
+core::LayoutPreset ModePanel::preset(const LayoutInput &input) const
+{
+    core::LayoutPreset preset = input.sheetPreset();
+    writePreset(preset);
+    return preset;
+}
+
 void ModePanel::adopt(const LayoutResult &)
 {
 }
@@ -93,12 +111,7 @@ std::vector<core::GridImage> gridImages(const LayoutInput &input)
 
 double typicalAspectRatio(const LayoutInput &input)
 {
-    for (const InputImage &image : input.images) {
-        const QSizeF size = core::adjustedSize(QSizeF(image.pixels), image.adjust);
-        if (!size.isEmpty())
-            return size.width() / size.height();
-    }
-    return 1.5;
+    return core::typicalAspectRatio(gridImages(input));
 }
 
 QString marksSummary(const LayoutInput &input, const core::Layout &layout)

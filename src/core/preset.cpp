@@ -1,0 +1,560 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "core/preset.h"
+
+#include "core/adjust.h"
+#include "core/paper.h"
+
+#include <QJsonValue>
+#include <QLatin1StringView>
+
+#include <cmath>
+#include <span>
+#include <utility>
+
+namespace bb::core {
+namespace {
+
+const QString kFormat = QStringLiteral("bleedbuddy-preset");
+
+template <typename T>
+struct Choice
+{
+    const char *key;
+    T value;
+};
+
+constexpr Choice<LayoutMode> kModes[] = {
+    {"poster", LayoutMode::Poster},
+    {"photo", LayoutMode::Photo},
+    {"grid", LayoutMode::Grid},
+    {"contact", LayoutMode::Contact},
+};
+
+constexpr Choice<OrientationMode> kOrientations[] = {
+    {"auto", OrientationMode::Auto},
+    {"portrait", OrientationMode::Portrait},
+    {"landscape", OrientationMode::Landscape},
+};
+
+constexpr Choice<PosterSizing> kPosterSizings[] = {
+    {"width", PosterSizing::Width},
+    {"height", PosterSizing::Height},
+    {"sheets", PosterSizing::Sheets},
+};
+
+constexpr Choice<PhotoSizing> kPhotoSizings[] = {
+    {"fit", PhotoSizing::FitPage},
+    {"fill", PhotoSizing::FillPage},
+    {"exact", PhotoSizing::Exact},
+};
+
+constexpr Choice<int> kAlignments[] = {
+    {"centre", Qt::AlignCenter},
+    {"center", Qt::AlignCenter}, // read, never written
+    {"top-left", Qt::AlignTop | Qt::AlignLeft},
+    {"top", Qt::AlignTop | Qt::AlignHCenter},
+    {"top-right", Qt::AlignTop | Qt::AlignRight},
+    {"left", Qt::AlignVCenter | Qt::AlignLeft},
+    {"right", Qt::AlignVCenter | Qt::AlignRight},
+    {"bottom-left", Qt::AlignBottom | Qt::AlignLeft},
+    {"bottom", Qt::AlignBottom | Qt::AlignHCenter},
+    {"bottom-right", Qt::AlignBottom | Qt::AlignRight},
+};
+
+constexpr Choice<GridCells> kGridCells[] = {
+    {"count", GridCells::Count},
+    {"size", GridCells::Size},
+};
+
+constexpr Choice<CellSizing> kCellSizings[] = {
+    {"fill", CellSizing::Fill},
+    {"fit", CellSizing::Fit},
+};
+
+template <typename T>
+QString keyOf(std::span<const Choice<T>> choices, T value)
+{
+    for (const Choice<T> &choice : choices) {
+        if (choice.value == value)
+            return QString::fromLatin1(choice.key);
+    }
+    return QString::fromLatin1(choices.front().key);
+}
+
+template <typename T>
+std::optional<T> valueOf(std::span<const Choice<T>> choices, QStringView key)
+{
+    for (const Choice<T> &choice : choices) {
+        if (key.compare(QLatin1StringView(choice.key), Qt::CaseInsensitive) == 0)
+            return choice.value;
+    }
+    return std::nullopt;
+}
+
+// A full alignment, so it compares with the table: a missing direction is centred.
+int completeAlignment(Qt::Alignment alignment)
+{
+    if (!(alignment & Qt::AlignHorizontal_Mask))
+        alignment |= Qt::AlignHCenter;
+    if (!(alignment & Qt::AlignVertical_Mask))
+        alignment |= Qt::AlignVCenter;
+    return static_cast<int>(alignment);
+}
+
+// "10 mm", "101.6 mm", "0 mm": a tenth of a micrometre is finer than any printer.
+QString millimetres(double pt)
+{
+    QString text = QString::number(ptToMm(pt), 'f', 4);
+    while (text.endsWith(u'0'))
+        text.chop(1);
+    if (text.endsWith(u'.'))
+        text.chop(1);
+    return text == u"-0" ? QStringLiteral("0") : text;
+}
+
+QString lengthText(double pt)
+{
+    return millimetres(pt) + QStringLiteral(" mm");
+}
+
+QString sizeText(QSizeF size)
+{
+    return QStringLiteral("%1 x %2 mm").arg(millimetres(size.width()), millimetres(size.height()));
+}
+
+QString paperText(QSizeF size)
+{
+    if (const PaperFormat *format = findPaperFormat(size))
+        return QString::fromLatin1(format->key);
+    return sizeText(size);
+}
+
+QJsonObject cellsToJson(const CellSettings &cells)
+{
+    QJsonObject json;
+    json[u"cells"] = keyOf<GridCells>(kGridCells, cells.cells);
+    if (cells.cells == GridCells::Count) {
+        json[u"columns"] = cells.columns;
+        json[u"rows"] = cells.rows;
+    } else {
+        json[u"cell"] = sizeText(cells.cellSize);
+    }
+    json[u"gap"] = lengthText(cells.gap);
+    return json;
+}
+
+QJsonObject modeToJson(const LayoutPreset &preset)
+{
+    QJsonObject json;
+    switch (preset.mode) {
+    case LayoutMode::Poster: {
+        const PosterSettings &poster = preset.poster;
+        json[u"sizing"] = keyOf<PosterSizing>(kPosterSizings, poster.sizing);
+        if (poster.sizing == PosterSizing::Width) {
+            json[u"width"] = lengthText(poster.length);
+        } else if (poster.sizing == PosterSizing::Height) {
+            json[u"height"] = lengthText(poster.length);
+        } else {
+            json[u"columns"] = poster.columns;
+            json[u"rows"] = poster.rows;
+        }
+        json[u"overlap"] = lengthText(poster.overlap);
+        break;
+    }
+    case LayoutMode::Photo: {
+        const PhotoSettings &photo = preset.photo;
+        json[u"sizing"] = keyOf<PhotoSizing>(kPhotoSizings, photo.sizing);
+        if (photo.sizing == PhotoSizing::Exact)
+            json[u"size"] = sizeText(photo.exactSize);
+        json[u"align"] = keyOf<int>(kAlignments, completeAlignment(photo.alignment));
+        break;
+    }
+    case LayoutMode::Grid:
+        json = cellsToJson(preset.grid.cells);
+        json[u"sizing"] = keyOf<CellSizing>(kCellSizings, preset.grid.sizing);
+        json[u"autoRotate"] = preset.grid.autoRotate;
+        break;
+    case LayoutMode::Contact:
+        json = cellsToJson(preset.contact.cells);
+        json[u"captions"] = preset.contact.captions;
+        if (!preset.contact.title.isEmpty())
+            json[u"title"] = preset.contact.title;
+        break;
+    }
+    return json;
+}
+
+// Reads the values of one JSON object; the first value of the wrong kind becomes the error
+// and the rest keep their defaults.
+class Reader
+{
+public:
+    Reader(const QJsonObject &json, QString path, QString *error)
+        : m_json(json)
+        , m_path(std::move(path))
+        , m_error(error)
+    {
+    }
+
+    Reader nested(const char *key) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (!value.isUndefined() && !value.isObject())
+            fail(key, QStringLiteral("must be an object"));
+        return Reader(value.toObject(), m_path + QLatin1StringView(key) + u'.', m_error);
+    }
+
+    bool has(const char *key) const { return m_json.contains(QLatin1StringView(key)); }
+
+    void length(const char *key, double &target) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return;
+        std::optional<double> length;
+        if (value.isString())
+            length = parseLength(value.toString());
+        else if (value.isDouble() && value.toDouble() >= 0.0)
+            length = mmToPt(value.toDouble());
+        if (length && std::isfinite(*length))
+            target = *length;
+        else
+            fail(key, QStringLiteral("must be a length such as \"10 mm\""));
+    }
+
+    void size(const char *key, QSizeF &target) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return;
+        const std::optional<QSizeF> size = parsePaperSize(value.toString());
+        if (value.isString() && size)
+            target = *size;
+        else
+            fail(key, QStringLiteral("must be a size such as \"100 x 150 mm\""));
+    }
+
+    void count(const char *key, int &target, int minimum) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return;
+        const double number = value.toDouble(-1.0);
+        if (value.isDouble() && number >= minimum && number <= 10000.0
+            && number == std::floor(number)) {
+            target = static_cast<int>(number);
+        } else {
+            fail(key, QStringLiteral("must be a whole number, %1 or more").arg(minimum));
+        }
+    }
+
+    void flag(const char *key, bool &target) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return;
+        if (value.isBool())
+            target = value.toBool();
+        else
+            fail(key, QStringLiteral("must be true or false"));
+    }
+
+    void text(const char *key, QString &target) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return;
+        if (value.isString())
+            target = value.toString();
+        else
+            fail(key, QStringLiteral("must be text"));
+    }
+
+    template <typename T>
+    void choice(const char *key, std::span<const Choice<T>> choices, T &target) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return;
+        if (const std::optional<T> chosen = valueOf(choices, value.toString());
+            value.isString() && chosen) {
+            target = *chosen;
+            return;
+        }
+        QStringList keys;
+        for (const Choice<T> &entry : choices)
+            keys << QString::fromLatin1(entry.key);
+        fail(key, QStringLiteral("must be one of %1").arg(keys.join(QStringLiteral(", "))));
+    }
+
+    void fail(const char *key, const QString &problem) const
+    {
+        if (m_error->isEmpty())
+            *m_error = QStringLiteral("\"%1%2\" %3").arg(m_path, QLatin1StringView(key), problem);
+    }
+
+private:
+    QJsonObject m_json;
+    QString m_path; // "poster." for values inside the poster's object
+    QString *m_error;
+};
+
+void readCells(const Reader &reader, CellSettings &cells, int minimumCount)
+{
+    reader.choice<GridCells>("cells", kGridCells, cells.cells);
+    reader.count("columns", cells.columns, minimumCount);
+    reader.count("rows", cells.rows, minimumCount);
+    reader.size("cell", cells.cellSize);
+    reader.length("gap", cells.gap);
+}
+
+void readMode(const Reader &json, LayoutPreset &preset)
+{
+    switch (preset.mode) {
+    case LayoutMode::Poster: {
+        const Reader reader = json.nested("poster");
+        PosterSettings &poster = preset.poster;
+        reader.choice<PosterSizing>("sizing", kPosterSizings, poster.sizing);
+        if (poster.sizing == PosterSizing::Width)
+            reader.length("width", poster.length);
+        else if (poster.sizing == PosterSizing::Height)
+            reader.length("height", poster.length);
+        reader.count("columns", poster.columns, 0);
+        reader.count("rows", poster.rows, 0);
+        reader.length("overlap", poster.overlap);
+        break;
+    }
+    case LayoutMode::Photo: {
+        const Reader reader = json.nested("photo");
+        PhotoSettings &photo = preset.photo;
+        reader.choice<PhotoSizing>("sizing", kPhotoSizings, photo.sizing);
+        reader.size("size", photo.exactSize);
+        int alignment = completeAlignment(photo.alignment);
+        reader.choice<int>("align", kAlignments, alignment);
+        photo.alignment = Qt::Alignment(alignment);
+        break;
+    }
+    case LayoutMode::Grid: {
+        const Reader reader = json.nested("grid");
+        readCells(reader, preset.grid.cells, 1);
+        reader.choice<CellSizing>("sizing", kCellSizings, preset.grid.sizing);
+        reader.flag("autoRotate", preset.grid.autoRotate);
+        break;
+    }
+    case LayoutMode::Contact: {
+        const Reader reader = json.nested("contact");
+        readCells(reader, preset.contact.cells, 1);
+        reader.flag("captions", preset.contact.captions);
+        reader.text("title", preset.contact.title);
+        break;
+    }
+    }
+}
+
+GridSpec gridSpec(const LayoutPreset &preset, const CellSettings &cells)
+{
+    GridSpec spec;
+    spec.paperSize = preset.paperSize;
+    spec.margins = preset.margins;
+    spec.orientation = preset.orientation;
+    spec.bleed = preset.bleed;
+    spec.cells = cells.cells;
+    spec.columns = cells.columns;
+    spec.rows = cells.rows;
+    spec.cellSize = cells.cellSize;
+    spec.columnGap = cells.gap;
+    spec.rowGap = cells.gap;
+    return spec;
+}
+
+// The shape of the first image after its adjustment; 0 without a readable size.
+double firstAspectRatio(const std::vector<GridImage> &images)
+{
+    if (images.empty())
+        return 0.0;
+    const QSizeF size = adjustedSize(images.front().size, images.front().adjust);
+    return size.isEmpty() ? 0.0 : size.width() / size.height();
+}
+
+} // namespace
+
+QString modeKey(LayoutMode mode)
+{
+    return keyOf<LayoutMode>(kModes, mode);
+}
+
+std::optional<LayoutMode> modeFromKey(QStringView key)
+{
+    return valueOf<LayoutMode>(kModes, key);
+}
+
+bool usesAllImages(LayoutMode mode)
+{
+    return mode == LayoutMode::Grid || mode == LayoutMode::Contact;
+}
+
+QJsonObject presetToJson(const LayoutPreset &preset)
+{
+    QJsonObject json;
+    json[u"format"] = kFormat;
+    json[u"version"] = kPresetVersion;
+    if (!preset.name.isEmpty())
+        json[u"name"] = preset.name;
+    json[u"mode"] = modeKey(preset.mode);
+    json[u"paper"] = paperText(preset.paperSize);
+    json[u"orientation"] = keyOf<OrientationMode>(kOrientations, preset.orientation);
+    const QMarginsF &margins = preset.margins;
+    if (margins.left() == margins.top() && margins.left() == margins.right()
+        && margins.left() == margins.bottom()) {
+        json[u"margin"] = lengthText(margins.left());
+    } else {
+        json[u"margins"] = QJsonObject{
+            {QStringLiteral("left"), lengthText(margins.left())},
+            {QStringLiteral("top"), lengthText(margins.top())},
+            {QStringLiteral("right"), lengthText(margins.right())},
+            {QStringLiteral("bottom"), lengthText(margins.bottom())},
+        };
+    }
+    json[u"bleed"] = lengthText(preset.bleed);
+    json[u"marks"] = QJsonObject{
+        {QStringLiteral("cropMarks"), preset.marks.cropMarks},
+        {QStringLiteral("guides"), preset.marks.guides},
+        {QStringLiteral("labels"), preset.marks.labels},
+        {QStringLiteral("registrationMarks"), preset.marks.registrationMarks},
+        {QStringLiteral("cutLines"), preset.marks.cutLines},
+    };
+    json[modeKey(preset.mode)] = modeToJson(preset);
+    return json;
+}
+
+std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *error)
+{
+    QString problem;
+    const auto failed = [&](const QString &message) {
+        if (error)
+            *error = message;
+        return std::nullopt;
+    };
+    if (json.value(u"format").toString() != kFormat)
+        return failed(QStringLiteral("This is not a BleedBuddy preset."));
+    const QJsonValue version = json.value(u"version");
+    if (!version.isDouble() || version.toDouble() < 1.0)
+        return failed(QStringLiteral("The preset has no valid version."));
+    if (version.toDouble() > kPresetVersion)
+        return failed(QStringLiteral("The preset needs a newer BleedBuddy (format version %1).")
+                          .arg(version.toDouble()));
+
+    LayoutPreset preset;
+    const Reader reader(json, QString(), &problem);
+    if (!reader.has("mode"))
+        return failed(QStringLiteral("The preset has no mode."));
+    reader.choice<LayoutMode>("mode", kModes, preset.mode);
+    reader.text("name", preset.name);
+    reader.size("paper", preset.paperSize);
+    reader.choice<OrientationMode>("orientation", kOrientations, preset.orientation);
+    double margin = preset.margins.left();
+    reader.length("margin", margin);
+    preset.margins = QMarginsF(margin, margin, margin, margin);
+    if (reader.has("margins")) {
+        const Reader margins = reader.nested("margins");
+        double left = margin, top = margin, right = margin, bottom = margin;
+        margins.length("left", left);
+        margins.length("top", top);
+        margins.length("right", right);
+        margins.length("bottom", bottom);
+        preset.margins = QMarginsF(left, top, right, bottom);
+    }
+    reader.length("bleed", preset.bleed);
+    const Reader marks = reader.nested("marks");
+    marks.flag("cropMarks", preset.marks.cropMarks);
+    marks.flag("guides", preset.marks.guides);
+    marks.flag("labels", preset.marks.labels);
+    marks.flag("registrationMarks", preset.marks.registrationMarks);
+    marks.flag("cutLines", preset.marks.cutLines);
+    if (problem.isEmpty())
+        readMode(reader, preset);
+    if (!problem.isEmpty())
+        return failed(QStringLiteral("Invalid preset: %1.").arg(problem));
+    return preset;
+}
+
+PosterPlan planPoster(const LayoutPreset &preset, double aspectRatio)
+{
+    PosterSpec spec;
+    spec.paperSize = preset.paperSize;
+    spec.margins = preset.margins;
+    spec.overlap = preset.poster.overlap;
+    spec.orientation = preset.orientation;
+    spec.bleed = preset.bleed;
+
+    const PosterSettings &poster = preset.poster;
+    if (poster.sizing == PosterSizing::Sheets)
+        return planPosterToFit(spec, aspectRatio, poster.columns, poster.rows);
+    const bool valid = aspectRatio > 0.0 && std::isfinite(aspectRatio);
+    if (poster.sizing == PosterSizing::Width)
+        spec.posterSize = QSizeF(poster.length, valid ? poster.length / aspectRatio : 0.0);
+    else
+        spec.posterSize = QSizeF(valid ? poster.length * aspectRatio : 0.0, poster.length);
+    return planPoster(spec);
+}
+
+PhotoPlan planPhoto(const LayoutPreset &preset, double aspectRatio)
+{
+    PhotoSpec spec;
+    spec.paperSize = preset.paperSize;
+    spec.margins = preset.margins;
+    spec.orientation = preset.orientation;
+    spec.sizing = preset.photo.sizing;
+    spec.exactSize = preset.photo.exactSize;
+    spec.alignment = preset.photo.alignment;
+    spec.bleed = preset.bleed;
+    return planPhoto(spec, aspectRatio);
+}
+
+GridPlan planGrid(const LayoutPreset &preset, double aspectRatio)
+{
+    GridSpec spec = gridSpec(preset, preset.grid.cells);
+    spec.sizing = preset.grid.sizing;
+    spec.autoRotate = preset.grid.autoRotate;
+    return planGrid(spec, aspectRatio);
+}
+
+ContactPlan planContactSheet(const LayoutPreset &preset, double aspectRatio)
+{
+    ContactSpec spec;
+    spec.grid = gridSpec(preset, preset.contact.cells);
+    spec.captions = preset.contact.captions;
+    return planContactSheet(spec, aspectRatio);
+}
+
+Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
+                    const QString &folderTitle)
+{
+    switch (preset.mode) {
+    case LayoutMode::Poster:
+    case LayoutMode::Photo: {
+        const double aspectRatio = firstAspectRatio(images);
+        if (aspectRatio <= 0.0) {
+            Layout layout;
+            layout.error = images.empty() ? QStringLiteral("There is no image to place.")
+                                          : QStringLiteral("The image has no size.");
+            return layout;
+        }
+        const ImageAdjust &adjust = images.front().adjust;
+        if (preset.mode == LayoutMode::Poster)
+            return posterLayout(planPoster(preset, aspectRatio), preset.marks, adjust);
+        return photoLayout(planPhoto(preset, aspectRatio), preset.marks, adjust);
+    }
+    case LayoutMode::Grid:
+        return gridLayout(planGrid(preset, typicalAspectRatio(images)), images, preset.marks);
+    case LayoutMode::Contact: {
+        const QString title = preset.contact.title.isEmpty() ? folderTitle : preset.contact.title;
+        return contactLayout(planContactSheet(preset, typicalAspectRatio(images)), images, title);
+    }
+    }
+    return {};
+}
+
+} // namespace bb::core

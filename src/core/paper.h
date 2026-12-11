@@ -27,6 +27,10 @@ std::span<const PaperFormat> paperFormats();
 // Case-insensitive lookup by key; nullptr when the format is unknown.
 const PaperFormat *findPaperFormat(QStringView key);
 
+// The format of this size in either orientation, to a hundredth of a point; nullptr for
+// any other size.
+const PaperFormat *findPaperFormat(QSizeF size);
+
 // A format key, or "width x height" such as "100x150mm", "4 x 6 in" or "21×29,7cm".
 // A unit after only the second number applies to both; without any, millimetres.
 // Returns the size in points, or nullopt when the text is neither or a side is zero.

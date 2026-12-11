@@ -106,23 +106,21 @@ void PosterPanel::updateSizeControls()
     m_form->setRowVisible(m_sheetsDown, fit);
 }
 
+void PosterPanel::writePreset(core::LayoutPreset &preset) const
+{
+    preset.mode = core::LayoutMode::Poster;
+    core::PosterSettings &poster = preset.poster;
+    poster.sizing = sizeMode() == SizeMode::FitToSheets ? core::PosterSizing::Sheets
+                                                        : core::PosterSizing::Width;
+    poster.length = m_posterWidth->points();
+    poster.columns = m_sheetsAcross->value();
+    poster.rows = m_sheetsDown->value();
+    poster.overlap = m_overlap->points();
+}
+
 core::PosterPlan PosterPanel::plan(const LayoutInput &input) const
 {
-    core::PosterSpec spec;
-    spec.paperSize = input.paperSize;
-    spec.margins = input.margins;
-    spec.overlap = m_overlap->points();
-    spec.orientation = input.orientation;
-    spec.bleed = input.bleed;
-
-    const double aspectRatio = input.aspectRatio();
-    if (sizeMode() == SizeMode::FitToSheets) {
-        return core::planPosterToFit(spec, aspectRatio, m_sheetsAcross->value(),
-                                     m_sheetsDown->value());
-    }
-    const double width = m_posterWidth->points();
-    spec.posterSize = QSizeF(width, aspectRatio > 0.0 ? width / aspectRatio : 0.0);
-    return core::planPoster(spec);
+    return core::planPoster(preset(input), input.aspectRatio());
 }
 
 LayoutResult PosterPanel::compute(const LayoutInput &input) const

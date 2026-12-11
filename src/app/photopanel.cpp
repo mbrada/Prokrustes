@@ -104,26 +104,27 @@ void PhotoPanel::updateSizeControls()
     m_position->setEnabled(m_size->currentData().toString() != kFill);
 }
 
+void PhotoPanel::writePreset(core::LayoutPreset &preset) const
+{
+    preset.mode = core::LayoutMode::Photo;
+    core::PhotoSettings &spec = preset.photo;
+    spec.alignment = Qt::Alignment(m_position->currentData().toInt());
+    spec.exactSize = QSizeF(m_width->points(), m_height->points());
+    const QString size = m_size->currentData().toString();
+    if (size == kFit) {
+        spec.sizing = core::PhotoSizing::FitPage;
+    } else if (size == kFill) {
+        spec.sizing = core::PhotoSizing::FillPage;
+    } else {
+        spec.sizing = core::PhotoSizing::Exact;
+        if (size != kCustom)
+            spec.exactSize = core::parsePaperSize(size).value_or(QSizeF());
+    }
+}
+
 core::PhotoPlan PhotoPanel::plan(const LayoutInput &input) const
 {
-    core::PhotoSpec spec;
-    spec.paperSize = input.paperSize;
-    spec.margins = input.margins;
-    spec.orientation = input.orientation;
-    spec.alignment = Qt::Alignment(m_position->currentData().toInt());
-    spec.bleed = input.bleed;
-
-    const QString size = m_size->currentData().toString();
-    if (size == kFill) {
-        spec.sizing = core::PhotoSizing::FillPage;
-    } else if (size == kCustom) {
-        spec.sizing = core::PhotoSizing::Exact;
-        spec.exactSize = QSizeF(m_width->points(), m_height->points());
-    } else if (size != kFit) {
-        spec.sizing = core::PhotoSizing::Exact;
-        spec.exactSize = core::parsePaperSize(size).value_or(QSizeF());
-    }
-    return core::planPhoto(spec, input.aspectRatio());
+    return core::planPhoto(preset(input), input.aspectRatio());
 }
 
 LayoutResult PhotoPanel::compute(const LayoutInput &input) const

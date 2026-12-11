@@ -1,0 +1,437 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "core/preset.h"
+
+#include <QJsonDocument>
+#include <QTest>
+
+#include <cmath>
+
+using namespace bb::core;
+
+namespace {
+
+bool near(double a, double b)
+{
+    return std::abs(a - b) < 1e-3;
+}
+
+bool near(QSizeF a, QSizeF b)
+{
+    return near(a.width(), b.width()) && near(a.height(), b.height());
+}
+
+bool near(const QMarginsF &a, const QMarginsF &b)
+{
+    return near(a.left(), b.left()) && near(a.top(), b.top()) && near(a.right(), b.right())
+           && near(a.bottom(), b.bottom());
+}
+
+bool sameMarks(const MarkOptions &a, const MarkOptions &b)
+{
+    return a.cropMarks == b.cropMarks && a.guides == b.guides && a.labels == b.labels
+           && a.registrationMarks == b.registrationMarks && a.cutLines == b.cutLines;
+}
+
+bool sameCells(const CellSettings &a, const CellSettings &b)
+{
+    if (a.cells != b.cells || !near(a.gap, b.gap))
+        return false;
+    return a.cells == GridCells::Count ? a.columns == b.columns && a.rows == b.rows
+                                       : near(a.cellSize, b.cellSize);
+}
+
+// Equal as far as a file keeps them: the shared settings and those of the preset's mode.
+bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
+{
+    // Paper of a known size comes back upright, which plans the same.
+    if (a.name != b.name || a.mode != b.mode
+        || !near(portraitSize(a.paperSize), portraitSize(b.paperSize))
+        || !near(a.margins, b.margins) || a.orientation != b.orientation
+        || !near(a.bleed, b.bleed) || !sameMarks(a.marks, b.marks)) {
+        return false;
+    }
+    switch (a.mode) {
+    case LayoutMode::Poster:
+        if (a.poster.sizing != b.poster.sizing || !near(a.poster.overlap, b.poster.overlap))
+            return false;
+        return a.poster.sizing == PosterSizing::Sheets
+                   ? a.poster.columns == b.poster.columns && a.poster.rows == b.poster.rows
+                   : near(a.poster.length, b.poster.length);
+    case LayoutMode::Photo:
+        return a.photo.sizing == b.photo.sizing && a.photo.alignment == b.photo.alignment
+               && (a.photo.sizing != PhotoSizing::Exact
+                   || near(a.photo.exactSize, b.photo.exactSize));
+    case LayoutMode::Grid:
+        return sameCells(a.grid.cells, b.grid.cells) && a.grid.sizing == b.grid.sizing
+               && a.grid.autoRotate == b.grid.autoRotate;
+    case LayoutMode::Contact:
+        return sameCells(a.contact.cells, b.contact.cells)
+               && a.contact.captions == b.contact.captions && a.contact.title == b.contact.title;
+    }
+    return false;
+}
+
+QJsonObject json(const char *text)
+{
+    QJsonParseError error;
+    const QJsonDocument document = QJsonDocument::fromJson(QByteArray(text), &error);
+    if (error.error != QJsonParseError::NoError)
+        qFatal("bad test JSON: %s", qPrintable(error.errorString()));
+    return document.object();
+}
+
+GridImage photo(double width, double height)
+{
+    return {QSizeF(width, height), {}, {}};
+}
+
+} // namespace
+
+Q_DECLARE_METATYPE(bb::core::LayoutPreset)
+
+class TestPreset : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void modeKeys();
+    void roundTrips_data();
+    void roundTrips();
+    void writesReadableJson();
+    void readsShortPresets();
+    void rejectsBadPresets_data();
+    void rejectsBadPresets();
+    void plansLikeTheSpecs();
+    void laysOutEachMode();
+    void layoutNeedsAnImage();
+};
+
+void TestPreset::modeKeys()
+{
+    for (LayoutMode mode :
+         {LayoutMode::Poster, LayoutMode::Photo, LayoutMode::Grid, LayoutMode::Contact}) {
+        QCOMPARE(modeFromKey(modeKey(mode)).value(), mode);
+    }
+    QCOMPARE(modeKey(LayoutMode::Contact), QStringLiteral("contact"));
+    QVERIFY(!modeFromKey(u"collage"));
+    QVERIFY(!usesAllImages(LayoutMode::Poster));
+    QVERIFY(!usesAllImages(LayoutMode::Photo));
+    QVERIFY(usesAllImages(LayoutMode::Grid));
+    QVERIFY(usesAllImages(LayoutMode::Contact));
+}
+
+void TestPreset::roundTrips_data()
+{
+    QTest::addColumn<LayoutPreset>("preset");
+
+    LayoutPreset poster;
+    QTest::newRow("default") << poster;
+
+    poster.name = QStringLiteral("Wall, 2 × 3");
+    poster.poster.sizing = PosterSizing::Sheets;
+    poster.poster.columns = 2;
+    poster.poster.rows = 0;
+    poster.poster.overlap = mmToPt(15.5);
+    poster.paperSize = QSizeF(mmToPt(300.0), mmToPt(400.0));
+    poster.margins = QMarginsF(mmToPt(5.0), mmToPt(6.0), mmToPt(7.0), inToPt(0.5));
+    poster.orientation = OrientationMode::Landscape;
+    poster.bleed = mmToPt(3.0);
+    poster.marks.labels = false;
+    QTest::newRow("poster sheets") << poster;
+
+    LayoutPreset tall;
+    tall.poster.sizing = PosterSizing::Height;
+    tall.poster.length = inToPt(40.0);
+    tall.paperSize = QSizeF(inToPt(11.0), inToPt(8.5));
+    QTest::newRow("poster height") << tall;
+
+    LayoutPreset print;
+    print.mode = LayoutMode::Photo;
+    print.photo.sizing = PhotoSizing::Exact;
+    print.photo.exactSize = QSizeF(inToPt(5.0), inToPt(7.0));
+    print.photo.alignment = Qt::AlignTop | Qt::AlignLeft;
+    print.marks = MarkOptions::none();
+    print.marks.cutLines = true;
+    QTest::newRow("photo exact") << print;
+
+    LayoutPreset borderless;
+    borderless.mode = LayoutMode::Photo;
+    borderless.photo.sizing = PhotoSizing::FillPage;
+    borderless.photo.alignment = Qt::AlignBottom | Qt::AlignRight;
+    borderless.margins = {};
+    QTest::newRow("photo fill") << borderless;
+
+    LayoutPreset grid;
+    grid.mode = LayoutMode::Grid;
+    grid.grid.cells.cells = GridCells::Size;
+    grid.grid.cells.cellSize = QSizeF(mmToPt(35.0), mmToPt(45.0));
+    grid.grid.cells.gap = mmToPt(6.0);
+    grid.grid.sizing = CellSizing::Fit;
+    grid.grid.autoRotate = false;
+    grid.marks.registrationMarks = true;
+    QTest::newRow("grid size") << grid;
+
+    LayoutPreset contact;
+    contact.mode = LayoutMode::Contact;
+    contact.contact.cells.columns = 6;
+    contact.contact.cells.rows = 8;
+    contact.contact.captions = false;
+    contact.contact.title = QStringLiteral("Svatba – výběr");
+    QTest::newRow("contact") << contact;
+}
+
+void TestPreset::roundTrips()
+{
+    QFETCH(LayoutPreset, preset);
+    const QJsonObject written = presetToJson(preset);
+    QString error;
+    const std::optional<LayoutPreset> read = presetFromJson(written, &error);
+    QVERIFY2(read, qPrintable(error));
+    QVERIFY2(samePreset(*read, preset),
+             QJsonDocument(written).toJson(QJsonDocument::Indented).constData());
+
+    // Through text as well, the way a file stores it.
+    const QJsonDocument document = QJsonDocument::fromJson(QJsonDocument(written).toJson());
+    QCOMPARE(presetToJson(*presetFromJson(document.object())), written);
+}
+
+void TestPreset::writesReadableJson()
+{
+    LayoutPreset preset;
+    preset.name = QStringLiteral("A4 poster 3×3");
+    preset.poster.sizing = PosterSizing::Sheets;
+    preset.bleed = mmToPt(3.0);
+    const QJsonObject expected = json(R"({
+        "format": "bleedbuddy-preset", "version": 1, "name": "A4 poster 3×3",
+        "mode": "poster", "paper": "A4", "orientation": "auto",
+        "margin": "10 mm", "bleed": "3 mm",
+        "marks": {"cropMarks": true, "guides": true, "labels": true,
+                  "registrationMarks": false, "cutLines": false},
+        "poster": {"sizing": "sheets", "columns": 3, "rows": 3, "overlap": "10 mm"}
+    })");
+    QCOMPARE(presetToJson(preset), expected);
+
+    LayoutPreset grid;
+    grid.mode = LayoutMode::Grid;
+    grid.paperSize = QSizeF(inToPt(4.0), inToPt(6.0));
+    grid.grid.cells.cells = GridCells::Size;
+    grid.grid.cells.cellSize = QSizeF(mmToPt(50.8), mmToPt(76.2));
+    const QJsonObject written = presetToJson(grid);
+    QCOMPARE(written.value(u"paper").toString(), QStringLiteral("4x6in"));
+    QCOMPARE(written.value(u"grid").toObject(),
+             json(R"({"cells": "size", "cell": "50.8 x 76.2 mm", "gap": "0 mm",
+                      "sizing": "fill", "autoRotate": true})"));
+    QVERIFY(!written.contains(u"poster"));
+}
+
+void TestPreset::readsShortPresets()
+{
+    QString error;
+    const std::optional<LayoutPreset> grid = presetFromJson(
+        json(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "grid",
+                 "paper": "13x18cm", "margin": 5, "bleed": "0.125in",
+                 "margins": {"top": "20 mm"},
+                 "grid": {"cells": "size", "cell": "9x13cm", "gap": "1 cm"}})"),
+        &error);
+    QVERIFY2(grid, qPrintable(error));
+    QCOMPARE(grid->mode, LayoutMode::Grid);
+    QVERIFY(near(grid->paperSize, QSizeF(mmToPt(130.0), mmToPt(180.0))));
+    QVERIFY(near(grid->margins, QMarginsF(mmToPt(5.0), mmToPt(20.0), mmToPt(5.0), mmToPt(5.0))));
+    QVERIFY(near(grid->bleed, 9.0));
+    QCOMPARE(grid->grid.cells.cells, GridCells::Size);
+    QVERIFY(near(grid->grid.cells.cellSize, QSizeF(mmToPt(90.0), mmToPt(130.0))));
+    QVERIFY(near(grid->grid.cells.gap, mmToPt(10.0)));
+    // Everything else keeps the defaults of a fresh window.
+    QCOMPARE(grid->orientation, OrientationMode::Auto);
+    QVERIFY(grid->marks.cropMarks);
+    QCOMPARE(grid->grid.sizing, CellSizing::Fill);
+    QVERIFY(grid->grid.autoRotate);
+
+    const std::optional<LayoutPreset> photo = presetFromJson(
+        json(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "photo",
+                 "photo": {"align": "Center"}, "poster": {"overlap": "nonsense"}})"));
+    QVERIFY(photo);
+    QCOMPARE(photo->photo.alignment, Qt::Alignment(Qt::AlignCenter));
+}
+
+void TestPreset::rejectsBadPresets_data()
+{
+    QTest::addColumn<QByteArray>("text");
+    QTest::addColumn<QString>("error");
+
+    QTest::newRow("no format") << QByteArray(R"({"version": 1, "mode": "poster"})")
+                               << QStringLiteral("This is not a BleedBuddy preset.");
+    QTest::newRow("job file") << QByteArray(R"({"format": "bleedbuddy-job", "version": 1})")
+                              << QStringLiteral("This is not a BleedBuddy preset.");
+    QTest::newRow("no version") << QByteArray(R"({"format": "bleedbuddy-preset"})")
+                                << QStringLiteral("The preset has no valid version.");
+    QTest::newRow("newer")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 2, "mode": "poster"})")
+        << QStringLiteral("The preset needs a newer BleedBuddy (format version 2).");
+    QTest::newRow("no mode") << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1})")
+                             << QStringLiteral("The preset has no mode.");
+    QTest::newRow("unknown mode")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "collage"})")
+        << QStringLiteral("Invalid preset: \"mode\" must be one of poster, photo, grid, "
+                          "contact.");
+    QTest::newRow("paper")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "paper": "B5"})")
+        << QStringLiteral("Invalid preset: \"paper\" must be a size such as "
+                          "\"100 x 150 mm\".");
+    QTest::newRow("negative bleed")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "bleed": -3})")
+        << QStringLiteral("Invalid preset: \"bleed\" must be a length such as \"10 mm\".");
+    QTest::newRow("margin")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "margins": {"left": "wide"}})")
+        << QStringLiteral("Invalid preset: \"margins.left\" must be a length such as "
+                          "\"10 mm\".");
+    QTest::newRow("mark")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "marks": {"guides": "yes"}})")
+        << QStringLiteral("Invalid preset: \"marks.guides\" must be true or false.");
+    QTest::newRow("columns")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "grid",
+                          "grid": {"columns": 0}})")
+        << QStringLiteral("Invalid preset: \"grid.columns\" must be a whole number, 1 or "
+                          "more.");
+    QTest::newRow("fraction")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "poster": {"rows": 1.5}})")
+        << QStringLiteral("Invalid preset: \"poster.rows\" must be a whole number, 0 or "
+                          "more.");
+    QTest::newRow("sizing")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "photo",
+                          "photo": {"sizing": "stretch"}})")
+        << QStringLiteral("Invalid preset: \"photo.sizing\" must be one of fit, fill, exact.");
+    QTest::newRow("mode object")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "contact",
+                          "contact": []})")
+        << QStringLiteral("Invalid preset: \"contact\" must be an object.");
+}
+
+void TestPreset::rejectsBadPresets()
+{
+    QFETCH(QByteArray, text);
+    QFETCH(QString, error);
+    QString message;
+    QVERIFY(!presetFromJson(QJsonDocument::fromJson(text).object(), &message));
+    QCOMPARE(message, error);
+}
+
+void TestPreset::plansLikeTheSpecs()
+{
+    LayoutPreset preset;
+    PosterSpec spec;
+    spec.paperSize = preset.paperSize;
+    spec.margins = preset.margins;
+    spec.overlap = preset.poster.overlap;
+
+    preset.poster.length = mmToPt(600.0);
+    spec.posterSize = QSizeF(mmToPt(600.0), mmToPt(400.0));
+    PosterPlan plan = planPoster(preset, 1.5);
+    QVERIFY(near(plan.posterSize, planPoster(spec).posterSize));
+    QCOMPARE(plan.sheetCount(), planPoster(spec).sheetCount());
+
+    preset.poster.sizing = PosterSizing::Height;
+    preset.poster.length = mmToPt(400.0);
+    QVERIFY(near(planPoster(preset, 1.5).posterSize, spec.posterSize));
+
+    preset.poster.sizing = PosterSizing::Sheets;
+    preset.poster.columns = 2;
+    preset.poster.rows = 0;
+    plan = planPoster(preset, 1.5);
+    QCOMPARE(plan.columns, 2);
+    QCOMPARE(planPosterToFit(spec, 1.5, 2, 0).posterSize, plan.posterSize);
+
+    QVERIFY(!planPoster(LayoutPreset(), 0.0).isValid());
+
+    LayoutPreset photo;
+    photo.mode = LayoutMode::Photo;
+    photo.photo.sizing = PhotoSizing::Exact;
+    photo.bleed = mmToPt(2.0);
+    const PhotoPlan photoPlan = planPhoto(photo, 1.5);
+    QVERIFY(photoPlan.isValid());
+    QVERIFY(near(photoPlan.frame.size(), QSizeF(mmToPt(150.0), mmToPt(100.0))));
+    QVERIFY(near(photoPlan.bleed, mmToPt(2.0)));
+
+    LayoutPreset grid;
+    grid.mode = LayoutMode::Grid;
+    grid.grid.cells.columns = 3;
+    grid.grid.cells.rows = 4;
+    grid.grid.cells.gap = mmToPt(4.0);
+    const GridPlan gridPlan = planGrid(grid, 1.0);
+    QCOMPARE(gridPlan.columns, 3);
+    QCOMPARE(gridPlan.rows, 4);
+    QVERIFY(near(gridPlan.columnGap, mmToPt(4.0)));
+    QVERIFY(near(gridPlan.rowGap, mmToPt(4.0)));
+
+    LayoutPreset contact;
+    contact.mode = LayoutMode::Contact;
+    const ContactPlan contactPlan = planContactSheet(contact, 1.5);
+    QCOMPARE(contactPlan.grid.columns, 4);
+    QCOMPARE(contactPlan.grid.rows, 5);
+    QCOMPARE(contactPlan.captions.size(), size_t(20));
+}
+
+void TestPreset::laysOutEachMode()
+{
+    LayoutPreset preset;
+    preset.poster.sizing = PosterSizing::Sheets;
+    std::vector<GridImage> images{photo(3000, 2000), photo(2000, 3000)};
+    images[0].adjust.quarterTurns = 1; // now portrait
+    Layout layout = presetLayout(preset, images);
+    QVERIFY(layout.isValid());
+    QCOMPARE(layout.sheetCount(), 9);
+    for (const Sheet &sheet : layout.sheets) {
+        QCOMPARE(sheet.placements.size(), size_t(1));
+        QCOMPARE(sheet.placements.front().image, 0);
+        QCOMPARE(sheet.placements.front().quarterTurns, 1);
+    }
+
+    preset.mode = LayoutMode::Photo;
+    QCOMPARE(presetLayout(preset, images).sheetCount(), 1);
+
+    preset.mode = LayoutMode::Grid;
+    images.resize(5, photo(1500, 1000));
+    layout = presetLayout(preset, images);
+    QCOMPARE(layout.sheetCount(), 2);
+    QCOMPARE(layout.sheets[1].placements.size(), size_t(1));
+    QCOMPARE(layout.sheets[1].placements.front().image, 4);
+
+    preset.mode = LayoutMode::Contact;
+    images[0].caption = QStringLiteral("first.jpg");
+    layout = presetLayout(preset, images, QStringLiteral("Holiday"));
+    QCOMPARE(layout.sheetCount(), 1);
+    QStringList texts;
+    for (const SheetLabel &label : layout.sheets[0].labels)
+        texts << label.text;
+    QVERIFY(texts.contains(QStringLiteral("Holiday")));
+    QVERIFY(texts.contains(QStringLiteral("first.jpg")));
+
+    preset.contact.title = QStringLiteral("Chosen");
+    texts.clear();
+    for (const SheetLabel &label : presetLayout(preset, images, QStringLiteral("Holiday"))
+                                       .sheets[0]
+                                       .labels) {
+        texts << label.text;
+    }
+    QVERIFY(texts.contains(QStringLiteral("Chosen")));
+    QVERIFY(!texts.contains(QStringLiteral("Holiday")));
+}
+
+void TestPreset::layoutNeedsAnImage()
+{
+    LayoutPreset preset;
+    QCOMPARE(presetLayout(preset, {}).error, QStringLiteral("There is no image to place."));
+    QCOMPARE(presetLayout(preset, {photo(0, 0)}).error, QStringLiteral("The image has no size."));
+    preset.mode = LayoutMode::Grid;
+    QVERIFY(!presetLayout(preset, {}).isValid());
+}
+
+QTEST_GUILESS_MAIN(TestPreset)
+#include "tst_preset.moc"

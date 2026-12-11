@@ -15,6 +15,7 @@ class TestPaper : public QObject
 private slots:
     void lookupByKey();
     void photoSizes();
+    void lookupBySize();
     void parsesSizes_data();
     void parsesSizes();
 };
@@ -44,6 +45,16 @@ void TestPaper::photoSizes()
         QVERIFY(format.widthMm <= format.heightMm);
         QVERIFY(qstrlen(format.label) > 0);
     }
+}
+
+void TestPaper::lookupBySize()
+{
+    QCOMPARE(findPaperFormat(QSizeF(mmToPt(210.0), mmToPt(297.0)))->key, "A4");
+    QCOMPARE(findPaperFormat(QSizeF(mmToPt(297.0), mmToPt(210.0)))->key, "A4");
+    QCOMPARE(findPaperFormat(QSizeF(288.0, 432.0))->key, "4x6in");
+    QCOMPARE(findPaperFormat(QSizeF(mmToPt(100.0), mmToPt(150.0)))->key, "10x15cm");
+    QVERIFY(!findPaperFormat(QSizeF(mmToPt(210.0), mmToPt(298.0))));
+    QVERIFY(!findPaperFormat(QSizeF()));
 }
 
 void TestPaper::parsesSizes_data()

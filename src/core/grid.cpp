@@ -362,4 +362,14 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
     return layout;
 }
 
+double typicalAspectRatio(const std::vector<GridImage> &images)
+{
+    for (const GridImage &image : images) {
+        const QSizeF size = adjustedSize(image.size, image.adjust);
+        if (!size.isEmpty())
+            return size.width() / size.height();
+    }
+    return 1.5;
+}
+
 } // namespace bb::core

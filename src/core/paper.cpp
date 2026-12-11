@@ -9,6 +9,9 @@
 #include <QRegularExpression>
 #include <QString>
 
+#include <algorithm>
+#include <cmath>
+
 namespace bb::core {
 namespace {
 
@@ -48,6 +51,21 @@ const PaperFormat *findPaperFormat(QStringView key)
     for (const PaperFormat &format : kFormats) {
         if (key.compare(QLatin1StringView(format.key), Qt::CaseInsensitive) == 0)
             return &format;
+    }
+    return nullptr;
+}
+
+const PaperFormat *findPaperFormat(QSizeF size)
+{
+    constexpr double kTolerance = 0.01;
+    const double shorter = std::min(size.width(), size.height());
+    const double longer = std::max(size.width(), size.height());
+    for (const PaperFormat &format : kFormats) {
+        const QSizeF formatSize = format.sizePt();
+        if (std::abs(formatSize.width() - shorter) < kTolerance
+            && std::abs(formatSize.height() - longer) < kTolerance) {
+            return &format;
+        }
     }
     return nullptr;
 }

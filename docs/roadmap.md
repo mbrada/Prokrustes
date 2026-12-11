@@ -107,8 +107,10 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 
 ## Phase 4: batches, presets, job files
 
-- [ ] **`core::LayoutPreset`**: a mode and its parameters as versioned JSON (`QJsonObject` is in
-      QtCore, so it may live in core).
+- [x] **`core::LayoutPreset`**: a mode and its parameters as versioned JSON (`QJsonObject` is in
+      QtCore, so it may live in core). Lengths are text with a unit ("10 mm"), paper of a known
+      size is its key, and a file keeps the settings of its own mode only. The window's panels
+      and the command line plan through the preset, so all three lay out alike.
 - [ ] Named presets in `AppConfigLocation`, plus built-in ones (A4 poster 3×3, 10×15 borderless,
       A4 contact sheet).
 - [ ] **Batch queue**: images plus one preset. Output: one PDF per image, one combined PDF, or the
