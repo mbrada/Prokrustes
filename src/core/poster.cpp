@@ -3,6 +3,9 @@
 
 #include "core/poster.h"
 
+#include "core/marks.h"
+#include "core/units.h"
+
 #include <QCoreApplication>
 
 #include <algorithm>
@@ -14,6 +17,9 @@ namespace {
 
 // Tolerance for lengths coming out of unit conversions (0.001 pt is ~0.35 µm).
 constexpr double kEpsilon = 1e-3;
+
+// A narrower bottom margin has no room for the assembly label.
+constexpr double kMinLabelMargin = mmToPt(4.0);
 
 QString tr(const char *text)
 {
@@ -174,6 +180,39 @@ PosterPlan pickOrientation(OrientationMode mode, MakePlan makePlan, IsBetter isB
     return isBetter(landscape, portrait) ? landscape : portrait;
 }
 
+// The right and bottom strips of a sheet lie under the next sheet; the guides mark
+// where that sheet's edge goes.
+std::vector<QLineF> overlapGuides(const PosterPlan &plan, const PosterTile &tile)
+{
+    std::vector<QLineF> lines;
+    if (plan.overlap <= 0.0)
+        return lines;
+    const QRectF &area = tile.target;
+    if (tile.column + 1 < plan.columns) {
+        const double x = area.right() - plan.overlap;
+        lines.emplace_back(x, area.top(), x, area.bottom());
+    }
+    if (tile.row + 1 < plan.rows) {
+        const double y = area.bottom() - plan.overlap;
+        lines.emplace_back(area.left(), y, area.right(), y);
+    }
+    return lines;
+}
+
+// Below the image and between the bottom crop marks, so the two never collide.
+SheetLabel assemblyLabel(const PosterPlan &plan, const PosterTile &tile, int tileIndex)
+{
+    const double inset = kCropMarkOffset;
+    const QRectF box(tile.target.left() + inset, tile.target.bottom(),
+                     tile.target.width() - 2.0 * inset,
+                     plan.sheetSize.height() - tile.target.bottom());
+    const QString text = QStringLiteral("%1  ·  %2 / %3")
+                             .arg(tileLabel(tile.row, tile.column))
+                             .arg(tileIndex + 1)
+                             .arg(plan.sheetCount());
+    return {box, text};
+}
+
 } // namespace
 
 double PosterPlan::lastColumnUsage() const
@@ -224,6 +263,35 @@ PosterPlan planPosterToFit(const PosterSpec &spec, double aspectRatio, int colum
         [](const PosterPlan &a, const PosterPlan &b) {
             return a.posterSize.width() > b.posterSize.width() + kEpsilon;
         });
+}
+
+Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks)
+{
+    Layout layout;
+    if (!plan.isValid()) {
+        layout.error = plan.error;
+        return layout;
+    }
+    const QSizeF poster = plan.posterSize;
+    const bool labels = marks.labels && plan.margins.bottom() >= kMinLabelMargin;
+    layout.sheets.reserve(plan.tiles.size());
+    for (int i = 0; i < plan.sheetCount(); ++i) {
+        const PosterTile &tile = plan.tiles[static_cast<size_t>(i)];
+        Sheet sheet;
+        sheet.size = plan.sheetSize;
+        const QRectF source(tile.source.x() / poster.width(), tile.source.y() / poster.height(),
+                            tile.source.width() / poster.width(),
+                            tile.source.height() / poster.height());
+        sheet.placements.push_back({0, source, tile.target});
+        if (marks.cropMarks)
+            sheet.cropMarks = cropMarks(tile.target, plan.margins);
+        if (marks.guides)
+            sheet.guides = overlapGuides(plan, tile);
+        if (labels)
+            sheet.labels.push_back(assemblyLabel(plan, tile, i));
+        layout.sheets.push_back(std::move(sheet));
+    }
+    return layout;
 }
 
 QString tileLabel(int row, int column)

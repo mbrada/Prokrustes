@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "core/layout.h"
+
 #include <QMarginsF>
 #include <QRectF>
 #include <QSizeF>
@@ -67,6 +69,12 @@ PosterPlan planPoster(const PosterSpec &spec);
 // is ignored. With OrientationMode::Auto the orientation that gives the larger
 // poster wins, portrait on a tie.
 PosterPlan planPosterToFit(const PosterSpec &spec, double aspectRatio, int columns, int rows);
+
+// The sheets of a valid plan, one per tile, ready to render. Crop marks sit at the
+// corners of the image area, guides show where the next sheet overlaps, and the bottom
+// margin carries the assembly label ("B2  ·  5 / 12") when it is wide enough.
+// An invalid plan gives a layout with its error.
+Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks = {});
 
 // Upper bound on sheets per poster, so a typo in the size cannot hang the app.
 inline constexpr int kMaxPosterSheets = 2500;

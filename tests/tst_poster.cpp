@@ -60,6 +60,12 @@ private slots:
     void fitRejectsInvalidInput();
     void tileLabels();
     void paperLookup();
+    void layoutHasOneSheetPerTile();
+    void layoutSourcesAreShareOfPoster();
+    void layoutGuidesShowOverlap();
+    void layoutLabelsSitBelowImage();
+    void layoutLeavesOutUnwantedMarks();
+    void layoutOfInvalidPlanKeepsError();
 };
 
 void TestPoster::fitsOnOneSheet()
@@ -319,6 +325,115 @@ void TestPoster::paperLookup()
     QCOMPARE(letter->sizePt(), QSizeF(612.0, 792.0));
 
     QVERIFY(!findPaperFormat(u"B5"));
+}
+
+namespace {
+
+// 300 x 400 mm on portrait A4 with 10 mm margins and overlap: 2 x 2 sheets, the
+// first column 190 mm wide, the second 300 - 180 = 120 mm.
+PosterPlan twoByTwo(double marginMm = 10.0, double overlapMm = 10.0)
+{
+    return planPoster(a4Spec(300.0, 400.0, marginMm, overlapMm, OrientationMode::Portrait));
+}
+
+} // namespace
+
+void TestPoster::layoutHasOneSheetPerTile()
+{
+    const PosterPlan plan = twoByTwo();
+    QCOMPARE(plan.sheetCount(), 4);
+    const Layout layout = posterLayout(plan);
+    QVERIFY(layout.isValid());
+    QCOMPARE(layout.sheetCount(), 4);
+    for (int i = 0; i < layout.sheetCount(); ++i) {
+        const Sheet &sheet = layout.sheets[static_cast<size_t>(i)];
+        QCOMPARE(sheet.size, plan.sheetSize);
+        QCOMPARE(sheet.placements.size(), size_t(1));
+        QCOMPARE(sheet.placements.front().image, 0);
+        QCOMPARE(sheet.placements.front().trim, plan.tiles[static_cast<size_t>(i)].target);
+        QCOMPARE(sheet.cropMarks.size(), size_t(8));
+    }
+}
+
+void TestPoster::layoutSourcesAreShareOfPoster()
+{
+    const Layout layout = posterLayout(twoByTwo());
+    const QRectF first = layout.sheets[0].placements.front().source;
+    const QRectF last = layout.sheets[3].placements.front().source;
+    QVERIFY(near(first.left(), 0.0) && near(first.top(), 0.0));
+    QVERIFY(near(first.width(), 190.0 / 300.0) && near(first.height(), 277.0 / 400.0));
+    // The second column starts one step (content minus overlap) in and runs to the edge.
+    QVERIFY(near(last.left(), 180.0 / 300.0) && near(last.top(), 267.0 / 400.0));
+    QVERIFY(near(last.right(), 1.0) && near(last.bottom(), 1.0));
+}
+
+void TestPoster::layoutGuidesShowOverlap()
+{
+    const PosterPlan plan = twoByTwo();
+    const Layout layout = posterLayout(plan);
+    const QRectF target = plan.tiles.front().target;
+    const double overlap = mmToPt(10.0);
+
+    // A1 has neighbours to the right and below; B2 has none.
+    const std::vector<QLineF> &guides = layout.sheets[0].guides;
+    QCOMPARE(guides.size(), size_t(2));
+    QCOMPARE(guides[0], QLineF(target.right() - overlap, target.top(),
+                               target.right() - overlap, target.bottom()));
+    QCOMPARE(guides[1], QLineF(target.left(), target.bottom() - overlap, target.right(),
+                               target.bottom() - overlap));
+    QCOMPARE(layout.sheets[1].guides.size(), size_t(1)); // A2: only the row below
+    QVERIFY(layout.sheets[3].guides.empty());
+
+    // Without overlap there is nothing to glue on.
+    for (const Sheet &sheet : posterLayout(twoByTwo(10.0, 0.0)).sheets)
+        QVERIFY(sheet.guides.empty());
+}
+
+void TestPoster::layoutLabelsSitBelowImage()
+{
+    const PosterPlan plan = twoByTwo();
+    const Layout layout = posterLayout(plan);
+    QCOMPARE(layout.sheets[0].labels.size(), size_t(1));
+    QCOMPARE(layout.sheets[0].labels.front().text, QStringLiteral("A1  ·  1 / 4"));
+    QCOMPARE(layout.sheets[3].labels.front().text, QStringLiteral("B2  ·  4 / 4"));
+
+    const QRectF target = plan.tiles.back().target;
+    const QRectF box = layout.sheets[3].labels.front().box;
+    QVERIFY(near(box.top(), target.bottom()));
+    QVERIFY(near(box.bottom(), plan.sheetSize.height()));
+    // Inside the crop marks, so the text never runs into them.
+    QVERIFY(box.left() > target.left() && box.right() < target.right());
+
+    // A 3 mm margin has no room for text.
+    for (const Sheet &sheet : posterLayout(twoByTwo(3.0)).sheets)
+        QVERIFY(sheet.labels.empty());
+}
+
+void TestPoster::layoutLeavesOutUnwantedMarks()
+{
+    MarkOptions none;
+    none.cropMarks = false;
+    none.guides = false;
+    none.labels = false;
+    const Layout layout = posterLayout(twoByTwo(), none);
+    QCOMPARE(layout.sheetCount(), 4);
+    for (const Sheet &sheet : layout.sheets) {
+        QCOMPARE(sheet.placements.size(), size_t(1));
+        QVERIFY(sheet.cropMarks.empty());
+        QVERIFY(sheet.guides.empty());
+        QVERIFY(sheet.labels.empty());
+    }
+}
+
+void TestPoster::layoutOfInvalidPlanKeepsError()
+{
+    PosterSpec spec = a4Spec(300.0, 400.0);
+    spec.overlap = -1.0;
+    const PosterPlan plan = planPoster(spec);
+    QVERIFY(!plan.isValid());
+    const Layout layout = posterLayout(plan);
+    QCOMPARE(layout.error, plan.error);
+    QCOMPARE(layout.sheetCount(), 0);
 }
 
 QTEST_GUILESS_MAIN(TestPoster)

@@ -24,7 +24,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       configure, build and `ctest` with the presets. Qt 6.8+ from `aqtinstall` on both runners
       (Ubuntu 24.04 ships Qt 6.4). Later dependencies (qpdf, lcms2) come from apt on Linux and
       from a `vcpkg.json` manifest on Windows.
-- [ ] **`core/layout.h`**, the shared model:
+- [x] **`core/layout.h`**, the shared model:
       - `Placement { int image; QRectF source; QRectF trim; QMarginsF bleed; int quarterTurns; }`:
         `source` is the part of the image in 0..1 coordinates, `trim` the final cut size on the
         sheet in points.
@@ -33,7 +33,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       - `Layout { QString error; std::vector<Sheet> sheets; }`
       - Core decides where marks go, render only draws them, so mark geometry gets unit tests
         without painting.
-- [ ] **`core::posterLayout(const PosterPlan &, const MarkOptions &)`**: move the crop mark,
+- [x] **`core::posterLayout(const PosterPlan &, const MarkOptions &)`**: move the crop mark,
       overlap guide and label geometry out of `poster_renderer.cpp`.
 - [ ] **`render/sheet_renderer`**: `paintSheet()`, `renderLayout()`, `exportPdf()` and
       `pageLayoutFor(const Sheet &)`. Images come from an `ImageSource` (`QImage(int index)` with a

@@ -3,6 +3,8 @@
 
 # Layout math only. Links Qt6::Core and nothing that paints: keep it that way.
 add_library(bleedbuddy_core STATIC
+    layout.h
+    marks.cpp marks.h
     paper.cpp paper.h
     poster.cpp poster.h
     units.cpp units.h
