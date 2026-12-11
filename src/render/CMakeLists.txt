@@ -20,18 +20,22 @@ if(BB_WITH_QPDF)
                             "Windows: vcpkg with this project's vcpkg.json) or configure "
                             "with -DBB_WITH_QPDF=OFF to write PDFs without bleed boxes.")
     endif()
-    # A shared qpdf provides qpdf::libqpdf; a static one, as vcpkg builds it for
-    # Windows, only qpdf::libqpdf_static.
+    # Debian's qpdf provides a shared qpdf::libqpdf; vcpkg's static build may name its
+    # target either way.
     if(TARGET qpdf::libqpdf)
-        target_link_libraries(bleedbuddy_render PRIVATE qpdf::libqpdf)
+        set(qpdf_target qpdf::libqpdf)
     else()
-        # vcpkg's static qpdf names zlib and libjpeg without a path ("libzsd", "jpeg"),
-        # which the linker cannot find; link their real targets instead.
+        set(qpdf_target qpdf::libqpdf_static)
+    endif()
+    get_target_property(qpdf_type ${qpdf_target} TYPE)
+    if(qpdf_type STREQUAL "STATIC_LIBRARY")
+        # A static qpdf needs zlib and libjpeg as well. vcpkg's lists them by bare
+        # names ("libzsd", "jpeg") that do not exist in a Debug build, so link their
+        # real targets instead.
         find_package(ZLIB REQUIRED)
         find_package(JPEG REQUIRED)
-        set_property(TARGET qpdf::libqpdf_static
-                     PROPERTY INTERFACE_LINK_LIBRARIES ZLIB::ZLIB JPEG::JPEG)
-        target_link_libraries(bleedbuddy_render PRIVATE qpdf::libqpdf_static)
+        set_property(TARGET ${qpdf_target} PROPERTY INTERFACE_LINK_LIBRARIES ZLIB::ZLIB JPEG::JPEG)
     endif()
+    target_link_libraries(bleedbuddy_render PRIVATE ${qpdf_target})
     target_compile_definitions(bleedbuddy_render PRIVATE BB_WITH_QPDF)
 endif()
