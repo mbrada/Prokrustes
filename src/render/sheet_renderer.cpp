@@ -9,6 +9,7 @@
 #include "render/pdf_boxes.h"
 
 #include <QCoreApplication>
+#include <QFile>
 #include <QFileInfo>
 #include <QFont>
 #include <QFontMetricsF>
@@ -173,7 +174,7 @@ QPageLayout pageLayoutFor(const core::Sheet &sheet)
 }
 
 bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
-                  const ImageSource &images, QString *error)
+                  const ImageSource &images, QString *error, const SheetProgress &progress)
 {
     const auto fail = [error](const QString &message) {
         if (error)
@@ -201,6 +202,8 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
     const qreal scaleY = device.logicalDpiY() / core::kPointsPerInch;
     for (int i = 0; i < layout.sheetCount(); ++i) {
         const core::Sheet &sheet = layout.sheets[static_cast<size_t>(i)];
+        if (progress && !progress(i))
+            return abort(tr("Stopped before sheet %1.").arg(i + 1));
         if (i > 0) {
             // A new page size applies from the next page on.
             const QPageLayout next = pageLayoutFor(sheet);
@@ -224,16 +227,20 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
 }
 
 bool exportPdf(const QString &path, const core::Layout &layout, const ImageSource &images,
-               QString *error)
+               QString *error, const SheetProgress &progress)
 {
+    bool rendered = false;
     {
         // The writer finishes the file when it goes out of scope.
         QPdfWriter writer(path);
         writer.setResolution(kPdfResolution);
         writer.setCreator(QStringLiteral("BleedBuddy " BLEEDBUDDY_VERSION));
         writer.setTitle(QFileInfo(path).completeBaseName());
-        if (!renderLayout(writer, layout, images, error))
-            return false;
+        rendered = renderLayout(writer, layout, images, error, progress);
+    }
+    if (!rendered) {
+        QFile::remove(path);
+        return false;
     }
     return writePageBoxes(path, layout, error);
 }

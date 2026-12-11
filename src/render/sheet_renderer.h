@@ -28,17 +28,23 @@ ImageSource singleImage(const QImage &image);
 // top-left corner of the sheet. Returns false when an image was missing.
 bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images);
 
+// Called with the index of each sheet before it is painted; false stops the rendering.
+using SheetProgress = std::function<bool(int sheet)>;
+
 // Page layout for the sheet's size and orientation, in full-page mode, so the
 // painter origin is the corner of the paper on printers as well.
 QPageLayout pageLayoutFor(const core::Sheet &sheet);
 
 // Renders every sheet of the layout as one page of device (QPdfWriter, QPrinter),
-// setting the device's page layout to each sheet. Fails when an image is missing.
+// setting the device's page layout to each sheet. Fails when an image is missing or
+// `progress` stops it.
 bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
-                  const ImageSource &images, QString *error = nullptr);
+                  const ImageSource &images, QString *error = nullptr,
+                  const SheetProgress &progress = {});
 
 // Writes the layout as a PDF with exact page, trim and bleed boxes (writePageBoxes()).
+// A file left unfinished is removed.
 bool exportPdf(const QString &path, const core::Layout &layout, const ImageSource &images,
-               QString *error = nullptr);
+               QString *error = nullptr, const SheetProgress &progress = {});
 
 } // namespace bb::render

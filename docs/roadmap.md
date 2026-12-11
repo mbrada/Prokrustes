@@ -115,8 +115,11 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       A4 contact sheet). `batch::PresetStore` keeps one JSON file per preset, named by its key
       ("a4-poster-3x3"), which the command line can use too. The Presets menu applies, saves
       and deletes them; the Poster tab can now size a poster by its height as well.
-- [ ] **Batch queue**: images plus one preset. Output: one PDF per image, one combined PDF, or the
-      printer. Output name template such as `{name}-poster.pdf`.
+- [x] **Batch queue**: images plus one preset. Output: one PDF per image, one combined PDF, or the
+      printer. Output name template such as `{name}-poster.pdf`. `batch::runBatch()` takes
+      `{name}`, `{folder}`, `{mode}`, `{preset}` and `{n}`; a grid or a contact sheet is one
+      document, and names two images would share get " (2)". Images are read one at a time
+      at print size; a file that cannot be read is listed and the batch goes on.
 - [ ] **Background run** with `QtConcurrent` and `QFutureWatcher`: progress, cancel, one image in
       memory at a time. A broken file does not stop the batch; the summary lists it at the end.
       Painting on a `QPrinter` from a worker thread is supported; the print dialog stays on the

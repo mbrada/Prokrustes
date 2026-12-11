@@ -1,0 +1,307 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "batch/batch.h"
+#include "batch/presetstore.h"
+
+#include <QDir>
+#include <QFile>
+#include <QImage>
+#include <QPdfWriter>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace bb;
+
+namespace {
+
+// A photo of `width` × `height` px in `dir`.
+QString writePhoto(const QTemporaryDir &dir, const QString &name, int width, int height)
+{
+    QImage image(width, height, QImage::Format_RGB32);
+    image.fill(QColor(80, 140, 200));
+    const QString path = dir.filePath(name);
+    return image.save(path) ? path : QString();
+}
+
+// A file whose header promises a picture its data cannot deliver.
+QString writeTruncatedPhoto(const QTemporaryDir &dir, const QString &name)
+{
+    const QString path = writePhoto(dir, name, 600, 400);
+    QFile file(path);
+    if (!file.open(QIODevice::ReadWrite))
+        return QString();
+    file.resize(80);
+    return path;
+}
+
+core::LayoutPreset preset(const char *name)
+{
+    for (const core::LayoutPreset &preset : batch::builtInPresets()) {
+        if (batch::presetKey(preset.name) == QLatin1StringView(name))
+            return preset;
+    }
+    qFatal("no built-in preset %s", name);
+}
+
+QStringList fileNames(const QStringList &paths)
+{
+    QStringList names;
+    for (const QString &path : paths)
+        names << QFileInfo(path).fileName();
+    return names;
+}
+
+} // namespace
+
+class TestBatch : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void namesOutputs_data();
+    void namesOutputs();
+    void documentsPerOutput();
+    void writesOnePdfPerImage();
+    void combinesEverySheet();
+    void gridOfEveryImage();
+    void printsOnAPagedDevice();
+    void stopsWhenCancelled();
+    void refusesWhatCannotWork();
+};
+
+void TestBatch::namesOutputs_data()
+{
+    QTest::addColumn<QString>("pattern");
+    QTest::addColumn<int>("number");
+    QTest::addColumn<int>("count");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("default") << QString() << 1 << 1 << QStringLiteral("IMG_0042-poster.pdf");
+    QTest::newRow("numbered") << QStringLiteral("{n} {name}") << 3 << 120
+                              << QStringLiteral("003 IMG_0042.pdf");
+    QTest::newRow("preset and folder") << QStringLiteral("{preset}/{folder}.PDF") << 1 << 1
+                                       << QStringLiteral("a4-poster-3x3_Holiday.PDF");
+    QTest::newRow("unknown") << QStringLiteral("{name}-{size}") << 1 << 1
+                             << QStringLiteral("IMG_0042-{size}.pdf");
+    QTest::newRow("refused") << QStringLiteral("a:b*c?\"d\"<e>|f") << 1 << 1
+                             << QStringLiteral("a_b_c__d__e__f.pdf");
+    QTest::newRow("nothing") << QStringLiteral(".pdf") << 1 << 1 << QStringLiteral("poster.pdf");
+}
+
+void TestBatch::namesOutputs()
+{
+    QFETCH(QString, pattern);
+    QFETCH(int, number);
+    QFETCH(int, count);
+    QFETCH(QString, expected);
+    QCOMPARE(batch::outputName(pattern, QStringLiteral("IMG_0042"), QStringLiteral("Holiday"),
+                               preset("a4-poster-3x3"), number, count),
+             expected);
+}
+
+void TestBatch::documentsPerOutput()
+{
+    batch::BatchSpec spec;
+    spec.preset.mode = core::LayoutMode::Photo;
+    spec.target = QStringLiteral("/out");
+    for (const char *path : {"/a/x.jpg", "/b/x.png", "/a/X.tif", "/a/y.jpg"})
+        spec.images.push_back({QString::fromLatin1(path), {}});
+
+    std::vector<batch::BatchDocument> documents = batch::batchDocuments(spec);
+    QCOMPARE(documents.size(), size_t(4));
+    QStringList outputs;
+    for (const batch::BatchDocument &document : documents) {
+        QCOMPARE(document.images.size(), size_t(1));
+        outputs << document.output;
+    }
+    QCOMPARE(outputs, QStringList({QStringLiteral("/out/x-photo.pdf"),
+                                   QStringLiteral("/out/x-photo (2).pdf"),
+                                   QStringLiteral("/out/X-photo (3).pdf"),
+                                   QStringLiteral("/out/y-photo.pdf")}));
+
+    spec.output = batch::BatchOutput::CombinedPdf;
+    spec.target = QStringLiteral("/out/all.pdf");
+    documents = batch::batchDocuments(spec);
+    QCOMPARE(documents.size(), size_t(1));
+    QCOMPARE(documents[0].images, std::vector<int>({0, 1, 2, 3}));
+    QCOMPARE(documents[0].output, spec.target);
+
+    spec.output = batch::BatchOutput::Printer;
+    QVERIFY(batch::batchDocuments(spec)[0].output.isEmpty());
+
+    // A grid is one document, named after the folder.
+    spec.output = batch::BatchOutput::PdfFiles;
+    spec.target = QStringLiteral("/out");
+    spec.preset.mode = core::LayoutMode::Grid;
+    documents = batch::batchDocuments(spec);
+    QCOMPARE(documents.size(), size_t(1));
+    QCOMPARE(documents[0].output, QStringLiteral("/out/a-grid.pdf"));
+
+    spec.images.clear();
+    QVERIFY(batch::batchDocuments(spec).empty());
+}
+
+void TestBatch::writesOnePdfPerImage()
+{
+    QTemporaryDir dir;
+    batch::BatchSpec spec;
+    spec.preset = preset("a4-poster-3x3");
+    spec.images = {{writePhoto(dir, QStringLiteral("wide.png"), 600, 400), {}},
+                   {dir.filePath(QStringLiteral("missing.jpg")), {}},
+                   {writePhoto(dir, QStringLiteral("tall.png"), 400, 600), {}}};
+    spec.images[2].adjust.quarterTurns = 1;
+    spec.target = dir.filePath(QStringLiteral("out"));
+    spec.nameTemplate = QStringLiteral("{n}-{name}");
+
+    QList<std::pair<int, QString>> steps;
+    batch::BatchCallbacks callbacks;
+    callbacks.progress = [&](int done, int total, const QString &current) {
+        QCOMPARE(total, 3);
+        steps.append({done, QFileInfo(current).fileName()});
+    };
+    const batch::BatchReport report = batch::runBatch(spec, nullptr, callbacks);
+    QCOMPARE(fileNames(report.outputs), QStringList({QStringLiteral("1-wide.pdf"),
+                                                     QStringLiteral("3-tall.pdf")}));
+    for (const QString &output : report.outputs)
+        QVERIFY(QFileInfo(output).size() > 1000);
+    QCOMPARE(report.images, 2);
+    QCOMPARE(report.sheets, 18);
+    QCOMPARE(report.problems.size(), size_t(1));
+    QCOMPARE(report.problems[0].path, spec.images[1].path);
+    QVERIFY(!report.succeeded());
+    QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("out/2-missing.pdf"))));
+
+    QCOMPARE(steps.front(), std::make_pair(0, QStringLiteral("wide.png")));
+    QVERIFY(steps.contains(std::make_pair(1, QStringLiteral("missing.jpg"))));
+    QVERIFY(steps.contains(std::make_pair(2, QStringLiteral("tall.png"))));
+    QCOMPARE(steps.back(), std::make_pair(3, QString()));
+}
+
+void TestBatch::combinesEverySheet()
+{
+    QTemporaryDir dir;
+    batch::BatchSpec spec;
+    spec.preset = preset("10x15-cm-borderless");
+    for (int i = 0; i < 3; ++i)
+        spec.images.push_back({writePhoto(dir, QStringLiteral("p%1.png").arg(i), 450, 300), {}});
+    spec.images.push_back({writeTruncatedPhoto(dir, QStringLiteral("broken.png")), {}});
+    spec.output = batch::BatchOutput::CombinedPdf;
+    spec.target = dir.filePath(QStringLiteral("all.pdf"));
+
+    QList<int> done;
+    batch::BatchCallbacks callbacks;
+    callbacks.progress = [&](int finished, int, const QString &) { done.append(finished); };
+    const batch::BatchReport report = batch::runBatch(spec, nullptr, callbacks);
+    QCOMPARE(report.outputs, QStringList(spec.target));
+    QVERIFY(QFileInfo(spec.target).size() > 1000);
+    QCOMPARE(report.sheets, 4);
+    // The broken file promised a size, so it has a sheet, left blank.
+    QCOMPARE(report.images, 3);
+    QCOMPARE(report.problems.size(), size_t(1));
+    QCOMPARE(report.problems[0].path, spec.images[3].path);
+    QCOMPARE(report.problems[0].message, QStringLiteral("The image cannot be read."));
+    QCOMPARE(done, QList<int>({0, 1, 2, 3, 4}));
+}
+
+void TestBatch::gridOfEveryImage()
+{
+    QTemporaryDir dir;
+    QVERIFY(QDir(dir.path()).mkdir(QStringLiteral("Holiday")));
+    batch::BatchSpec spec;
+    spec.preset.mode = core::LayoutMode::Contact;
+    for (int i = 0; i < 5; ++i) {
+        spec.images.push_back(
+            {writePhoto(dir, QStringLiteral("Holiday/p%1.png").arg(i), 300, 200), {}});
+    }
+    spec.images.insert(spec.images.begin() + 2, {dir.filePath(QStringLiteral("Holiday/x.jpg")), {}});
+    spec.target = dir.path();
+
+    const batch::BatchReport report = batch::runBatch(spec);
+    QCOMPARE(fileNames(report.outputs), QStringList(QStringLiteral("Holiday-contact.pdf")));
+    QCOMPARE(report.images, 5);
+    QCOMPARE(report.sheets, 1);
+    QCOMPARE(report.problems.size(), size_t(1));
+    QCOMPARE(QFileInfo(report.problems[0].path).fileName(), QStringLiteral("x.jpg"));
+}
+
+void TestBatch::printsOnAPagedDevice()
+{
+    QTemporaryDir dir;
+    batch::BatchSpec spec;
+    spec.preset = preset("a4-poster-3x3");
+    spec.output = batch::BatchOutput::Printer;
+    spec.images = {{writePhoto(dir, QStringLiteral("a.png"), 600, 400), {}},
+                   {writePhoto(dir, QStringLiteral("b.png"), 600, 400), {}}};
+    const QString path = dir.filePath(QStringLiteral("printed.pdf"));
+    batch::BatchReport report;
+    {
+        QPdfWriter printer(path);
+        report = batch::runBatch(spec, &printer);
+    }
+    QVERIFY(report.succeeded());
+    QVERIFY(report.outputs.isEmpty());
+    QCOMPARE(report.sheets, 18);
+    QVERIFY(QFileInfo(path).size() > 1000);
+}
+
+void TestBatch::stopsWhenCancelled()
+{
+    QTemporaryDir dir;
+    batch::BatchSpec spec;
+    spec.preset = preset("a4-poster-3x3");
+    spec.images = {{writePhoto(dir, QStringLiteral("a.png"), 600, 400), {}},
+                   {writePhoto(dir, QStringLiteral("b.png"), 600, 400), {}},
+                   {writePhoto(dir, QStringLiteral("c.png"), 600, 400), {}}};
+    spec.target = dir.filePath(QStringLiteral("out"));
+
+    // Stop in the middle of the second poster.
+    int asked = 0;
+    batch::BatchCallbacks callbacks;
+    callbacks.cancelled = [&] { return ++asked > 9 + 1 + 4; };
+    QString last;
+    callbacks.progress = [&](int, int, const QString &current) { last = current; };
+    const batch::BatchReport report = batch::runBatch(spec, nullptr, callbacks);
+    QVERIFY(report.cancelled);
+    QVERIFY(!report.succeeded());
+    QCOMPARE(fileNames(report.outputs), QStringList(QStringLiteral("a-poster.pdf")));
+    QCOMPARE(report.images, 1);
+    QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("out/b-poster.pdf"))));
+    QVERIFY(!QFile::exists(dir.filePath(QStringLiteral("out/c-poster.pdf"))));
+    QCOMPARE(QFileInfo(last).fileName(), QStringLiteral("b.png"));
+}
+
+void TestBatch::refusesWhatCannotWork()
+{
+    QTemporaryDir dir;
+    batch::BatchSpec spec;
+    batch::BatchReport report = batch::runBatch(spec);
+    QCOMPARE(report.problems.size(), size_t(1));
+    QCOMPARE(report.problems[0].message, QStringLiteral("There are no images to print."));
+
+    spec.images = {{writePhoto(dir, QStringLiteral("a.png"), 600, 400), {}}};
+    spec.output = batch::BatchOutput::Printer;
+    QCOMPARE(batch::runBatch(spec).problems[0].message,
+             QStringLiteral("There is no printer to print on."));
+
+    spec.output = batch::BatchOutput::CombinedPdf;
+    QCOMPARE(batch::runBatch(spec).problems[0].message, QStringLiteral("There is no file to write."));
+
+    spec.output = batch::BatchOutput::PdfFiles;
+    spec.target = dir.filePath(QStringLiteral("a.png/inside"));
+    QCOMPARE(batch::runBatch(spec).problems[0].message,
+             QStringLiteral("The folder cannot be created."));
+
+    // A layout that does not fit is the image's problem, and the rest goes on.
+    spec.target = dir.filePath(QStringLiteral("out"));
+    spec.preset.mode = core::LayoutMode::Photo;
+    spec.preset.photo.sizing = core::PhotoSizing::Exact;
+    spec.preset.photo.exactSize = QSizeF(core::mmToPt(500.0), core::mmToPt(700.0));
+    report = batch::runBatch(spec);
+    QCOMPARE(report.problems.size(), size_t(1));
+    QCOMPARE(report.problems[0].path, spec.images[0].path);
+    QVERIFY(report.outputs.isEmpty());
+}
+
+QTEST_MAIN(TestBatch)
+#include "tst_batch.moc"

@@ -1,0 +1,298 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "batch/batch.h"
+
+#include "batch/presetstore.h"
+#include "core/contact.h"
+#include "core/resolution.h"
+#include "render/imageio.h"
+#include "render/printimages.h"
+#include "render/sheet_renderer.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QImage>
+#include <QPagedPaintDevice>
+#include <QSet>
+
+#include <algorithm>
+#include <map>
+#include <optional>
+#include <set>
+#include <utility>
+
+namespace bb::batch {
+namespace {
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("bb::batch::Batch", text);
+}
+
+QString folderName(const QString &path)
+{
+    return QFileInfo(path).absoluteDir().dirName();
+}
+
+// Text for a file name: no folder separators, nothing Windows refuses.
+QString fileNamePart(QString text)
+{
+    static const QString refused = QStringLiteral("/\\:*?\"<>|");
+    for (QChar &c : text) {
+        if (refused.contains(c) || c.unicode() < 0x20)
+            c = u'_';
+    }
+    return text;
+}
+
+// "name (2).pdf" for the second document that would be called "name.pdf".
+QString numbered(const QString &fileName, int number)
+{
+    const QString suffix = QFileInfo(fileName).suffix();
+    const QString base = fileName.left(fileName.size() - suffix.size() - 1);
+    return QStringLiteral("%1 (%2).%3").arg(base).arg(number).arg(suffix);
+}
+
+// The sheets of one document and the images on them.
+struct DocumentLayout
+{
+    core::Layout layout;
+    std::map<int, int> lastSheet; // image index -> the last sheet it is on
+};
+
+// Lays out a document; images that cannot be laid out go into the report.
+DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, BatchReport &report)
+{
+    const core::LayoutPreset &preset = spec.preset;
+    DocumentLayout result;
+    core::Layout &layout = result.layout;
+    if (core::usesAllImages(preset.mode)) {
+        // One grid of every image; one that cannot be read leaves its cell empty.
+        std::vector<core::GridImage> images;
+        for (int index : document.images) {
+            const BatchImage &image = spec.images[static_cast<size_t>(index)];
+            QString error;
+            const QSize pixels = render::readImageSize(image.path, &error);
+            if (!pixels.isValid())
+                report.problems.push_back({image.path, error});
+            core::GridImage grid{QSizeF(pixels), image.adjust, QString()};
+            if (preset.mode == core::LayoutMode::Contact && preset.contact.captions)
+                grid.caption = core::contactCaption(QFileInfo(image.path).fileName(), pixels);
+            images.push_back(std::move(grid));
+        }
+        const QString &first = spec.images[static_cast<size_t>(document.images.front())].path;
+        layout = core::presetLayout(preset, images, folderName(first));
+        if (!layout.isValid()) {
+            report.problems.push_back({document.output, layout.error});
+            layout.sheets.clear();
+        }
+        // The layout numbers the images of the document; make them the batch's.
+        for (core::Sheet &sheet : layout.sheets) {
+            for (core::Placement &placement : sheet.placements)
+                placement.image = document.images[static_cast<size_t>(placement.image)];
+        }
+    } else {
+        // Posters and photos: the sheets of each image, one image after another.
+        for (int index : document.images) {
+            const BatchImage &image = spec.images[static_cast<size_t>(index)];
+            QString error;
+            const QSize pixels = render::readImageSize(image.path, &error);
+            if (!pixels.isValid()) {
+                report.problems.push_back({image.path, error});
+                continue;
+            }
+            core::Layout own =
+                core::presetLayout(preset, {core::GridImage{QSizeF(pixels), image.adjust, {}}});
+            if (!own.isValid()) {
+                report.problems.push_back({image.path, own.error});
+                continue;
+            }
+            for (core::Sheet &sheet : own.sheets) {
+                for (core::Placement &placement : sheet.placements)
+                    placement.image = index;
+                layout.sheets.push_back(std::move(sheet));
+            }
+        }
+    }
+    for (int sheet = 0; sheet < layout.sheetCount(); ++sheet) {
+        for (const core::Placement &placement : layout.sheets[static_cast<size_t>(sheet)].placements)
+            result.lastSheet[placement.image] = sheet;
+    }
+    return result;
+}
+
+} // namespace
+
+QString outputName(const QString &nameTemplate, const QString &name, const QString &folder,
+                   const core::LayoutPreset &preset, int number, int count)
+{
+    const QString mode = core::modeKey(preset.mode);
+    const QString presetName = preset.name.isEmpty() ? mode : presetKey(preset.name);
+    const int width = static_cast<int>(QString::number(std::max(count, 1)).size());
+    const QString pattern =
+        nameTemplate.trimmed().isEmpty() ? QString::fromLatin1(kDefaultNameTemplate) : nameTemplate;
+
+    // One pass, so a value that happens to contain "{mode}" stays as it is.
+    QString result;
+    for (qsizetype i = 0; i < pattern.size();) {
+        const qsizetype end = pattern[i] == u'{' ? pattern.indexOf(u'}', i) : -1;
+        if (end > i) {
+            const QStringView key = QStringView(pattern).sliced(i + 1, end - i - 1);
+            std::optional<QString> value;
+            if (key == u"name")
+                value = name;
+            else if (key == u"folder")
+                value = folder;
+            else if (key == u"mode")
+                value = mode;
+            else if (key == u"preset")
+                value = presetName;
+            else if (key == u"n")
+                value = QStringLiteral("%1").arg(number, width, 10, QLatin1Char('0'));
+            if (value) {
+                result += *value;
+                i = end + 1;
+                continue;
+            }
+        }
+        result += pattern[i];
+        ++i;
+    }
+    result = fileNamePart(result).trimmed();
+    if (result.compare(u".pdf", Qt::CaseInsensitive) == 0 || result.isEmpty())
+        result = mode;
+    if (!result.endsWith(u".pdf", Qt::CaseInsensitive))
+        result += QStringLiteral(".pdf");
+    return result;
+}
+
+std::vector<BatchDocument> batchDocuments(const BatchSpec &spec)
+{
+    std::vector<BatchDocument> documents;
+    const int count = static_cast<int>(spec.images.size());
+    if (count == 0)
+        return documents;
+    const QDir folder(spec.target);
+    if (spec.output == BatchOutput::PdfFiles && !core::usesAllImages(spec.preset.mode)) {
+        QSet<QString> used; // in lower case: Windows and macOS ignore it in file names
+        for (int i = 0; i < count; ++i) {
+            const QString &path = spec.images[static_cast<size_t>(i)].path;
+            const QString fileName =
+                outputName(spec.nameTemplate, QFileInfo(path).completeBaseName(),
+                           folderName(path), spec.preset, i + 1, count);
+            QString unique = fileName;
+            for (int n = 2; used.contains(unique.toLower()); ++n)
+                unique = numbered(fileName, n);
+            used.insert(unique.toLower());
+            documents.push_back({{i}, folder.filePath(unique)});
+        }
+        return documents;
+    }
+
+    BatchDocument all;
+    for (int i = 0; i < count; ++i)
+        all.images.push_back(i);
+    if (spec.output == BatchOutput::CombinedPdf) {
+        all.output = spec.target;
+    } else if (spec.output == BatchOutput::PdfFiles) {
+        const QString name = folderName(spec.images.front().path);
+        all.output = folder.filePath(outputName(spec.nameTemplate, name, name, spec.preset, 1, 1));
+    }
+    documents.push_back(std::move(all));
+    return documents;
+}
+
+BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
+                     const BatchCallbacks &callbacks)
+{
+    BatchReport report;
+    const int total = static_cast<int>(spec.images.size());
+    const auto progress = [&](int done, const QString &current) {
+        if (callbacks.progress)
+            callbacks.progress(done, total, current);
+    };
+    const auto cancelled = [&] {
+        if (!report.cancelled && callbacks.cancelled && callbacks.cancelled())
+            report.cancelled = true;
+        return report.cancelled;
+    };
+    const auto failed = [&](const QString &path, const QString &message) {
+        report.problems.push_back({path, message});
+        return report;
+    };
+
+    if (total == 0)
+        return failed(QString(), tr("There are no images to print."));
+    if (spec.output == BatchOutput::Printer && !printer)
+        return failed(QString(), tr("There is no printer to print on."));
+    if (spec.output == BatchOutput::CombinedPdf && spec.target.isEmpty())
+        return failed(QString(), tr("There is no file to write."));
+    if (spec.output == BatchOutput::PdfFiles && !QDir().mkpath(spec.target))
+        return failed(spec.target, tr("The folder cannot be created."));
+
+    QStringList paths;
+    for (const BatchImage &image : spec.images)
+        paths << image.path;
+
+    for (const BatchDocument &document : batchDocuments(spec)) {
+        const int first = document.images.front();
+        if (cancelled())
+            break;
+        progress(first, paths[first]);
+        const DocumentLayout laidOut = layOut(spec, document, report);
+        const core::Layout &layout = laidOut.layout;
+        if (layout.sheets.empty())
+            continue;
+
+        // Images that turn out unreadable now leave a blank where they go.
+        std::set<int> missing;
+        const render::ImageSource load = render::printImages(paths, layout, core::kPrintDpi, 1);
+        const render::ImageSource images = [&](int index) {
+            QImage image = load(index);
+            if (image.isNull()) {
+                if (missing.insert(index).second)
+                    report.problems.push_back({paths[index], tr("The image cannot be read.")});
+                image = QImage(1, 1, QImage::Format_RGB32);
+                image.fill(Qt::white);
+            }
+            return image;
+        };
+        const render::SheetProgress sheetProgress = [&](int sheet) {
+            if (cancelled())
+                return false;
+            if (sheet > 0) {
+                const auto finished = std::count_if(
+                    laidOut.lastSheet.cbegin(), laidOut.lastSheet.cend(),
+                    [sheet](const auto &entry) { return entry.second < sheet; });
+                const auto &placements = layout.sheets[static_cast<size_t>(sheet)].placements;
+                const int image = placements.empty() ? first : placements.front().image;
+                progress(first + static_cast<int>(finished), paths[image]);
+            }
+            return true;
+        };
+
+        QString error;
+        const bool written =
+            document.output.isEmpty()
+                ? render::renderLayout(*printer, layout, images, &error, sheetProgress)
+                : render::exportPdf(document.output, layout, images, &error, sheetProgress);
+        if (report.cancelled)
+            break;
+        if (!written) {
+            report.problems.push_back({document.output, error});
+            continue;
+        }
+        if (!document.output.isEmpty())
+            report.outputs << document.output;
+        report.sheets += layout.sheetCount();
+        for (const auto &entry : laidOut.lastSheet)
+            report.images += missing.count(entry.first) ? 0 : 1;
+    }
+    if (!report.cancelled)
+        progress(total, QString());
+    return report;
+}
+
+} // namespace bb::batch

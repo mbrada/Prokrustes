@@ -1,0 +1,98 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include "core/adjust.h"
+#include "core/preset.h"
+
+#include <QString>
+#include <QStringList>
+
+#include <functional>
+#include <vector>
+
+class QPagedPaintDevice;
+
+namespace bb::batch {
+
+// An image of a batch: a file and the turns and crop it gets.
+struct BatchImage
+{
+    QString path;
+    core::ImageAdjust adjust;
+};
+
+enum class BatchOutput {
+    PdfFiles,    // a PDF for each image, in a folder; a grid or a contact sheet makes one
+    CombinedPdf, // every sheet in one PDF
+    Printer,
+};
+
+inline constexpr char kDefaultNameTemplate[] = "{name}-{mode}.pdf";
+
+// Images and one preset, and where the sheets go.
+struct BatchSpec
+{
+    core::LayoutPreset preset;
+    std::vector<BatchImage> images;
+    BatchOutput output = BatchOutput::PdfFiles;
+    QString target; // the folder for PdfFiles, the file for CombinedPdf
+    QString nameTemplate = QString::fromLatin1(kDefaultNameTemplate); // for PdfFiles
+};
+
+// The file name of an output of BatchOutput::PdfFiles. In the template, {name} is `name`
+// (the image's file name without its suffix, or for a grid or a contact sheet the
+// folder's name), {folder} the name of the image's folder, {mode} the preset's mode
+// ("poster"), {preset} the preset's key ("a4-poster-3x3"), or the mode when it has no
+// name, and {n} `number` padded with zeros to the width of `count`. Characters that do
+// not belong in a file name become '_', and ".pdf" is added when it is missing.
+QString outputName(const QString &nameTemplate, const QString &name, const QString &folder,
+                   const core::LayoutPreset &preset, int number, int count);
+
+// A PDF, or the print job, of a batch.
+struct BatchDocument
+{
+    std::vector<int> images; // indices into BatchSpec::images
+    QString output;          // the PDF file; empty for the printer
+};
+
+// What the batch writes, in order: for posters and photos in PdfFiles one document per
+// image, otherwise one with every image. Names two documents would share get " (2)",
+// " (3)" and so on.
+std::vector<BatchDocument> batchDocuments(const BatchSpec &spec);
+
+struct BatchProblem
+{
+    QString path; // the image, or the output file
+    QString message;
+};
+
+struct BatchReport
+{
+    int images = 0; // images that made it onto paper
+    int sheets = 0;
+    QStringList outputs; // the files written
+    std::vector<BatchProblem> problems;
+    bool cancelled = false;
+
+    bool succeeded() const { return !cancelled && problems.empty(); }
+};
+
+struct BatchCallbacks
+{
+    // How many of the `total` images are done, and the file of the next one; at the end
+    // `done` equals `total` and `current` is empty.
+    std::function<void(int done, int total, const QString &current)> progress;
+    // Asked before every sheet; true stops the batch.
+    std::function<bool()> cancelled;
+};
+
+// Lays out the documents and writes them, or prints them on `printer`, which
+// BatchOutput::Printer needs. Images are read one at a time, only as large as the print
+// needs. An image that cannot be read is left out, a document that cannot be written is
+// skipped, and the report lists both; neither stops the batch. Runs on any thread.
+BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer = nullptr,
+                     const BatchCallbacks &callbacks = {});
+
+} // namespace bb::batch

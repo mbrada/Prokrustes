@@ -3,6 +3,7 @@
 
 # Presets and job files on disk and batch runs, shared by the window and the command line.
 add_library(bleedbuddy_batch STATIC
+    batch.cpp batch.h
     presetstore.cpp presetstore.h
 )
 add_library(BleedBuddy::Batch ALIAS bleedbuddy_batch)
