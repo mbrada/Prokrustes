@@ -4,7 +4,7 @@
 # QPainter code shared by the screen preview, PDF export and printing.
 add_library(bleedbuddy_render STATIC
     imageio.cpp imageio.h
-    poster_renderer.cpp poster_renderer.h
+    sheet_renderer.cpp sheet_renderer.h
 )
 add_library(BleedBuddy::Render ALIAS bleedbuddy_render)
 

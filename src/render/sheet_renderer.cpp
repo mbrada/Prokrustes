@@ -1,0 +1,187 @@
+// SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "render/sheet_renderer.h"
+
+#include "core/units.h"
+
+#include <QCoreApplication>
+#include <QFileInfo>
+#include <QList>
+#include <QPagedPaintDevice>
+#include <QPainter>
+#include <QPdfWriter>
+
+#include <algorithm>
+
+namespace bb::render {
+namespace {
+
+constexpr double kMarkWidthPt = 0.25;
+constexpr double kGuideWidthPt = 0.6;
+constexpr double kLabelSizePt = 7.0;
+constexpr int kPdfResolution = 1200;
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("bb::render", text);
+}
+
+// QFont sizes are applied at the device resolution, but the painter is already
+// scaled to points; compensate so the text really is `points` tall.
+qreal fontSizeFor(const QPainter &painter, qreal points)
+{
+    const QPaintDevice *device = painter.device();
+    const int dpi = device ? device->logicalDpiY() : static_cast<int>(core::kPointsPerInch);
+    return points * core::kPointsPerInch / dpi;
+}
+
+QList<QLineF> toList(const std::vector<QLineF> &lines)
+{
+    return QList<QLineF>(lines.begin(), lines.end());
+}
+
+void drawCropMarks(QPainter &painter, const std::vector<QLineF> &marks)
+{
+    if (marks.empty())
+        return;
+    QPen pen(Qt::black, kMarkWidthPt);
+    pen.setCapStyle(Qt::FlatCap);
+    painter.setPen(pen);
+    painter.drawLines(toList(marks));
+}
+
+// Dashed, with white underneath, so guides stay visible on dark images.
+void drawGuides(QPainter &painter, const std::vector<QLineF> &guides)
+{
+    if (guides.empty())
+        return;
+    const QList<QLineF> lines = toList(guides);
+    painter.setPen(QPen(Qt::white, kGuideWidthPt));
+    painter.drawLines(lines);
+    painter.setPen(QPen(Qt::black, kGuideWidthPt, Qt::DashLine));
+    painter.drawLines(lines);
+}
+
+void drawLabels(QPainter &painter, const std::vector<core::SheetLabel> &labels)
+{
+    if (labels.empty())
+        return;
+    QFont font = painter.font();
+    font.setPointSizeF(fontSizeFor(painter, kLabelSizePt));
+    painter.setFont(font);
+    painter.setPen(Qt::black);
+    for (const core::SheetLabel &label : labels)
+        painter.drawText(label.box, Qt::AlignHCenter | Qt::AlignVCenter, label.text);
+}
+
+} // namespace
+
+ImageSource singleImage(const QImage &image)
+{
+    return [image](int index) { return index == 0 ? image : QImage(); };
+}
+
+bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images)
+{
+    bool complete = true;
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+
+    for (const core::Placement &placement : sheet.placements) {
+        const QImage image = images ? images(placement.image) : QImage();
+        if (image.isNull()) {
+            complete = false;
+            continue;
+        }
+        const QRectF &share = placement.source;
+        const QRectF pixels(share.x() * image.width(), share.y() * image.height(),
+                            share.width() * image.width(), share.height() * image.height());
+        painter.drawImage(placement.trim, image, pixels);
+    }
+    drawGuides(painter, sheet.guides);
+    drawCropMarks(painter, sheet.cropMarks);
+    drawLabels(painter, sheet.labels);
+
+    painter.restore();
+    return complete;
+}
+
+QPageLayout pageLayoutFor(const core::Sheet &sheet)
+{
+    const QSizeF size = sheet.size;
+    const QSizeF portrait(std::min(size.width(), size.height()),
+                          std::max(size.width(), size.height()));
+    // FuzzyMatch turns 595.28 x 841.89 pt back into a named A4, which printers prefer.
+    const QPageSize pageSize(portrait, QPageSize::Point, QString(), QPageSize::FuzzyMatch);
+    QPageLayout layout(pageSize,
+                       size.width() > size.height() ? QPageLayout::Landscape
+                                                    : QPageLayout::Portrait,
+                       QMarginsF(), QPageLayout::Point);
+    layout.setMode(QPageLayout::FullPageMode);
+    return layout;
+}
+
+bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
+                  const ImageSource &images, QString *error)
+{
+    const auto fail = [error](const QString &message) {
+        if (error)
+            *error = message;
+        return false;
+    };
+    if (!layout.isValid())
+        return fail(layout.error);
+    if (layout.sheets.empty())
+        return fail(tr("There is nothing to render."));
+
+    QPageLayout pageLayout = pageLayoutFor(layout.sheets.front());
+    if (!device.setPageLayout(pageLayout))
+        return fail(tr("The output device does not accept the page size."));
+
+    QPainter painter;
+    if (!painter.begin(&device))
+        return fail(tr("Cannot start writing to the output device."));
+    const auto abort = [&](const QString &message) {
+        painter.end();
+        return fail(message);
+    };
+
+    const qreal scaleX = device.logicalDpiX() / core::kPointsPerInch;
+    const qreal scaleY = device.logicalDpiY() / core::kPointsPerInch;
+    for (int i = 0; i < layout.sheetCount(); ++i) {
+        const core::Sheet &sheet = layout.sheets[static_cast<size_t>(i)];
+        if (i > 0) {
+            // A new page size applies from the next page on.
+            const QPageLayout next = pageLayoutFor(sheet);
+            if (!next.isEquivalentTo(pageLayout)) {
+                if (!device.setPageLayout(next))
+                    return abort(tr("The output device cannot change the page size "
+                                    "between pages."));
+                pageLayout = next;
+            }
+            if (!device.newPage())
+                return abort(tr("Cannot start a new page."));
+        }
+        painter.resetTransform();
+        painter.scale(scaleX, scaleY);
+        if (!paintSheet(painter, sheet, images))
+            return abort(tr("An image for sheet %1 is missing.").arg(i + 1));
+    }
+    if (!painter.end())
+        return fail(tr("Writing to the output device failed."));
+    return true;
+}
+
+bool exportPdf(const QString &path, const core::Layout &layout, const ImageSource &images,
+               QString *error)
+{
+    QPdfWriter writer(path);
+    writer.setResolution(kPdfResolution);
+    writer.setCreator(QStringLiteral("BleedBuddy " BLEEDBUDDY_VERSION));
+    writer.setTitle(QFileInfo(path).completeBaseName());
+    return renderLayout(writer, layout, images, error);
+}
+
+} // namespace bb::render

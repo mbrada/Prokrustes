@@ -35,11 +35,11 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
         without painting.
 - [x] **`core::posterLayout(const PosterPlan &, const MarkOptions &)`**: move the crop mark,
       overlap guide and label geometry out of `poster_renderer.cpp`.
-- [ ] **`render/sheet_renderer`**: `paintSheet()`, `renderLayout()`, `exportPdf()` and
-      `pageLayoutFor(const Sheet &)`. Images come from an `ImageSource` (`QImage(int index)` with a
-      small cache), so grids and batches never hold every image in memory.
-- [ ] `PagePreview` draws a `Sheet`; remove `paintPosterSheet`.
-- [ ] Check: existing tests, and CLI output rendered with `pdftoppm` before and after is identical
+- [x] **`render/sheet_renderer`**: `paintSheet()`, `renderLayout()`, `exportPdf()` and
+      `pageLayoutFor(const Sheet &)`. Images come from an `ImageSource` (`QImage(int index)`), so
+      grids and batches can load them on demand.
+- [x] `PagePreview` draws a `Sheet`; remove `paintPosterSheet`.
+- [x] Check: existing tests, and CLI output rendered with `pdftoppm` before and after is identical
       pixel for pixel.
 
 ## Phase 1: scaling and cropping, Photo mode
@@ -86,8 +86,9 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 - [ ] Shared crop marks between neighbouring cells without duplicates; cut lines for a guillotine.
 - [ ] **Contact sheet**: caption under each photo (file name, pixel size), header with the folder
       and page number.
-- [ ] **Memory**: `loadImageForPrint(path, targetPixels)` with `QImageReader::setScaledSize`; a
-      9×13 cm cell at 300 dpi needs about 1063×1535 px, not 24 Mpx.
+- [ ] **Memory**: `loadImageForPrint(path, targetPixels)` with `QImageReader::setScaledSize`, behind
+      an `ImageSource` with a small cache; a 9×13 cm cell at 300 dpi needs about 1063×1535 px, not
+      24 Mpx.
 - [ ] **UI**: image list with thumbnails (add several files, drag and drop, reorder), page
       navigation in the preview, thumbnails loaded in the background like `ImagePreviewPanel`.
 - [ ] CLI: `grid` and `contact` commands.

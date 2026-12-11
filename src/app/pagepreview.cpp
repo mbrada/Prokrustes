@@ -3,8 +3,6 @@
 
 #include "app/pagepreview.h"
 
-#include "render/poster_renderer.h"
-
 #include <QPainter>
 
 #include <algorithm>
@@ -23,17 +21,17 @@ PagePreview::PagePreview(QWidget *parent)
     setAttribute(Qt::WA_OpaquePaintEvent);
 }
 
-void PagePreview::setContent(const QImage &image, const core::PosterPlan &plan)
+void PagePreview::setContent(const core::Layout &layout, const render::ImageSource &images)
 {
-    m_image = image;
-    m_plan = plan;
-    m_sheet = std::clamp(m_sheet, 0, std::max(0, m_plan.sheetCount() - 1));
+    m_layout = layout;
+    m_images = images;
+    m_sheet = std::clamp(m_sheet, 0, std::max(0, m_layout.sheetCount() - 1));
     update();
 }
 
 void PagePreview::setSheet(int index)
 {
-    m_sheet = std::clamp(index, 0, std::max(0, m_plan.sheetCount() - 1));
+    m_sheet = std::clamp(index, 0, std::max(0, m_layout.sheetCount() - 1));
     update();
 }
 
@@ -47,15 +45,16 @@ void PagePreview::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.fillRect(rect(), palette().color(QPalette::Window).darker(125));
 
-    if (m_image.isNull() || !m_plan.isValid() || m_plan.sheetCount() == 0) {
+    if (m_layout.sheets.empty()) {
         painter.setPen(palette().color(QPalette::WindowText));
         painter.drawText(rect().adjusted(16, 16, -16, -16), Qt::AlignCenter | Qt::TextWordWrap,
-                         m_image.isNull() ? tr("Open an image to start (Ctrl+O).")
-                                          : m_plan.error);
+                         m_layout.isValid() ? tr("Open an image to start (Ctrl+O).")
+                                            : m_layout.error);
         return;
     }
 
-    const QSizeF sheet = m_plan.sheetSize;
+    const core::Sheet &current = m_layout.sheets[static_cast<size_t>(m_sheet)];
+    const QSizeF sheet = current.size;
     const qreal scale = std::min((width() - 2.0 * kPadding) / sheet.width(),
                                  (height() - 2.0 * kPadding) / sheet.height());
     if (scale <= 0.0)
@@ -69,7 +68,7 @@ void PagePreview::paintEvent(QPaintEvent *)
 
     painter.translate(origin);
     painter.scale(scale, scale);
-    render::paintPosterSheet(painter, m_image, m_plan, m_sheet);
+    render::paintSheet(painter, current, m_images);
 }
 
 } // namespace bb::app

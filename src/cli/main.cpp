@@ -5,7 +5,7 @@
 #include "core/poster.h"
 #include "core/units.h"
 #include "render/imageio.h"
-#include "render/poster_renderer.h"
+#include "render/sheet_renderer.h"
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -201,10 +201,11 @@ int main(int argc, char *argv[])
     const QString output = parser.isSet(outputOption)
                                ? parser.value(outputOption)
                                : QFileInfo(imagePath).completeBaseName() + "-poster.pdf";
-    bb::render::PosterRenderOptions options;
+    bb::core::MarkOptions marks;
     if (parser.isSet(noMarksOption))
-        options = {false, false, false};
-    if (!bb::render::exportPosterPdf(output, image, plan, options, &error))
+        marks = {false, false, false};
+    if (!bb::render::exportPdf(output, bb::core::posterLayout(plan, marks),
+                               bb::render::singleImage(image), &error))
         return fail(QStringLiteral("cannot write %1: %2")
                         .arg(QDir::toNativeSeparators(output), error));
 

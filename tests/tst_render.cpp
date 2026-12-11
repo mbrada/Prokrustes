@@ -4,7 +4,7 @@
 #include "core/paper.h"
 #include "core/poster.h"
 #include "core/units.h"
-#include "render/poster_renderer.h"
+#include "render/sheet_renderer.h"
 
 #include <QFile>
 #include <QPainter>
@@ -40,16 +40,30 @@ QImage solidImage(QColor color)
     return image;
 }
 
-QImage renderSheet(const core::PosterPlan &plan, const QImage &image,
-                   const render::PosterRenderOptions &options = {})
+QImage renderSheet(const core::Sheet &sheet, const QImage &image)
 {
-    const QSize size = (plan.sheetSize * kPixelsPerPoint).toSize();
-    QImage sheet(size, QImage::Format_RGB32);
-    sheet.fill(Qt::white);
-    QPainter painter(&sheet);
+    QImage page((sheet.size * kPixelsPerPoint).toSize(), QImage::Format_RGB32);
+    page.fill(Qt::white);
+    QPainter painter(&page);
     painter.scale(kPixelsPerPoint, kPixelsPerPoint);
-    render::paintPosterSheet(painter, image, plan, 0, options);
-    return sheet;
+    render::paintSheet(painter, sheet, render::singleImage(image));
+    return page;
+}
+
+// The first sheet of the poster plan.
+QImage renderSheet(const core::PosterPlan &plan, const QImage &image,
+                   const core::MarkOptions &marks = {})
+{
+    return renderSheet(core::posterLayout(plan, marks).sheets.front(), image);
+}
+
+// Left half red, right half blue.
+QImage splitImage(int width, int height)
+{
+    QImage image(width, height, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    QPainter(&image).fillRect(width / 2, 0, width - width / 2, height, Qt::blue);
+    return image;
 }
 
 QPoint toPixel(QPointF points)
@@ -77,14 +91,20 @@ int pdfPageCount(const QByteArray &pdf)
     return static_cast<int>(QString::fromLatin1(pdf).count(page));
 }
 
-QSizeF pdfMediaBox(const QByteArray &pdf)
+// Page sizes in the order the pages appear in the file.
+QList<QSizeF> pdfMediaBoxes(const QByteArray &pdf)
 {
     static const QRegularExpression box(
         QStringLiteral(R"(/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\])"));
-    const QRegularExpressionMatch match = box.match(QString::fromLatin1(pdf));
-    if (!match.hasMatch())
-        return {};
-    return {match.captured(1).toDouble(), match.captured(2).toDouble()};
+    QList<QSizeF> sizes;
+    for (const QRegularExpressionMatch &match : box.globalMatch(QString::fromLatin1(pdf)))
+        sizes << QSizeF(match.captured(1).toDouble(), match.captured(2).toDouble());
+    return sizes;
+}
+
+QSizeF pdfMediaBox(const QByteArray &pdf)
+{
+    return pdfMediaBoxes(pdf).value(0);
 }
 
 QByteArray readFile(const QString &path)
@@ -102,8 +122,12 @@ class TestRender : public QObject
 private slots:
     void paintsImageInsideMargins();
     void drawsCropMarksOnlyWhenAsked();
+    void sourceIsShareOfAnyResolution();
     void exportsOnePagePerSheet();
+    void pageSizeFollowsEachSheet();
     void printerPathMatchesPdfExport();
+    void failsWhenImageIsMissing();
+    void rejectsEmptyLayout();
 
 private:
     QTemporaryDir m_dir;
@@ -132,9 +156,24 @@ void TestRender::drawsCropMarksOnlyWhenAsked()
 
     QVERIFY(hasInk(renderSheet(plan, solidImage(Qt::white)), markArea));
 
-    render::PosterRenderOptions noMarks;
+    core::MarkOptions noMarks;
     noMarks.cropMarks = false;
     QVERIFY(!hasInk(renderSheet(plan, solidImage(Qt::white), noMarks), markArea));
+}
+
+void TestRender::sourceIsShareOfAnyResolution()
+{
+    // 2 x 1 sheets: the second shows the right, blue part of the image. A small preview
+    // copy must give the same picture as the full image.
+    const core::PosterPlan plan = planOnA4(300.0, 150.0);
+    QCOMPARE(plan.columns, 2);
+    const core::Layout layout = core::posterLayout(plan);
+    const core::Sheet &second = layout.sheets[1];
+    const QPoint centre = toPixel(second.placements.front().trim.center());
+    for (const QImage &image : {splitImage(3000, 1500), splitImage(60, 30)}) {
+        const QImage page = renderSheet(second, image);
+        QCOMPARE(QColor(page.pixel(centre)), QColor(Qt::blue));
+    }
 }
 
 void TestRender::exportsOnePagePerSheet()
@@ -144,8 +183,8 @@ void TestRender::exportsOnePagePerSheet()
 
     const QString path = m_dir.filePath(QStringLiteral("poster.pdf"));
     QString error;
-    QVERIFY2(render::exportPosterPdf(path, solidImage(Qt::blue), plan, {}, &error),
-             qPrintable(error));
+    const render::ImageSource blue = render::singleImage(solidImage(Qt::blue));
+    QVERIFY2(render::exportPdf(path, core::posterLayout(plan), blue, &error), qPrintable(error));
 
     const QByteArray pdf = readFile(path);
     QVERIFY(pdf.startsWith("%PDF-"));
@@ -154,6 +193,30 @@ void TestRender::exportsOnePagePerSheet()
     QVERIFY2(qAbs(media.width() - mmToPt(210.0)) < 1.0, qPrintable(QString::number(media.width())));
     QVERIFY2(qAbs(media.height() - mmToPt(297.0)) < 1.0,
              qPrintable(QString::number(media.height())));
+}
+
+void TestRender::pageSizeFollowsEachSheet()
+{
+    // Portrait A4, then landscape A4, then portrait again.
+    const QSizeF a4 = core::findPaperFormat(u"A4")->sizePt();
+    core::Layout layout;
+    for (const QSizeF size : {a4, a4.transposed(), a4}) {
+        core::Sheet sheet;
+        sheet.size = size;
+        sheet.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(QPointF(50, 50), size / 2)});
+        layout.sheets.push_back(sheet);
+    }
+
+    const QString path = m_dir.filePath(QStringLiteral("mixed.pdf"));
+    QString error;
+    QVERIFY2(render::exportPdf(path, layout, render::singleImage(solidImage(Qt::blue)), &error),
+             qPrintable(error));
+
+    const QList<QSizeF> boxes = pdfMediaBoxes(readFile(path));
+    QCOMPARE(boxes.size(), 3);
+    QVERIFY(boxes[0].width() < boxes[0].height());
+    QVERIFY(boxes[1].width() > boxes[1].height());
+    QVERIFY(boxes[2].width() < boxes[2].height());
 }
 
 void TestRender::printerPathMatchesPdfExport()
@@ -166,7 +229,8 @@ void TestRender::printerPathMatchesPdfExport()
     printer.setOutputFileName(path);
 
     QString error;
-    QVERIFY2(render::renderPoster(printer, solidImage(Qt::blue), plan, {}, &error),
+    QVERIFY2(render::renderLayout(printer, core::posterLayout(plan),
+                                  render::singleImage(solidImage(Qt::blue)), &error),
              qPrintable(error));
     QVERIFY(printer.fullPage());
 
@@ -175,6 +239,36 @@ void TestRender::printerPathMatchesPdfExport()
     const QSizeF media = pdfMediaBox(pdf);
     QVERIFY(qAbs(media.width() - mmToPt(210.0)) < 1.0);
     QVERIFY(qAbs(media.height() - mmToPt(297.0)) < 1.0);
+}
+
+void TestRender::failsWhenImageIsMissing()
+{
+    const core::Layout layout = core::posterLayout(planOnA4(300.0, 400.0));
+    const render::ImageSource nothing = [](int) { return QImage(); };
+
+    QImage page(100, 100, QImage::Format_RGB32);
+    QPainter painter(&page);
+    QVERIFY(!render::paintSheet(painter, layout.sheets.front(), nothing));
+    painter.end();
+
+    QString error;
+    QVERIFY(!render::exportPdf(m_dir.filePath(QStringLiteral("missing.pdf")), layout, nothing,
+                               &error));
+    QVERIFY2(error.contains(QStringLiteral("missing")), qPrintable(error));
+}
+
+void TestRender::rejectsEmptyLayout()
+{
+    QString error;
+    QVERIFY(!render::exportPdf(m_dir.filePath(QStringLiteral("empty.pdf")), core::Layout{},
+                               render::singleImage(solidImage(Qt::blue)), &error));
+    QVERIFY(!error.isEmpty());
+
+    core::Layout failed;
+    failed.error = QStringLiteral("no room");
+    QVERIFY(!render::exportPdf(m_dir.filePath(QStringLiteral("failed.pdf")), failed,
+                               render::singleImage(solidImage(Qt::blue)), &error));
+    QCOMPARE(error, QStringLiteral("no room"));
 }
 
 QTEST_MAIN(TestRender)

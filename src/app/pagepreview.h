@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "core/poster.h"
+#include "core/layout.h"
+#include "render/sheet_renderer.h"
 
-#include <QImage>
 #include <QWidget>
 
 namespace bb::app {
@@ -18,7 +18,8 @@ class PagePreview : public QWidget
 public:
     explicit PagePreview(QWidget *parent = nullptr);
 
-    void setContent(const QImage &image, const core::PosterPlan &plan);
+    // An empty layout shows its error, or without one a hint to open an image.
+    void setContent(const core::Layout &layout, const render::ImageSource &images);
     void setSheet(int index);
     int sheet() const { return m_sheet; }
 
@@ -28,8 +29,8 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
-    QImage m_image;
-    core::PosterPlan m_plan;
+    core::Layout m_layout;
+    render::ImageSource m_images;
     int m_sheet = 0;
 };
 

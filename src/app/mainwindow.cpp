@@ -8,7 +8,7 @@
 #include "core/paper.h"
 #include "core/units.h"
 #include "render/imageio.h"
-#include "render/poster_renderer.h"
+#include "render/sheet_renderer.h"
 
 #include <QAction>
 #include <QApplication>
@@ -293,7 +293,7 @@ void MainWindow::updatePlan()
         m_sheet->setRange(1, std::max(1, sheets));
     }
     m_sheet->setEnabled(sheets > 1);
-    m_preview->setContent(m_previewImage, m_plan);
+    m_preview->setContent(core::posterLayout(m_plan), render::singleImage(m_previewImage));
     m_preview->setSheet(m_sheet->value() - 1);
 
     const bool ready = !m_image.isNull() && sheets > 0;
@@ -358,7 +358,8 @@ void MainWindow::exportPdf()
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QString error;
-    const bool ok = render::exportPosterPdf(path, m_image, m_plan, {}, &error);
+    const bool ok =
+        render::exportPdf(path, core::posterLayout(m_plan), render::singleImage(m_image), &error);
     QApplication::restoreOverrideCursor();
 
     if (ok)
@@ -394,7 +395,8 @@ void MainWindow::print()
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QString error;
-    const bool ok = render::renderPoster(printer, m_image, plan, {}, &error);
+    const bool ok = render::renderLayout(printer, core::posterLayout(plan),
+                                         render::singleImage(m_image), &error);
     QApplication::restoreOverrideCursor();
 
     if (ok)
