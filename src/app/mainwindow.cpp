@@ -32,6 +32,7 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
 #include <QMenuBar>
@@ -46,6 +47,7 @@
 #include <QStatusBar>
 #include <QTabWidget>
 #include <QToolBar>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -92,8 +94,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_splitter = new QSplitter;
     m_splitter->setObjectName(QStringLiteral("splitter"));
     m_splitter->addWidget(createSettingsPanel());
-    m_preview = new PagePreview;
-    m_splitter->addWidget(m_preview);
+    m_splitter->addWidget(createPreviewPane());
     m_splitter->addWidget(m_images);
     m_splitter->setStretchFactor(1, 1);
     m_splitter->setCollapsible(1, false);
@@ -249,6 +250,9 @@ void MainWindow::createActions()
     m_imageActions = {rotateLeft, rotateRight, crop, resetAdjust};
 
     QMenu *viewMenu = menuBar()->addMenu(tr("&View"));
+    viewMenu->addAction(m_previousSheet);
+    viewMenu->addAction(m_nextSheet);
+    viewMenu->addSeparator();
     QMenu *unitsMenu = viewMenu->addMenu(tr("&Units"));
     m_unitActions = new QActionGroup(this);
     const std::pair<core::LengthUnit, QString> units[] = {
@@ -351,25 +355,17 @@ QWidget *MainWindow::createSettingsPanel()
         connect(panel, &ModePanel::changed, this, &MainWindow::updateLayout);
     }
 
-    m_sheet = new QSpinBox;
-    m_sheet->setObjectName(QStringLiteral("sheet"));
-    m_sheet->setRange(1, 1);
-
     m_summary = new QLabel;
     m_summary->setObjectName(QStringLiteral("summary"));
     m_summary->setWordWrap(true);
     m_summary->setTextFormat(Qt::PlainText);
     m_summary->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
-    auto *viewForm = new QFormLayout;
-    viewForm->addRow(tr("Show sheet:"), m_sheet);
-
     auto *panel = new QWidget;
     auto *layout = new QVBoxLayout(panel);
     layout->addWidget(m_modes);
     layout->addWidget(paperGroup);
     layout->addWidget(marksGroup);
-    layout->addLayout(viewForm);
     layout->addWidget(m_summary);
     layout->addStretch();
 
@@ -383,10 +379,70 @@ QWidget *MainWindow::createSettingsPanel()
         connect(box, &LengthSpinBox::pointsChanged, this, &MainWindow::updateLayout);
     for (QCheckBox *box : {m_cropMarks, m_registrationMarks, m_cutLines})
         connect(box, &QCheckBox::toggled, this, &MainWindow::updateLayout);
-    connect(m_sheet, &QSpinBox::valueChanged, this,
-            [this](int value) { m_preview->setSheet(value - 1); });
-
     return panel;
+}
+
+QWidget *MainWindow::createPreviewPane()
+{
+    m_preview = new PagePreview;
+
+    m_previousSheet = new QAction(QIcon::fromTheme(QIcon::ThemeIcon::GoPrevious),
+                                  tr("&Previous Sheet"), this);
+    m_previousSheet->setShortcut(QKeySequence::MoveToPreviousPage);
+    m_nextSheet = new QAction(QIcon::fromTheme(QIcon::ThemeIcon::GoNext), tr("&Next Sheet"), this);
+    m_nextSheet->setShortcut(QKeySequence::MoveToNextPage);
+    connect(m_previousSheet, &QAction::triggered, this,
+            [this] { showSheet(m_sheet->value() - 2); });
+    connect(m_nextSheet, &QAction::triggered, this, [this] { showSheet(m_sheet->value()); });
+
+    // Arrows need no icon theme, which Windows and some desktops lack.
+    auto *previous = new QToolButton;
+    previous->setDefaultAction(m_previousSheet);
+    previous->setArrowType(Qt::LeftArrow);
+    auto *next = new QToolButton;
+    next->setDefaultAction(m_nextSheet);
+    next->setArrowType(Qt::RightArrow);
+    m_sheet = new QSpinBox;
+    m_sheet->setObjectName(QStringLiteral("sheet"));
+    m_sheet->setRange(1, 1);
+    m_sheetCount = new QLabel;
+    m_sheetCount->setObjectName(QStringLiteral("sheetCount"));
+    connect(m_sheet, &QSpinBox::valueChanged, this, [this](int value) {
+        m_preview->setSheet(value - 1);
+        updateSheetControls();
+    });
+
+    auto *bar = new QHBoxLayout;
+    bar->setContentsMargins(6, 4, 6, 4);
+    bar->addStretch();
+    bar->addWidget(previous);
+    bar->addWidget(new QLabel(tr("Sheet")));
+    bar->addWidget(m_sheet);
+    bar->addWidget(m_sheetCount);
+    bar->addWidget(next);
+    bar->addStretch();
+
+    auto *pane = new QWidget;
+    auto *layout = new QVBoxLayout(pane);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    layout->addWidget(m_preview, 1);
+    layout->addLayout(bar);
+    return pane;
+}
+
+void MainWindow::showSheet(int index)
+{
+    m_sheet->setValue(index + 1); // the spin box keeps it in range
+}
+
+void MainWindow::updateSheetControls()
+{
+    const int sheets = std::max(1, m_result.layout.sheetCount());
+    m_sheetCount->setText(tr("of %1").arg(sheets));
+    m_sheet->setEnabled(sheets > 1);
+    m_previousSheet->setEnabled(m_sheet->value() > 1);
+    m_nextSheet->setEnabled(m_sheet->value() < sheets);
 }
 
 ModePanel *MainWindow::currentPanel() const
@@ -627,9 +683,9 @@ void MainWindow::updateLayout()
         const QSignalBlocker blocker(m_sheet);
         m_sheet->setRange(1, std::max(1, sheets));
     }
-    m_sheet->setEnabled(sheets > 1);
     m_preview->setContent(m_result.layout, previewImages());
     m_preview->setSheet(m_sheet->value() - 1);
+    updateSheetControls();
     m_summary->setText(m_result.summary);
 
     // Printing all images waits until every one has been read.

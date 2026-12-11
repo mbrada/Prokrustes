@@ -5,6 +5,7 @@
 #include "app/lengthspinbox.h"
 #include "app/mainwindow.h"
 #include "app/modepanel.h"
+#include "app/pagepreview.h"
 #include "core/units.h"
 
 #include <QCheckBox>
@@ -108,6 +109,7 @@ private slots:
     void bleedAndMarks();
     void everyImageHasItsOwnAdjustment();
     void markControlsFollowTheMode();
+    void stepsThroughTheSheets();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -402,6 +404,43 @@ void TestMainWindow::markControlsFollowTheMode()
     QVERIFY(cutLines->isEnabled());
     const bb::core::Sheet &sheet = w.window.layout().sheets.front();
     QCOMPARE(sheet.cutLines.size(), size_t(4));
+}
+
+void TestMainWindow::stepsThroughTheSheets()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *sheet = child<QSpinBox>(w.window, "sheet");
+    auto *count = child<QLabel>(w.window, "sheetCount");
+    auto *preview = w.window.findChild<bb::app::PagePreview *>();
+    QAction *previous = nullptr;
+    QAction *next = nullptr;
+    for (QAction *action : w.window.findChildren<QAction *>()) {
+        if (action->shortcut() == QKeySequence(QKeySequence::MoveToPreviousPage))
+            previous = action;
+        if (action->shortcut() == QKeySequence(QKeySequence::MoveToNextPage))
+            next = action;
+    }
+    QVERIFY(sheet && count && preview && previous && next);
+
+    // The default poster has 15 sheets.
+    QCOMPARE(count->text(), QStringLiteral("of 15"));
+    QVERIFY(!previous->isEnabled());
+    next->trigger();
+    next->trigger();
+    QCOMPARE(sheet->value(), 3);
+    QCOMPARE(preview->sheet(), 2);
+    QVERIFY(previous->isEnabled());
+    previous->trigger();
+    QCOMPARE(preview->sheet(), 1);
+    sheet->setValue(15);
+    QVERIFY(!next->isEnabled());
+    QCOMPARE(preview->sheet(), 14);
+
+    // One sheet: nothing to step through.
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(1);
+    QCOMPARE(count->text(), QStringLiteral("of 1"));
+    QVERIFY(!next->isEnabled() && !previous->isEnabled() && !sheet->isEnabled());
 }
 
 QTEST_MAIN(TestMainWindow)

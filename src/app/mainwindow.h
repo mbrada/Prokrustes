@@ -63,6 +63,9 @@ protected:
 private:
     void createActions();
     QWidget *createSettingsPanel();
+    QWidget *createPreviewPane();
+    void showSheet(int index);
+    void updateSheetControls();
 
     void openImageDialog();
     void addImagesDialog();
@@ -107,6 +110,9 @@ private:
     QTabWidget *m_modes = nullptr;
     QList<ModePanel *> m_panels;
     QSpinBox *m_sheet = nullptr;
+    QLabel *m_sheetCount = nullptr;
+    QAction *m_previousSheet = nullptr;
+    QAction *m_nextSheet = nullptr;
     QLabel *m_summary = nullptr;
     QSplitter *m_splitter = nullptr;
     QAction *m_exportAction = nullptr;
