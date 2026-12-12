@@ -11,6 +11,7 @@
 #include "app/gridpanel.h"
 #include "app/imagefiledialog.h"
 #include "app/imagelist.h"
+#include "app/jobcommand.h"
 #include "app/lengthspinbox.h"
 #include "app/pagepreview.h"
 #include "app/photopanel.h"
@@ -45,6 +46,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QInputDialog>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenuBar>
@@ -63,11 +65,14 @@
 #include <QStatusBar>
 #include <QStyle>
 #include <QTabWidget>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
+#include <QUndoStack>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <utility>
 
 namespace bb::app {
 namespace {
@@ -102,6 +107,18 @@ bool isLandscape(const core::Sheet &sheet)
 }
 // Soft proofs of preview images kept at most, by the images' cache keys.
 constexpr qsizetype kMaxProofs = 500;
+// Steps the undo history keeps.
+constexpr int kUndoLimit = 100;
+
+// Whether a text field takes Ctrl+Z (or the redo keys) back for its own typing. Spin boxes
+// never do: their text has no history worth keeping, so the window's history takes it.
+bool undoesItself(const QWidget *widget, bool undo)
+{
+    const auto *edit = qobject_cast<const QLineEdit *>(widget);
+    if (!edit || edit->isReadOnly() || qobject_cast<const QAbstractSpinBox *>(edit->parentWidget()))
+        return false;
+    return undo ? edit->isUndoAvailable() : edit->isRedoAvailable();
+}
 
 LengthSpinBox *createLengthBox(const QString &name, double minimumMm, double maximumMm,
                                double valueMm)
@@ -155,10 +172,27 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_images, &ImageList::changed, this, &MainWindow::updateLayout);
     connect(m_images, &ImageList::currentChanged, this, &MainWindow::currentImageChanged);
     connect(m_images, &ImageList::addRequested, this, &MainWindow::addImagesDialog);
+    connect(m_images, &ImageList::edited, this, &MainWindow::recordImageEdit);
+
+    m_settingsTimer = new QTimer(this);
+    m_settingsTimer->setSingleShot(true);
+    m_settingsTimer->setInterval(0);
+    connect(m_settingsTimer, &QTimer::timeout, this, &MainWindow::recordSettings);
 
     createActions();
     restoreSettings();
     updateLayout();
+    // The history starts here: what the last run left is no step to undo.
+    m_recordedSettings = jobSettings();
+    m_recording = true;
+    qApp->installEventFilter(this);
+}
+
+MainWindow::~MainWindow()
+{
+    // The history and the filter would call on this window while its children go.
+    qApp->removeEventFilter(this);
+    m_undoStack->disconnect(this);
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
@@ -176,37 +210,43 @@ void MainWindow::saveSettings() const
     settings.setValue(QStringLiteral("unit"), unitSuffix(m_unit).trimmed());
     if (!m_imageDirectory.isEmpty())
         settings.setValue(QStringLiteral("imageDirectory"), m_imageDirectory);
+    const QVariantMap values = settingsValues(false);
+    for (auto it = values.cbegin(); it != values.cend(); ++it)
+        settings.setValue(it.key(), it.value());
+}
 
-    settings.beginGroup(QStringLiteral("paper"));
-    settings.setValue(QStringLiteral("format"), m_paper->currentData());
-    settings.setValue(QStringLiteral("width"), m_paperWidth->points());
-    settings.setValue(QStringLiteral("height"), m_paperHeight->points());
-    settings.setValue(QStringLiteral("orientation"), m_orientation->currentData());
-    settings.setValue(QStringLiteral("margin"), m_margin->points());
-    settings.setValue(QStringLiteral("dpi"), printDpi());
-    settings.setValue(QStringLiteral("minimumDpi"), m_minimumDpi->value());
-    settings.endGroup();
-
+QVariantMap MainWindow::settingsValues(bool job) const
+{
     const core::ColourSettings colour = colourSettings();
-    settings.beginGroup(QStringLiteral("colour"));
-    settings.setValue(QStringLiteral("cmyk"), colour.cmyk);
-    settings.setValue(QStringLiteral("profile"), colour.profile);
-    settings.setValue(QStringLiteral("intent"), core::intentKey(colour.intent));
-    settings.setValue(QStringLiteral("blackPointCompensation"), colour.blackPointCompensation);
-    settings.endGroup();
-
-    settings.beginGroup(QStringLiteral("marks"));
-    settings.setValue(QStringLiteral("bleed"), m_bleed->points());
-    settings.setValue(QStringLiteral("cropMarks"), m_cropMarks->isChecked());
-    settings.setValue(QStringLiteral("registrationMarks"), m_registrationMarks->isChecked());
-    settings.setValue(QStringLiteral("cutLines"), m_cutLines->isChecked());
-    settings.endGroup();
-
+    QVariantMap values{
+        {QStringLiteral("mode"), currentPanel()->key()},
+        {QStringLiteral("paper/format"), m_paper->currentData()},
+        {QStringLiteral("paper/width"), m_paperWidth->points()},
+        {QStringLiteral("paper/height"), m_paperHeight->points()},
+        {QStringLiteral("paper/orientation"), m_orientation->currentData()},
+        {QStringLiteral("paper/margin"), m_margin->points()},
+        {QStringLiteral("paper/dpi"), printDpi()},
+        {QStringLiteral("paper/minimumDpi"), m_minimumDpi->value()},
+        {QStringLiteral("colour/cmyk"), colour.cmyk},
+        {QStringLiteral("colour/profile"), colour.profile},
+        {QStringLiteral("colour/intent"), core::intentKey(colour.intent)},
+        {QStringLiteral("colour/blackPointCompensation"), colour.blackPointCompensation},
+        {QStringLiteral("marks/bleed"), m_bleed->points()},
+        {QStringLiteral("marks/cropMarks"), m_cropMarks->isChecked()},
+        {QStringLiteral("marks/registrationMarks"), m_registrationMarks->isChecked()},
+        {QStringLiteral("marks/cutLines"), m_cutLines->isChecked()},
+    };
     for (const ModePanel *panel : m_panels) {
-        settings.beginGroup(panel->key());
-        panel->saveSettings(settings);
-        settings.endGroup();
+        const QVariantMap own = job ? panel->jobSettings() : panel->settings();
+        for (auto it = own.cbegin(); it != own.cend(); ++it)
+            values.insert(panel->key() + u'/' + it.key(), it.value());
     }
+    return values;
+}
+
+QVariantMap MainWindow::jobSettings() const
+{
+    return settingsValues(true);
 }
 
 void MainWindow::restoreSettings()
@@ -223,50 +263,60 @@ void MainWindow::restoreSettings()
             setUnit(candidate);
     }
 
-    settings.beginGroup(QStringLiteral("paper"));
-    restoreComboData(m_paper, settings.value(QStringLiteral("format")));
-    if (settings.contains(QStringLiteral("width")))
-        m_paperWidth->setPoints(settings.value(QStringLiteral("width")).toDouble());
-    if (settings.contains(QStringLiteral("height")))
-        m_paperHeight->setPoints(settings.value(QStringLiteral("height")).toDouble());
-    restoreComboData(m_orientation, settings.value(QStringLiteral("orientation")));
-    if (settings.contains(QStringLiteral("margin")))
-        m_margin->setPoints(settings.value(QStringLiteral("margin")).toDouble());
-    if (settings.contains(QStringLiteral("dpi")))
-        setPrintDpi(settings.value(QStringLiteral("dpi")).toInt());
-    if (settings.contains(QStringLiteral("minimumDpi")))
-        m_minimumDpi->setValue(settings.value(QStringLiteral("minimumDpi")).toInt());
-    settings.endGroup();
+    QVariantMap values;
+    for (const QString &key : settings.allKeys())
+        values.insert(key, settings.value(key));
+    setJobSettings(values);
+}
 
-    settings.beginGroup(QStringLiteral("colour"));
+void MainWindow::setJobSettings(const QVariantMap &settings)
+{
+    const auto has = [&settings](const char *key) {
+        return settings.contains(QLatin1StringView(key));
+    };
+    const auto value = [&settings](const char *key, const QVariant &otherwise = {}) {
+        return settings.value(QLatin1StringView(key), otherwise);
+    };
+    restoreComboData(m_paper, value("paper/format"));
+    if (has("paper/width"))
+        m_paperWidth->setPoints(value("paper/width").toDouble());
+    if (has("paper/height"))
+        m_paperHeight->setPoints(value("paper/height").toDouble());
+    restoreComboData(m_orientation, value("paper/orientation"));
+    if (has("paper/margin"))
+        m_margin->setPoints(value("paper/margin").toDouble());
+    if (has("paper/dpi"))
+        setPrintDpi(value("paper/dpi").toInt());
+    if (has("paper/minimumDpi"))
+        m_minimumDpi->setValue(value("paper/minimumDpi").toInt());
+
     core::ColourSettings colour;
-    colour.cmyk = settings.value(QStringLiteral("cmyk"), false).toBool();
-    colour.profile = settings.value(QStringLiteral("profile")).toString();
-    colour.intent = core::intentFromKey(settings.value(QStringLiteral("intent")).toString())
-                        .value_or(colour.intent);
-    colour.blackPointCompensation =
-        settings.value(QStringLiteral("blackPointCompensation"), true).toBool();
+    colour.cmyk = value("colour/cmyk", false).toBool();
+    colour.profile = value("colour/profile").toString();
+    colour.intent =
+        core::intentFromKey(value("colour/intent").toString()).value_or(colour.intent);
+    colour.blackPointCompensation = value("colour/blackPointCompensation", true).toBool();
     setColourSettings(colour);
-    settings.endGroup();
 
-    settings.beginGroup(QStringLiteral("marks"));
-    if (settings.contains(QStringLiteral("bleed")))
-        m_bleed->setPoints(settings.value(QStringLiteral("bleed")).toDouble());
-    if (settings.contains(QStringLiteral("cropMarks")))
-        m_cropMarks->setChecked(settings.value(QStringLiteral("cropMarks")).toBool());
-    if (settings.contains(QStringLiteral("registrationMarks")))
-        m_registrationMarks->setChecked(
-            settings.value(QStringLiteral("registrationMarks")).toBool());
-    if (settings.contains(QStringLiteral("cutLines")))
-        m_cutLines->setChecked(settings.value(QStringLiteral("cutLines")).toBool());
-    settings.endGroup();
+    if (has("marks/bleed"))
+        m_bleed->setPoints(value("marks/bleed").toDouble());
+    if (has("marks/cropMarks"))
+        m_cropMarks->setChecked(value("marks/cropMarks").toBool());
+    if (has("marks/registrationMarks"))
+        m_registrationMarks->setChecked(value("marks/registrationMarks").toBool());
+    if (has("marks/cutLines"))
+        m_cutLines->setChecked(value("marks/cutLines").toBool());
 
     for (ModePanel *panel : m_panels) {
-        settings.beginGroup(panel->key());
-        panel->restoreSettings(settings);
-        settings.endGroup();
+        const QString group = panel->key() + u'/';
+        QVariantMap own;
+        for (auto it = settings.cbegin(); it != settings.cend(); ++it) {
+            if (it.key().startsWith(group))
+                own.insert(it.key().mid(group.size()), it.value());
+        }
+        panel->setJobSettings(own);
     }
-    const QString mode = settings.value(QStringLiteral("mode")).toString();
+    const QString mode = value("mode").toString();
     for (int i = 0; i < m_panels.size(); ++i) {
         if (m_panels[i]->key() == mode)
             m_modes->setCurrentIndex(i);
@@ -329,6 +379,25 @@ void MainWindow::createActions()
     quit->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Q));
     connect(quit, &QAction::triggered, this, &QWidget::close);
 
+    m_undoStack = new QUndoStack(this);
+    m_undoStack->setUndoLimit(kUndoLimit);
+    QMenu *editMenu = menuBar()->addMenu(tr("&Edit"));
+    m_undoAction = editMenu->addAction(actionIcon(QStringLiteral("undo")), tr("&Undo"));
+    m_undoAction->setObjectName(QStringLiteral("undoAction"));
+    m_undoAction->setShortcut(QKeySequence::Undo);
+    m_undoAction->setIconText(tr("Undo")); // the toolbar keeps its width
+    connect(m_undoAction, &QAction::triggered, this, &MainWindow::undo);
+    m_redoAction = editMenu->addAction(actionIcon(QStringLiteral("redo")), tr("&Redo"));
+    m_redoAction->setObjectName(QStringLiteral("redoAction"));
+    // Not Ctrl+Y, which shows the soft proof, as in other software for print.
+    m_redoAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z));
+    m_redoAction->setIconText(tr("Redo"));
+    connect(m_redoAction, &QAction::triggered, this, &MainWindow::redo);
+    connect(m_undoStack, &QUndoStack::indexChanged, this, &MainWindow::updateUndoActions);
+    connect(m_undoStack, &QUndoStack::undoTextChanged, this, &MainWindow::updateUndoActions);
+    connect(m_undoStack, &QUndoStack::redoTextChanged, this, &MainWindow::updateUndoActions);
+    updateUndoActions();
+
     QMenu *imageMenu = menuBar()->addMenu(tr("&Image"));
     QAction *rotateLeft =
         imageMenu->addAction(actionIcon(QStringLiteral("rotate-left")), tr("Rotate &Left"));
@@ -348,7 +417,9 @@ void MainWindow::createActions()
     QAction *resetAdjust = imageMenu->addAction(actionIcon(QStringLiteral("reset-adjust")),
                                                 tr("Re&set Edits"));
     resetAdjust->setToolTip(tr("Back to the image as it is in the file"));
-    connect(resetAdjust, &QAction::triggered, this, [this] { setAdjust({}); });
+    connect(resetAdjust, &QAction::triggered, this, [this, resetAdjust] {
+        recordEdit(labelText(resetAdjust->text()), ImagesPart, [this] { setAdjust({}); });
+    });
     m_imageActions = {rotateLeft, rotateRight, edit, resetAdjust};
 
     m_presetMenu = menuBar()->addMenu(tr("&Presets"));
@@ -421,6 +492,9 @@ void MainWindow::createActions()
     toolBar->addAction(open);
     toolBar->addAction(m_exportAction);
     toolBar->addAction(m_printAction);
+    toolBar->addSeparator();
+    toolBar->addAction(m_undoAction);
+    toolBar->addAction(m_redoAction);
     toolBar->addSeparator();
     toolBar->addAction(rotateLeft);
     toolBar->addAction(rotateRight);
@@ -576,7 +650,7 @@ QWidget *MainWindow::createSettingsPanel()
     for (ModePanel *panel : m_panels) {
         panel->setObjectName(panel->key() + QStringLiteral("Panel"));
         m_modes->addTab(panel, panel->title());
-        connect(panel, &ModePanel::changed, this, &MainWindow::updateLayout);
+        connect(panel, &ModePanel::changed, this, &MainWindow::settingsChanged);
     }
 
     m_summary = new QLabel;
@@ -594,34 +668,41 @@ QWidget *MainWindow::createSettingsPanel()
     layout->addWidget(m_summary);
     layout->addStretch();
 
-    connect(m_modes, &QTabWidget::currentChanged, this, &MainWindow::updateLayout);
+    connect(m_modes, &QTabWidget::currentChanged, this, &MainWindow::settingsChanged);
     connect(m_paper, &QComboBox::currentIndexChanged, this, [this] {
         updatePaperControls();
-        updateLayout();
+        settingsChanged();
     });
-    connect(m_orientation, &QComboBox::currentIndexChanged, this, &MainWindow::updateLayout);
+    connect(m_orientation, &QComboBox::currentIndexChanged, this, &MainWindow::settingsChanged);
     for (LengthSpinBox *box : {m_paperWidth, m_paperHeight, m_margin, m_bleed})
-        connect(box, &LengthSpinBox::pointsChanged, this, &MainWindow::updateLayout);
+        connect(box, &LengthSpinBox::pointsChanged, this, &MainWindow::settingsChanged);
     connect(m_printDpi, &QComboBox::currentIndexChanged, this, [this] {
         updatePrintDpiControls();
-        updateLayout();
+        settingsChanged();
     });
-    connect(m_customDpi, &QSpinBox::valueChanged, this, &MainWindow::updateLayout);
-    connect(m_minimumDpi, &QSpinBox::valueChanged, this, &MainWindow::updateLayout);
+    connect(m_customDpi, &QSpinBox::valueChanged, this, &MainWindow::settingsChanged);
+    connect(m_minimumDpi, &QSpinBox::valueChanged, this, &MainWindow::settingsChanged);
     for (QCheckBox *box : {m_cropMarks, m_registrationMarks, m_cutLines})
-        connect(box, &QCheckBox::toggled, this, &MainWindow::updateLayout);
+        connect(box, &QCheckBox::toggled, this, &MainWindow::settingsChanged);
     connect(m_pdfColour, &QComboBox::currentIndexChanged, this, [this] {
         if (m_pdfColour->currentData().toString() == kProfileFile)
             return; // activated() asks for the file
         m_pdfColourIndex = m_pdfColour->currentIndex();
+        noteSettingsChange();
         updateColourControls();
     });
     connect(m_pdfColour, &QComboBox::activated, this, [this] {
         if (m_pdfColour->currentData().toString() == kProfileFile)
             chooseProfileFileDialog();
     });
-    connect(m_intent, &QComboBox::currentIndexChanged, this, &MainWindow::colourChanged);
-    connect(m_blackPoint, &QCheckBox::toggled, this, &MainWindow::colourChanged);
+    connect(m_intent, &QComboBox::currentIndexChanged, this, [this] {
+        noteSettingsChange();
+        colourChanged();
+    });
+    connect(m_blackPoint, &QCheckBox::toggled, this, [this] {
+        noteSettingsChange();
+        colourChanged();
+    });
     return panel;
 }
 
@@ -839,7 +920,13 @@ void MainWindow::applyPreset(const core::LayoutPreset &preset)
     if (found == m_panels.cend())
         return;
     ModePanel *panel = *found;
+    const QString text =
+        preset.name.isEmpty() ? labelText(tr("&Presets")) : tr("Preset “%1”").arg(preset.name);
+    recordEdit(text, SettingsPart, [this, &preset, panel] { showPreset(preset, panel); });
+}
 
+void MainWindow::showPreset(const core::LayoutPreset &preset, ModePanel *panel)
+{
     m_applyingPreset = true;
     if (const core::PaperFormat *format = core::findPaperFormat(preset.paperSize)) {
         restoreComboData(m_paper, QString::fromLatin1(format->key));
@@ -1018,10 +1105,13 @@ void MainWindow::setPrintDpi(int dpi)
 
 bool MainWindow::openImage(const QString &path, QString *error)
 {
+    const QString text = labelText(tr("&Open Images…"));
     // A PDF of several pages opens as one image for each page.
     if (const QStringList pages = render::expandSources({path}); pages.size() > 1) {
-        m_images->clear();
-        addImages(pages);
+        recordEdit(text, ImagesPart, [this, &pages] {
+            m_images->clear();
+            addImages(pages);
+        });
         return true;
     }
     const render::ImagePreview preview = render::loadImagePreview(path, kPreviewSide);
@@ -1034,8 +1124,10 @@ bool MainWindow::openImage(const QString &path, QString *error)
     m_currentPreview = preview.thumbnail;
     m_currentPreviewPath = path;
     m_imageDirectory = QFileInfo(path).absolutePath();
-    m_images->clear();
-    m_images->addLoaded(path, preview);
+    recordEdit(text, ImagesPart, [this, &path, &preview] {
+        m_images->clear();
+        m_images->addLoaded(path, preview);
+    });
     return true;
 }
 
@@ -1044,7 +1136,8 @@ void MainWindow::addImages(const QStringList &paths)
     if (paths.isEmpty())
         return;
     m_imageDirectory = QFileInfo(paths.constFirst()).absolutePath();
-    m_images->addFiles(render::expandSources(paths));
+    recordEdit(labelText(tr("&Add Images…")), ImagesPart,
+               [this, &paths] { m_images->addFiles(render::expandSources(paths)); });
 }
 
 void MainWindow::currentImageChanged()
@@ -1079,12 +1172,16 @@ core::ImageAdjust MainWindow::adjust() const
 
 void MainWindow::setAdjust(const core::ImageAdjust &adjust)
 {
-    m_images->setAdjust(m_images->currentIndex(), adjust);
+    recordEdit(labelText(tr("&Edit Image…")), ImagesPart,
+               [this, &adjust] { m_images->setAdjust(m_images->currentIndex(), adjust); });
 }
 
 void MainWindow::rotate(int quarterTurns)
 {
-    setAdjust(core::turned(adjust(), quarterTurns));
+    const QString text = quarterTurns < 0 ? labelText(tr("Rotate &Left"))
+                                          : labelText(tr("Rotate &Right"));
+    recordEdit(text, ImagesPart,
+               [this, quarterTurns] { setAdjust(core::turned(adjust(), quarterTurns)); });
 }
 
 void MainWindow::editImage()
@@ -1116,8 +1213,10 @@ void MainWindow::openImageDialog()
 {
     const QStringList paths = chooseImages(tr("Open Images"));
     if (paths.size() > 1) {
-        m_images->clear();
-        addImages(paths);
+        recordEdit(labelText(tr("&Open Images…")), ImagesPart, [this, &paths] {
+            m_images->clear();
+            addImages(paths);
+        });
         return;
     }
     const QString path = paths.value(0);
@@ -1321,6 +1420,10 @@ void MainWindow::updateLayout()
     const ImageEntry *current = m_images->currentEntry();
     for (QAction *action : m_imageActions)
         action->setEnabled(current && current->isReady());
+    // Controls that follow the layout, such as a poster's width fitted to its sheets,
+    // changed with it, not by the user.
+    if (m_recording && !m_editing && !m_settingsTimer->isActive())
+        m_recordedSettings = jobSettings();
 }
 
 std::optional<core::Layout> MainWindow::chosenSheets(const core::Layout &layout,
@@ -1492,6 +1595,181 @@ void MainWindow::printCalibrationPage()
     sendToPrinter(printer, layout, {}, tr("Print Calibration Page"));
 }
 
+void MainWindow::recordEdit(const QString &text, int parts,
+                            const std::function<void()> &change)
+{
+    if (m_editing || !m_recording) {
+        change();
+        return;
+    }
+    recordSettings(); // a change of the controls that has not settled yet comes first
+    JobState kept;
+    if (parts & SettingsPart)
+        kept.settings = QVariantMap();
+    if (parts & ImagesPart)
+        kept.images = ImageListState();
+    const JobState before = captureJob(kept);
+    m_editing = true;
+    change();
+    m_editing = false;
+    m_settingsTimer->stop();
+    pushStep(text, before, captureJob(kept));
+    m_recordedSettings = jobSettings();
+}
+
+void MainWindow::settingsChanged()
+{
+    noteSettingsChange();
+    updateLayout();
+}
+
+void MainWindow::noteSettingsChange()
+{
+    // One step for all the controls a change moves, such as a cell size and its width and
+    // height: recorded once they have settled.
+    if (m_recording && !m_editing)
+        m_settingsTimer->start();
+}
+
+void MainWindow::recordSettings()
+{
+    m_settingsTimer->stop();
+    if (!m_recording || m_editing)
+        return;
+    const QVariantMap now = jobSettings();
+    if (now == m_recordedSettings)
+        return;
+    JobState before;
+    before.settings = std::exchange(m_recordedSettings, now);
+    JobState after;
+    after.settings = now;
+    pushStep(settingsStepName(*before.settings, now), before, after);
+}
+
+void MainWindow::recordImageEdit(const ImageListState &before, const QString &text)
+{
+    if (m_editing || !m_recording)
+        return;
+    recordSettings();
+    JobState was;
+    was.images = before;
+    JobState now;
+    now.images = m_images->state();
+    pushStep(text, was, now);
+}
+
+void MainWindow::pushStep(const QString &text, const JobState &before, const JobState &after)
+{
+    if (before.sameAs(after))
+        return;
+    m_undoStack->push(new JobCommand(
+        text, before, after, [this](const JobState &parts) { return captureJob(parts); },
+        [this](const JobState &state) { restoreJob(state); }));
+}
+
+QString MainWindow::settingsStepName(const QVariantMap &before, const QVariantMap &after) const
+{
+    const QStringList changed = changedSettings(before, after);
+    // In the order of the controls: the mode's tab, its own settings, the shared ones.
+    std::vector<SettingName> names{{QStringLiteral("mode"), tr("Mode")}};
+    for (const SettingName &name : currentPanel()->settingNames())
+        names.push_back({currentPanel()->key() + u'/' + name.key, name.name});
+    const std::pair<const char *, QString> shared[] = {
+        {"paper/format", tr("Format:")},
+        {"paper/width", tr("Width:")},
+        {"paper/height", tr("Height:")},
+        {"paper/orientation", tr("Orientation:")},
+        {"paper/margin", tr("Margin:")},
+        {"paper/dpi", tr("Resolution:")},
+        {"paper/minimumDpi", tr("Warn below:")},
+        {"marks/bleed", tr("Bleed:")},
+        {"marks/cropMarks", tr("Crop marks")},
+        {"marks/registrationMarks", tr("Registration marks")},
+        {"marks/cutLines", tr("Cut lines")},
+        {"colour/cmyk", tr("Colour:")},
+        {"colour/profile", tr("Colour:")},
+        {"colour/intent", tr("Intent:")},
+        {"colour/blackPointCompensation", tr("Black point compensation")},
+    };
+    for (const auto &[key, label] : shared)
+        names.push_back({QString::fromLatin1(key), labelText(label)});
+    for (const SettingName &name : names) {
+        if (changed.contains(name.key))
+            return name.name;
+    }
+    return tr("Settings");
+}
+
+JobState MainWindow::captureJob(const JobState &parts) const
+{
+    JobState state;
+    if (parts.settings)
+        state.settings = jobSettings();
+    if (parts.images)
+        state.images = m_images->state();
+    return state;
+}
+
+void MainWindow::restoreJob(const JobState &state)
+{
+    m_settingsTimer->stop();
+    const bool recording = std::exchange(m_recording, false);
+    // One layout once everything is back.
+    m_applyingPreset = true;
+    if (state.settings)
+        setJobSettings(*state.settings);
+    if (state.images)
+        m_images->restore(*state.images);
+    m_applyingPreset = false;
+    updatePaperControls();
+    updateLayout();
+    m_recordedSettings = jobSettings();
+    m_recording = recording;
+}
+
+void MainWindow::undo()
+{
+    recordSettings();
+    m_undoStack->undo();
+}
+
+void MainWindow::redo()
+{
+    recordSettings();
+    m_undoStack->redo();
+}
+
+void MainWindow::updateUndoActions()
+{
+    const auto escaped = [](QString text) { return text.replace(u'&', QStringLiteral("&&")); };
+    m_undoAction->setEnabled(m_undoStack->canUndo());
+    m_undoAction->setText(m_undoStack->canUndo()
+                              ? tr("&Undo %1").arg(escaped(m_undoStack->undoText()))
+                              : tr("&Undo"));
+    m_redoAction->setEnabled(m_undoStack->canRedo());
+    m_redoAction->setText(m_undoStack->canRedo()
+                              ? tr("&Redo %1").arg(escaped(m_undoStack->redoText()))
+                              : tr("&Redo"));
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::ShortcutOverride && m_undoAction) {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        const bool undo = key->matches(QKeySequence::Undo);
+        const bool redo =
+            key->matches(QKeySequence::Redo)
+            || m_redoAction->shortcut().matches(QKeySequence(key->keyCombination()))
+                   == QKeySequence::ExactMatch;
+        const auto *widget = qobject_cast<const QWidget *>(watched);
+        if ((undo || redo) && widget && isAncestorOf(widget) && !undoesItself(widget, undo)) {
+            event->ignore(); // not for the widget: the window's shortcut takes the keys
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
 std::vector<batch::BatchImage> MainWindow::batchImages() const
 {
     std::vector<batch::BatchImage> images;
@@ -1508,12 +1786,14 @@ bool MainWindow::openJob(const QString &path, QString *error)
     QStringList paths;
     for (const batch::BatchImage &image : job->images)
         paths << image.path;
-    m_images->clear();
-    m_images->addFiles(paths);
-    for (int i = 0; i < static_cast<int>(job->images.size()); ++i)
-        m_images->setAdjust(i, job->images[static_cast<size_t>(i)].adjust);
-    m_images->setCurrentIndex(0);
-    applyPreset(job->preset);
+    recordEdit(labelText(tr("Open &Job…")), SettingsPart | ImagesPart, [this, &job, &paths] {
+        m_images->clear();
+        m_images->addFiles(paths);
+        for (int i = 0; i < static_cast<int>(job->images.size()); ++i)
+            m_images->setAdjust(i, job->images[static_cast<size_t>(i)].adjust);
+        m_images->setCurrentIndex(0);
+        applyPreset(job->preset);
+    });
     m_imageDirectory = QFileInfo(path).absolutePath();
     return true;
 }

@@ -40,6 +40,12 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   its own (`"page"` in job files, `file.pdf#page=2` on the command line). A page exported
   with a bleed starts cut at its TrimBox: the cut lands on the trim, and the bleed comes
   from the artwork beyond it, also for business cards side by side with one cut between.
+- **Undo and redo.** *Edit › Undo* (Ctrl+Z) and *Redo* (Ctrl+Shift+Z) take back and repeat
+  images added, opened, removed and moved, their turns and edits, presets, jobs opened, the
+  mode and every setting; the menu names the step, such as *Undo Margin*. A setting changed
+  several times in a row is one step. Ctrl+Z works in the spin boxes too, and a text field
+  takes back its own typing first. Images removed come back as they were, without being read
+  again.
 
 ## 0.1.0 — 2026-12-12
 

@@ -497,6 +497,22 @@ Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii ci�
         <translation>Usuń</translation>
     </message>
     <message>
+        <source>Add Images</source>
+        <translation>Dodaj obrazy</translation>
+    </message>
+    <message>
+        <source>Move Image</source>
+        <translation>Przenieś obraz</translation>
+    </message>
+    <message>
+        <source>Remove Image</source>
+        <translation>Usuń obraz</translation>
+    </message>
+    <message>
+        <source>Remove Images</source>
+        <translation>Usuń obrazy</translation>
+    </message>
+    <message>
         <source>Reading…</source>
         <translation>Wczytywanie…</translation>
     </message>
@@ -639,6 +655,26 @@ przy 150 dpi: %5</translation>
     <message>
         <source>&amp;Quit</source>
         <translation>Za&amp;kończ</translation>
+    </message>
+    <message>
+        <source>&amp;Edit</source>
+        <translation>&amp;Edycja</translation>
+    </message>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>&amp;Cofnij</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Cofnij</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>&amp;Ponów</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Ponów</translation>
     </message>
     <message>
         <source>&amp;Image</source>
@@ -1049,6 +1085,22 @@ przy 150 dpi: %5</translation>
     <message>
         <source>Print Calibration Page</source>
         <translation>Drukuj stronę kalibracyjną</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Tryb</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Ustawienia</translation>
+    </message>
+    <message>
+        <source>&amp;Undo %1</source>
+        <translation>&amp;Cofnij: %1</translation>
+    </message>
+    <message>
+        <source>&amp;Redo %1</source>
+        <translation>&amp;Ponów: %1</translation>
     </message>
     <message>
         <source>Open Job</source>

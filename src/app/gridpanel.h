@@ -31,8 +31,9 @@ public:
     void readPreset(const core::LayoutPreset &preset) override;
     double frameAspect(const LayoutInput &input) const override;
     bool usesAllImages() const override;
-    void saveSettings(QSettings &settings) const override;
-    void restoreSettings(const QSettings &settings) override;
+    QVariantMap settings() const override;
+    void setSettings(const QVariantMap &settings) override;
+    std::vector<SettingName> settingNames() const override;
 
     core::GridPlan plan(const LayoutInput &input) const;
 

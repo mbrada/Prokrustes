@@ -348,8 +348,23 @@ features.
       files write `"rotate"` as quarter turns plus straightening and the tones, and are
       version 2 only when they use them; the command line takes `--rotate` with any angle,
       `--brightness`, `--contrast` and `--gamma`.
-- [ ] **Undo and redo** with `QUndoStack`: crops, turns, adding, removing and reordering images,
-      and settings changes.
+- [x] **Undo and redo** with `QUndoStack`: crops, turns, adding, removing and reordering images,
+      and settings changes. Done: a step (`JobCommand`) keeps the job before and after a
+      change, its settings, its images or both: the settings as the window keeps them
+      between runs (`MainWindow::jobSettings()`, the panels' `settings()` as a `QVariantMap`
+      instead of writing to `QSettings`, plus what belongs to one job alone, the contact
+      sheet's title), the images as `ImageListState` (ids, entries, the current one). The
+      window records its own actions (open, add, turn, edit, reset, preset, job); the list
+      reports removing, moving and dropping with `edited()`; a change of the controls is a
+      step once a zero timer finds them settled, so a cell size that sets the width and the
+      height too is one step, and changes of the same settings in a row merge. Undoing or
+      redoing first takes the state it leaves again, so images read since, another current
+      image and a poster width that follows its sheets stay; an image restored keeps what
+      reading it found, or is read again if it left the list unread, and a PDF page added
+      before it was read keeps its trim. Steps are named after the label of the first control
+      changed, reusing the labels' translations. Ctrl+Shift+Z redoes, as Ctrl+Y is the soft
+      proof's; an application event filter lets Ctrl+Z through spin boxes, and through text
+      fields with no typing of their own to take back.
 - [ ] **HEIC and AVIF** from phones: bundle KImageFormats (LGPL) with libheif and libavif in the
       AppImage and the Windows installer, and test that a sample file loads in both.
 - [ ] **Mixed orientation on one sheet**: portrait and landscape cells side by side (bin packing),

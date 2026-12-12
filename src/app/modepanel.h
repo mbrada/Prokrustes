@@ -15,13 +15,13 @@
 #include <QSize>
 #include <QSizeF>
 #include <QString>
+#include <QVariantMap>
 #include <QWidget>
 
 #include <optional>
 #include <vector>
 
 class QComboBox;
-class QSettings;
 class QVariant;
 
 namespace bb::app {
@@ -72,6 +72,13 @@ struct MarkSupport
     bool cutLines = true;
 };
 
+// A setting of a panel by its name in the settings, and the text of its label.
+struct SettingName
+{
+    QString key;
+    QString name;
+};
+
 struct LayoutResult
 {
     core::Layout layout;
@@ -118,10 +125,19 @@ public:
 
     virtual MarkSupport markSupport() const;
 
-    // The panel's settings, in the group the window opened for it. Restoring skips
-    // values that are missing or no longer valid.
-    virtual void saveSettings(QSettings &settings) const = 0;
-    virtual void restoreSettings(const QSettings &settings) = 0;
+    // The panel's settings by name, as the window keeps them between runs.
+    virtual QVariantMap settings() const = 0;
+    // Shows the settings; values that are missing or no longer valid leave their control
+    // as it is.
+    virtual void setSettings(const QVariantMap &settings) = 0;
+    // settings() with what belongs to one job alone and is not kept between runs, such as
+    // a title: what the undo history keeps.
+    virtual QVariantMap jobSettings() const;
+    virtual void setJobSettings(const QVariantMap &settings);
+    // The panel's settings in the order of its controls, each with its label's text: the
+    // undo history names a change after the first setting it changed. A setting that can
+    // follow the others comes after them.
+    virtual std::vector<SettingName> settingNames() const = 0;
 
 signals:
     void changed();
@@ -160,6 +176,10 @@ double typicalAspectRatio(const LayoutInput &input);
 
 // A note when the margins left out marks that were asked for; empty otherwise.
 QString marksSummary(const LayoutInput &input, const core::Layout &layout);
+
+// The text of a label, menu entry or button without its mnemonic, colon or ellipsis:
+// "Rotate &Left" gives "Rotate Left", "Overlap:" gives "Overlap".
+QString labelText(const QString &label);
 
 // Selects the combo box entry whose data reads as `data`, as settings give it back;
 // unknown values leave the box as it is.

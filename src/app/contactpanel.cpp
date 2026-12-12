@@ -10,7 +10,6 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QLineEdit>
-#include <QSettings>
 #include <QSpinBox>
 
 namespace bb::app {
@@ -152,15 +151,17 @@ LayoutResult ContactPanel::compute(const LayoutInput &input) const
     return result;
 }
 
-void ContactPanel::saveSettings(QSettings &settings) const
+QVariantMap ContactPanel::settings() const
 {
-    settings.setValue(QStringLiteral("columns"), m_columns->value());
-    settings.setValue(QStringLiteral("rows"), m_rows->value());
-    settings.setValue(QStringLiteral("gap"), m_gap->points());
-    settings.setValue(QStringLiteral("captions"), m_captions->isChecked());
+    return {
+        {QStringLiteral("columns"), m_columns->value()},
+        {QStringLiteral("rows"), m_rows->value()},
+        {QStringLiteral("gap"), m_gap->points()},
+        {QStringLiteral("captions"), m_captions->isChecked()},
+    };
 }
 
-void ContactPanel::restoreSettings(const QSettings &settings)
+void ContactPanel::setSettings(const QVariantMap &settings)
 {
     if (settings.contains(QStringLiteral("columns")))
         m_columns->setValue(settings.value(QStringLiteral("columns")).toInt());
@@ -170,6 +171,31 @@ void ContactPanel::restoreSettings(const QSettings &settings)
         m_gap->setPoints(settings.value(QStringLiteral("gap")).toDouble());
     if (settings.contains(QStringLiteral("captions")))
         m_captions->setChecked(settings.value(QStringLiteral("captions")).toBool());
+}
+
+QVariantMap ContactPanel::jobSettings() const
+{
+    QVariantMap settings = this->settings();
+    settings.insert(QStringLiteral("title"), m_title->text());
+    return settings;
+}
+
+void ContactPanel::setJobSettings(const QVariantMap &settings)
+{
+    setSettings(settings);
+    if (settings.contains(QStringLiteral("title")))
+        m_title->setText(settings.value(QStringLiteral("title")).toString());
+}
+
+std::vector<SettingName> ContactPanel::settingNames() const
+{
+    return {
+        {QStringLiteral("columns"), labelText(tr("Columns:"))},
+        {QStringLiteral("rows"), labelText(tr("Rows:"))},
+        {QStringLiteral("gap"), labelText(tr("Gap:"))},
+        {QStringLiteral("title"), labelText(tr("Title:"))},
+        {QStringLiteral("captions"), labelText(tr("File names under the photos"))},
+    };
 }
 
 } // namespace bb::app

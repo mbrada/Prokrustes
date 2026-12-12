@@ -60,6 +60,16 @@ void ModePanel::adopt(const LayoutResult &)
 {
 }
 
+QVariantMap ModePanel::jobSettings() const
+{
+    return settings();
+}
+
+void ModePanel::setJobSettings(const QVariantMap &settings)
+{
+    setSettings(settings);
+}
+
 double ModePanel::frameAspect(const LayoutInput &) const
 {
     return 0.0;
@@ -198,6 +208,23 @@ bool sameSize(QSizeF a, QSizeF b)
     constexpr double kTolerance = 0.01;
     return std::abs(a.width() - b.width()) < kTolerance
            && std::abs(a.height() - b.height()) < kTolerance;
+}
+
+QString labelText(const QString &label)
+{
+    QString text;
+    text.reserve(label.size());
+    for (qsizetype i = 0; i < label.size(); ++i) {
+        if (label[i] == u'&' && i + 1 < label.size())
+            ++i; // "&&" stands for "&"
+        text += label[i];
+    }
+    text = text.trimmed();
+    for (const QString &end : {QStringLiteral("…"), QStringLiteral("..."), QStringLiteral(":")}) {
+        if (text.endsWith(end))
+            text = text.chopped(end.size()).trimmed();
+    }
+    return text;
 }
 
 void restoreComboData(QComboBox *box, const QVariant &data)

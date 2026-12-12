@@ -20,6 +20,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QStyle>
 #include <QTransform>
 #include <QUrl>
@@ -43,7 +44,33 @@ bool hasFiles(const QMimeData *mime)
                        [](const QUrl &url) { return url.isLocalFile(); });
 }
 
+// An item of the view for the image `id`, dropped between items rather than on them.
+QListWidgetItem *createItem(int id)
+{
+    auto *item = new QListWidgetItem;
+    item->setData(kIdRole, id);
+    item->setFlags(item->flags() & ~Qt::ItemIsDropEnabled);
+    return item;
+}
+
+// The adjustment an image starts with once read: a PDF page cut at its trim.
+core::ImageAdjust firstAdjust(const ImageEntry &entry)
+{
+    core::ImageAdjust adjust;
+    if (!entry.trim.isEmpty())
+        adjust.crop = entry.trim;
+    return adjust;
+}
+
 } // namespace
+
+bool sameImages(const ImageListState &a, const ImageListState &b)
+{
+    return std::equal(a.images.cbegin(), a.images.cend(), b.images.cbegin(), b.images.cend(),
+                      [](const ImageListState::Image &x, const ImageListState::Image &y) {
+                          return x.id == y.id && x.entry.adjust == y.entry.adjust;
+                      });
+}
 
 QStringList droppedImageFiles(const QMimeData *mime)
 {
@@ -129,12 +156,21 @@ ImageList::ImageList(QWidget *parent)
     connect(add, &QPushButton::clicked, this, &ImageList::addRequested);
     connect(m_remove, &QPushButton::clicked, this, &ImageList::removeSelected);
     connect(remove, &QAction::triggered, this, &ImageList::removeSelected);
-    connect(m_view, &ImageListView::filesDropped, this, &ImageList::addFiles);
+    connect(m_view, &ImageListView::filesDropped, this, [this](const QStringList &paths) {
+        const ImageListState before = state();
+        addFiles(paths);
+        emit edited(before, tr("Add Images"));
+    });
     connect(m_view, &QListWidget::currentRowChanged, this, &ImageList::currentChanged);
     connect(m_view, &QListWidget::itemSelectionChanged, this,
             [this] { m_remove->setEnabled(!m_view->selectedItems().isEmpty()); });
     // Dragging items moves rows of the model.
-    connect(m_view->model(), &QAbstractItemModel::rowsMoved, this, &ImageList::changed);
+    connect(m_view->model(), &QAbstractItemModel::rowsAboutToBeMoved, this,
+            [this] { m_beforeMove = state(); });
+    connect(m_view->model(), &QAbstractItemModel::rowsMoved, this, [this] {
+        emit changed();
+        emit edited(m_beforeMove, tr("Move Image"));
+    });
     updateHeader();
 }
 
@@ -148,15 +184,22 @@ void ImageList::addFiles(const QStringList &paths)
         ImageEntry entry;
         entry.path = path;
         append(id, entry);
-        QtConcurrent::run([path] { return render::loadImagePreview(path, kThumbnailSide); })
-            .then(this, [this, id](const render::ImagePreview &preview) {
-                finishLoading(id, preview);
-            });
+        read(id, path);
     }
     // What was just added is what the user means to work on.
     setCurrentIndex(first);
     updateHeader();
     emit changed();
+}
+
+void ImageList::read(int id, const QString &path)
+{
+    m_reading.insert(id);
+    QtConcurrent::run([path] { return render::loadImagePreview(path, kThumbnailSide); })
+        .then(this, [this, id](const render::ImagePreview &preview) {
+            m_reading.erase(id);
+            finishLoading(id, preview);
+        });
 }
 
 void ImageList::addLoaded(const QString &path, const render::ImagePreview &preview)
@@ -168,8 +211,8 @@ void ImageList::addLoaded(const QString &path, const render::ImagePreview &previ
     entry.pixels = preview.pixelSize;
     entry.error = preview.error;
     entry.vector = preview.vector;
-    if (!preview.trim.isEmpty())
-        entry.adjust.crop = preview.trim;
+    entry.trim = preview.trim;
+    entry.adjust = firstAdjust(entry);
     entry.thumbnail = render::makePreviewImage(preview.thumbnail, kThumbnailSide);
     append(m_nextId++, entry);
     if (wasEmpty)
@@ -181,10 +224,7 @@ void ImageList::addLoaded(const QString &path, const render::ImagePreview &previ
 void ImageList::append(int id, const ImageEntry &entry)
 {
     m_entries[id] = entry;
-    auto *item = new QListWidgetItem;
-    item->setData(kIdRole, id);
-    item->setFlags(item->flags() & ~Qt::ItemIsDropEnabled); // drop between items, not on them
-    m_view->addItem(item);
+    m_view->addItem(createItem(id));
     updateItem(m_view->count() - 1);
 }
 
@@ -201,6 +241,7 @@ void ImageList::removeSelected()
     const QList<QListWidgetItem *> selected = m_view->selectedItems();
     if (selected.isEmpty())
         return;
+    const ImageListState before = state();
     // Items first: deleting one moves the current row, and whoever hears of it must
     // still find an entry for every item left.
     std::vector<int> ids;
@@ -212,15 +253,75 @@ void ImageList::removeSelected()
         m_entries.erase(id);
     updateHeader();
     emit changed();
+    emit edited(before, ids.size() == 1 ? tr("Remove Image") : tr("Remove Images"));
 }
 
 void ImageList::moveImage(int from, int to)
 {
     if (from < 0 || from >= count() || to < 0 || to >= count() || from == to)
         return;
+    const ImageListState before = state();
     QListWidgetItem *item = m_view->takeItem(from);
     m_view->insertItem(to, item);
     m_view->setCurrentItem(item);
+    emit changed();
+    emit edited(before, tr("Move Image"));
+}
+
+ImageListState ImageList::state() const
+{
+    ImageListState state;
+    for (int i = 0; i < count(); ++i) {
+        const int id = idAt(i);
+        state.images.push_back({id, m_entries.at(id)});
+    }
+    state.current = idAt(currentIndex());
+    return state;
+}
+
+void ImageList::restore(const ImageListState &state)
+{
+    std::map<int, ImageEntry> entries;
+    std::vector<int> order;
+    for (const ImageListState::Image &image : state.images) {
+        ImageEntry entry = image.entry;
+        if (const ImageEntry *live = entryById(image.id)) {
+            // What reading the file found, with the adjustment of the state.
+            entry = *live;
+            if (image.entry.loading && !image.entry.adjusted) {
+                // As it was added: reading it may have cut it at its trim since.
+                entry.adjust = live->loading ? core::ImageAdjust{} : firstAdjust(*live);
+                entry.adjusted = false;
+            } else {
+                entry.adjust = image.entry.adjust;
+                entry.adjusted = image.entry.adjusted;
+            }
+        } else if (entry.loading && !m_reading.contains(image.id)) {
+            read(image.id, entry.path); // what it read went with it when it left the list
+        }
+        entries[image.id] = entry;
+        order.push_back(image.id);
+    }
+
+    {
+        const QSignalBlocker blocker(m_view);
+        std::vector<int> shown;
+        for (int i = 0; i < count(); ++i)
+            shown.push_back(idAt(i));
+        m_entries = std::move(entries);
+        if (shown != order) {
+            m_view->clear();
+            for (int id : order)
+                m_view->addItem(createItem(id));
+        }
+        for (int i = 0; i < count(); ++i)
+            updateItem(i);
+        const int current = indexOf(state.current);
+        setCurrentIndex(current >= 0 ? current : (count() > 0 ? 0 : -1));
+    }
+    m_remove->setEnabled(!m_view->selectedItems().isEmpty());
+    updateHeader();
+    emit currentChanged(currentIndex());
     emit changed();
 }
 
@@ -243,6 +344,15 @@ int ImageList::idAt(int index) const
 {
     const QListWidgetItem *item = m_view->item(index);
     return item ? item->data(kIdRole).toInt() : -1;
+}
+
+int ImageList::indexOf(int id) const
+{
+    for (int i = 0; i < count(); ++i) {
+        if (idAt(i) == id)
+            return i;
+    }
+    return -1;
 }
 
 ImageEntry *ImageList::entryById(int id)
@@ -306,15 +416,13 @@ void ImageList::finishLoading(int id, const render::ImagePreview &preview)
     image->pixels = preview.pixelSize;
     image->error = preview.error;
     image->vector = preview.vector;
+    image->trim = preview.trim;
     // A PDF exported with a bleed starts cut at its trim, unless it was adjusted meanwhile
     // (a job sets each image's adjustment as soon as it adds them).
-    if (!preview.trim.isEmpty() && !image->adjusted)
-        image->adjust.crop = preview.trim;
+    if (!image->adjusted)
+        image->adjust = firstAdjust(*image);
     image->thumbnail = preview.thumbnail;
-    for (int i = 0; i < count(); ++i) {
-        if (idAt(i) == id)
-            updateItem(i);
-    }
+    updateItem(indexOf(id));
     updateHeader();
     emit changed();
 }

@@ -497,6 +497,22 @@ Mřížka nenechává v okrajích místo pro ořezové značky: zkuste řezné �
         <translation>Odebrat</translation>
     </message>
     <message>
+        <source>Add Images</source>
+        <translation>Přidat obrázky</translation>
+    </message>
+    <message>
+        <source>Move Image</source>
+        <translation>Přesunout obrázek</translation>
+    </message>
+    <message>
+        <source>Remove Image</source>
+        <translation>Odebrat obrázek</translation>
+    </message>
+    <message>
+        <source>Remove Images</source>
+        <translation>Odebrat obrázky</translation>
+    </message>
+    <message>
         <source>Reading…</source>
         <translation>Načítání…</translation>
     </message>
@@ -639,6 +655,26 @@ při 150 dpi: %5</translation>
     <message>
         <source>&amp;Quit</source>
         <translation>&amp;Konec</translation>
+    </message>
+    <message>
+        <source>&amp;Edit</source>
+        <translation>Úpr&amp;avy</translation>
+    </message>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>&amp;Zpět</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Zpět</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>Z&amp;novu</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Znovu</translation>
     </message>
     <message>
         <source>&amp;Image</source>
@@ -1049,6 +1085,22 @@ při 150 dpi: %5</translation>
     <message>
         <source>Print Calibration Page</source>
         <translation>Tisk kalibrační stránky</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Režim</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Nastavení</translation>
+    </message>
+    <message>
+        <source>&amp;Undo %1</source>
+        <translation>&amp;Zpět: %1</translation>
+    </message>
+    <message>
+        <source>&amp;Redo %1</source>
+        <translation>Z&amp;novu: %1</translation>
     </message>
     <message>
         <source>Open Job</source>

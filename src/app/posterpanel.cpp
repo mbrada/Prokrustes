@@ -10,7 +10,6 @@
 #include <QComboBox>
 #include <QFormLayout>
 #include <QLabel>
-#include <QSettings>
 #include <QSignalBlocker>
 #include <QSpinBox>
 
@@ -217,17 +216,19 @@ MarkSupport PosterPanel::markSupport() const
     return support;
 }
 
-void PosterPanel::saveSettings(QSettings &settings) const
+QVariantMap PosterPanel::settings() const
 {
-    settings.setValue(QStringLiteral("sizing"), static_cast<int>(sizing()));
-    settings.setValue(QStringLiteral("width"), m_posterWidth->points());
-    settings.setValue(QStringLiteral("sheetsAcross"), m_sheetsAcross->value());
-    settings.setValue(QStringLiteral("sheetsDown"), m_sheetsDown->value());
-    settings.setValue(QStringLiteral("overlap"), m_overlap->points());
-    settings.setValue(QStringLiteral("assemblySheet"), m_assemblySheet->isChecked());
+    return {
+        {QStringLiteral("sizing"), static_cast<int>(sizing())},
+        {QStringLiteral("width"), m_posterWidth->points()},
+        {QStringLiteral("sheetsAcross"), m_sheetsAcross->value()},
+        {QStringLiteral("sheetsDown"), m_sheetsDown->value()},
+        {QStringLiteral("overlap"), m_overlap->points()},
+        {QStringLiteral("assemblySheet"), m_assemblySheet->isChecked()},
+    };
 }
 
-void PosterPanel::restoreSettings(const QSettings &settings)
+void PosterPanel::setSettings(const QVariantMap &settings)
 {
     if (settings.contains(QStringLiteral("fitToSheets"))) { // before presets
         const bool fit = settings.value(QStringLiteral("fitToSheets")).toBool();
@@ -245,6 +246,21 @@ void PosterPanel::restoreSettings(const QSettings &settings)
         m_overlap->setPoints(settings.value(QStringLiteral("overlap")).toDouble());
     if (settings.contains(QStringLiteral("assemblySheet")))
         m_assemblySheet->setChecked(settings.value(QStringLiteral("assemblySheet")).toBool());
+}
+
+std::vector<SettingName> PosterPanel::settingNames() const
+{
+    return {
+        {QStringLiteral("sizing"), labelText(tr("Size:"))},
+        {QStringLiteral("sheetsAcross"), labelText(tr("Sheets across:"))},
+        {QStringLiteral("sheetsDown"), labelText(tr("Sheets down:"))},
+        {QStringLiteral("overlap"), labelText(tr("Overlap:"))},
+        {QStringLiteral("assemblySheet"), labelText(tr("Assembly sheet"))},
+        // Last: fitted to sheets, the width follows the other settings.
+        {QStringLiteral("width"), labelText(sizing() == core::PosterSizing::Height
+                                                ? tr("Poster height:")
+                                                : tr("Poster width:"))},
+    };
 }
 
 } // namespace bb::app

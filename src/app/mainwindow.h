@@ -18,7 +18,9 @@
 #include <QMainWindow>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -34,12 +36,16 @@ class QPrinter;
 class QSpinBox;
 class QSplitter;
 class QTabWidget;
+class QTimer;
+class QUndoStack;
 
 namespace bb::app {
 
 class ImageList;
 class LengthSpinBox;
 class PagePreview;
+struct ImageListState;
+struct JobState;
 
 class MainWindow : public QMainWindow
 {
@@ -47,6 +53,7 @@ class MainWindow : public QMainWindow
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow() override;
 
     // Replaces the images with this one, read at once. No dialogs: callers decide how
     // to report the error.
@@ -90,6 +97,21 @@ public:
     // when it is no CMYK printer profile.
     bool chooseProfileFile(const QString &path, QString *error = nullptr);
 
+    // The settings of the job: those every mode shares, each mode's own and the current
+    // mode, by their names in the settings file ("paper/margin", "poster/overlap", "mode").
+    // The undo history keeps them; the settings file keeps them too, but for what belongs
+    // to one job alone, such as the title of a contact sheet.
+    QVariantMap jobSettings() const;
+    // Shows the settings; values that are missing or no longer valid leave their control
+    // as it is.
+    void setJobSettings(const QVariantMap &settings);
+
+    // The undo history: changes of the images, of their edits and of the settings, each
+    // change of the controls a step once they have settled.
+    QUndoStack *undoStack() const { return m_undoStack; }
+    void undo();
+    void redo();
+
     // The images of the list as a batch takes them.
     std::vector<batch::BatchImage> batchImages() const;
 
@@ -102,8 +124,14 @@ protected:
     void closeEvent(QCloseEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dropEvent(QDropEvent *event) override;
+    // Ctrl+Z in a spin box, or in a text field with no typing to take back, undoes a step
+    // of the window's history.
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    // The parts of the job a step of the undo history keeps.
+    enum JobPart { SettingsPart = 1, ImagesPart = 2 };
+
     void createActions();
     QWidget *createSettingsPanel();
     QWidget *createPreviewPane();
@@ -112,6 +140,8 @@ private:
     // The summary and the Export and Print actions, for the layout and the sheets chosen.
     void updateSheetRange();
 
+    // applyPreset() for the panel of the preset's mode.
+    void showPreset(const core::LayoutPreset &preset, ModePanel *panel);
     void updatePresetMenu();
     void savePresetDialog();
     void deletePresetDialog(const QString &name);
@@ -138,6 +168,24 @@ private:
 
     void saveSettings() const;
     void restoreSettings();
+    // The settings file's values, or with `job` those of jobSettings().
+    QVariantMap settingsValues(bool job) const;
+
+    // Runs `change` as one step of the undo history named `text`, which keeps the parts of
+    // the job `parts` names. Within another step, it is part of that one.
+    void recordEdit(const QString &text, int parts, const std::function<void()> &change);
+    // A control changed: the undo history keeps it once the controls have settled.
+    void settingsChanged();
+    void noteSettingsChange();
+    // Keeps the change of the settings since the last step as a step of its own.
+    void recordSettings();
+    void recordImageEdit(const ImageListState &before, const QString &text);
+    void pushStep(const QString &text, const JobState &before, const JobState &after);
+    // The label of the first control that differs, in the order of the controls.
+    QString settingsStepName(const QVariantMap &before, const QVariantMap &after) const;
+    JobState captureJob(const JobState &parts) const;
+    void restoreJob(const JobState &state);
+    void updateUndoActions();
 
     LayoutInput currentInput() const;
     void updatePaperControls();
@@ -216,6 +264,13 @@ private:
     QMenu *m_presetMenu = nullptr;
     batch::PresetStore m_presetStore;
     bool m_applyingPreset = false; // one layout after all controls changed
+    QUndoStack *m_undoStack = nullptr;
+    QAction *m_undoAction = nullptr;
+    QAction *m_redoAction = nullptr;
+    QTimer *m_settingsTimer = nullptr; // records a change of the controls once they settle
+    QVariantMap m_recordedSettings;    // the settings as the undo history last kept them
+    bool m_recording = false; // changes of the controls are the user's, for the history
+    bool m_editing = false;   // within recordEdit()
 };
 
 } // namespace bb::app

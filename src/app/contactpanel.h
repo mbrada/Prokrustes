@@ -31,8 +31,12 @@ public:
     void readPreset(const core::LayoutPreset &preset) override;
     bool usesAllImages() const override;
     MarkSupport markSupport() const override;
-    void saveSettings(QSettings &settings) const override;
-    void restoreSettings(const QSettings &settings) override;
+    QVariantMap settings() const override;
+    void setSettings(const QVariantMap &settings) override;
+    std::vector<SettingName> settingNames() const override;
+    // The title belongs to one job: the undo history keeps it, the settings do not.
+    QVariantMap jobSettings() const override;
+    void setJobSettings(const QVariantMap &settings) override;
 
     core::ContactPlan plan(const LayoutInput &input) const;
 

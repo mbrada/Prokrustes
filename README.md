@@ -45,6 +45,8 @@ Screenshots and an overview are on the website,
   straighten a horizon (the picture is cut to the largest rectangle of its shape, so no corner
   stays empty), and set brightness, contrast and gamma, seen as you change them. The file
   stays as it is: the edits go into the layout and job files.
+- **Undo and redo** — every change of the images, their edits and the settings, each named in
+  the Edit menu.
 - **Direct print & PDF export** — RGB PDFs, or CMYK PDF/X-4 for a press with built-in FOGRA39
   and FOGRA47 profiles or a print shop's, marks in registration colour, and a soft proof with
   gamut warning. Printing at actual size within the printer's margins on each side, and a

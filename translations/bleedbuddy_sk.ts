@@ -497,6 +497,22 @@ Mriežka nenecháva v okrajoch miesto na orezové značky: skúste rezacie čiar
         <translation>Odstrániť</translation>
     </message>
     <message>
+        <source>Add Images</source>
+        <translation>Pridať obrázky</translation>
+    </message>
+    <message>
+        <source>Move Image</source>
+        <translation>Presunúť obrázok</translation>
+    </message>
+    <message>
+        <source>Remove Image</source>
+        <translation>Odstrániť obrázok</translation>
+    </message>
+    <message>
+        <source>Remove Images</source>
+        <translation>Odstrániť obrázky</translation>
+    </message>
+    <message>
         <source>Reading…</source>
         <translation>Načítava sa…</translation>
     </message>
@@ -639,6 +655,26 @@ pri 150 dpi: %5</translation>
     <message>
         <source>&amp;Quit</source>
         <translation>U&amp;končiť</translation>
+    </message>
+    <message>
+        <source>&amp;Edit</source>
+        <translation>&amp;Upraviť</translation>
+    </message>
+    <message>
+        <source>&amp;Undo</source>
+        <translation>&amp;Späť</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Späť</translation>
+    </message>
+    <message>
+        <source>&amp;Redo</source>
+        <translation>&amp;Znova</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Znova</translation>
     </message>
     <message>
         <source>&amp;Image</source>
@@ -1049,6 +1085,22 @@ pri 150 dpi: %5</translation>
     <message>
         <source>Print Calibration Page</source>
         <translation>Tlač kalibračnej stránky</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Režim</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Nastavenia</translation>
+    </message>
+    <message>
+        <source>&amp;Undo %1</source>
+        <translation>&amp;Späť: %1</translation>
+    </message>
+    <message>
+        <source>&amp;Redo %1</source>
+        <translation>&amp;Znova: %1</translation>
     </message>
     <message>
         <source>Open Job</source>

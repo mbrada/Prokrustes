@@ -32,8 +32,9 @@ public:
     void readPreset(const core::LayoutPreset &preset) override;
     void adopt(const LayoutResult &result) override;
     MarkSupport markSupport() const override;
-    void saveSettings(QSettings &settings) const override;
-    void restoreSettings(const QSettings &settings) override;
+    QVariantMap settings() const override;
+    void setSettings(const QVariantMap &settings) override;
+    std::vector<SettingName> settingNames() const override;
 
     core::PosterPlan plan(const LayoutInput &input) const;
 

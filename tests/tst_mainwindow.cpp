@@ -36,6 +36,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolBar>
+#include <QUndoStack>
 
 #include <algorithm>
 
@@ -161,6 +162,10 @@ private slots:
     void savesAndOpensJobs();
     void drawingsPrintSharp();
     void pdfPagesAreImages();
+    void undoesAndRedoes();
+    void undoesImagesOfTheList();
+    void undoesJobsAndPresets();
+    void undoKeysInTheControls();
     void applicationIcon();
     void aboutBoxShowsTheLogo();
     void imageListHasMargins();
@@ -1218,6 +1223,225 @@ void TestMainWindow::pdfPagesAreImages()
     QCOMPARE(window.imageList()->entry(0)->adjust, job->images[0].adjust);
     QCOMPARE(window.imageList()->entry(1)->adjust,
              (bb::core::ImageAdjust{1, QRectF(0.1, 0.1, 0.5, 0.5)}));
+}
+
+// Every change of the images, their edits and the settings is a step of the history, and
+// a control changed several times in a row is one step.
+void TestMainWindow::undoesAndRedoes()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QUndoStack *history = w.window.undoStack();
+    QCOMPARE(history->count(), 1);
+    QCOMPARE(history->undoText(), QStringLiteral("Open Images"));
+    auto *undo = child<QAction>(w.window, "undoAction");
+    auto *redo = child<QAction>(w.window, "redoAction");
+    QCOMPARE(undo->text(), QStringLiteral("&Undo Open Images"));
+    QVERIFY(!redo->isEnabled());
+    QCOMPARE(redo->text(), QStringLiteral("&Redo"));
+
+    auto *margin = child<bb::app::LengthSpinBox>(w.window, "margin");
+    const double margin0 = margin->points();
+    margin->setPoints(bb::core::mmToPt(15.0));
+    margin->setPoints(bb::core::mmToPt(20.0));
+    QTRY_COMPARE(history->count(), 2);
+    QCOMPARE(history->undoText(), QStringLiteral("Margin"));
+    w.window.rotate(1);
+    QCOMPARE(history->count(), 3);
+    QCOMPARE(undo->text(), QStringLiteral("&Undo Rotate Right"));
+
+    w.window.undo();
+    QCOMPARE(w.window.adjust().quarterTurns, 0);
+    QCOMPARE(redo->text(), QStringLiteral("&Redo Rotate Right"));
+    w.window.undo();
+    QCOMPARE(margin->points(), margin0);
+    QCOMPARE(w.window.currentPreset().margins.left(), margin0);
+    w.window.redo();
+    QCOMPARE(margin->points(), bb::core::mmToPt(20.0));
+    w.window.redo();
+    QCOMPARE(w.window.adjust().quarterTurns, 1);
+    QVERIFY(!redo->isEnabled());
+
+    // A control back where it was is no step at all.
+    margin->setPoints(bb::core::mmToPt(30.0));
+    QTRY_COMPARE(history->count(), 4);
+    margin->setPoints(bb::core::mmToPt(20.0));
+    QTRY_COMPARE(history->count(), 3);
+    QCOMPARE(history->undoText(), QStringLiteral("Rotate Right"));
+
+    // Choosing a cell size sets the width and the height too: one step, named after the
+    // choice. The mode's tab is a step of its own.
+    auto *modes = child<QTabWidget>(w.window, "modes");
+    modes->setCurrentWidget(child<QWidget>(w.window, "gridPanel"));
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Mode"));
+    auto *cells = child<QComboBox>(w.window, "gridCells");
+    const QString cells0 = cells->currentData().toString();
+    const double cellWidth0 = child<bb::app::LengthSpinBox>(w.window, "gridCellWidth")->points();
+    QVERIFY(cells0 != QStringLiteral("85x55mm"));
+    cells->setCurrentIndex(cells->findData(QStringLiteral("85x55mm")));
+    QTRY_COMPARE(history->count(), 5);
+    QCOMPARE(history->undoText(), QStringLiteral("Cells"));
+    w.window.undo();
+    QCOMPARE(cells->currentData().toString(), cells0);
+    QCOMPARE(child<bb::app::LengthSpinBox>(w.window, "gridCellWidth")->points(), cellWidth0);
+    w.window.undo();
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("poster"));
+
+    // A new change drops what could have been redone.
+    QVERIFY(redo->isEnabled());
+    w.window.rotate(-1);
+    QVERIFY(!redo->isEnabled());
+    QCOMPARE(history->undoText(), QStringLiteral("Rotate Left"));
+
+    // Fitted to sheets, the poster's width follows them: the step is named after them.
+    child<QComboBox>(w.window, "sizeMode")->setCurrentIndex(2);
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Size"));
+    auto *across = child<QSpinBox>(w.window, "sheetsAcross");
+    const int across0 = across->value();
+    const QString summary0 = summaryText(w.window);
+    across->setValue(across0 + 1);
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Sheets across"));
+    w.window.undo();
+    QCOMPARE(across->value(), across0);
+    QCOMPARE(summaryText(w.window), summary0);
+    QCOMPARE(history->undoText(), QStringLiteral("Size"));
+}
+
+// Images added, removed and moved come back as they were, without being read again.
+void TestMainWindow::undoesImagesOfTheList()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QUndoStack *history = w.window.undoStack();
+    QVERIFY(addPhotos(w.window, w.dir, 2));
+    QCOMPARE(history->undoText(), QStringLiteral("Add Images"));
+    bb::app::ImageList *list = w.window.imageList();
+    const QStringList three = list->paths();
+    QCOMPARE(three.size(), 3);
+    list->setCurrentIndex(2);
+    w.window.rotate(1);
+
+    list->setCurrentIndex(1);
+    list->removeSelected();
+    QCOMPARE(history->undoText(), QStringLiteral("Remove Image"));
+    QCOMPARE(list->count(), 2);
+    list->moveImage(1, 0);
+    QCOMPARE(history->undoText(), QStringLiteral("Move Image"));
+    QCOMPARE(history->count(), 5);
+
+    w.window.undo();
+    w.window.undo();
+    QCOMPARE(list->paths(), three);
+    QVERIFY(!list->isLoading());
+    QVERIFY(list->entry(1)->isReady());
+    QCOMPARE(list->entry(2)->adjust.quarterTurns, 1);
+    QCOMPARE(list->currentIndex(), 1); // the image removed is current again
+    QVERIFY(summaryText(w.window).contains(QStringLiteral("800 × 1200 px")));
+
+    w.window.undo(); // the turn
+    w.window.undo(); // the images added
+    QCOMPARE(list->count(), 1);
+    QVERIFY(summaryText(w.window).contains(QStringLiteral("Image 1600 × 1200 px")));
+    w.window.redo();
+    QCOMPARE(list->paths(), three);
+    QVERIFY(!list->isLoading());
+    w.window.undo();
+    w.window.undo(); // the first image opened
+    QCOMPARE(list->count(), 0);
+    QVERIFY(w.window.layout().sheets.empty());
+    QVERIFY(!child<QAction>(w.window, "undoAction")->isEnabled());
+}
+
+// Opening a job is one step, for its images and its settings; so is a preset.
+void TestMainWindow::undoesJobsAndPresets()
+{
+    QTemporaryDir dir;
+    const QString photo = writeSamplePhoto(dir);
+    const QString jobPath = dir.filePath(QStringLiteral("contact.bbjob"));
+    {
+        bb::app::MainWindow window;
+        window.addImages({photo, photo});
+        QTRY_VERIFY(!window.imageList()->isLoading());
+        bb::core::LayoutPreset contact = bb::batch::builtInPresets()[2];
+        contact.contact.title = QStringLiteral("Holiday");
+        window.applyPreset(contact);
+        QVERIFY(window.saveJob(jobPath));
+    }
+
+    OpenWindow w;
+    QVERIFY(w.open());
+    QUndoStack *history = w.window.undoStack();
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("poster"));
+    QVERIFY(w.window.openJob(jobPath));
+    QCOMPARE(history->count(), 2);
+    QCOMPARE(history->undoText(), QStringLiteral("Open Job"));
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("contact"));
+    QCOMPARE(child<QLineEdit>(w.window, "contactTitle")->text(), QStringLiteral("Holiday"));
+    QTRY_VERIFY(!w.window.imageList()->isLoading());
+
+    w.window.undo();
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("poster"));
+    QCOMPARE(child<QLineEdit>(w.window, "contactTitle")->text(), QString());
+    QCOMPARE(w.window.imageList()->count(), 1);
+    w.window.redo();
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("contact"));
+    QCOMPARE(w.window.imageList()->count(), 2);
+    QCOMPARE(child<QLineEdit>(w.window, "contactTitle")->text(), QStringLiteral("Holiday"));
+
+    // The title belongs to the job: typing it is a step, but it is not kept between runs.
+    child<QLineEdit>(w.window, "contactTitle")->setText(QStringLiteral("Trip"));
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Title"));
+    QVERIFY(!w.window.jobSettings().value(QStringLiteral("contact/title")).isNull());
+    w.window.close(); // saves the settings
+    QVERIFY(QSettings().contains(QStringLiteral("contact/columns")));
+    QVERIFY(!QSettings().contains(QStringLiteral("contact/title")));
+
+    const std::vector<bb::core::LayoutPreset> presets = bb::batch::builtInPresets();
+    w.window.applyPreset(presets[0]);
+    QCOMPARE(history->undoText(), QStringLiteral("Preset “%1”").arg(presets[0].name));
+    QCOMPARE(w.window.currentPanel()->key(), bb::core::modeKey(presets[0].mode));
+    w.window.undo();
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("contact"));
+    QCOMPARE(child<QLineEdit>(w.window, "contactTitle")->text(), QStringLiteral("Trip"));
+}
+
+// Ctrl+Z in a spin box undoes a step of the window; a text field takes back its own
+// typing first.
+void TestMainWindow::undoKeysInTheControls()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    w.window.activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(&w.window));
+    QUndoStack *history = w.window.undoStack();
+    auto *margin = child<bb::app::LengthSpinBox>(w.window, "margin");
+    const double margin0 = margin->points();
+    margin->setFocus();
+    margin->setPoints(bb::core::mmToPt(25.0));
+    QTRY_COMPARE(history->count(), 2);
+    QTest::keyClick(margin, Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(margin->points(), margin0);
+    QTest::keyClick(margin, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+    QCOMPARE(margin->points(), bb::core::mmToPt(25.0));
+
+    child<QTabWidget>(w.window, "modes")->setCurrentWidget(child<QWidget>(w.window, "contactPanel"));
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Mode"));
+    auto *title = child<QLineEdit>(w.window, "contactTitle");
+    title->setFocus();
+    title->setText(QStringLiteral("Trip")); // no typing to take back
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Title"));
+    QTest::keyClick(title, Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(title->text(), QString());
+    QCOMPARE(history->redoText(), QStringLiteral("Title"));
+
+    QTest::keyClicks(title, QStringLiteral("x"));
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Title"));
+    QVERIFY(!history->canRedo());
+    QTest::keyClick(title, Qt::Key_Z, Qt::ControlModifier);
+    QCOMPARE(title->text(), QString());
+    // The field took it back; the step of the history went with it.
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Mode"));
+    QVERIFY(!history->canRedo());
 }
 
 QTEST_MAIN(TestMainWindow)

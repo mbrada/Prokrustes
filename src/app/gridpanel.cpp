@@ -13,7 +13,6 @@
 #include <QComboBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
-#include <QSettings>
 #include <QSpinBox>
 
 #include <algorithm>
@@ -289,22 +288,24 @@ double GridPanel::frameAspect(const LayoutInput &input) const
     return turned ? cell.height() / cell.width() : cell.width() / cell.height();
 }
 
-void GridPanel::saveSettings(QSettings &settings) const
+QVariantMap GridPanel::settings() const
 {
-    settings.setValue(QStringLiteral("cells"), m_cells->currentData());
-    settings.setValue(QStringLiteral("columns"), m_columns->value());
-    settings.setValue(QStringLiteral("rows"), m_rows->value());
-    settings.setValue(QStringLiteral("cellWidth"), m_cellWidth->points());
-    settings.setValue(QStringLiteral("cellHeight"), m_cellHeight->points());
-    settings.setValue(QStringLiteral("gap"), m_columnGap->points());
-    settings.setValue(QStringLiteral("rowGap"), m_rowGap->points());
-    settings.setValue(QStringLiteral("sizing"), m_sizing->currentData());
-    settings.setValue(QStringLiteral("copies"), m_copies->value());
-    settings.setValue(QStringLiteral("fillSheets"), m_fillSheets->isChecked());
-    settings.setValue(QStringLiteral("autoRotate"), m_autoRotate->isChecked());
+    return {
+        {QStringLiteral("cells"), m_cells->currentData()},
+        {QStringLiteral("columns"), m_columns->value()},
+        {QStringLiteral("rows"), m_rows->value()},
+        {QStringLiteral("cellWidth"), m_cellWidth->points()},
+        {QStringLiteral("cellHeight"), m_cellHeight->points()},
+        {QStringLiteral("gap"), m_columnGap->points()},
+        {QStringLiteral("rowGap"), m_rowGap->points()},
+        {QStringLiteral("sizing"), m_sizing->currentData()},
+        {QStringLiteral("copies"), m_copies->value()},
+        {QStringLiteral("fillSheets"), m_fillSheets->isChecked()},
+        {QStringLiteral("autoRotate"), m_autoRotate->isChecked()},
+    };
 }
 
-void GridPanel::restoreSettings(const QSettings &settings)
+void GridPanel::setSettings(const QVariantMap &settings)
 {
     restoreComboData(m_cells, settings.value(QStringLiteral("cells")));
     if (settings.contains(QStringLiteral("columns")))
@@ -327,6 +328,23 @@ void GridPanel::restoreSettings(const QSettings &settings)
         m_fillSheets->setChecked(settings.value(QStringLiteral("fillSheets")).toBool());
     if (settings.contains(QStringLiteral("autoRotate")))
         m_autoRotate->setChecked(settings.value(QStringLiteral("autoRotate")).toBool());
+}
+
+std::vector<SettingName> GridPanel::settingNames() const
+{
+    return {
+        {QStringLiteral("cells"), labelText(tr("Cells:"))},
+        {QStringLiteral("columns"), labelText(tr("Columns:"))},
+        {QStringLiteral("rows"), labelText(tr("Rows:"))},
+        {QStringLiteral("cellWidth"), labelText(tr("Width:"))},
+        {QStringLiteral("cellHeight"), labelText(tr("Height:"))},
+        {QStringLiteral("gap"), labelText(tr("Between columns:"))},
+        {QStringLiteral("rowGap"), labelText(tr("Between rows:"))},
+        {QStringLiteral("sizing"), labelText(tr("Photo:"))},
+        {QStringLiteral("copies"), labelText(tr("Copies:"))},
+        {QStringLiteral("fillSheets"), labelText(tr("A sheet of each"))},
+        {QStringLiteral("autoRotate"), labelText(tr("Turn photos to fit"))},
+    };
 }
 
 } // namespace bb::app

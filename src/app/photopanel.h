@@ -28,8 +28,9 @@ public:
     void writePreset(core::LayoutPreset &preset) const override;
     void readPreset(const core::LayoutPreset &preset) override;
     double frameAspect(const LayoutInput &input) const override;
-    void saveSettings(QSettings &settings) const override;
-    void restoreSettings(const QSettings &settings) override;
+    QVariantMap settings() const override;
+    void setSettings(const QVariantMap &settings) override;
+    std::vector<SettingName> settingNames() const override;
 
     core::PhotoPlan plan(const LayoutInput &input) const;
 

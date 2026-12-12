@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "app/imagelist.h"
+#include "render/drawing.h"
+#include "render/imageio.h"
+#include "render/pdf_boxes.h"
 
 #include <QLabel>
 #include <QMimeData>
@@ -26,6 +29,10 @@ private slots:
     void keepsAnAdjustmentPerImage();
     void showsResolutionsAndSoftImages();
     void takesDroppedFilesAndFolders();
+    void saysWhatTheUserChanged();
+    void restoresAState();
+    void readsAgainWhatLeftUnread();
+    void restoreKeepsTheTrimOfAPdfPage();
 
 private:
     QString writeImage(const QString &name, QSize size);
@@ -203,6 +210,115 @@ void TestImageList::takesDroppedFilesAndFolders()
     emit view->filesDropped(expected);
     QCOMPARE(list.paths(), expected);
     QTRY_VERIFY(!list.isLoading());
+}
+
+// Removing, moving and dropping files on the list are the user's changes; what the window
+// does through the list is not.
+void TestImageList::saysWhatTheUserChanged()
+{
+    const QString a = writeImage(QStringLiteral("a.png"), QSize(40, 30));
+    const QString b = writeImage(QStringLiteral("b.png"), QSize(40, 30));
+    const QString c = writeImage(QStringLiteral("c.png"), QSize(40, 30));
+    ImageList list;
+    QSignalSpy edited(&list, &ImageList::edited);
+    list.addFiles({a, b, c});
+    QTRY_VERIFY(!list.isLoading());
+    list.setAdjust(0, {1, {}});
+    QCOMPARE(edited.size(), 0);
+
+    list.moveImage(0, 2);
+    QCOMPARE(edited.size(), 1);
+    QCOMPARE(edited.last().at(1).toString(), QStringLiteral("Move Image"));
+    auto before = edited.last().at(0).value<bb::app::ImageListState>();
+    QCOMPARE(before.images.size(), size_t(3));
+    QCOMPARE(before.images.front().entry.path, a);
+
+    // Dragging moves a row of the model.
+    auto *view = list.findChild<ImageListView *>(QStringLiteral("imageList"));
+    QVERIFY(view->model()->moveRow(QModelIndex(), 0, QModelIndex(), 3));
+    QCOMPARE(list.paths(), QStringList({c, a, b}));
+    QCOMPARE(edited.size(), 2);
+    before = edited.last().at(0).value<bb::app::ImageListState>();
+    QCOMPARE(before.images.front().entry.path, b);
+
+    list.setCurrentIndex(1);
+    list.removeSelected();
+    QCOMPARE(edited.size(), 3);
+    QCOMPARE(edited.last().at(1).toString(), QStringLiteral("Remove Image"));
+    QCOMPARE(list.paths(), QStringList({c, b}));
+
+    list.clear();
+    QCOMPARE(edited.size(), 3);
+}
+
+void TestImageList::restoresAState()
+{
+    const QString a = writeImage(QStringLiteral("a.png"), QSize(40, 30));
+    const QString b = writeImage(QStringLiteral("b.png"), QSize(30, 40));
+    const QString c = writeImage(QStringLiteral("c.png"), QSize(50, 30));
+    ImageList list;
+    list.addFiles({a, b, c});
+    QTRY_VERIFY(!list.isLoading());
+    list.setCurrentIndex(1);
+    const bb::app::ImageListState three = list.state();
+    QCOMPARE(three.images.size(), size_t(3));
+    QCOMPARE(three.current, three.images[1].id);
+
+    list.setAdjust(2, {1, {}});
+    list.moveImage(2, 0);
+    list.setCurrentIndex(0);
+    list.removeSelected();
+    QCOMPARE(list.paths(), QStringList({a, b}));
+    QVERIFY(!bb::app::sameImages(list.state(), three));
+
+    QSignalSpy changed(&list, &ImageList::changed);
+    QSignalSpy current(&list, &ImageList::currentChanged);
+    list.restore(three);
+    QCOMPARE(list.paths(), QStringList({a, b, c}));
+    QVERIFY(bb::app::sameImages(list.state(), three));
+    QCOMPARE(list.entry(2)->adjust, bb::core::ImageAdjust{});
+    QCOMPARE(list.entry(2)->pixels, QSize(50, 30)); // as read, not read again
+    QVERIFY(!list.isLoading());
+    QCOMPARE(list.currentIndex(), 1);
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(current.size(), 1);
+    QVERIFY(list.findChild<QLabel *>(QStringLiteral("imageCount"))->text().startsWith(
+        QStringLiteral("3 images")));
+}
+
+// An image that left the list before it was read is read when it comes back.
+void TestImageList::readsAgainWhatLeftUnread()
+{
+    const QString a = writeImage(QStringLiteral("a.png"), QSize(40, 30));
+    ImageList list;
+    list.addFiles({a});
+    const bb::app::ImageListState added = list.state();
+    QVERIFY(added.images.front().entry.loading);
+    list.clear();
+    QTest::qWait(50); // what it read finds no image
+    list.restore(added);
+    QCOMPARE(list.count(), 1);
+    QTRY_VERIFY_WITH_TIMEOUT(list.entry(0)->isReady(), 30000);
+    QCOMPARE(list.entry(0)->pixels, QSize(40, 30));
+}
+
+// A PDF page starts cut at its TrimBox once read; going back to the list as it was when
+// the page was added keeps that cut.
+void TestImageList::restoreKeepsTheTrimOfAPdfPage()
+{
+    if (!bb::render::canReadPdf() || !bb::render::canWritePageBoxes())
+        QSKIP("built without Qt PDF or qpdf");
+    const QString page = bb::render::pageSource(QFINDTESTDATA("data/vector/cards.pdf"), 1);
+    ImageList list;
+    list.addFiles({page});
+    const bb::app::ImageListState added = list.state();
+    // Rendering a PDF page can take a while when every test runs at once.
+    QTRY_VERIFY_WITH_TIMEOUT(!list.isLoading(), 30000);
+    const QRectF trim = list.entry(0)->adjust.crop;
+    QVERIFY(trim.width() < 0.99);
+    list.setAdjust(0, {1, QRectF(0.2, 0.2, 0.5, 0.5)});
+    list.restore(added);
+    QCOMPARE(list.entry(0)->adjust, (bb::core::ImageAdjust{0, trim}));
 }
 
 QTEST_MAIN(TestImageList)

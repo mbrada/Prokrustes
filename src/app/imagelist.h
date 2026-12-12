@@ -8,12 +8,14 @@
 
 #include <QImage>
 #include <QListWidget>
+#include <QRectF>
 #include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QWidget>
 
 #include <map>
+#include <set>
 #include <vector>
 
 class QLabel;
@@ -33,10 +35,26 @@ struct ImageEntry
     bool loading = true;
     bool vector = false; // a drawing: sharp at any size, so dpi does not matter
     bool adjusted = false; // setAdjust() set `adjust`, so reading it changes it no more
+    QRectF trim; // the share of a PDF page inside its TrimBox, once read; empty otherwise
     double dpi = 0.0; // what it prints at in the window's layout; 0 when it does not print
 
     bool isReady() const { return !loading && pixels.isValid() && !pixels.isEmpty(); }
 };
+
+// The images of a list, as the undo history keeps them.
+struct ImageListState
+{
+    struct Image
+    {
+        int id; // the list's own, which stays with the image
+        ImageEntry entry;
+    };
+    std::vector<Image> images; // in list order
+    int current = -1;          // the id of the current image; -1 for none
+};
+
+// Whether two states list the same images in the same order with the same adjustments.
+bool sameImages(const ImageListState &a, const ImageListState &b);
 
 // The local files among dropped URLs; a folder stands for the images in it, a PDF file
 // for each of its pages (render::expandSources()).
@@ -76,9 +94,18 @@ public:
     // Adds a file already read, without waiting; `preview` may be larger than a thumbnail.
     void addLoaded(const QString &path, const render::ImagePreview &preview);
     void clear();
+    // Removes the selected images, as the Remove button does; edited() follows.
     void removeSelected();
-    // Moves the image at `from` so that it ends up at `to`.
+    // Moves the image at `from` so that it ends up at `to`, as dragging it does; edited()
+    // follows.
     void moveImage(int from, int to);
+
+    // The images, their adjustments and the current one.
+    ImageListState state() const;
+    // Shows the images of `state` in its order, with its adjustments, and makes its current
+    // image current. What reading a file found stays: an image still in the list keeps it,
+    // one that was being read when the state was taken is read again.
+    void restore(const ImageListState &state);
 
     int count() const;
     int currentIndex() const;
@@ -103,11 +130,16 @@ signals:
     void changed();                // images added, removed, moved, read or adjusted
     void currentChanged(int index); // -1 when the list is empty
     void addRequested();           // the Add button
+    // The user changed the list in the list itself: removed images, moved one or dropped
+    // files on it. `before` is the list as it was, `text` names the change. After changed().
+    void edited(const bb::app::ImageListState &before, const QString &text);
 
 private:
     int idAt(int index) const;
+    int indexOf(int id) const;
     ImageEntry *entryById(int id);
     void append(int id, const ImageEntry &entry);
+    void read(int id, const QString &path);
     void finishLoading(int id, const render::ImagePreview &preview);
     void updateItem(int index);
     void updateHeader();
@@ -116,6 +148,8 @@ private:
     QLabel *m_header = nullptr;
     QPushButton *m_remove = nullptr;
     std::map<int, ImageEntry> m_entries; // by id, which list items carry
+    std::set<int> m_reading;             // ids of the images being read
+    ImageListState m_beforeMove;         // while the user drags an image
     int m_nextId = 0;
     int m_softLimit = 0;
 };

@@ -9,7 +9,6 @@
 
 #include <QComboBox>
 #include <QFormLayout>
-#include <QSettings>
 
 namespace bb::app {
 namespace {
@@ -177,15 +176,17 @@ double PhotoPanel::frameAspect(const LayoutInput &input) const
     return plan.isValid() ? plan.frame.width() / plan.frame.height() : 0.0;
 }
 
-void PhotoPanel::saveSettings(QSettings &settings) const
+QVariantMap PhotoPanel::settings() const
 {
-    settings.setValue(QStringLiteral("size"), m_size->currentData());
-    settings.setValue(QStringLiteral("width"), m_width->points());
-    settings.setValue(QStringLiteral("height"), m_height->points());
-    settings.setValue(QStringLiteral("position"), m_position->currentData());
+    return {
+        {QStringLiteral("size"), m_size->currentData()},
+        {QStringLiteral("width"), m_width->points()},
+        {QStringLiteral("height"), m_height->points()},
+        {QStringLiteral("position"), m_position->currentData()},
+    };
 }
 
-void PhotoPanel::restoreSettings(const QSettings &settings)
+void PhotoPanel::setSettings(const QVariantMap &settings)
 {
     restoreComboData(m_size, settings.value(QStringLiteral("size")));
     if (settings.contains(QStringLiteral("width")))
@@ -193,6 +194,16 @@ void PhotoPanel::restoreSettings(const QSettings &settings)
     if (settings.contains(QStringLiteral("height")))
         m_height->setPoints(settings.value(QStringLiteral("height")).toDouble());
     restoreComboData(m_position, settings.value(QStringLiteral("position")));
+}
+
+std::vector<SettingName> PhotoPanel::settingNames() const
+{
+    return {
+        {QStringLiteral("size"), labelText(tr("Print size:"))},
+        {QStringLiteral("width"), labelText(tr("Width:"))},
+        {QStringLiteral("height"), labelText(tr("Height:"))},
+        {QStringLiteral("position"), labelText(tr("Position:"))},
+    };
 }
 
 } // namespace bb::app
