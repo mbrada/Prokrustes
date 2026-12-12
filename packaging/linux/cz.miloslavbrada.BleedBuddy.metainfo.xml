@@ -60,6 +60,18 @@
 
   <!-- Newest first, in step with CHANGELOG.md. -->
   <releases>
+    <release version="0.2.0" date="2026-12-12">
+      <url type="details">https://github.com/mbrada/BleedBuddy/releases/tag/v0.2.0</url>
+      <description>
+        <p>
+          Fewer wasted sheets and more to print from: images that would print soft are named
+          before they do, a single sheet can be printed again, posters get an assembly sheet,
+          a grid repeats an image for business cards and labels, PDF pages and SVG drawings
+          print sharp at any size, a simple editor straightens and tones pictures, and every
+          change can be undone.
+        </p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-12">
       <url type="details">https://github.com/mbrada/BleedBuddy/releases/tag/v0.1.0</url>
       <description>

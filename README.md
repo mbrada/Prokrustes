@@ -11,7 +11,7 @@ overlaps, crop marks, and paper layouts without needing heavy DTP software.
 Screenshots and an overview are on the website,
 [bleedbuddy.miloslavbrada.cz](https://bleedbuddy.miloslavbrada.cz).
 
-> **Status:** first release, 0.1.0. Everything below works; what comes next is in
+> **Status:** version 0.2.0. Everything below works; what comes next is in
 > [docs/roadmap.md](docs/roadmap.md), and what each release changed in
 > [CHANGELOG.md](CHANGELOG.md).
 
@@ -78,9 +78,8 @@ ln -s "$PWD"/BleedBuddy-*-x86_64.AppImage ~/.local/bin/bleedbuddy-cli
 On Windows (10 or newer, 64-bit), run `BleedBuddy-<version>-x64-setup.exe` from the same
 page. It installs both programs for all users, with a Start menu entry, an optional desktop
 shortcut and the `.bbjob` job file type, and lists BleedBuddy under *Open with* for pictures;
-*Apps* in Settings uninstalls it. Releases after 0.1.0 sign the installer, the uninstaller
-and both programs with the project's own certificate, `BleedBuddy-code-signing.cer` on the
-same page (SHA-1 thumbprint `F875B99D82809A1CD5AF54CE2C7F6EA302ED5B35`). Windows does not know
+*Apps* in Settings uninstalls it. The installer, the uninstaller and both programs are
+signed with the project's own certificate, `BleedBuddy-code-signing.cer` on the same page (SHA-1 thumbprint `F875B99D82809A1CD5AF54CE2C7F6EA302ED5B35`). Windows does not know
 it by itself: added to the computer's trusted root certificates, as the
 [website](https://bleedbuddy.miloslavbrada.cz/#certificate) explains, it makes Windows name
 Miloslav Brada as the verified publisher. SmartScreen may still warn first (*More info*,

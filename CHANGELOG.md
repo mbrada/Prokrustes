@@ -4,7 +4,13 @@ What each release of BleedBuddy changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
-## Unreleased
+## 0.2.0 — 2026-12-12
+
+Fewer wasted sheets and more to print from: images that would print soft are named before
+they do, a single sheet can be printed again, posters get an assembly sheet, a grid repeats
+an image for business cards and labels, PDF pages and SVG drawings print sharp at any size, a
+simple editor straightens and tones pictures, and every change can be undone. The Windows
+installer is signed.
 
 - **Soft images are named.** The image list shows the resolution each image prints at and
   marks those below a limit, by default 150 dpi (*Warn below* in the Paper settings, kept in

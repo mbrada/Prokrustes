@@ -365,6 +365,10 @@ features.
       changed, reusing the labels' translations. Ctrl+Shift+Z redoes, as Ctrl+Y is the soft
       proof's; an application event filter lets Ctrl+Z through spin boxes, and through text
       fields with no typing of their own to take back.
+- [x] **Release `v0.2.0`** (the user's request, 2026-12-12): the steps of this phase so far,
+      the signed Windows installer of Phase 6, and the image editor. Version 0.2.0 in CMake,
+      its section in `CHANGELOG.md` and its release in the AppStream metadata; the website's
+      download links point at it, and its texts no longer single out 0.1.0 as unsigned.
 - [ ] **HEIC and AVIF** from phones: bundle KImageFormats (LGPL) with libheif and libavif in the
       AppImage and the Windows installer, and test that a sample file loads in both.
 - [ ] **Mixed orientation on one sheet**: portrait and landscape cells side by side (bin packing),
