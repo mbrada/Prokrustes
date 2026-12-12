@@ -35,6 +35,7 @@ bb_add_test(tst_cropeditor LIBS BleedBuddy::Ui)
 bb_add_test(tst_imagelist LIBS BleedBuddy::Ui)
 bb_add_test(tst_batchdialog LIBS BleedBuddy::Ui)
 bb_add_test(tst_printing LIBS BleedBuddy::Ui)
+bb_add_test(tst_actionicon LIBS BleedBuddy::Ui)
 
 # The command line runs without a display and with presets of its own, not the user's.
 set(cli_environment "QT_QPA_PLATFORM=offscreen;BLEEDBUDDY_PRESETS=${CMAKE_CURRENT_BINARY_DIR}/presets")

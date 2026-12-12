@@ -21,7 +21,9 @@ release of a `v*` tag. The NSIS script compiles on Linux too (`makensis`, with a
 staging folder), and the installer runs under Wine. `packaging/linux` holds the desktop entry,
 AppStream metadata and job file type, named by the application id `cz.miloslavbrada.BleedBuddy`.
 After editing `src/app/icons/bleedbuddy.svg`, run `scripts/make-icons.sh` and commit the PNGs
-and the `.ico`.
+and the `.ico`. Action icons are SVG files in `src/app/icons/actions`, listed in
+`src/app/CMakeLists.txt` and loaded with `app::actionIcon()`; their lines are `currentColor`,
+which becomes the palette's text colour.
 
 ## Git and CI
 

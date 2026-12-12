@@ -3,12 +3,12 @@
 
 #include "app/cropdialog.h"
 
+#include "app/actionicon.h"
 #include "app/cropeditor.h"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
-#include <QIcon>
 #include <QPushButton>
 #include <QVBoxLayout>
 
@@ -33,11 +33,11 @@ CropDialog::CropDialog(const QImage &image, const core::ImageAdjust &adjust, dou
     const QSizeF picture = core::adjustedSize(QSizeF(m_image.size()), adjust);
     m_portraitFrame = picture.height() > picture.width();
 
-    auto *rotateLeft = new QPushButton(QIcon::fromTheme(QIcon::ThemeIcon::ObjectRotateLeft),
-                                       tr("Rotate &Left"));
+    auto *rotateLeft =
+        new QPushButton(actionIcon(QStringLiteral("rotate-left")), tr("Rotate &Left"));
     rotateLeft->setObjectName(QStringLiteral("rotateLeft"));
-    auto *rotateRight = new QPushButton(QIcon::fromTheme(QIcon::ThemeIcon::ObjectRotateRight),
-                                        tr("Rotate &Right"));
+    auto *rotateRight =
+        new QPushButton(actionIcon(QStringLiteral("rotate-right")), tr("Rotate &Right"));
     rotateRight->setObjectName(QStringLiteral("rotateRight"));
     m_keepShape = new QCheckBox(tr("&Keep the shape of the print"));
     m_keepShape->setObjectName(QStringLiteral("keepShape"));

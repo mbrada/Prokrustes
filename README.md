@@ -71,7 +71,7 @@ Every push to `main` builds both too, kept for a while as artifacts of the
 ## Building
 
 Requirements: a C++20 compiler, CMake 3.25+, Ninja, Qt 6.8 or newer
-(Core, Gui, Widgets, PrintSupport, Concurrent, Test), lcms2 2.8 or newer, which converts
+(Core, Gui, Widgets, PrintSupport, Concurrent, Svg, Test), lcms2 2.8 or newer, which converts
 pictures to CMYK ([ADR 0003](docs/adr/0003-colour-management.md)), and qpdf 10.6 or newer, which
 writes exact trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md);
 configure with `-DBB_WITH_QPDF=OFF` to build without it).
@@ -79,7 +79,8 @@ configure with `-DBB_WITH_QPDF=OFF` to build without it).
 On Debian or Ubuntu:
 
 ```sh
-sudo apt install build-essential cmake ninja-build qt6-base-dev liblcms2-dev libqpdf-dev
+sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-svg-dev liblcms2-dev \
+    libqpdf-dev
 # optional: HEIF, AVIF, JPEG XL and RAW support
 sudo apt install kimageformat6-plugins
 ```

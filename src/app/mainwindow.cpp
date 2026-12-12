@@ -3,6 +3,8 @@
 
 #include "app/mainwindow.h"
 
+#include "app/actionicon.h"
+#include "app/application.h"
 #include "app/batchdialog.h"
 #include "app/contactpanel.h"
 #include "app/cropdialog.h"
@@ -40,7 +42,6 @@
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
-#include <QIcon>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
@@ -272,39 +273,42 @@ void MainWindow::createActions()
     toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 
     QAction *open =
-        fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::DocumentOpen), tr("&Open Images…"));
+        fileMenu->addAction(actionIcon(QStringLiteral("open-images")), tr("&Open Images…"));
     open->setShortcut(QKeySequence::Open);
     open->setToolTip(tr("Open images in place of those in the list"));
     connect(open, &QAction::triggered, this, &MainWindow::openImageDialog);
-    QAction *add = fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::ListAdd),
-                                       tr("&Add Images…"));
+    QAction *add =
+        fileMenu->addAction(actionIcon(QStringLiteral("add-images")), tr("&Add Images…"));
     add->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
     connect(add, &QAction::triggered, this, &MainWindow::addImagesDialog);
     fileMenu->addSeparator();
-    QAction *openJob = fileMenu->addAction(tr("Open &Job…"));
+    QAction *openJob =
+        fileMenu->addAction(actionIcon(QStringLiteral("open-job")), tr("Open &Job…"));
     openJob->setObjectName(QStringLiteral("openJobAction"));
     connect(openJob, &QAction::triggered, this, &MainWindow::openJobDialog);
-    m_saveJobAction = fileMenu->addAction(tr("Sa&ve Job…"));
+    m_saveJobAction =
+        fileMenu->addAction(actionIcon(QStringLiteral("save-job")), tr("Sa&ve Job…"));
     m_saveJobAction->setObjectName(QStringLiteral("saveJobAction"));
     m_saveJobAction->setToolTip(tr("Keep the images, their crops and the settings in a file"));
     connect(m_saveJobAction, &QAction::triggered, this, &MainWindow::saveJobDialog);
     fileMenu->addSeparator();
 
-    m_exportAction = fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::DocumentSaveAs),
-                                         tr("&Export PDF…"));
+    m_exportAction =
+        fileMenu->addAction(actionIcon(QStringLiteral("export-pdf")), tr("&Export PDF…"));
     m_exportAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_E));
     connect(m_exportAction, &QAction::triggered, this, &MainWindow::exportPdf);
 
     m_printAction =
-        fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::DocumentPrint), tr("&Print…"));
+        fileMenu->addAction(actionIcon(QStringLiteral("print")), tr("&Print…"));
     m_printAction->setShortcut(QKeySequence::Print);
     connect(m_printAction, &QAction::triggered, this, &MainWindow::print);
-    QAction *calibration = fileMenu->addAction(tr("Print &Calibration Page…"));
+    QAction *calibration = fileMenu->addAction(actionIcon(QStringLiteral("calibration")),
+                                                tr("Print &Calibration Page…"));
     calibration->setObjectName(QStringLiteral("calibrationAction"));
     calibration->setStatusTip(tr("Print a 100 mm square to check that the printer prints at "
                                  "actual size."));
     connect(calibration, &QAction::triggered, this, &MainWindow::printCalibrationPage);
-    m_batchAction = fileMenu->addAction(tr("&Batch…"));
+    m_batchAction = fileMenu->addAction(actionIcon(QStringLiteral("batch")), tr("&Batch…"));
     m_batchAction->setObjectName(QStringLiteral("batchAction"));
     m_batchAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
     m_batchAction->setToolTip(tr("Apply one preset to every image of the list"));
@@ -312,25 +316,25 @@ void MainWindow::createActions()
 
     fileMenu->addSeparator();
     QAction *quit =
-        fileMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::ApplicationExit), tr("&Quit"));
+        fileMenu->addAction(actionIcon(QStringLiteral("quit")), tr("&Quit"));
     quit->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Q));
     connect(quit, &QAction::triggered, this, &QWidget::close);
 
     QMenu *imageMenu = menuBar()->addMenu(tr("&Image"));
-    QAction *rotateLeft = imageMenu->addAction(
-        QIcon::fromTheme(QIcon::ThemeIcon::ObjectRotateLeft), tr("Rotate &Left"));
+    QAction *rotateLeft =
+        imageMenu->addAction(actionIcon(QStringLiteral("rotate-left")), tr("Rotate &Left"));
     rotateLeft->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
     connect(rotateLeft, &QAction::triggered, this, [this] { rotate(-1); });
-    QAction *rotateRight = imageMenu->addAction(
-        QIcon::fromTheme(QIcon::ThemeIcon::ObjectRotateRight), tr("Rotate &Right"));
+    QAction *rotateRight =
+        imageMenu->addAction(actionIcon(QStringLiteral("rotate-right")), tr("Rotate &Right"));
     rotateRight->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
     connect(rotateRight, &QAction::triggered, this, [this] { rotate(1); });
-    QAction *crop = imageMenu->addAction(QIcon::fromTheme(QStringLiteral("transform-crop")),
-                                         tr("&Crop…"));
+    QAction *crop = imageMenu->addAction(actionIcon(QStringLiteral("crop")), tr("&Crop…"));
     crop->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
     connect(crop, &QAction::triggered, this, &MainWindow::cropImage);
     imageMenu->addSeparator();
-    QAction *resetAdjust = imageMenu->addAction(tr("Re&set Crop and Rotation"));
+    QAction *resetAdjust = imageMenu->addAction(actionIcon(QStringLiteral("reset-adjust")),
+                                                tr("Re&set Crop and Rotation"));
     connect(resetAdjust, &QAction::triggered, this, [this] { setAdjust({}); });
     m_imageActions = {rotateLeft, rotateRight, crop, resetAdjust};
 
@@ -359,12 +363,14 @@ void MainWindow::createActions()
         connect(action, &QAction::triggered, this, [this, unit] { setUnit(unit); });
     }
     viewMenu->addSeparator();
-    m_softProofAction = viewMenu->addAction(tr("Soft &Proof"));
+    m_softProofAction =
+        viewMenu->addAction(actionIcon(QStringLiteral("soft-proof")), tr("Soft &Proof"));
     m_softProofAction->setObjectName(QStringLiteral("softProofAction"));
     m_softProofAction->setCheckable(true);
     m_softProofAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Y));
     m_softProofAction->setStatusTip(tr("Show the pictures as the CMYK profile prints them."));
-    m_gamutWarningAction = viewMenu->addAction(tr("&Gamut Warning"));
+    m_gamutWarningAction =
+        viewMenu->addAction(actionIcon(QStringLiteral("gamut-warning")), tr("&Gamut Warning"));
     m_gamutWarningAction->setObjectName(QStringLiteral("gamutWarningAction"));
     m_gamutWarningAction->setCheckable(true);
     m_gamutWarningAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Y));
@@ -376,7 +382,7 @@ void MainWindow::createActions()
 
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
     QAction *aboutAction =
-        helpMenu->addAction(QIcon::fromTheme(QIcon::ThemeIcon::HelpAbout), tr("&About BleedBuddy"));
+        helpMenu->addAction(applicationIcon(), tr("&About BleedBuddy"));
     connect(aboutAction, &QAction::triggered, this, &MainWindow::about);
 
     toolBar->addAction(open);
@@ -683,22 +689,19 @@ QWidget *MainWindow::createPreviewPane()
 {
     m_preview = new PagePreview;
 
-    m_previousSheet = new QAction(QIcon::fromTheme(QIcon::ThemeIcon::GoPrevious),
-                                  tr("&Previous Sheet"), this);
+    m_previousSheet =
+        new QAction(actionIcon(QStringLiteral("previous-sheet")), tr("&Previous Sheet"), this);
     m_previousSheet->setShortcut(QKeySequence::MoveToPreviousPage);
-    m_nextSheet = new QAction(QIcon::fromTheme(QIcon::ThemeIcon::GoNext), tr("&Next Sheet"), this);
+    m_nextSheet = new QAction(actionIcon(QStringLiteral("next-sheet")), tr("&Next Sheet"), this);
     m_nextSheet->setShortcut(QKeySequence::MoveToNextPage);
     connect(m_previousSheet, &QAction::triggered, this,
             [this] { showSheet(m_sheet->value() - 2); });
     connect(m_nextSheet, &QAction::triggered, this, [this] { showSheet(m_sheet->value()); });
 
-    // Arrows need no icon theme, which Windows and some desktops lack.
     auto *previous = new QToolButton;
     previous->setDefaultAction(m_previousSheet);
-    previous->setArrowType(Qt::LeftArrow);
     auto *next = new QToolButton;
     next->setDefaultAction(m_nextSheet);
-    next->setArrowType(Qt::RightArrow);
     m_sheet = new QSpinBox;
     m_sheet->setObjectName(QStringLiteral("sheet"));
     m_sheet->setRange(1, 1);
@@ -842,9 +845,11 @@ void MainWindow::updatePresetMenu()
             saved << preset.name;
     }
     m_presetMenu->addSeparator();
-    QAction *save = m_presetMenu->addAction(tr("&Save Current Settings as Preset…"));
+    QAction *save = m_presetMenu->addAction(actionIcon(QStringLiteral("save-preset")),
+                                            tr("&Save Current Settings as Preset…"));
     connect(save, &QAction::triggered, this, &MainWindow::savePresetDialog);
-    QMenu *remove = m_presetMenu->addMenu(tr("&Delete Preset"));
+    QMenu *remove =
+        m_presetMenu->addMenu(actionIcon(QStringLiteral("delete-preset")), tr("&Delete Preset"));
     remove->setEnabled(!saved.isEmpty());
     for (const QString &name : std::as_const(saved)) {
         QAction *action = remove->addAction(menuText(name));

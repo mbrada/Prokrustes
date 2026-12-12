@@ -22,12 +22,14 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMenuBar>
 #include <QPainter>
 #include <QSettings>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QToolBar>
 
 namespace {
 
@@ -145,6 +147,7 @@ private slots:
     void savesAndDeletesPresets();
     void savesAndOpensJobs();
     void applicationIcon();
+    void everyActionHasAnIcon();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -902,6 +905,49 @@ void TestMainWindow::applicationIcon()
         QVERIFY(sizes.contains(QSize(size, size)));
     }
     QCOMPARE(bb::app::applicationId(), QStringLiteral("cz.miloslavbrada.BleedBuddy"));
+}
+
+// Every command of the menus and the toolbar shows an icon; the choices of a list (units,
+// presets) and the submenu of units do not need one.
+void TestMainWindow::everyActionHasAnIcon()
+{
+    bb::app::MainWindow window;
+    QMenu *presets = window.presetMenu();
+    QStringList missing;
+    int checked = 0;
+    const auto check = [&](QAction *action) {
+        ++checked;
+        if (action->icon().isNull())
+            missing << action->text();
+    };
+    for (QAction *menuAction : window.menuBar()->actions()) {
+        QMenu *menu = menuAction->menu();
+        QVERIFY(menu);
+        emit menu->aboutToShow(); // the preset menu fills itself then
+        for (QAction *action : menu->actions()) {
+            if (action->isSeparator() || action->actionGroup())
+                continue;
+            if (menu == presets) {
+                // the presets themselves and the note about unreadable files are a list
+                if (!action->menu() && action->objectName().isEmpty()
+                    && !action->text().startsWith(QStringLiteral("&Save")))
+                    continue;
+            } else if (action->menu() && action->menu()->actions().first()->actionGroup()) {
+                continue; // Units
+            }
+            check(action);
+        }
+    }
+    const QList<QToolBar *> toolBars = window.findChildren<QToolBar *>();
+    QVERIFY(!toolBars.isEmpty());
+    for (QToolBar *toolBar : toolBars) {
+        for (QAction *action : toolBar->actions()) {
+            if (!action->isSeparator())
+                check(action);
+        }
+    }
+    QVERIFY(checked >= 25);
+    QVERIFY2(missing.isEmpty(), qPrintable(missing.join(QStringLiteral(", "))));
 }
 
 #include "tst_mainwindow.moc"

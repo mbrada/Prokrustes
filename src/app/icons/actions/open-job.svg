@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz> -->
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <path d="M6.5 2.5h8l4.5 4.5v12.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14.5 2.5V7h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="7" y="9" width="3.4" height="3.4" rx=".5" fill="#42bcd1"/>
+  <rect x="11.6" y="9" width="3.4" height="3.4" rx=".5" fill="#42bcd1"/>
+  <rect x="7" y="13.6" width="3.4" height="3.4" rx=".5" fill="#42bcd1"/>
+  <rect x="11.6" y="13.6" width="3.4" height="3.4" rx=".5" fill="#42bcd1"/>
+</svg>

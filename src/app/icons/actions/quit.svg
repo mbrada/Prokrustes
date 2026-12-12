@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz> -->
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <path d="M13.5 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="none" stroke="#f0645c" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5"/>
+  </g>
+</svg>

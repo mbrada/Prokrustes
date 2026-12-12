@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz> -->
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <path d="M5.5 2.5h6l4 4v13a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M11.5 2.5v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="6" y="9.5" width="3" height="3" rx=".5" fill="#42bcd1"/>
+  <rect x="10" y="9.5" width="3" height="3" rx=".5" fill="#42bcd1"/>
+  <rect x="6" y="13.5" width="3" height="3" rx=".5" fill="#42bcd1"/>
+  <rect x="10" y="13.5" width="3" height="3" rx=".5" fill="#42bcd1"/>
+  <g fill="none" stroke="#f0645c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M20 9v12M17 18l3 3 3-3"/>
+  </g>
+</svg>

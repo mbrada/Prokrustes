@@ -3,6 +3,8 @@
 
 #include "app/imagelist.h"
 
+#include "app/actionicon.h"
+
 #include <QAction>
 #include <QDir>
 #include <QDragEnterEvent>
@@ -100,9 +102,9 @@ ImageList::ImageList(QWidget *parent)
     m_view->setToolTip(tr("Drag images to change their order, or drop files here to add "
                           "them."));
 
-    auto *add = new QPushButton(QIcon::fromTheme(QIcon::ThemeIcon::ListAdd), tr("Add…"));
+    auto *add = new QPushButton(actionIcon(QStringLiteral("add-images")), tr("Add…"));
     add->setObjectName(QStringLiteral("addImages"));
-    m_remove = new QPushButton(QIcon::fromTheme(QIcon::ThemeIcon::ListRemove), tr("Remove"));
+    m_remove = new QPushButton(actionIcon(QStringLiteral("remove-images")), tr("Remove"));
     m_remove->setObjectName(QStringLiteral("removeImages"));
     m_remove->setEnabled(false);
 

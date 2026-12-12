@@ -3,6 +3,7 @@
 
 # The UI lives in a library so tests can drive it; main.cpp stays thin.
 add_library(bleedbuddy_ui STATIC
+    actionicon.cpp actionicon.h
     application.cpp application.h
     batchdialog.cpp batchdialog.h
     contactpanel.cpp contactpanel.h
@@ -30,9 +31,21 @@ qt_add_resources(bleedbuddy_ui "icons"
     BASE icons
     FILES ${bb_icons})
 
+# The icons of the actions, SVG drawn in the colours of the palette (actionicon.cpp).
+set(bb_action_icons
+    add-images batch calibration crop delete-preset export-pdf gamut-warning next-sheet
+    open-images open-job previous-sheet print quit remove-images reset-adjust rotate-left
+    rotate-right save-job save-preset soft-proof)
+list(TRANSFORM bb_action_icons PREPEND icons/actions/)
+list(TRANSFORM bb_action_icons APPEND .svg)
+qt_add_resources(bleedbuddy_ui "action_icons"
+    PREFIX "/bleedbuddy/icons"
+    BASE icons
+    FILES ${bb_action_icons})
+
 target_link_libraries(bleedbuddy_ui
     PUBLIC BleedBuddy::Batch Qt6::Widgets Qt6::PrintSupport Qt6::Concurrent
-    PRIVATE bb_project_options)
+    PRIVATE Qt6::Svg bb_project_options)
 
 qt_add_executable(bleedbuddy WIN32 main.cpp)
 target_link_libraries(bleedbuddy PRIVATE BleedBuddy::Ui bb_project_options)

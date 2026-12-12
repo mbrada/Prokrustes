@@ -41,9 +41,9 @@ configure_build_test() {
 }
 
 ensure_qt68() {
-    [[ -f "$qt68_dir/lib/cmake/Qt6/Qt6Config.cmake" ]] && return
+    [[ -f "$qt68_dir/lib/cmake/Qt6Svg/Qt6SvgConfig.cmake" ]] && return
     if [[ -n "${BB_QT68_DIR:-}" ]]; then
-        echo "error: no Qt in BB_QT68_DIR=$BB_QT68_DIR" >&2
+        echo "error: no Qt with Qt SVG in BB_QT68_DIR=$BB_QT68_DIR" >&2
         exit 1
     fi
     if ! command -v uvx > /dev/null; then
@@ -52,11 +52,12 @@ ensure_qt68() {
         exit 1
     fi
     echo "==> installing Qt $qt68_version into $HOME/Qt"
-    # Every module BleedBuddy uses is in qtbase; the rest of Qt would add over 1 GB.
+    # qtbase holds every module BleedBuddy uses but Qt SVG, which draws the icons of the
+    # actions; the rest of Qt would add over 1 GB.
     # aqt writes aqtinstall.log where it runs: next to Qt, not into the source tree.
     mkdir -p "$HOME/Qt"
     (cd "$HOME/Qt" && uvx --from aqtinstall aqt install-qt linux desktop "$qt68_version" \
-        linux_gcc_64 --archives qtbase icu --outputdir "$HOME/Qt")
+        linux_gcc_64 --archives qtbase icu qtsvg --outputdir "$HOME/Qt")
 }
 
 check_qt68() {

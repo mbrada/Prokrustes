@@ -215,6 +215,10 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       entry, the icon, AppStream metadata and the job file type under the prefix; the
       application id is `cz.miloslavbrada.BleedBuddy`. qpdf 10.6 without a CMake package is
       found through pkg-config.
+- [x] Icons for the actions of the menus, the toolbar and the image list, bundled because Windows
+      and many Linux desktops have no icon theme: SVG in `src/app/icons/actions` in the colours
+      of the application icon, drawn through Qt SVG by `app::actionIcon()`, whose lines take the
+      text colour of the palette (light or dark) and which greys them the way the style does.
 - [ ] Translations with `qt_add_translations`, Czech first; UI strings already go through `tr()`.
 - [ ] Very large sources: tiled loading with libvips (LGPL-2.1+) only if `QImage` memory use
       becomes a real problem (20 000 × 15 000 px is about 1.2 GB).
