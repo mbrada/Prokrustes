@@ -18,7 +18,11 @@ Packages: `scripts/appimage.sh` builds the Linux AppImage, `scripts/windows-inst
 NSIS installer (`packaging/windows/bleedbuddy.nsi`, UTF-8 with a BOM for the Czech texts);
 `.github/workflows/packages.yml` builds both for every push, tries them, and puts them on the
 release of a `v*` tag. The NSIS script compiles on Linux too (`makensis`, with a stand-in
-staging folder), and the installer runs under Wine. `packaging/linux` holds the desktop entry,
+staging folder), and the installer runs under Wine. The Windows programs, uninstaller and
+installer are signed in CI with the project's own certificate
+(`packaging/windows/BleedBuddy-code-signing.cer`, made by `scripts/make-signing-cert.sh`, its
+key in `~/.config/bleedbuddy-signing` and the secrets `WINDOWS_SIGNING_PFX` and
+`WINDOWS_SIGNING_PASSWORD`) by `scripts/sign-windows.ps1`. `packaging/linux` holds the desktop entry,
 AppStream metadata and job file type, named by the application id `cz.miloslavbrada.BleedBuddy`.
 After editing `src/app/icons/bleedbuddy.svg`, run `scripts/make-icons.sh` and commit the PNGs
 and the `.ico`. Action icons are SVG files in `src/app/icons/actions`, listed in

@@ -237,8 +237,17 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       release (`scripts/release-notes.sh`, which joins wrapped lines, as GitHub shows every
       line break), and the test `release_notes` fails when the project's version has no
       section there or is not the newest release in the AppStream metadata.
-- [ ] **Signed Windows installer**, so that SmartScreen stops warning: SignPath Foundation signs
-      open source projects free of charge from a GitHub Actions run.
+- [x] **Signed Windows installer**: with the project's own, self-signed certificate (the user's
+      choice, 2026-12-12; SignPath Foundation would sign free of charge, but in its own name).
+      `scripts/make-signing-cert.sh` made it, RSA 3072, valid until 2036, for code signing only,
+      and put its key into the repository secrets; in the Packages workflow
+      `scripts/sign-windows.ps1` signs both programs, and through `!uninstfinalize` and
+      `!finalize` the uninstaller and the installer, with a time stamp, and the job checks
+      every signature with the certificate among the trusted roots. A tag without the key
+      fails. The public certificate, `packaging/windows/BleedBuddy-code-signing.cer`, comes
+      with every release and from the website, which tells how to add it to the computer's
+      trusted roots, after which Windows names the publisher. SmartScreen goes by reputation,
+      not by the certificate, so it may still warn about a fresh download.
 - [ ] Flathub and winget listings, once a release exists.
 
 ## Phase 7: print checks, repeats, more sources

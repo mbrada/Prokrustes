@@ -19,6 +19,10 @@ The translations need Qt's qttools and qttranslations parts.
 The version is the tag on HEAD without its "v", else <project version>-<commit>;
 $env:BB_VERSION overrides it.
 
+When $env:BB_SIGN_THUMBPRINT names the code signing certificate in the current user's
+certificate store, scripts/sign-windows.ps1 signs both programs, the uninstaller and the
+installer with it.
+
 .PARAMETER Output
 Folder for the installer, build\installer by default.
 
@@ -107,6 +111,14 @@ Invoke-Checked $windeployqt @options (Join-Path $bin 'bleedbuddy.exe') `
 Copy-Item (Join-Path (& $qmake -query QT_INSTALL_PLUGINS) 'platforms\qoffscreen.dll') `
     (Join-Path $bin 'platforms')
 
+$sign = @()
+if ($env:BB_SIGN_THUMBPRINT) {
+    Invoke-Checked powershell -NoProfile -ExecutionPolicy Bypass `
+        -File (Join-Path $PSScriptRoot 'sign-windows.ps1') `
+        (Join-Path $bin 'bleedbuddy.exe') (Join-Path $bin 'bleedbuddy-cli.exe')
+    $sign = @('/DSIGN') # the uninstaller and the installer, by makensis
+}
+
 # What the uninstaller removes: every file installed, then the folders, deepest first.
 $files = Get-ChildItem -Recurse -File $bin | ForEach-Object { $_.FullName.Substring($bin.Length + 1) }
 $folders = Get-ChildItem -Recurse -Directory $bin |
@@ -120,6 +132,6 @@ $lines = @('; Written by scripts/windows-installer.ps1: what the uninstaller rem
 
 $setup = Join-Path $Output "BleedBuddy-$version-x64-setup.exe"
 Invoke-Checked $makensis /V3 "/DVERSION=$version" "/DPRODUCT_VERSION=$projectVersion" `
-    "/DSTAGE=$bin" "/DUNINSTALL_LIST=$list" "/DOUTFILE=$setup" `
+    "/DSTAGE=$bin" "/DUNINSTALL_LIST=$list" "/DOUTFILE=$setup" @sign `
     (Join-Path $root 'packaging\windows\bleedbuddy.nsi')
 Write-Output $setup

@@ -18,6 +18,10 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
 - **Assembly sheet for posters.** An optional last sheet shows the whole poster small, the
   part each sheet carries outlined and named ("B3"), and where neighbours overlap
   (*Assembly sheet* on the Poster tab, `"assemblySheet"` in presets, `--assembly-sheet`).
+- **Signed Windows installer.** The installer, its uninstaller and both programs are signed
+  with the project's own certificate, `BleedBuddy-code-signing.cer`, which comes with the
+  release. Added to the computer's trusted root certificates, as the website explains, it
+  makes Windows name Miloslav Brada as the verified publisher.
 
 ## 0.1.0 — 2026-12-12
 

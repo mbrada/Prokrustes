@@ -3,7 +3,7 @@
 ;
 ; The Windows installer, built by scripts/windows-installer.ps1, which calls
 ;   makensis /DVERSION=<shown version> /DPRODUCT_VERSION=<x.y.z> /DSTAGE=<programs and Qt>
-;            /DUNINSTALL_LIST=<Delete and RMDir lines> /DOUTFILE=<setup.exe> bleedbuddy.nsi
+;            /DUNINSTALL_LIST=<Delete and RMDir lines> /DOUTFILE=<setup.exe> [/DSIGN] bleedbuddy.nsi
 ; It speaks the languages BleedBuddy does: English, Czech, Polish and Slovak.
 ; It installs for all users into Program Files, with a Start menu entry, an optional desktop
 ; shortcut and the .bbjob job file type, and adds BleedBuddy to "Open with" for pictures.
@@ -31,6 +31,14 @@ SetCompressor /SOLID lzma
 !define APP_PATH_KEY "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}"
 !define JOB_TYPE "BleedBuddy.Job"
 !define ROOT "${__FILEDIR__}\..\.."
+
+; With SIGN, scripts/sign-windows.ps1 signs the uninstaller before it is packed and the
+; installer once written, with the certificate $BB_SIGN_THUMBPRINT names; %1 is the file.
+!ifdef SIGN
+  !define SIGN_COMMAND 'powershell -NoProfile -ExecutionPolicy Bypass -File "${ROOT}\scripts\sign-windows.ps1" "%1"'
+  !uninstfinalize '${SIGN_COMMAND}' = 0
+  !finalize '${SIGN_COMMAND}' = 0
+!endif
 
 Name "${APP}"
 OutFile "${OUTFILE}"

@@ -65,10 +65,15 @@ ln -s "$PWD"/BleedBuddy-*-x86_64.AppImage ~/.local/bin/bleedbuddy-cli
 On Windows (10 or newer, 64-bit), run `BleedBuddy-<version>-x64-setup.exe` from the same
 page. It installs both programs for all users, with a Start menu entry, an optional desktop
 shortcut and the `.bbjob` job file type, and lists BleedBuddy under *Open with* for pictures;
-*Apps* in Settings uninstalls it. The installer is not signed yet, so SmartScreen may warn
-first (*More info*, *Run anyway*). `bleedbuddy-cli.exe` is in the installation folder,
-`C:\Program Files\BleedBuddy`. `/S` installs silently, and `/D=<folder>`, as the last
-argument, installs elsewhere.
+*Apps* in Settings uninstalls it. Releases after 0.1.0 sign the installer, the uninstaller
+and both programs with the project's own certificate, `BleedBuddy-code-signing.cer` on the
+same page (SHA-1 thumbprint `F875B99D82809A1CD5AF54CE2C7F6EA302ED5B35`). Windows does not know
+it by itself: added to the computer's trusted root certificates, as the
+[website](https://bleedbuddy.miloslavbrada.cz/#certificate) explains, it makes Windows name
+Miloslav Brada as the verified publisher. SmartScreen may still warn first (*More info*,
+*Run anyway*), as it goes by how often a program was downloaded. `bleedbuddy-cli.exe` is in
+the installation folder, `C:\Program Files\BleedBuddy`. `/S` installs silently, and
+`/D=<folder>`, as the last argument, installs elsewhere.
 
 Every push to `main` builds both too, kept for a while as artifacts of the
 [Packages workflow](https://github.com/mbrada/BleedBuddy/actions/workflows/packages.yml).

@@ -4,7 +4,7 @@
 # Builds the packages: the Linux AppImage and the Windows installer. Every push to main
 # keeps them as workflow artifacts; a tag v<version> also puts them on the GitHub release
 # of that tag, which it creates when there is none yet, with the section of CHANGELOG.md
-# for that version as its text.
+# for that version as its text, together with the certificate the installer is signed with.
 name: Packages
 
 on:
@@ -118,13 +118,43 @@ jobs:
             choco install nsis --yes --no-progress
           }
 
+      # The project's own certificate signs the programs, the uninstaller and the installer
+      # (packaging/windows/BleedBuddy-code-signing.cer; scripts/make-signing-cert.sh put its
+      # key into these secrets). Forks have no key and build unsigned; a release must be signed.
+      - name: Signing key
+        shell: pwsh
+        env:
+          PFX: ${{ secrets.WINDOWS_SIGNING_PFX }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
+        run: |
+          if (-not $env:PFX) {
+            if ($env:GITHUB_REF_TYPE -eq 'tag') { throw 'A release must be signed: no WINDOWS_SIGNING_PFX secret.' }
+            Write-Output 'No signing key: the installer stays unsigned.'
+            exit 0
+          }
+          $flags = [Security.Cryptography.X509Certificates.X509KeyStorageFlags]'UserKeySet, PersistKeySet'
+          $key = [Security.Cryptography.X509Certificates.X509Certificate2]::new(
+            [Convert]::FromBase64String($env:PFX), $env:PFX_PASSWORD, $flags)
+          $published = [Security.Cryptography.X509Certificates.X509Certificate2]::new(
+            (Resolve-Path packaging/windows/BleedBuddy-code-signing.cer).Path)
+          if ($key.Thumbprint -ne $published.Thumbprint) {
+            throw 'The signing key does not belong to packaging/windows/BleedBuddy-code-signing.cer.'
+          }
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('My', 'CurrentUser')
+          $store.Open('ReadWrite')
+          $store.Add($key)
+          $store.Close()
+          "BB_SIGN_THUMBPRINT=$($key.Thumbprint)" >> $env:GITHUB_ENV
+
       - name: Build the installer
         shell: pwsh
         run: scripts/windows-installer.ps1 -CMakeArgs '-DVCPKG_TARGET_TRIPLET=x64-windows-static-md'
 
       # A silent install into a folder with a space in its name; every DLL the programs
       # and the platform plugin import is there or part of Windows; both programs run from
-      # there; a silent uninstall leaves nothing behind.
+      # there; a silent uninstall leaves nothing behind. When signed, Windows accepts the
+      # signatures of the installer, the programs and the uninstaller once the certificate is
+      # among the computer's trusted roots, as the website tells users to put it.
       - name: Try the installer
         shell: pwsh
         timeout-minutes: 10
@@ -142,7 +172,25 @@ jobs:
             if (-not $done) { Stop-Process -Force $p; throw "${program} ${arguments}: still running" }
             if ($p.ExitCode) { throw "${program} ${arguments}: exit code $($p.ExitCode)" }
           }
+          # A valid signature with a time stamp, by the project's certificate.
+          function Test-Signature([string[]]$files) {
+            if (-not $env:BB_SIGN_THUMBPRINT) { return }
+            foreach ($file in $files) {
+              $signature = Get-AuthenticodeSignature $file
+              if ($signature.Status -ne 'Valid' -or
+                  $signature.SignerCertificate.Thumbprint -ne $env:BB_SIGN_THUMBPRINT -or
+                  -not $signature.TimeStamperCertificate) {
+                throw "${file}: signature $($signature.Status), $($signature.StatusMessage)"
+              }
+              Write-Output "Signed: $file"
+            }
+          }
+          if ($env:BB_SIGN_THUMBPRINT) {
+            certutil -f -addstore Root packaging\windows\BleedBuddy-code-signing.cer | Out-Null
+            if ($LASTEXITCODE) { throw "certutil: exit code $LASTEXITCODE" }
+          }
           $setup = (Get-Item build/installer/BleedBuddy-*-x64-setup.exe).FullName
+          Test-Signature $setup
           $dir = 'C:\BleedBuddy test'
           $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BleedBuddy'
           # NSIS takes /D= last and unquoted.
@@ -167,6 +215,7 @@ jobs:
               }
             }
           }
+          Test-Signature "$dir\bleedbuddy.exe", "$dir\bleedbuddy-cli.exe", "$dir\uninstall.exe"
           Invoke-Program "$dir\bleedbuddy-cli.exe" '--version'
           Invoke-Program "$dir\bleedbuddy-cli.exe" "calibration -o `"$PWD\calibration.pdf`""
           if (-not (Test-Path calibration.pdf)) { throw 'no calibration.pdf' }
@@ -199,6 +248,7 @@ jobs:
         with:
           sparse-checkout: |
             CHANGELOG.md
+            packaging/windows/BleedBuddy-code-signing.cer
             scripts/release-notes.sh
           sparse-checkout-cone-mode: false
 
@@ -218,4 +268,5 @@ jobs:
           gh release view "$tag" >/dev/null 2>&1 ||
             gh release create "$tag" --verify-tag --title "BleedBuddy ${tag#v}" \
               --notes-file "$notes"
-          gh release upload "$tag" packages/* --clobber
+          gh release upload "$tag" packages/* packaging/windows/BleedBuddy-code-signing.cer \
+            --clobber
