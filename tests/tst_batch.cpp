@@ -82,6 +82,7 @@ private slots:
     void gridOfEveryImage();
     void printsOnAPagedDevice();
     void followsThePrintResolution();
+    void namesSoftImages();
     void writesCmykPdfs();
     void stopsWhenCancelled();
     void refusesWhatCannotWork();
@@ -282,6 +283,41 @@ void TestBatch::followsThePrintResolution()
     QVERIFY(reduced > 0);
     QVERIFY2(reduced * 4 < whole,
              qPrintable(QStringLiteral("%1 and %2 bytes").arg(reduced).arg(whole)));
+}
+
+void TestBatch::namesSoftImages()
+{
+    QTemporaryDir dir;
+    const QString sharp = writePhoto(dir, QStringLiteral("sharp.png"), 2400, 1600);
+    const QString soft = writePhoto(dir, QStringLiteral("soft.png"), 600, 400);
+    batch::BatchSpec spec;
+    spec.preset = preset("10x15-cm-borderless");
+    spec.images = {{sharp, {}}, {soft, {}}};
+    spec.output = batch::BatchOutput::CombinedPdf;
+    spec.target = dir.filePath(QStringLiteral("photos.pdf"));
+
+    // 600 px across 15 cm and the bleed are about 100 dpi: printed, but named.
+    batch::BatchReport report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QCOMPARE(report.sheets, 2);
+    QCOMPARE(report.softImages.size(), size_t(1));
+    QCOMPARE(report.softImages.front().path, soft);
+    QVERIFY2(report.softImages.front().message.contains(QStringLiteral("below 150 dpi")),
+             qPrintable(report.softImages.front().message));
+
+    // A lower minimum, or a lower print resolution, accepts it.
+    spec.preset.minimumDpi = 90;
+    QVERIFY(batch::runBatch(spec).softImages.empty());
+    spec.preset.minimumDpi = core::kDefaultMinimumDpi;
+    spec.preset.printDpi = 90;
+    QVERIFY(batch::runBatch(spec).softImages.empty());
+
+    // The small pictures of a contact sheet are an overview: no warnings.
+    spec.preset = preset("a4-contact-sheet");
+    spec.images = {{writePhoto(dir, QStringLiteral("tiny.png"), 60, 40), {}}};
+    report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QVERIFY(report.softImages.empty());
 }
 
 void TestBatch::writesCmykPdfs()

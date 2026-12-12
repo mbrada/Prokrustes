@@ -50,7 +50,8 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
         || !near(portraitSize(a.paperSize), portraitSize(b.paperSize))
         || !near(a.margins, b.margins) || a.orientation != b.orientation
         || !near(a.bleed, b.bleed) || !sameMarks(a.marks, b.marks)
-        || a.printDpi != b.printDpi || a.colour != b.colour) {
+        || a.printDpi != b.printDpi || a.minimumDpi != b.minimumDpi
+        || a.colour != b.colour) {
         return false;
     }
     switch (a.mode) {
@@ -172,6 +173,7 @@ void TestPreset::roundTrips_data()
     print.marks = MarkOptions::none();
     print.marks.cutLines = true;
     print.printDpi = 720;
+    print.minimumDpi = 240;
     QTest::newRow("photo exact") << print;
 
     LayoutPreset press = print;
@@ -235,7 +237,7 @@ void TestPreset::writesReadableJson()
         "margin": "10 mm", "bleed": "3 mm",
         "marks": {"cropMarks": true, "guides": true, "labels": true,
                   "registrationMarks": false, "cutLines": false},
-        "dpi": 300,
+        "dpi": 300, "minDpi": 150,
         "poster": {"sizing": "sheets", "columns": 3, "rows": 3, "overlap": "10 mm"}
     })");
     QCOMPARE(presetToJson(preset), expected);
@@ -285,15 +287,17 @@ void TestPreset::readsShortPresets()
     QCOMPARE(grid->grid.sizing, CellSizing::Fill);
     QVERIFY(grid->grid.autoRotate);
     QCOMPARE(grid->printDpi, kDefaultPrintDpi);
+    QCOMPARE(grid->minimumDpi, kDefaultMinimumDpi);
     QCOMPARE(grid->colour, ColourSettings());
 
     const std::optional<LayoutPreset> photo = presetFromJson(
         json(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "photo",
                  "photo": {"align": "Center"}, "poster": {"overlap": "nonsense"},
-                 "dpi": 150})"));
+                 "dpi": 150, "minDpi": 100})"));
     QVERIFY(photo);
     QCOMPARE(photo->photo.alignment, Qt::Alignment(Qt::AlignCenter));
     QCOMPARE(photo->printDpi, 150);
+    QCOMPARE(photo->minimumDpi, 100);
 
     const std::optional<LayoutPreset> press = presetFromJson(
         json(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "photo",
@@ -374,6 +378,11 @@ void TestPreset::rejectsBadPresets_data()
         << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
                           "dpi": "300"})")
         << QStringLiteral("Invalid preset: \"dpi\" must be a whole number from 50 to 2400.");
+    QTest::newRow("minimum dpi too high")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
+                          "minDpi": 5000})")
+        << QStringLiteral("Invalid preset: \"minDpi\" must be a whole number from 50 to "
+                          "2400.");
     QTest::newRow("sizing")
         << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "photo",
                           "photo": {"sizing": "stretch"}})")

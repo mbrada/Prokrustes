@@ -135,6 +135,12 @@ struct Options
                        "smaller one is used as it is (default 300). batch: replaces the "
                        "preset's."),
         QStringLiteral("dpi"), QStringLiteral("300"));
+    QCommandLineOption minDpi = makeOption(
+        QStringLiteral("min-dpi"),
+        QStringLiteral("poster, photo, grid, batch: warn about images that print below this "
+                       "resolution, 50 to 2400, as they will look soft (default 150; the print "
+                       "resolution when that is lower). batch: replaces the preset's."),
+        QStringLiteral("dpi"), QStringLiteral("150"));
     QCommandLineOption cmyk = makeOption(
         QStringLiteral("cmyk"),
         QStringLiteral("Write a CMYK PDF/X-4 for a press instead of an RGB PDF: pictures "
@@ -234,7 +240,7 @@ struct Options
     QList<QCommandLineOption> all() const
     {
         return {output, paper,  margin, orientation, rotate, crop,  noMarks, bleed, dpi,
-                cmyk,   profile, intent, noBlackPoint,
+                minDpi, cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, size, fill, align,
                 registrationMarks, cutLines, cell, gap, fit, noRotate, title, noCaptions,
                 preset, job, names};
@@ -258,6 +264,7 @@ struct Options
             {fill, {photo}},
             {align, {photo}},
             {bleed, {poster, photo, grid}},
+            {minDpi, {poster, photo, grid, batch}},
             {noMarks, {poster, photo, grid}},
             {registrationMarks, {photo, grid}},
             {cutLines, {photo, grid}},
@@ -300,7 +307,8 @@ std::optional<int> countValue(const QCommandLineParser &parser, const QCommandLi
     return value;
 }
 
-// Reads --dpi; reports the error and returns nullopt if it is not a print resolution.
+// Reads --dpi or --min-dpi; reports the error and returns nullopt if it is not a print
+// resolution.
 std::optional<int> dpiValue(const QCommandLineParser &parser, const QCommandLineOption &option)
 {
     bool ok = false;
@@ -412,6 +420,7 @@ struct Job
     QStringList arguments;  // images and folders as given
     QStringList imagePaths; // the image files, folders listed
     core::ImageAdjust adjust; // poster and photo: of the one image
+    QSizeF pixels;         // poster and photo: the image's size as stored
     QSizeF adjustedPixels; // image size after the adjustment
     core::LayoutPreset preset; // the sheet settings; each command adds its own
     QString output;
@@ -484,6 +493,10 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
     if (!dpi)
         return std::nullopt;
     preset.printDpi = *dpi;
+    const std::optional<int> minDpi = dpiValue(parser, options.minDpi);
+    if (!minDpi)
+        return std::nullopt;
+    preset.minimumDpi = *minDpi;
     if (!readColour(parser, options, preset.colour))
         return std::nullopt;
 
@@ -501,7 +514,8 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         fail(QStringLiteral("cannot open %1: %2").arg(native(imagePath), error));
         return std::nullopt;
     }
-    job.adjustedPixels = core::adjustedSize(QSizeF(pixels), job.adjust);
+    job.pixels = QSizeF(pixels);
+    job.adjustedPixels = core::adjustedSize(job.pixels, job.adjust);
     return job;
 }
 
@@ -531,6 +545,22 @@ QString dpiText(double dpi, int printDpi)
     if (std::lround(dpi) > printDpi)
         return QStringLiteral("%1 dpi, printed at %2 dpi").arg(std::lround(dpi)).arg(printDpi);
     return QStringLiteral("%1 dpi").arg(dpi, 0, 'f', 0);
+}
+
+// The resolution below which an image of the job prints soft.
+int softLimit(const Job &job)
+{
+    return core::softResolutionLimit(job.preset.minimumDpi, job.preset.printDpi);
+}
+
+// Warns when the one image of a poster or a photo prints at a soft `dpi`.
+void warnIfSoft(const Job &job, double dpi)
+{
+    if (core::isSoft(dpi, softLimit(job))) {
+        warn(QStringLiteral("the image prints at %1 dpi, below %2 dpi: the print will look soft")
+                 .arg(std::lround(dpi))
+                 .arg(softLimit(job)));
+    }
 }
 
 int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
@@ -568,11 +598,11 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
     const core::PosterPlan plan = core::planPoster(job.preset, job.aspectRatio());
     if (!plan.isValid())
         return fail(plan.error);
-    if (!write(job, core::posterLayout(plan, job.preset.marks, job.adjust)))
+    const core::Layout layout = core::posterLayout(plan, job.preset.marks, job.adjust);
+    if (!write(job, layout))
         return 1;
 
-    const double inches = plan.posterSize.width() / core::kPointsPerInch;
-    const double dpi = job.adjustedPixels.width() / inches;
+    const double dpi = core::imageResolutions(layout, {job.pixels}).front();
     out() << QStringLiteral("%1 × %2 mm on %3 %4: %5 × %6 = %7 sheets, %8 -> %9")
                  .arg(core::ptToMm(plan.posterSize.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.posterSize.height()), 0, 'f', 0)
@@ -583,6 +613,7 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
                  .arg(dpiText(dpi, job.preset.printDpi))
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
+    warnIfSoft(job, dpi);
 
     const QString hint = bySize ? QStringLiteral("; --columns/--rows avoid that") : QString();
     if (plan.lastColumnUsage() < core::kThinStripUsage) {
@@ -626,11 +657,11 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
     const core::PhotoPlan plan = core::planPhoto(job.preset, job.aspectRatio());
     if (!plan.isValid())
         return fail(plan.error);
-    if (!write(job, core::photoLayout(plan, job.preset.marks, job.adjust)))
+    const core::Layout layout = core::photoLayout(plan, job.preset.marks, job.adjust);
+    if (!write(job, layout))
         return 1;
 
-    const double shownPixels = job.adjustedPixels.width() * plan.share.width();
-    const double dpi = shownPixels / (plan.frame.width() / core::kPointsPerInch);
+    const double dpi = core::imageResolutions(layout, {job.pixels}).front();
     out() << QStringLiteral("%1 × %2 mm on %3 %4, %5 -> %6")
                  .arg(core::ptToMm(plan.frame.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.frame.height()), 0, 'f', 0)
@@ -638,6 +669,7 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
                  .arg(dpiText(dpi, job.preset.printDpi))
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
+    warnIfSoft(job, dpi);
     const double cut = 1.0 - plan.share.width() * plan.share.height();
     if (cut > 0.005)
         out() << QStringLiteral("note: %1 % of the image is cut off to fill the frame")
@@ -710,17 +742,15 @@ std::vector<core::GridImage> readGridImages(const Job &job, bool captions)
     return images;
 }
 
-// The lowest resolution any photo prints at.
-double lowestDpi(const core::Layout &layout, const std::vector<core::GridImage> &images)
+// Warns about each photo of a grid that prints at a soft resolution.
+void warnAboutSoftImages(const Job &job, const std::vector<double> &dpi)
 {
-    double lowest = std::numeric_limits<double>::infinity();
-    for (const core::Sheet &sheet : layout.sheets) {
-        for (const core::Placement &placement : sheet.placements) {
-            const QSizeF pixels = images[static_cast<size_t>(placement.image)].size;
-            lowest = std::min(lowest, core::placementDpi(placement, pixels));
-        }
+    for (int index : core::softImages(dpi, softLimit(job))) {
+        warn(QStringLiteral("%1 prints at %2 dpi, below %3 dpi: it will look soft")
+                 .arg(native(job.imagePaths[index]))
+                 .arg(std::lround(dpi[static_cast<size_t>(index)]))
+                 .arg(softLimit(job)));
     }
-    return lowest;
 }
 
 int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
@@ -741,6 +771,15 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     if (!write(job, layout))
         return 1;
 
+    std::vector<QSizeF> sizes;
+    for (const core::GridImage &image : images)
+        sizes.push_back(image.size);
+    const std::vector<double> dpi = core::imageResolutions(layout, sizes);
+    double lowest = std::numeric_limits<double>::infinity();
+    for (double value : dpi) {
+        if (value > 0.0)
+            lowest = std::min(lowest, value);
+    }
     out() << QStringLiteral("%1 × %2 cells of %3 × %4 mm on %5 %6: %7 on %8, %9 dpi or "
                             "finer -> %10")
                  .arg(plan.columns)
@@ -749,9 +788,10 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
                       paperName(job.preset.paperSize), orientationName(plan.orientation),
                       counted(static_cast<int>(images.size()), "photo", "photos"),
                       counted(layout.sheetCount(), "sheet", "sheets"))
-                 .arg(lowestDpi(layout, images), 0, 'f', 0)
+                 .arg(lowest, 0, 'f', 0)
                  .arg(native(job.output))
           << Qt::endl;
+    warnAboutSoftImages(job, dpi);
     return 0;
 }
 
@@ -879,6 +919,12 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
             return 1;
         spec.preset.printDpi = *dpi;
     }
+    if (parser.isSet(options.minDpi)) {
+        const std::optional<int> minDpi = dpiValue(parser, options.minDpi);
+        if (!minDpi)
+            return 1;
+        spec.preset.minimumDpi = *minDpi;
+    }
     if (!readColour(parser, options, spec.preset.colour))
         return 1;
     if (!hasPreset)
@@ -898,10 +944,12 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
         spec.nameTemplate = parser.value(options.names);
 
     const batch::BatchReport report = batch::runBatch(spec);
-    for (const batch::BatchProblem &problem : report.problems) {
-        warn(problem.path.isEmpty()
-                 ? problem.message
-                 : QStringLiteral("%1: %2").arg(native(problem.path), problem.message));
+    for (const auto &entries : {report.problems, report.softImages}) {
+        for (const batch::BatchProblem &problem : entries) {
+            warn(problem.path.isEmpty()
+                     ? problem.message
+                     : QStringLiteral("%1: %2").arg(native(problem.path), problem.message));
+        }
     }
     const QString name =
         spec.preset.name.isEmpty() ? core::modeKey(spec.preset.mode) : spec.preset.name;

@@ -144,7 +144,8 @@ MainWindow::MainWindow(QWidget *parent)
     m_splitter->addWidget(m_images);
     m_splitter->setStretchFactor(1, 1);
     m_splitter->setCollapsible(1, false);
-    m_splitter->setSizes({350, 550, 200});
+    // The list is wide enough for "1600 × 1200 px, 293 dpi" beside a thumbnail.
+    m_splitter->setSizes({350, 510, 240});
     setCentralWidget(m_splitter);
     setAcceptDrops(true);
 
@@ -180,6 +181,7 @@ void MainWindow::saveSettings() const
     settings.setValue(QStringLiteral("orientation"), m_orientation->currentData());
     settings.setValue(QStringLiteral("margin"), m_margin->points());
     settings.setValue(QStringLiteral("dpi"), printDpi());
+    settings.setValue(QStringLiteral("minimumDpi"), m_minimumDpi->value());
     settings.endGroup();
 
     const core::ColourSettings colour = colourSettings();
@@ -229,6 +231,8 @@ void MainWindow::restoreSettings()
         m_margin->setPoints(settings.value(QStringLiteral("margin")).toDouble());
     if (settings.contains(QStringLiteral("dpi")))
         setPrintDpi(settings.value(QStringLiteral("dpi")).toInt());
+    if (settings.contains(QStringLiteral("minimumDpi")))
+        m_minimumDpi->setValue(settings.value(QStringLiteral("minimumDpi")).toInt());
     settings.endGroup();
 
     settings.beginGroup(QStringLiteral("colour"));
@@ -467,6 +471,17 @@ QWidget *MainWindow::createSettingsPanel()
     m_customDpi->setSuffix(tr(" dpi"));
     setPrintDpi(core::kDefaultPrintDpi);
 
+    m_minimumDpi = new QSpinBox;
+    m_minimumDpi->setObjectName(QStringLiteral("minimumDpi"));
+    m_minimumDpi->setRange(core::kMinPrintDpi, core::kMaxPrintDpi);
+    m_minimumDpi->setSingleStep(10);
+    m_minimumDpi->setSuffix(tr(" dpi"));
+    m_minimumDpi->setValue(core::kDefaultMinimumDpi);
+    m_minimumDpi->setToolTip(tr("Images that print at a lower resolution will look soft: the "
+                                "image list marks them and the summary names them. 150 dpi "
+                                "suits most prints, posters seen from afar get away with "
+                                "less. A lower print resolution is the limit instead."));
+
     auto *paperGroup = new QGroupBox(tr("Paper"));
     m_paperForm = new QFormLayout(paperGroup);
     m_paperForm->addRow(tr("Format:"), m_paper);
@@ -476,6 +491,7 @@ QWidget *MainWindow::createSettingsPanel()
     m_paperForm->addRow(tr("Margin:"), m_margin);
     m_paperForm->addRow(tr("Resolution:"), m_printDpi);
     m_paperForm->addRow(QString(), m_customDpi);
+    m_paperForm->addRow(tr("Warn below:"), m_minimumDpi);
     updatePaperControls();
     updatePrintDpiControls();
 
@@ -582,6 +598,7 @@ QWidget *MainWindow::createSettingsPanel()
         updateLayout();
     });
     connect(m_customDpi, &QSpinBox::valueChanged, this, &MainWindow::updateLayout);
+    connect(m_minimumDpi, &QSpinBox::valueChanged, this, &MainWindow::updateLayout);
     for (QCheckBox *box : {m_cropMarks, m_registrationMarks, m_cutLines})
         connect(box, &QCheckBox::toggled, this, &MainWindow::updateLayout);
     connect(m_pdfColour, &QComboBox::currentIndexChanged, this, [this] {
@@ -807,6 +824,7 @@ void MainWindow::applyPreset(const core::LayoutPreset &preset)
     m_margin->setPoints(
         std::max({margins.left(), margins.top(), margins.right(), margins.bottom()}));
     setPrintDpi(preset.printDpi);
+    m_minimumDpi->setValue(preset.minimumDpi);
     setColourSettings(preset.colour);
     // Marks the mode has no use for stay as they are, for the modes that do.
     const MarkSupport support = panel->markSupport();
@@ -1114,6 +1132,7 @@ LayoutInput MainWindow::currentInput() const
     input.marks.cutLines = support.cutLines && m_cutLines->isChecked();
     input.orientation = static_cast<core::OrientationMode>(m_orientation->currentData().toInt());
     input.printDpi = printDpi();
+    input.minimumDpi = m_minimumDpi->value();
     input.colour = colourSettings();
     if (const ImageEntry *current = m_images->currentEntry(); current && current->isReady()) {
         input.imagePixels = current->pixels;
@@ -1124,6 +1143,7 @@ LayoutInput MainWindow::currentInput() const
         input.images.push_back({image->isReady() ? image->pixels : QSize(), image->adjust,
                                 QFileInfo(image->path).fileName(), image->loading});
     }
+    input.current = m_images->currentIndex();
     if (m_images->count() > 0)
         input.folder = QFileInfo(m_images->entry(0)->path).absoluteDir().dirName();
     input.unit = m_unit;
@@ -1199,8 +1219,15 @@ void MainWindow::updateLayout()
     m_cutLines->setEnabled(support.cutLines);
 
     const bool hasImages = this->hasImages();
-    m_result = hasImages ? panel->compute(currentInput()) : LayoutResult{};
+    const LayoutInput input = currentInput();
+    m_result = hasImages ? panel->compute(input) : LayoutResult{};
     panel->adopt(m_result);
+    // The list shows what each image prints at, where that matters.
+    const bool checked = hasImages && core::checksResolution(panel->preset(input).mode);
+    m_images->setResolutions(checked ? listResolutions(input, m_result.layout,
+                                                       panel->usesAllImages())
+                                     : std::vector<double>(),
+                             input.softLimit());
 
     const int sheets = m_result.layout.sheetCount();
     {

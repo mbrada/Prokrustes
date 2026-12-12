@@ -98,6 +98,14 @@ bb_add_cli_test(cli_rejects_bleed_past_margin poster --columns 2 --bleed 20mm WI
 bb_add_cli_test(cli_photo_dpi photo --size 50x33mm --dpi 100
     EXPECT "50 .+ 33 mm on A4 portrait, 152 dpi, printed at 100 dpi")
 bb_add_cli_test(cli_rejects_low_dpi photo --dpi 20 WILL_FAIL)
+# Images below the minimum resolution are named; the PDF is written all the same.
+bb_add_cli_test(cli_warns_soft_photo photo
+    EXPECT "warning: the image prints at 28 dpi, below 150 dpi: the print will look soft")
+bb_add_cli_test(cli_warns_soft_poster poster --columns 2 --min-dpi 50
+    EXPECT "warning: the image prints at [0-9]+ dpi, below 50 dpi")
+bb_add_cli_test(cli_min_dpi photo --size 50x33mm --min-dpi 100 EXPECT "152 dpi")
+set_tests_properties(cli_min_dpi PROPERTIES FAIL_REGULAR_EXPRESSION "warning")
+bb_add_cli_test(cli_rejects_bad_min_dpi photo --min-dpi 10 WILL_FAIL)
 bb_add_cli_test(cli_rejects_bad_dpi poster --columns 2 --dpi high WILL_FAIL)
 bb_add_cli_test(cli_rejects_registration_for_poster poster --columns 2 --registration-marks
     WILL_FAIL)
@@ -136,6 +144,9 @@ bb_add_cli_test(cli_rejects_two_images_for_photo photo ${sample} WILL_FAIL)
 bb_add_cli_test(cli_contact_images contact --title Samples --no-captions ${sample}
     EXPECT "4 .+ 5 photos per sheet on A4 landscape: 2 photos on 1 sheet")
 bb_add_cli_test(cli_rejects_bleed_for_contact contact --bleed 3mm WILL_FAIL)
+bb_add_cli_test(cli_rejects_min_dpi_for_contact contact --min-dpi 100 WILL_FAIL)
+bb_add_cli_test(cli_grid_warns_soft grid --cell 9x13cm ${sample}
+    EXPECT "warning: .+sample.png prints at [0-9]+ dpi, below 150 dpi: it will look soft")
 # A folder stands for the images in it.
 add_test(NAME cli_contact_folder
     COMMAND bleedbuddy-cli contact ${CMAKE_CURRENT_SOURCE_DIR}/data
@@ -156,6 +167,8 @@ bb_add_cli_test(cli_batch_reports_unreadable batch --preset a4-contact-sheet
 bb_add_cli_test(cli_batch_dpi batch --preset a4-poster-3x3 --dpi 150
     EXPECT "1 image with A4 poster 3.+3: 9 sheets in 1 PDF")
 bb_add_cli_test(cli_rejects_batch_dpi batch --preset a4-poster-3x3 --dpi 5000 WILL_FAIL)
+bb_add_cli_test(cli_batch_soft batch --preset 10x15-cm-borderless --min-dpi 200
+    EXPECT "warning: .+sample.png: Prints at [0-9]+ dpi, below 200 dpi: it will look soft.")
 bb_add_cli_test(cli_batch_cmyk batch --preset a4-contact-sheet --cmyk
     EXPECT "1 image with A4 contact sheet: 1 sheet in 1 PDF")
 bb_add_cli_test(cli_rejects_unknown_preset batch --preset nonsense WILL_FAIL)

@@ -4,6 +4,7 @@
 #include "app/imagelist.h"
 
 #include "app/actionicon.h"
+#include "core/resolution.h"
 
 #include <QAction>
 #include <QDir>
@@ -16,8 +17,10 @@
 #include <QIcon>
 #include <QLabel>
 #include <QMimeData>
+#include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
+#include <QStyle>
 #include <QTransform>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -30,6 +33,7 @@ namespace bb::app {
 namespace {
 
 constexpr int kIconSide = 64;
+constexpr int kBadgeSide = 24; // the warning on the icon of a soft image
 constexpr int kIdRole = Qt::UserRole;
 
 bool hasFiles(const QMimeData *mime)
@@ -275,6 +279,20 @@ void ImageList::setAdjust(int index, const core::ImageAdjust &adjust)
     emit changed();
 }
 
+void ImageList::setResolutions(const std::vector<double> &dpi, int softLimit)
+{
+    const bool limitChanged = softLimit != m_softLimit;
+    m_softLimit = softLimit;
+    for (int i = 0; i < count(); ++i) {
+        ImageEntry *image = entryById(idAt(i));
+        const double value = static_cast<size_t>(i) < dpi.size() ? dpi[static_cast<size_t>(i)] : 0.0;
+        if (!image || (image->dpi == value && !limitChanged))
+            continue;
+        image->dpi = value;
+        updateItem(i);
+    }
+}
+
 void ImageList::finishLoading(int id, const render::ImagePreview &preview)
 {
     ImageEntry *image = entryById(id);
@@ -298,17 +316,30 @@ void ImageList::updateItem(int index)
     const ImageEntry *image = entry(index);
     if (!item || !image)
         return;
+    const bool soft = image->isReady() && core::isSoft(image->dpi, m_softLimit);
     QString detail;
     if (image->loading)
         detail = tr("Reading…");
     else if (!image->isReady())
         detail = tr("Cannot read this file");
+    else if (image->dpi > 0.0)
+        detail = tr("%1 × %2 px, %3 dpi")
+                     .arg(image->pixels.width())
+                     .arg(image->pixels.height())
+                     .arg(image->dpi, 0, 'f', 0);
     else
         detail = tr("%1 × %2 px").arg(image->pixels.width()).arg(image->pixels.height());
     item->setText(QFileInfo(image->path).fileName() + u'\n' + detail);
-    item->setToolTip(image->error.isEmpty()
-                         ? QDir::toNativeSeparators(image->path)
-                         : QDir::toNativeSeparators(image->path) + u'\n' + image->error);
+    QString tip = QDir::toNativeSeparators(image->path);
+    if (!image->error.isEmpty())
+        tip += u'\n' + image->error;
+    const QString softText =
+        soft ? tr("Low resolution, below %1 dpi: it will look soft in print.").arg(m_softLimit)
+             : QString();
+    if (soft)
+        tip += u'\n' + softText;
+    item->setToolTip(tip);
+    item->setData(Qt::AccessibleDescriptionRole, softText);
 
     // The icon shows the turns, so the list says which way each photo will print.
     QImage icon = image->thumbnail;
@@ -316,6 +347,19 @@ void ImageList::updateItem(int index)
         icon = icon.scaled(kIconSide, kIconSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         if (image->adjust.quarterTurns != 0)
             icon = icon.transformed(QTransform().rotate(90.0 * image->adjust.quarterTurns));
+    }
+    if (soft) {
+        // A warning in the corner of the icon's square, over the picture.
+        QImage marked(kIconSide, kIconSide, QImage::Format_ARGB32_Premultiplied);
+        marked.fill(Qt::transparent);
+        QPainter painter(&marked);
+        if (!icon.isNull())
+            painter.drawImage((kIconSide - icon.width()) / 2, (kIconSide - icon.height()) / 2, icon);
+        style()->standardIcon(QStyle::SP_MessageBoxWarning)
+            .paint(&painter, QRect(kIconSide - kBadgeSide, kIconSide - kBadgeSide, kBadgeSide,
+                                   kBadgeSide));
+        painter.end();
+        icon = marked;
     }
     item->setIcon(icon.isNull() ? QIcon() : QIcon(QPixmap::fromImage(icon)));
 }

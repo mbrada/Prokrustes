@@ -291,6 +291,10 @@ void BatchDialog::finish()
     else if (problems > 0)
         m_status->setText(counted(problems, tr("Done, but 1 problem needs a look."),
                                   tr("Done, but %1 problems need a look.")));
+    else if (!m_report.softImages.empty())
+        m_status->setText(counted(static_cast<int>(m_report.softImages.size()),
+                                  tr("Done; 1 image has a low resolution."),
+                                  tr("Done; %1 images have a low resolution.")));
     else
         m_status->setText(tr("Done."));
     m_reportView->setPlainText(reportText());
@@ -317,15 +321,20 @@ QString BatchDialog::reportText() const
     }
     if (report.cancelled)
         lines << tr("Stopped before the end.");
-    if (!report.problems.empty()) {
-        lines << QString() << tr("Not printed:");
-        for (const batch::BatchProblem &problem : report.problems) {
-            const QString what = problem.path.isEmpty()
+    const auto list = [&lines](const QString &heading,
+                               const std::vector<batch::BatchProblem> &entries) {
+        if (entries.empty())
+            return;
+        lines << QString() << heading;
+        for (const batch::BatchProblem &entry : entries) {
+            const QString what = entry.path.isEmpty()
                                      ? QString()
-                                     : QFileInfo(problem.path).fileName() + QStringLiteral(": ");
-            lines << QStringLiteral("  ") + what + problem.message;
+                                     : QFileInfo(entry.path).fileName() + QStringLiteral(": ");
+            lines << QStringLiteral("  ") + what + entry.message;
         }
-    }
+    };
+    list(tr("Not printed:"), report.problems);
+    list(tr("Low resolution:"), report.softImages);
     return lines.join(u'\n');
 }
 

@@ -36,6 +36,10 @@ std::optional<LayoutMode> modeFromKey(QStringView key);
 // photos lay out each image on its own sheets.
 bool usesAllImages(LayoutMode mode);
 
+// True for the modes whose pictures are prints in their own right, so that a soft one
+// deserves a warning; false for contact sheets, whose small pictures are an overview.
+bool checksResolution(LayoutMode mode);
+
 // How colours outside a press's gamut are brought into it, when converting to CMYK.
 enum class RenderingIntent { Perceptual, RelativeColorimetric, Saturation, AbsoluteColorimetric };
 
@@ -119,6 +123,9 @@ struct LayoutPreset
     double bleed = 0.0;
     MarkOptions marks;
     int printDpi = kDefaultPrintDpi; // kMinPrintDpi to kMaxPrintDpi
+    // Images that print below it, or below printDpi when that is lower, are named as soft
+    // (softResolutionLimit()); kMinPrintDpi to kMaxPrintDpi.
+    int minimumDpi = kDefaultMinimumDpi;
     ColourSettings colour; // of PDFs
     // Every mode's settings, so a change of mode keeps them; files keep the mode's own.
     PosterSettings poster;
@@ -133,7 +140,8 @@ inline constexpr int kPresetVersion = 1;
 // The preset as JSON for a file: {"format": "bleedbuddy-preset", "version": 1, "mode":
 // "poster", "paper": "A4", "margin": "10 mm", ..., "dpi": 300, "poster": {...}}. Lengths
 // are text with a unit, paper of a known size is its key, and only the settings of
-// `preset.mode` appear. Versions that predate "dpi" ignore it and print at 300 dpi.
+// `preset.mode` appear. Versions that predate "dpi" ignore it and print at 300 dpi, and
+// those that predate "minDpi", the minimum resolution, ignore that.
 // CMYK output adds "colour": {"output": "cmyk", "profile": "fogra39", "intent":
 // "relative", "blackPointCompensation": true}; RGB, the default, leaves it out, so
 // versions that predate it read the preset as they always did.

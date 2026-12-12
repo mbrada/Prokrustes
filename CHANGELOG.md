@@ -1,7 +1,16 @@
 # Changelog
 
 What each release of BleedBuddy changed. The section of a version is also the text of its
-GitHub release, so every `v*` tag needs one here first.
+GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
+"Unreleased", which becomes the version's section when it is released.
+
+## Unreleased
+
+- **Soft images are named.** The image list shows the resolution each image prints at and
+  marks those below a limit, by default 150 dpi (*Warn below* in the Paper settings, kept in
+  presets and job files as `minDpi`); the summary names them. Batches list them in their
+  report, and the command line warns about them, with `--min-dpi` for another limit. A
+  lower print resolution is the limit instead. Contact sheets, an overview, are not checked.
 
 ## 0.1.0 — 2026-12-12
 

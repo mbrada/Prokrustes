@@ -14,6 +14,7 @@
 #include <QWidget>
 
 #include <map>
+#include <vector>
 
 class QLabel;
 class QMimeData;
@@ -30,6 +31,7 @@ struct ImageEntry
     QImage thumbnail; // small, for the list and for previews of many images
     QString error;    // why the file cannot be read
     bool loading = true;
+    double dpi = 0.0; // what it prints at in the window's layout; 0 when it does not print
 
     bool isReady() const { return !loading && pixels.isValid() && !pixels.isEmpty(); }
 };
@@ -85,6 +87,11 @@ public:
 
     void setAdjust(int index, const core::ImageAdjust &adjust);
 
+    // The resolution each image prints at, by index (0, or no entry, for one that does not
+    // print), and the limit below which it prints soft: the list shows the resolution, and
+    // a warning on the icons of soft images. changed() does not follow.
+    void setResolutions(const std::vector<double> &dpi, int softLimit);
+
     // Thumbnails are at most this many pixels on their longer side.
     static constexpr int kThumbnailSide = 384;
 
@@ -106,6 +113,7 @@ private:
     QPushButton *m_remove = nullptr;
     std::map<int, ImageEntry> m_entries; // by id, which list items carry
     int m_nextId = 0;
+    int m_softLimit = 0;
 };
 
 } // namespace bb::app

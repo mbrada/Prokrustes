@@ -18,6 +18,7 @@
 #include <QSet>
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <optional>
 #include <set>
@@ -69,6 +70,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
     const core::LayoutPreset &preset = spec.preset;
     DocumentLayout result;
     core::Layout &layout = result.layout;
+    std::vector<QSizeF> sizes(spec.images.size()); // by the batch's image index
     if (core::usesAllImages(preset.mode)) {
         // One grid of every image; one that cannot be read leaves its cell empty.
         std::vector<core::GridImage> images;
@@ -78,6 +80,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
             const QSize pixels = render::readImageSize(image.path, &error);
             if (!pixels.isValid())
                 report.problems.push_back({image.path, error});
+            sizes[static_cast<size_t>(index)] = QSizeF(pixels);
             core::GridImage grid{QSizeF(pixels), image.adjust, QString()};
             if (preset.mode == core::LayoutMode::Contact && preset.contact.captions)
                 grid.caption = core::contactCaption(QFileInfo(image.path).fileName(), pixels);
@@ -104,6 +107,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
                 report.problems.push_back({image.path, error});
                 continue;
             }
+            sizes[static_cast<size_t>(index)] = QSizeF(pixels);
             core::Layout own =
                 core::presetLayout(preset, {core::GridImage{QSizeF(pixels), image.adjust, {}}});
             if (!own.isValid()) {
@@ -120,6 +124,17 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
     for (int sheet = 0; sheet < layout.sheetCount(); ++sheet) {
         for (const core::Placement &placement : layout.sheets[static_cast<size_t>(sheet)].placements)
             result.lastSheet[placement.image] = sheet;
+    }
+    if (core::checksResolution(preset.mode)) {
+        const std::vector<double> dpi = core::imageResolutions(layout, sizes);
+        const int limit = core::softResolutionLimit(preset.minimumDpi, preset.printDpi);
+        for (int index : core::softImages(dpi, limit)) {
+            report.softImages.push_back(
+                {spec.images[static_cast<size_t>(index)].path,
+                 Tr::tr("Prints at %1 dpi, below %2 dpi: it will look soft.")
+                     .arg(std::lround(dpi[static_cast<size_t>(index)]))
+                     .arg(limit)});
+        }
     }
     return result;
 }

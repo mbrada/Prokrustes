@@ -74,6 +74,10 @@ struct BatchReport
     int sheets = 0;
     QStringList outputs; // the files written
     std::vector<BatchProblem> problems;
+    // Images that print below the preset's minimum resolution, or its print resolution
+    // when that is lower (core::softResolutionLimit()), so they look soft. Not a problem:
+    // they are printed all the same.
+    std::vector<BatchProblem> softImages;
     bool cancelled = false;
 
     bool succeeded() const { return !cancelled && problems.empty(); }

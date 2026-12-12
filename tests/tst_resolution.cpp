@@ -29,6 +29,8 @@ private slots:
     void dpiCountsTheShareAndBleed();
     void dpiOfATurnedImage();
     void pixelsNeededMatchTheDpi();
+    void resolutionOfEachImage();
+    void softLimitAndImages();
 };
 
 void TestResolution::dpiOfAWholeImage()
@@ -68,6 +70,54 @@ void TestResolution::pixelsNeededMatchTheDpi()
     QVERIFY(qAbs(needed.width() - 600.0) < kTolerance);
     QVERIFY(qAbs(needed.height() - 2400.0) < kTolerance);
     QVERIFY(qAbs(placementDpi(placement, needed) - 300.0) < kTolerance);
+}
+
+void TestResolution::resolutionOfEachImage()
+{
+    // Image 0 on two sheets, at 300 dpi and, with half the pixels, at 150 dpi; image 1 at
+    // 100 dpi; image 2 not placed; image 3 placed but of unknown size.
+    Layout layout;
+    Sheet first;
+    first.placements = {wholeImage()};
+    Placement other = wholeImage();
+    other.image = 1;
+    first.placements.push_back(other);
+    Sheet second;
+    Placement half = wholeImage();
+    half.source = QRectF(0, 0, 0.5, 0.5);
+    second.placements = {half};
+    Placement unknown = wholeImage();
+    unknown.image = 3;
+    Placement beyond = wholeImage();
+    beyond.image = 7; // no such image: ignored
+    second.placements.push_back(unknown);
+    second.placements.push_back(beyond);
+    layout.sheets = {first, second};
+
+    const std::vector<double> dpi = imageResolutions(
+        layout, {QSizeF(1200, 600), QSizeF(400, 200), QSizeF(4000, 2000), QSizeF()});
+    QCOMPARE(dpi.size(), size_t(4));
+    QVERIFY(qAbs(dpi[0] - 150.0) < kTolerance);
+    QVERIFY(qAbs(dpi[1] - 100.0) < kTolerance);
+    QCOMPARE(dpi[2], 0.0);
+    QCOMPARE(dpi[3], 0.0);
+    QVERIFY(imageResolutions(Layout(), {QSizeF(1200, 600)}) == std::vector<double>{0.0});
+}
+
+void TestResolution::softLimitAndImages()
+{
+    // A print resolution below the minimum is the limit: the user chose it.
+    QCOMPARE(softResolutionLimit(150, 300), 150);
+    QCOMPARE(softResolutionLimit(150, 100), 100);
+
+    // Compared as whole dpi, as the summary shows them: 149.6 shows as 150.
+    QVERIFY(isSoft(149.4, 150));
+    QVERIFY(!isSoft(149.6, 150));
+    QVERIFY(!isSoft(150.0, 150));
+    QVERIFY(!isSoft(0.0, 150)); // not placed
+
+    QVERIFY(softImages({300.0, 0.0, 92.0, 149.0, 150.0}, 150) == (std::vector<int>{2, 3}));
+    QVERIFY(softImages({}, 150).empty());
 }
 
 QTEST_GUILESS_MAIN(TestResolution)

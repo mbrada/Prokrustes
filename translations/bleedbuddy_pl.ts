@@ -112,6 +112,14 @@
         <translation>Gotowe, ale są problemy wymagające uwagi (%1).</translation>
     </message>
     <message>
+        <source>Done; 1 image has a low resolution.</source>
+        <translation>Gotowe; 1 obraz ma niską rozdzielczość.</translation>
+    </message>
+    <message>
+        <source>Done; %1 images have a low resolution.</source>
+        <translation>Gotowe; niektóre obrazy mają niską rozdzielczość (%1).</translation>
+    </message>
+    <message>
         <source>Done.</source>
         <translation>Gotowe.</translation>
     </message>
@@ -154,6 +162,10 @@
     <message>
         <source>Not printed:</source>
         <translation>Nie wydrukowano:</translation>
+    </message>
+    <message>
+        <source>Low resolution:</source>
+        <translation>Niska rozdzielczość:</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -429,8 +441,16 @@ Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii ci�
         <translation>Nie można odczytać tego pliku</translation>
     </message>
     <message>
+        <source>%1 × %2 px, %3 dpi</source>
+        <translation>%1 × %2 px, %3 dpi</translation>
+    </message>
+    <message>
         <source>%1 × %2 px</source>
         <translation>%1 × %2 px</translation>
+    </message>
+    <message>
+        <source>Low resolution, below %1 dpi: it will look soft in print.</source>
+        <translation>Niska rozdzielczość, poniżej %1 dpi: na wydruku będzie nieostry.</translation>
     </message>
     <message>
         <source>1 image</source>
@@ -671,6 +691,10 @@ przy 150 dpi: %5</translation>
         <translation> dpi</translation>
     </message>
     <message>
+        <source>Images that print at a lower resolution will look soft: the image list marks them and the summary names them. 150 dpi suits most prints, posters seen from afar get away with less. A lower print resolution is the limit instead.</source>
+        <translation>Obrazy drukowane w niższej rozdzielczości będą nieostre: lista obrazów je oznacza, a podsumowanie wymienia. 150 dpi pasuje do większości wydruków, plakatom oglądanym z daleka wystarczy mniej. Jeśli rozdzielczość druku jest niższa, to ona jest granicą.</translation>
+    </message>
+    <message>
         <source>Paper</source>
         <translation>Papier</translation>
     </message>
@@ -697,6 +721,10 @@ przy 150 dpi: %5</translation>
     <message>
         <source>Resolution:</source>
         <translation>Rozdzielczość:</translation>
+    </message>
+    <message>
+        <source>Warn below:</source>
+        <translation>Ostrzegaj poniżej:</translation>
     </message>
     <message>
         <source>How far the picture runs past the cut, so a slightly uneven cut leaves no white edge. Print shops usually ask for 3 mm.</source>
@@ -953,9 +981,19 @@ przy 150 dpi: %5</translation>
     </message>
     <message>
         <source>
-Low resolution: the print will look soft.</source>
+Low resolution, below %1 dpi: the print will look soft.</source>
         <translation>
-Niska rozdzielczość: wydruk będzie nieostry.</translation>
+Niska rozdzielczość, poniżej %1 dpi: wydruk będzie nieostry.</translation>
+    </message>
+    <message>
+        <source>%1, … (%2 in all)</source>
+        <translation>%1, … (łącznie %2)</translation>
+    </message>
+    <message>
+        <source>
+Low resolution, below %1 dpi, so these will look soft: %2</source>
+        <translation>
+Niska rozdzielczość, poniżej %1 dpi, te będą nieostre: %2</translation>
     </message>
     <message>
         <source>
@@ -1167,6 +1205,10 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
 </context>
 <context>
     <name>bb::batch::Batch</name>
+    <message>
+        <source>Prints at %1 dpi, below %2 dpi: it will look soft.</source>
+        <translation>Drukowany w rozdzielczości %1 dpi, poniżej %2 dpi: będzie nieostry.</translation>
+    </message>
     <message>
         <source>There are no images to print.</source>
         <translation>Brak obrazów do wydrukowania.</translation>

@@ -3,7 +3,10 @@
 
 #include "app/modepanel.h"
 
+#include "core/resolution.h"
+
 #include <QComboBox>
+#include <QStringList>
 #include <QVariant>
 
 #include <cmath>
@@ -11,7 +14,8 @@
 namespace bb::app {
 namespace {
 
-constexpr double kLowResolutionDpi = 100.0;
+// A summary names at most this many soft images.
+constexpr int kNamedSoftImages = 3;
 
 } // namespace
 
@@ -26,6 +30,11 @@ double LayoutInput::aspectRatio() const
     return pixels.height() > 0.0 ? pixels.width() / pixels.height() : 0.0;
 }
 
+int LayoutInput::softLimit() const
+{
+    return core::softResolutionLimit(minimumDpi, printDpi);
+}
+
 core::LayoutPreset LayoutInput::sheetPreset() const
 {
     core::LayoutPreset preset;
@@ -35,6 +44,7 @@ core::LayoutPreset LayoutInput::sheetPreset() const
     preset.bleed = bleed;
     preset.marks = marks;
     preset.printDpi = printDpi;
+    preset.minimumDpi = minimumDpi;
     preset.colour = colour;
     return preset;
 }
@@ -75,13 +85,52 @@ QString imageSummary(const LayoutInput &input, double dpi)
                              .arg(std::lround(pixels.width()))
                              .arg(std::lround(pixels.height()))
                              .arg(dpi, 0, 'f', 0);
-    return (reduced ? text.arg(input.printDpi) : text) + lowResolutionNote(dpi);
+    QString note;
+    if (core::isSoft(dpi, input.softLimit()))
+        note = ModePanel::tr("\nLow resolution, below %1 dpi: the print will look soft.")
+                   .arg(input.softLimit());
+    return (reduced ? text.arg(input.printDpi) : text) + note;
 }
 
-QString lowResolutionNote(double dpi)
+std::vector<double> listResolutions(const LayoutInput &input, const core::Layout &layout,
+                                    bool allImages)
 {
-    return dpi < kLowResolutionDpi ? ModePanel::tr("\nLow resolution: the print will look soft.")
-                                   : QString();
+    std::vector<double> resolutions(input.images.size(), 0.0);
+    if (allImages) {
+        std::vector<QSizeF> sizes;
+        sizes.reserve(input.images.size());
+        for (const InputImage &image : input.images)
+            sizes.emplace_back(image.pixels);
+        resolutions = core::imageResolutions(layout, sizes);
+    } else if (input.current >= 0 && static_cast<size_t>(input.current) < resolutions.size()) {
+        resolutions[static_cast<size_t>(input.current)] = currentImageDpi(input, layout);
+    }
+    return resolutions;
+}
+
+double currentImageDpi(const LayoutInput &input, const core::Layout &layout)
+{
+    return core::imageResolutions(layout, {QSizeF(input.imagePixels)}).front();
+}
+
+QString softImagesNote(const LayoutInput &input, const core::Layout &layout)
+{
+    const std::vector<int> soft =
+        core::softImages(listResolutions(input, layout, true), input.softLimit());
+    if (soft.empty())
+        return {};
+    QStringList names;
+    for (int index : soft) {
+        if (names.size() == kNamedSoftImages)
+            break;
+        names << input.images[static_cast<size_t>(index)].name;
+    }
+    QString list = names.join(QStringLiteral(", "));
+    if (soft.size() > static_cast<size_t>(kNamedSoftImages))
+        list = ModePanel::tr("%1, … (%2 in all)").arg(list).arg(soft.size());
+    return ModePanel::tr("\nLow resolution, below %1 dpi, so these will look soft: %2")
+        .arg(input.softLimit())
+        .arg(list);
 }
 
 QString unreadImagesNote(const LayoutInput &input)

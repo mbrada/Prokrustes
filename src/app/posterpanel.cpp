@@ -156,8 +156,7 @@ LayoutResult PosterPanel::compute(const LayoutInput &input) const
     }
     result.printSize = plan.posterSize;
 
-    const double inches = plan.posterSize.width() / core::kPointsPerInch;
-    const double dpi = input.adjustedPixels().width() / inches;
+    const double dpi = currentImageDpi(input, result.layout);
     QString text = tr("Poster %1\n%2 × %3 = %4 sheets, %5\n")
                        .arg(formatSize(plan.posterSize, input.unit))
                        .arg(plan.columns)

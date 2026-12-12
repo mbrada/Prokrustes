@@ -462,6 +462,11 @@ bool usesAllImages(LayoutMode mode)
     return mode == LayoutMode::Grid || mode == LayoutMode::Contact;
 }
 
+bool checksResolution(LayoutMode mode)
+{
+    return mode != LayoutMode::Contact;
+}
+
 QJsonObject presetToJson(const LayoutPreset &preset)
 {
     QJsonObject json;
@@ -493,6 +498,7 @@ QJsonObject presetToJson(const LayoutPreset &preset)
         {QStringLiteral("cutLines"), preset.marks.cutLines},
     };
     json[u"dpi"] = preset.printDpi;
+    json[u"minDpi"] = preset.minimumDpi;
     if (const ColourSettings &colour = preset.colour; colour.cmyk) {
         QJsonObject object{
             {QStringLiteral("output"), keyOf<bool>(kColourOutputs, true)},
@@ -552,6 +558,7 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
     marks.flag("registrationMarks", preset.marks.registrationMarks);
     marks.flag("cutLines", preset.marks.cutLines);
     reader.count("dpi", preset.printDpi, kMinPrintDpi, kMaxPrintDpi);
+    reader.count("minDpi", preset.minimumDpi, kMinPrintDpi, kMaxPrintDpi);
     const Reader colour = reader.nested("colour");
     colour.choice<bool>("output", kColourOutputs, preset.colour.cmyk);
     colour.text("profile", preset.colour.profile);

@@ -246,12 +246,22 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 Proposed on 2026-12-12, in this order: small steps that save paper first, then the larger
 features.
 
-- [ ] **Resolution per image**: the summary already gives the lowest resolution of a layout and
+- [x] **Resolution per image**: the summary already gives the lowest resolution of a layout and
       warns below a fixed 100 dpi, but it does not say which image is the soft one. Mark each
       image in the image list with the resolution it prints at (a warning badge below the
       limit), make the limit a setting (default 150 dpi), list low images in the batch report,
       and warn on the command line too. `core::placementDpi()` already gives the resolution
       of a placement; the check against the limit goes into core, with unit tests.
+      `core::imageResolutions()` gives each image's lowest resolution in a layout and
+      `softImages()` those below `softResolutionLimit()`: the preset's `minimumDpi`
+      (`"minDpi"`, default 150), or its print resolution when that is lower, since a chosen
+      100 dpi for a poster should not warn. Warn below in the Paper group; the image list
+      shows "… px, 214 dpi" and the style's warning icon on a soft thumbnail, the summary
+      names up to three soft images, `BatchReport::softImages` lists them without failing the
+      batch, and the command line warns after its summary line, `--min-dpi` setting the
+      limit. Contact sheets are an overview and are not checked
+      (`core::checksResolution()`). `CHANGELOG.md` gained an Unreleased section, which the
+      release test skips.
 - [ ] **Print or export a page range**: "only sheet B3 again" when one tile of a poster comes out
       wrong. A range field (`1-3, 5`) for PDF export and printing, and `--pages` on the command
       line; core parses the range and picks the sheets.

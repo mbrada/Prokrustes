@@ -167,6 +167,7 @@ private:
     LengthSpinBox *m_margin = nullptr;
     QComboBox *m_printDpi = nullptr; // the usual resolutions, and Custom
     QSpinBox *m_customDpi = nullptr;  // for Custom; follows the others otherwise
+    QSpinBox *m_minimumDpi = nullptr; // images below it are marked as soft
     LengthSpinBox *m_bleed = nullptr;
     QCheckBox *m_cropMarks = nullptr;
     QCheckBox *m_registrationMarks = nullptr;

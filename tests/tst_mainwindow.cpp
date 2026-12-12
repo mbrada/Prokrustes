@@ -136,6 +136,7 @@ private slots:
     void rotatesAndCropsTheImage();
     void bleedAndMarks();
     void printResolution();
+    void softImages();
     void pdfColour();
     void softProof();
     void everyImageHasItsOwnAdjustment();
@@ -318,6 +319,7 @@ void TestMainWindow::remembersSettings()
         auto *dpi = child<QComboBox>(window, "printDpi");
         dpi->setCurrentIndex(dpi->findData(0)); // Custom
         child<QSpinBox>(window, "customDpi")->setValue(450);
+        child<QSpinBox>(window, "minimumDpi")->setValue(120);
         auto *colour = child<QComboBox>(window, "pdfColour");
         colour->setCurrentIndex(colour->findData(QStringLiteral("fogra47")));
         auto *intent = child<QComboBox>(window, "intent");
@@ -342,6 +344,7 @@ void TestMainWindow::remembersSettings()
     QCOMPARE(child<QSpinBox>(window, "sheetsAcross")->value(), 4);
     QCOMPARE(child<QComboBox>(window, "printDpi")->currentData().toInt(), 0);
     QCOMPARE(child<QSpinBox>(window, "customDpi")->value(), 450);
+    QCOMPARE(child<QSpinBox>(window, "minimumDpi")->value(), 120);
     bb::core::ColourSettings colour;
     colour.cmyk = true;
     colour.profile = QStringLiteral("fogra47");
@@ -450,6 +453,73 @@ void TestMainWindow::printResolution()
     QVERIFY(!custom->isHidden());
     QCOMPARE(w.window.currentPreset().printDpi, 450);
     saveScreenshot(w.window, QStringLiteral("mainwindow-dpi.png"));
+}
+
+void TestMainWindow::softImages()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *minimum = child<QSpinBox>(w.window, "minimumDpi");
+    QVERIFY(minimum);
+    QCOMPARE(minimum->value(), bb::core::kDefaultMinimumDpi);
+    auto *view = w.window.findChild<bb::app::ImageListView *>(QStringLiteral("imageList"));
+
+    // 1600 px across a 15 cm print are 271 dpi: fine for the default 150 dpi.
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(1);
+    auto *size = child<QComboBox>(w.window, "photoSize");
+    size->setCurrentIndex(size->findData(QStringLiteral("10x15cm")));
+    QVERIFY2(!summaryText(w.window).contains(QStringLiteral("Low resolution")),
+             qPrintable(summaryText(w.window)));
+    QVERIFY2(view->item(0)->text().endsWith(QStringLiteral("1600 × 1200 px, 271 dpi")),
+             qPrintable(view->item(0)->text()));
+    QVERIFY(!view->item(0)->toolTip().contains(QStringLiteral("Low resolution")));
+
+    // Asking for 300 dpi makes it soft, in the summary and in the list.
+    minimum->setValue(300);
+    QVERIFY2(summaryText(w.window).contains(
+                 QStringLiteral("Low resolution, below 300 dpi: the print will look soft.")),
+             qPrintable(summaryText(w.window)));
+    QVERIFY(view->item(0)->toolTip().contains(QStringLiteral("Low resolution, below 300 dpi")));
+    QCOMPARE(w.window.currentPreset().minimumDpi, 300);
+    // A lower print resolution is the limit instead.
+    auto *dpi = child<QComboBox>(w.window, "printDpi");
+    dpi->setCurrentIndex(dpi->findData(200));
+    QVERIFY2(!summaryText(w.window).contains(QStringLiteral("Low resolution")),
+             qPrintable(summaryText(w.window)));
+    QVERIFY(!view->item(0)->toolTip().contains(QStringLiteral("Low resolution")));
+    dpi->setCurrentIndex(dpi->findData(300));
+
+    // A grid names the soft photos; the list gives each its resolution.
+    QVERIFY(addPhotos(w.window, w.dir, 4));
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(2);
+    const QString summary = summaryText(w.window);
+    QVERIFY2(summary.contains(QStringLiteral(
+                 "Low resolution, below 300 dpi, so these will look soft: photo.png, "
+                 "extra-0.png, extra-1.png, … (5 in all)")),
+             qPrintable(summary));
+    for (int i = 0; i < 5; ++i) {
+        QVERIFY2(view->item(i)->text().endsWith(QStringLiteral(" dpi")),
+                 qPrintable(view->item(i)->text()));
+    }
+    saveScreenshot(w.window, QStringLiteral("mainwindow-soft.png"));
+    minimum->setValue(100);
+    QVERIFY2(!summaryText(w.window).contains(QStringLiteral("Low resolution")),
+             qPrintable(summaryText(w.window)));
+
+    // A single-image mode gives the current image alone a resolution.
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(1);
+    w.window.imageList()->setCurrentIndex(2);
+    QVERIFY(view->item(2)->text().endsWith(QStringLiteral(" dpi")));
+    QVERIFY(view->item(0)->text().endsWith(QStringLiteral(" px")));
+    // Contact sheets are an overview: no resolutions.
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(3);
+    QVERIFY(view->item(2)->text().endsWith(QStringLiteral(" px")));
+
+    // A preset brings its own minimum.
+    bb::core::LayoutPreset preset = bb::batch::builtInPresets().front();
+    preset.minimumDpi = 90;
+    w.window.applyPreset(preset);
+    QCOMPARE(minimum->value(), 90);
 }
 
 void TestMainWindow::pdfColour()

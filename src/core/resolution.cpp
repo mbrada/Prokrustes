@@ -6,6 +6,7 @@
 #include "core/units.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace bb::core {
 namespace {
@@ -32,6 +33,44 @@ QSizeF pixelsNeeded(const Placement &placement, double dpi)
     const QSizeF inches = inchesAsLoaded(placement);
     return QSizeF(inches.width() * dpi / placement.source.width(),
                   inches.height() * dpi / placement.source.height());
+}
+
+std::vector<double> imageResolutions(const Layout &layout, const std::vector<QSizeF> &imageSizes)
+{
+    std::vector<double> resolutions(imageSizes.size(), 0.0);
+    for (const Sheet &sheet : layout.sheets) {
+        for (const Placement &placement : sheet.placements) {
+            if (placement.image < 0 || static_cast<size_t>(placement.image) >= imageSizes.size())
+                continue;
+            const QSizeF size = imageSizes[static_cast<size_t>(placement.image)];
+            if (size.isEmpty() || placement.drawn().isEmpty())
+                continue;
+            const double dpi = placementDpi(placement, size);
+            double &lowest = resolutions[static_cast<size_t>(placement.image)];
+            lowest = lowest > 0.0 ? std::min(lowest, dpi) : dpi;
+        }
+    }
+    return resolutions;
+}
+
+int softResolutionLimit(int minimumDpi, int printDpi)
+{
+    return std::min(minimumDpi, printDpi);
+}
+
+bool isSoft(double dpi, int limit)
+{
+    return dpi > 0.0 && std::lround(dpi) < limit;
+}
+
+std::vector<int> softImages(const std::vector<double> &resolutions, int limit)
+{
+    std::vector<int> soft;
+    for (size_t i = 0; i < resolutions.size(); ++i) {
+        if (isSoft(resolutions[i], limit))
+            soft.push_back(static_cast<int>(i));
+    }
+    return soft;
 }
 
 } // namespace bb::core

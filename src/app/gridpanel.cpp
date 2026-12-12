@@ -217,18 +217,18 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
             + (sheets == 1 ? tr(" on 1 sheet") : tr(" on %1 sheets").arg(sheets));
 
     double lowest = std::numeric_limits<double>::infinity();
+    for (double dpi : listResolutions(input, result.layout, true)) {
+        if (dpi > 0.0)
+            lowest = std::min(lowest, dpi);
+    }
     bool missingMarks = false;
     for (const core::Sheet &sheet : result.layout.sheets) {
-        for (const core::Placement &placement : sheet.placements) {
-            const QSizeF pixels = images[static_cast<size_t>(placement.image)].size;
-            lowest = std::min(lowest, core::placementDpi(placement, pixels));
-        }
         missingMarks |= input.marks.cropMarks && !sheet.placements.empty()
                         && sheet.cropMarks.empty();
     }
     if (std::isfinite(lowest)) {
         text += tr(", %1 dpi or finer").arg(lowest, 0, 'f', 0);
-        text += lowResolutionNote(lowest);
+        text += softImagesNote(input, result.layout);
     }
     if (missingMarks)
         text += tr("\nThe grid leaves no room for crop marks in the margins: try cut lines.");

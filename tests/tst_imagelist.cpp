@@ -24,6 +24,7 @@ private slots:
     void addLoadedNeedsNoWaiting();
     void reordersAndRemoves();
     void keepsAnAdjustmentPerImage();
+    void showsResolutionsAndSoftImages();
     void takesDroppedFilesAndFolders();
 
 private:
@@ -137,6 +138,45 @@ void TestImageList::keepsAnAdjustmentPerImage()
     list.setAdjust(1, adjust);
     QCOMPARE(list.entry(1)->adjust.quarterTurns, 1);
     QCOMPARE(list.entry(0)->adjust, bb::core::ImageAdjust{});
+}
+
+void TestImageList::showsResolutionsAndSoftImages()
+{
+    const QString a = writeImage(QStringLiteral("e.png"), QSize(40, 30));
+    ImageList list;
+    list.addFiles({a, a, a});
+    QTRY_VERIFY(!list.isLoading());
+    auto *view = list.findChild<ImageListView *>(QStringLiteral("imageList"));
+    const QImage plainIcon = view->item(0)->icon().pixmap(64).toImage();
+
+    QSignalSpy changed(&list, &ImageList::changed);
+    // The third does not print; an entry missing at the end counts as 0.
+    list.setResolutions({300.4, 92.0}, 150);
+    QCOMPARE(changed.size(), 0); // the window sets them after laying out: no loop
+    QCOMPARE(list.entry(0)->dpi, 300.4);
+    QVERIFY(view->item(0)->text().endsWith(QStringLiteral("40 × 30 px, 300 dpi")));
+    QVERIFY(view->item(1)->text().endsWith(QStringLiteral("40 × 30 px, 92 dpi")));
+    QVERIFY(view->item(2)->text().endsWith(QStringLiteral("40 × 30 px")));
+
+    // The soft one says so, in its tooltip and with a warning on its icon.
+    QVERIFY(!view->item(0)->toolTip().contains(QStringLiteral("Low resolution")));
+    QVERIFY(view->item(1)->toolTip().contains(
+        QStringLiteral("Low resolution, below 150 dpi: it will look soft in print.")));
+    QVERIFY(!view->item(1)->data(Qt::AccessibleDescriptionRole).toString().isEmpty());
+    QCOMPARE(view->item(0)->icon().pixmap(64).toImage(), plainIcon);
+    QVERIFY(view->item(1)->icon().pixmap(64).toImage() != plainIcon);
+
+    // A lower limit takes the warning away.
+    list.setResolutions({300.4, 92.0}, 90);
+    QVERIFY(!view->item(1)->toolTip().contains(QStringLiteral("Low resolution")));
+    QCOMPARE(view->item(1)->icon().pixmap(64).toImage(), plainIcon);
+
+    // Moving an image takes its resolution along until the next layout.
+    list.moveImage(1, 0);
+    QCOMPARE(list.entry(0)->dpi, 92.0);
+    list.setResolutions({}, 150);
+    QCOMPARE(list.entry(0)->dpi, 0.0);
+    QVERIFY(view->item(0)->text().endsWith(QStringLiteral("40 × 30 px")));
 }
 
 void TestImageList::takesDroppedFilesAndFolders()

@@ -14,6 +14,7 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QProgressBar>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -141,9 +142,17 @@ void TestBatchDialog::runsInTheBackground()
     QCOMPARE(report.sheets, 3 * 4);
     auto *progress = child<QProgressBar>(dialog, "batchProgress");
     QCOMPARE(progress->value(), progress->maximum());
-    QCOMPARE(child<QLabel>(dialog, "batchStatus")->text(), QStringLiteral("Done."));
+    // 600 px across a poster of two A4 sheets are far below 150 dpi: printed all the same,
+    // and named.
+    QCOMPARE(report.softImages.size(), size_t(3));
+    QCOMPARE(child<QLabel>(dialog, "batchStatus")->text(),
+             QStringLiteral("Done; 3 images have a low resolution."));
     const QString text = child<QPlainTextEdit>(dialog, "batchReport")->toPlainText();
     QVERIFY2(text.startsWith(QStringLiteral("Wrote 3 PDFs with 12 sheets of 3 images:")),
+             qPrintable(text));
+    QVERIFY2(text.contains(QRegularExpression(
+                 QStringLiteral("\nLow resolution:\n  photo1.png: Prints at \\d+ dpi, below "
+                                "150 dpi: it will look soft.\n"))),
              qPrintable(text));
 
     // The folder and the names are remembered for the next batch.

@@ -45,14 +45,18 @@ struct LayoutInput
     QSize imagePixels; // the current image, as stored, after the EXIF orientation
     core::ImageAdjust adjust; // of the current image
     std::vector<InputImage> images; // every image of the list, in order
+    int current = -1;               // the current image's index in `images`
     QString folder; // the name of the folder the first image is in
     core::MarkOptions marks;
     int printDpi = core::kDefaultPrintDpi; // images are reduced to this when printed
+    int minimumDpi = core::kDefaultMinimumDpi; // images below it are named as soft
     core::ColourSettings colour;             // of PDFs
     core::LengthUnit unit = core::LengthUnit::Millimeter; // for the summary
 
     QSizeF adjustedPixels() const;
     double aspectRatio() const;
+    // The resolution below which an image prints soft: core::softResolutionLimit().
+    int softLimit() const;
     // The sheet settings as a preset, for a panel to add its own.
     core::LayoutPreset sheetPreset() const;
 };
@@ -125,11 +129,22 @@ signals:
 bool sameSize(QSizeF a, QSizeF b);
 
 // "Image 1600 × 1200 px, 150 dpi", with "printed at 300 dpi" when that is more than the
-// print resolution, and a warning when it is too soft for print.
+// print resolution, and a warning when it prints soft.
 QString imageSummary(const LayoutInput &input, double dpi);
 
-// A line saying the print will look soft when `dpi` is too low for it; empty otherwise.
-QString lowResolutionNote(double dpi);
+// The resolution each image of the list prints at in `layout`, by its index in
+// input.images: every image for a layout of them all (`allImages`), otherwise only the
+// current one, which such a layout calls image 0. 0 for an image the layout leaves out.
+std::vector<double> listResolutions(const LayoutInput &input, const core::Layout &layout,
+                                    bool allImages);
+
+// The lowest resolution the current image prints at in a layout of it alone; 0 when the
+// layout leaves it out.
+double currentImageDpi(const LayoutInput &input, const core::Layout &layout);
+
+// A line naming the images of a layout of them all that print soft, below the input's
+// soft limit; empty when none does.
+QString softImagesNote(const LayoutInput &input, const core::Layout &layout);
 
 // Lines about images of the list that are still being read or cannot be read.
 QString unreadImagesNote(const LayoutInput &input);

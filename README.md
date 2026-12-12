@@ -38,7 +38,8 @@ Screenshots and an overview are on the website,
   gamut warning. Printing at actual size within the printer's margins on each side, and a
   calibration page to catch printers that scale. Photos are prepared at a print resolution of
   your choice, 300 dpi by default: larger ones are reduced to it, so a PDF stays as small as
-  the print allows.
+  the print allows. Images too small for their print, below 150 dpi or a limit of your
+  choice, are marked in the image list, named in the summary and in batch reports.
 - **Cross-platform** — native on Linux and Windows.
 - **In your language** — English, Czech, Polish and Slovak: the system's language, or the one
   chosen in *View › Language*. The command line stays English, so that scripts can read it.
@@ -124,6 +125,7 @@ bleedbuddy-cli poster photo.jpg --width 841mm -o poster.pdf
 bleedbuddy-cli poster photo.jpg --height 100cm --paper A3 --overlap 15mm --orientation landscape
 bleedbuddy-cli poster photo.jpg --columns 4 --rows 3   # largest poster on at most 4 x 3 sheets
 bleedbuddy-cli poster photo.jpg --width 200cm --dpi 100 # seen from afar: a smaller PDF
+bleedbuddy-cli poster photo.jpg --width 200cm --min-dpi 60  # and no warning above 60 dpi
 bleedbuddy-cli photo photo.jpg                          # as large as fits on A4
 bleedbuddy-cli photo photo.jpg --size 100x150mm --paper 10x15cm --margin 0
 bleedbuddy-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
@@ -143,7 +145,8 @@ Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--p
 format name or any size such as `300x200mm`; `--crop` is x, y, width and height in percent.
 `grid` and `contact` take several images, and a folder stands for the images in it. Photos are
 loaded only as large as the print resolution needs: 300 dpi, or what `--dpi` or the preset
-says (50 to 2400); a smaller photo is used as it is. `batch` takes a preset by its name or key, a
+says (50 to 2400); a smaller photo is used as it is. A photo that prints below 150 dpi, or
+what `--min-dpi` or the preset says, gets a warning, as it will look soft. `batch` takes a preset by its name or key, a
 preset file, or a job file saved in the window; the window and the command line share the
 saved presets (`BLEEDBUDDY_PRESETS` points them at another folder). PDFs are RGB unless
 `--cmyk` or `--profile` asks for a CMYK PDF/X-4: `fogra39` (coated paper, the default),

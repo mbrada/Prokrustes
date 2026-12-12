@@ -155,8 +155,7 @@ LayoutResult PhotoPanel::compute(const LayoutInput &input) const
     }
     result.printSize = plan.frame.size();
 
-    const double shownPixels = input.adjustedPixels().width() * plan.share.width();
-    const double dpi = shownPixels / (plan.frame.width() / core::kPointsPerInch);
+    const double dpi = currentImageDpi(input, result.layout);
     QString text = tr("Photo %1 on a %2 sheet\n")
                        .arg(formatSize(plan.frame.size(), input.unit),
                             plan.orientation == core::Orientation::Portrait ? tr("portrait")

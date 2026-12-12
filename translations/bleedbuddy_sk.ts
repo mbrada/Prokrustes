@@ -112,6 +112,14 @@
         <translation>Hotovo, ale treba skontrolovať problémy (%1).</translation>
     </message>
     <message>
+        <source>Done; 1 image has a low resolution.</source>
+        <translation>Hotovo; 1 obrázok má nízke rozlíšenie.</translation>
+    </message>
+    <message>
+        <source>Done; %1 images have a low resolution.</source>
+        <translation>Hotovo; niektoré obrázky majú nízke rozlíšenie (%1).</translation>
+    </message>
+    <message>
         <source>Done.</source>
         <translation>Hotovo.</translation>
     </message>
@@ -154,6 +162,10 @@
     <message>
         <source>Not printed:</source>
         <translation>Nevytlačené:</translation>
+    </message>
+    <message>
+        <source>Low resolution:</source>
+        <translation>Nízke rozlíšenie:</translation>
     </message>
     <message>
         <source>Stop</source>
@@ -429,8 +441,16 @@ Mriežka nenecháva v okrajoch miesto na orezové značky: skúste rezacie čiar
         <translation>Tento súbor sa nedá načítať</translation>
     </message>
     <message>
+        <source>%1 × %2 px, %3 dpi</source>
+        <translation>%1 × %2 px, %3 dpi</translation>
+    </message>
+    <message>
         <source>%1 × %2 px</source>
         <translation>%1 × %2 px</translation>
+    </message>
+    <message>
+        <source>Low resolution, below %1 dpi: it will look soft in print.</source>
+        <translation>Nízke rozlíšenie, pod %1 dpi: vo výtlačku bude neostrý.</translation>
     </message>
     <message>
         <source>1 image</source>
@@ -671,6 +691,10 @@ pri 150 dpi: %5</translation>
         <translation> dpi</translation>
     </message>
     <message>
+        <source>Images that print at a lower resolution will look soft: the image list marks them and the summary names them. 150 dpi suits most prints, posters seen from afar get away with less. A lower print resolution is the limit instead.</source>
+        <translation>Obrázky vytlačené v nižšom rozlíšení budú neostré: zoznam obrázkov ich označí a súhrn ich vymenuje. Na väčšinu tlače sa hodí 150 dpi, plagátom, na ktoré sa pozerá z diaľky, stačí menej. Ak je rozlíšenie tlače nižšie, hranicou je ono.</translation>
+    </message>
+    <message>
         <source>Paper</source>
         <translation>Papier</translation>
     </message>
@@ -697,6 +721,10 @@ pri 150 dpi: %5</translation>
     <message>
         <source>Resolution:</source>
         <translation>Rozlíšenie:</translation>
+    </message>
+    <message>
+        <source>Warn below:</source>
+        <translation>Varovať pod:</translation>
     </message>
     <message>
         <source>How far the picture runs past the cut, so a slightly uneven cut leaves no white edge. Print shops usually ask for 3 mm.</source>
@@ -953,9 +981,19 @@ pri 150 dpi: %5</translation>
     </message>
     <message>
         <source>
-Low resolution: the print will look soft.</source>
+Low resolution, below %1 dpi: the print will look soft.</source>
         <translation>
-Nízke rozlíšenie: výtlačok bude pôsobiť neostro.</translation>
+Nízke rozlíšenie, pod %1 dpi: výtlačok bude neostrý.</translation>
+    </message>
+    <message>
+        <source>%1, … (%2 in all)</source>
+        <translation>%1, … (spolu %2)</translation>
+    </message>
+    <message>
+        <source>
+Low resolution, below %1 dpi, so these will look soft: %2</source>
+        <translation>
+Nízke rozlíšenie, pod %1 dpi, tieto budú neostré: %2</translation>
     </message>
     <message>
         <source>
@@ -1167,6 +1205,10 @@ Posledný rad je vysoký len %1.%2</translation>
 </context>
 <context>
     <name>bb::batch::Batch</name>
+    <message>
+        <source>Prints at %1 dpi, below %2 dpi: it will look soft.</source>
+        <translation>Vytlačí sa v rozlíšení %1 dpi, pod hranicou %2 dpi: bude neostrý.</translation>
+    </message>
     <message>
         <source>There are no images to print.</source>
         <translation>Nie sú žiadne obrázky na tlač.</translation>
