@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(Prokrustes
-    VERSION 0.4.0
+    VERSION 0.5.0
     DESCRIPTION "Print layout studio for posters, bleeds and contact sheets"
     LANGUAGES CXX)
 

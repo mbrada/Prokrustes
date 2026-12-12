@@ -60,6 +60,16 @@
 
   <!-- Newest first, in step with CHANGELOG.md. -->
   <releases>
+    <release version="0.5.0" date="2026-12-13">
+      <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.5.0</url>
+      <description>
+        <p>
+          Very large pictures: a poster or print from a scan or panorama of hundreds of
+          megapixels now needs a fraction of the memory, and pictures too large to print
+          before print.
+        </p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-12">
       <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.4.0</url>
       <description>

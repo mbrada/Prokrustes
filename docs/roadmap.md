@@ -472,3 +472,6 @@ features.
 - [x] **Release `v0.4.0`** (the user's request, 2026-12-12): backs for duplex printing and the
       text and watermark. Version 0.4.0 in CMake, its section in `CHANGELOG.md` and its
       release in the AppStream metadata; the website's download links point at it.
+- [x] **Release `v0.5.0`** (the user's request, 2026-12-13): very large pictures read in parts.
+      Version 0.5.0 in CMake, its section in `CHANGELOG.md` and its release in the AppStream
+      metadata; the website's download links point at it.

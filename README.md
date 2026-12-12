@@ -11,7 +11,7 @@ overlaps, crop marks, and paper layouts without needing heavy DTP software.
 Screenshots and an overview are on the website,
 [prokrustes.miloslavbrada.cz](https://prokrustes.miloslavbrada.cz).
 
-> **Status:** version 0.4.0. Everything below works; what comes next is in
+> **Status:** version 0.5.0. Everything below works; what comes next is in
 > [docs/roadmap.md](docs/roadmap.md), and what each release changed in
 > [CHANGELOG.md](CHANGELOG.md).
 

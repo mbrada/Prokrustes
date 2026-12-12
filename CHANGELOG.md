@@ -4,7 +4,10 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
-## Unreleased
+## 0.5.0 — 2026-12-13
+
+Very large pictures: a poster or print from a scan or panorama of hundreds of megapixels now
+needs a fraction of the memory, and pictures too large to print before print.
 
 - **Very large pictures.** Scans, panoramas and other pictures of hundreds of megapixels
   print without being held in memory whole. Previews, thumbnails and small prints read a
