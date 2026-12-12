@@ -19,6 +19,7 @@
 #include "core/paper.h"
 #include "core/printing.h"
 #include "core/resolution.h"
+#include "core/sheetrange.h"
 #include "core/units.h"
 #include "render/colour.h"
 #include "render/imageio.h"
@@ -59,6 +60,7 @@
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QStyle>
 #include <QTabWidget>
 #include <QToolBar>
 #include <QToolButton>
@@ -300,6 +302,7 @@ void MainWindow::createActions()
 
     m_exportAction =
         fileMenu->addAction(actionIcon(QStringLiteral("export-pdf")), tr("&Export PDF…"));
+    m_exportAction->setObjectName(QStringLiteral("exportAction"));
     m_exportAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_E));
     connect(m_exportAction, &QAction::triggered, this, &MainWindow::exportPdf);
 
@@ -762,6 +765,23 @@ QWidget *MainWindow::createPreviewPane()
     bar->addSpacing(6);
     bar->addWidget(next);
     bar->addStretch();
+    m_sheetRange = new QLineEdit;
+    m_sheetRange->setObjectName(QStringLiteral("sheetRange"));
+    m_sheetRange->setPlaceholderText(tr("all sheets"));
+    m_sheetRange->setClearButtonEnabled(true);
+    m_sheetRange->setMaximumWidth(fontMetrics().horizontalAdvance(QLatin1Char('0')) * 16);
+    m_sheetRange->setToolTip(tr("Export and print only these sheets: numbers and ranges such "
+                                "as 1-3, 5, or the names on poster sheets such as B3. Empty "
+                                "for all of them."));
+    m_sheetRangeWarning = m_sheetRange->addAction(
+        style()->standardIcon(QStyle::SP_MessageBoxWarning), QLineEdit::TrailingPosition);
+    m_sheetRangeWarning->setVisible(false);
+    // Alt+P opens the Presets menu.
+    auto *rangeLabel = new QLabel(tr("Prin&t:"));
+    rangeLabel->setBuddy(m_sheetRange);
+    bar->addWidget(rangeLabel);
+    bar->addWidget(m_sheetRange);
+    connect(m_sheetRange, &QLineEdit::textChanged, this, &MainWindow::updateSheetRange);
     // Says when the preview shows the print in CMYK instead of the screen colours.
     m_proofLabel = new QLabel;
     m_proofLabel->setObjectName(QStringLiteral("proofLabel"));
@@ -1237,20 +1257,55 @@ void MainWindow::updateLayout()
     m_preview->setContent(m_result.layout, previewImages());
     m_preview->setSheet(m_sheet->value() - 1);
     updateSheetControls();
-    m_summary->setText(m_result.summary);
 
     // Printing all images waits until every one has been read.
-    const bool ready = hasImages && sheets > 0
-                       && !(panel->usesAllImages() && m_images->isLoading());
+    m_layoutReady = hasImages && sheets > 0 && !(panel->usesAllImages() && m_images->isLoading());
     if (m_exportAction) {
-        m_exportAction->setEnabled(ready);
-        m_printAction->setEnabled(ready);
         m_batchAction->setEnabled(m_images->count() > 0);
         m_saveJobAction->setEnabled(m_images->count() > 0);
     }
+    updateSheetRange();
     const ImageEntry *current = m_images->currentEntry();
     for (QAction *action : m_imageActions)
         action->setEnabled(current && current->isReady());
+}
+
+std::optional<core::Layout> MainWindow::chosenSheets(const core::Layout &layout,
+                                                     QString *error) const
+{
+    const std::optional<std::vector<int>> sheets =
+        core::parseSheetRange(m_sheetRange->text(), layout, error);
+    if (!sheets)
+        return std::nullopt;
+    return core::selectSheets(layout, *sheets);
+}
+
+void MainWindow::updateSheetRange()
+{
+    QString text = m_result.summary;
+    QString error;
+    bool rangeOk = true;
+    const int sheets = m_result.layout.sheetCount();
+    if (sheets > 0) {
+        const std::optional<std::vector<int>> chosen =
+            core::parseSheetRange(m_sheetRange->text(), m_result.layout, &error);
+        rangeOk = chosen.has_value();
+        if (!rangeOk) {
+            text += u'\n' + tr("Sheets to print: %1").arg(error);
+        } else if (static_cast<int>(chosen->size()) < sheets) {
+            text += u'\n'
+                    + tr("Export and print sheets %1 only, of %2.")
+                          .arg(core::sheetRangeText(*chosen))
+                          .arg(sheets);
+        }
+    }
+    m_summary->setText(text);
+    m_sheetRangeWarning->setVisible(!rangeOk);
+    m_sheetRangeWarning->setToolTip(error);
+    if (m_exportAction) {
+        m_exportAction->setEnabled(m_layoutReady && rangeOk);
+        m_printAction->setEnabled(m_layoutReady && rangeOk);
+    }
 }
 
 void MainWindow::exportPdf()
@@ -1278,10 +1333,15 @@ void MainWindow::exportPdf()
     if (!path.endsWith(QStringLiteral(".pdf"), Qt::CaseInsensitive))
         path += QStringLiteral(".pdf");
 
+    const std::optional<core::Layout> layout = chosenSheets(m_result.layout, &error);
+    if (!layout) {
+        QMessageBox::warning(this, tr("Export PDF"), error);
+        return;
+    }
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    const bool ok = render::exportPdf(path, m_result.layout,
-                                      printImages(m_result.layout, render::cmykConversion(*cmyk)),
-                                      *cmyk, &error);
+    const bool ok = render::exportPdf(path, *layout,
+                                      printImages(*layout, render::cmykConversion(*cmyk)), *cmyk,
+                                      &error);
     QApplication::restoreOverrideCursor();
 
     if (!ok) {
@@ -1353,7 +1413,14 @@ void MainWindow::print()
         input.margins = core::printerMargins(hardware, core::Orientation::Landscape, margin);
         result = currentPanel()->compute(input);
     }
-    sendToPrinter(printer, result.layout, printImages(result.layout), tr("Print"));
+    // The sheets chosen, as the printer's paper lays them out.
+    QString error;
+    const std::optional<core::Layout> layout = chosenSheets(result.layout, &error);
+    if (!layout) {
+        QMessageBox::warning(this, tr("Print"), error);
+        return;
+    }
+    sendToPrinter(printer, *layout, printImages(*layout), tr("Print"));
 }
 
 void MainWindow::printCalibrationPage()

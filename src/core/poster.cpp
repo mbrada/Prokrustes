@@ -275,6 +275,7 @@ Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks, const Imag
         const QMarginsF bleed = tileBleed(plan, tile);
         Sheet sheet;
         sheet.size = plan.sheetSize;
+        sheet.name = tileLabel(tile.row, tile.column);
         const QRectF share = shareOf(tile.source.marginsAdded(bleed));
         sheet.placements.push_back(
             {0, storedShare(share, adjust), tile.target, bleed, adjust.quarterTurns});

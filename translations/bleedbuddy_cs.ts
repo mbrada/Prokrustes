@@ -831,6 +831,18 @@ při 150 dpi: %5</translation>
         <translation>List</translation>
     </message>
     <message>
+        <source>all sheets</source>
+        <translation>všechny listy</translation>
+    </message>
+    <message>
+        <source>Export and print only these sheets: numbers and ranges such as 1-3, 5, or the names on poster sheets such as B3. Empty for all of them.</source>
+        <translation>Exportovat a tisknout jen tyto listy: čísla a rozsahy jako 1-3, 5 nebo jména na listech plakátu jako B3. Prázdné pole znamená všechny.</translation>
+    </message>
+    <message>
+        <source>Prin&amp;t:</source>
+        <translation>&amp;Tisk:</translation>
+    </message>
+    <message>
         <source>of %1</source>
         <translation>z %1</translation>
     </message>
@@ -899,6 +911,14 @@ při 150 dpi: %5</translation>
     <message>
         <source>Add Images</source>
         <translation>Přidat obrázky</translation>
+    </message>
+    <message>
+        <source>Sheets to print: %1</source>
+        <translation>Listy k tisku: %1</translation>
+    </message>
+    <message>
+        <source>Export and print sheets %1 only, of %2.</source>
+        <translation>Exportovat a tisknout jen listy %1 z %2.</translation>
     </message>
     <message>
         <source>Export PDF</source>
@@ -1559,6 +1579,33 @@ nebo 100 % místo přizpůsobení stránce.</translation>
     <message>
         <source>Give the number of sheets across, down, or both.</source>
         <translation>Zadejte počet listů vodorovně, svisle, nebo obojí.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::SheetRange</name>
+    <message>
+        <source>“%1” is not a sheet number.</source>
+        <translation>„%1“ není číslo listu.</translation>
+    </message>
+    <message>
+        <source>There is no sheet %1: the layout has 1 sheet.</source>
+        <translation>List %1 neexistuje: rozvržení má 1 list.</translation>
+    </message>
+    <message>
+        <source>There is no sheet %1: the layout has %2 sheets.</source>
+        <translation>List %1 neexistuje: počet listů v rozvržení je %2.</translation>
+    </message>
+    <message>
+        <source>“%1” is not a range of sheets.</source>
+        <translation>„%1“ není rozsah listů.</translation>
+    </message>
+    <message>
+        <source>The range %1 runs backwards.</source>
+        <translation>Rozsah %1 je obráceně.</translation>
+    </message>
+    <message>
+        <source>No sheet is called %1.</source>
+        <translation>Žádný list se nejmenuje %1.</translation>
     </message>
 </context>
 <context>

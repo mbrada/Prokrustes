@@ -142,6 +142,7 @@ private slots:
     void everyImageHasItsOwnAdjustment();
     void markControlsFollowTheMode();
     void stepsThroughTheSheets();
+    void choosesSheetsToPrint();
     void gridPrintsEveryImage();
     void contactSheetOfTheImages();
     void appliesBuiltInPresets();
@@ -736,6 +737,54 @@ void TestMainWindow::stepsThroughTheSheets()
     child<QTabWidget>(w.window, "modes")->setCurrentIndex(1);
     QCOMPARE(count->text(), QStringLiteral("of 1"));
     QVERIFY(!next->isEnabled() && !previous->isEnabled() && !sheet->isEnabled());
+}
+
+void TestMainWindow::choosesSheetsToPrint()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    w.window.applyPreset(bb::batch::builtInPresets().front()); // A4 poster 3 × 3
+    QCOMPARE(w.window.layout().sheetCount(), 9);
+    auto *range = child<QLineEdit>(w.window, "sheetRange");
+    QVERIFY(range);
+    auto *exportAction = child<QAction>(w.window, "exportAction");
+    QVERIFY(exportAction);
+
+    // Empty: every sheet.
+    QCOMPARE(w.window.chosenSheets(w.window.layout())->sheetCount(), 9);
+    QVERIFY(!summaryText(w.window).contains(QStringLiteral("only")));
+
+    // Numbers and the names printed on poster sheets.
+    range->setText(QStringLiteral("B3, 1"));
+    std::optional<bb::core::Layout> chosen = w.window.chosenSheets(w.window.layout());
+    QVERIFY(chosen);
+    QCOMPARE(chosen->sheetCount(), 2);
+    QCOMPARE(chosen->sheets[0].name, QStringLiteral("A1"));
+    QCOMPARE(chosen->sheets[1].name, QStringLiteral("B3"));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("Export and print sheets 1, 6 only, of 9.")),
+             qPrintable(summaryText(w.window)));
+    QVERIFY(exportAction->isEnabled());
+    // The preview still shows them all.
+    QCOMPARE(w.window.layout().sheetCount(), 9);
+
+    // A sheet the poster does not have: nothing to export until it is fixed.
+    range->setText(QStringLiteral("12"));
+    QString error;
+    QVERIFY(!w.window.chosenSheets(w.window.layout(), &error));
+    QCOMPARE(error, QStringLiteral("There is no sheet 12: the layout has 9 sheets."));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("Sheets to print: There is no sheet 12")),
+             qPrintable(summaryText(w.window)));
+    QVERIFY(!exportAction->isEnabled());
+    saveScreenshot(w.window, QStringLiteral("mainwindow-sheet-range.png"));
+
+    // A larger poster has it.
+    child<QSpinBox>(w.window, "sheetsAcross")->setValue(4);
+    child<QSpinBox>(w.window, "sheetsDown")->setValue(4);
+    QVERIFY(w.window.layout().sheetCount() >= 12);
+    QVERIFY(exportAction->isEnabled());
+    range->clear();
+    QVERIFY(exportAction->isEnabled());
+    QVERIFY(!summaryText(w.window).contains(QStringLiteral("Sheets to print")));
 }
 
 void TestMainWindow::gridPrintsEveryImage()

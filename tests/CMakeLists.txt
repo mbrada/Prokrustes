@@ -21,6 +21,7 @@ bb_add_test(tst_photo LIBS BleedBuddy::Core)
 bb_add_test(tst_grid LIBS BleedBuddy::Core)
 bb_add_test(tst_contact LIBS BleedBuddy::Core)
 bb_add_test(tst_resolution LIBS BleedBuddy::Core)
+bb_add_test(tst_sheetrange LIBS BleedBuddy::Core)
 bb_add_test(tst_preset LIBS BleedBuddy::Core)
 bb_add_test(tst_render LIBS BleedBuddy::Render Qt6::PrintSupport)
 bb_add_test(tst_imageio LIBS BleedBuddy::Render)
@@ -109,6 +110,11 @@ bb_add_cli_test(cli_rejects_bad_min_dpi photo --min-dpi 10 WILL_FAIL)
 bb_add_cli_test(cli_rejects_bad_dpi poster --columns 2 --dpi high WILL_FAIL)
 bb_add_cli_test(cli_rejects_registration_for_poster poster --columns 2 --registration-marks
     WILL_FAIL)
+# Only some sheets: by number and by the name printed on a poster sheet (B3 is the sixth).
+bb_add_cli_test(cli_poster_sheets poster --columns 3 --sheets B3,1
+    EXPECT "note: only sheets 1, 6 of 9 are in the PDF")
+bb_add_cli_test(cli_rejects_missing_sheet poster --columns 3 --sheets 10 WILL_FAIL)
+bb_add_cli_test(cli_rejects_sheets_for_batch batch --preset a4-poster-3x3 --sheets 1 WILL_FAIL)
 
 # grid and contact take more images: further copies of the sample come after the options.
 set(sample ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png)
@@ -220,6 +226,13 @@ if(QPDF_EXECUTABLE)
             FIXTURES_REQUIRED ${source}_pdf
             PASS_REGULAR_EXPRESSION "No syntax or stream encoding errors")
     endforeach()
+    # --sheets writes those sheets alone.
+    set_tests_properties(cli_poster_sheets PROPERTIES FIXTURES_SETUP cli_poster_sheets_pdf)
+    add_test(NAME pdf_pages_cli_poster_sheets
+        COMMAND ${QPDF_EXECUTABLE} --show-npages ${CMAKE_CURRENT_BINARY_DIR}/cli_poster_sheets.pdf)
+    set_tests_properties(pdf_pages_cli_poster_sheets PROPERTIES
+        FIXTURES_REQUIRED cli_poster_sheets_pdf
+        PASS_REGULAR_EXPRESSION "^2[\r\n]")
 
     # CMYK PDFs: PDF/X-4 as far as qpdf, pdfimages and Ghostscript can tell.
     find_program(PDFIMAGES_EXECUTABLE pdfimages)

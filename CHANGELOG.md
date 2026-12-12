@@ -11,6 +11,9 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   presets and job files as `minDpi`); the summary names them. Batches list them in their
   report, and the command line warns about them, with `--min-dpi` for another limit. A
   lower print resolution is the limit instead. Contact sheets, an overview, are not checked.
+- **Only some sheets.** *Print* under the preview takes the sheets to export and print, such
+  as `1-3, 5` or the name printed on a poster sheet, `B3`, for the one that came out wrong;
+  empty prints them all. The command line has `--sheets` for the same.
 
 ## 0.1.0 — 2026-12-12
 

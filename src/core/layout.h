@@ -47,6 +47,8 @@ struct SheetLabel
 struct Sheet
 {
     QSizeF size; // as printed: wider than tall means landscape
+    // What people call the sheet besides its number, such as a poster's "B3"; may be empty.
+    QString name;
     std::vector<Placement> placements;
     std::vector<QLineF> cropMarks;          // show where to cut
     std::vector<QLineF> cutLines;           // where to cut, drawn across the pieces

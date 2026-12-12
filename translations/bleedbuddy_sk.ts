@@ -831,6 +831,18 @@ pri 150 dpi: %5</translation>
         <translation>Hárok</translation>
     </message>
     <message>
+        <source>all sheets</source>
+        <translation>všetky hárky</translation>
+    </message>
+    <message>
+        <source>Export and print only these sheets: numbers and ranges such as 1-3, 5, or the names on poster sheets such as B3. Empty for all of them.</source>
+        <translation>Exportovať a tlačiť len tieto hárky: čísla a rozsahy ako 1-3, 5 alebo mená na hárkoch plagátu ako B3. Prázdne pole znamená všetky.</translation>
+    </message>
+    <message>
+        <source>Prin&amp;t:</source>
+        <translation>&amp;Tlač:</translation>
+    </message>
+    <message>
         <source>of %1</source>
         <translation>z %1</translation>
     </message>
@@ -899,6 +911,14 @@ pri 150 dpi: %5</translation>
     <message>
         <source>Add Images</source>
         <translation>Pridať obrázky</translation>
+    </message>
+    <message>
+        <source>Sheets to print: %1</source>
+        <translation>Hárky na tlač: %1</translation>
+    </message>
+    <message>
+        <source>Export and print sheets %1 only, of %2.</source>
+        <translation>Exportovať a tlačiť len hárky %1 z %2.</translation>
     </message>
     <message>
         <source>Export PDF</source>
@@ -1559,6 +1579,33 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
     <message>
         <source>Give the number of sheets across, down, or both.</source>
         <translation>Zadajte počet hárkov vodorovne, zvisle alebo oboje.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::SheetRange</name>
+    <message>
+        <source>“%1” is not a sheet number.</source>
+        <translation>„%1“ nie je číslo hárku.</translation>
+    </message>
+    <message>
+        <source>There is no sheet %1: the layout has 1 sheet.</source>
+        <translation>Hárok %1 neexistuje: rozloženie má 1 hárok.</translation>
+    </message>
+    <message>
+        <source>There is no sheet %1: the layout has %2 sheets.</source>
+        <translation>Hárok %1 neexistuje: počet hárkov v rozložení je %2.</translation>
+    </message>
+    <message>
+        <source>“%1” is not a range of sheets.</source>
+        <translation>„%1“ nie je rozsah hárkov.</translation>
+    </message>
+    <message>
+        <source>The range %1 runs backwards.</source>
+        <translation>Rozsah %1 je obrátene.</translation>
+    </message>
+    <message>
+        <source>No sheet is called %1.</source>
+        <translation>Žiadny hárok sa nevolá %1.</translation>
     </message>
 </context>
 <context>

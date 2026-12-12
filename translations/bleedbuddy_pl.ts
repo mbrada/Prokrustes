@@ -831,6 +831,18 @@ przy 150 dpi: %5</translation>
         <translation>Arkusz</translation>
     </message>
     <message>
+        <source>all sheets</source>
+        <translation>wszystkie arkusze</translation>
+    </message>
+    <message>
+        <source>Export and print only these sheets: numbers and ranges such as 1-3, 5, or the names on poster sheets such as B3. Empty for all of them.</source>
+        <translation>Eksportuj i drukuj tylko te arkusze: numery i zakresy, np. 1-3, 5, albo nazwy z arkuszy plakatu, np. B3. Puste pole oznacza wszystkie.</translation>
+    </message>
+    <message>
+        <source>Prin&amp;t:</source>
+        <translation>&amp;Drukuj:</translation>
+    </message>
+    <message>
         <source>of %1</source>
         <translation>z %1</translation>
     </message>
@@ -899,6 +911,14 @@ przy 150 dpi: %5</translation>
     <message>
         <source>Add Images</source>
         <translation>Dodaj obrazy</translation>
+    </message>
+    <message>
+        <source>Sheets to print: %1</source>
+        <translation>Arkusze do druku: %1</translation>
+    </message>
+    <message>
+        <source>Export and print sheets %1 only, of %2.</source>
+        <translation>Eksport i druk tylko arkuszy %1 z %2.</translation>
     </message>
     <message>
         <source>Export PDF</source>
@@ -1559,6 +1579,33 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>Give the number of sheets across, down, or both.</source>
         <translation>Podaj liczbę arkuszy w poziomie, w pionie lub w obu kierunkach.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::SheetRange</name>
+    <message>
+        <source>“%1” is not a sheet number.</source>
+        <translation>„%1” nie jest numerem arkusza.</translation>
+    </message>
+    <message>
+        <source>There is no sheet %1: the layout has 1 sheet.</source>
+        <translation>Nie ma arkusza %1: układ ma 1 arkusz.</translation>
+    </message>
+    <message>
+        <source>There is no sheet %1: the layout has %2 sheets.</source>
+        <translation>Nie ma arkusza %1: liczba arkuszy w układzie to %2.</translation>
+    </message>
+    <message>
+        <source>“%1” is not a range of sheets.</source>
+        <translation>„%1” nie jest zakresem arkuszy.</translation>
+    </message>
+    <message>
+        <source>The range %1 runs backwards.</source>
+        <translation>Zakres %1 jest odwrócony.</translation>
+    </message>
+    <message>
+        <source>No sheet is called %1.</source>
+        <translation>Żaden arkusz nie nazywa się %1.</translation>
     </message>
 </context>
 <context>

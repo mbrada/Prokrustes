@@ -19,12 +19,15 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 class QAction;
 class QActionGroup;
 class QCheckBox;
 class QComboBox;
 class QFormLayout;
 class QLabel;
+class QLineEdit;
 class QMenu;
 class QPrinter;
 class QSpinBox;
@@ -51,8 +54,13 @@ public:
     void addImages(const QStringList &paths);
     ImageList *imageList() const { return m_images; }
 
-    // What the preview shows and Export writes.
+    // What the preview shows; Export writes its chosen sheets.
     const core::Layout &layout() const { return m_result.layout; }
+    // The sheets of `layout` that Export writes and Print sends, as the field under the
+    // preview chooses them ("1-3, 5", "B3"; empty for all). nullopt, with the error, when
+    // the field asks for a sheet the layout does not have.
+    std::optional<core::Layout> chosenSheets(const core::Layout &layout,
+                                             QString *error = nullptr) const;
 
     ModePanel *currentPanel() const;
     void setUnit(core::LengthUnit unit);
@@ -100,6 +108,8 @@ private:
     QWidget *createPreviewPane();
     void showSheet(int index);
     void updateSheetControls();
+    // The summary and the Export and Print actions, for the layout and the sheets chosen.
+    void updateSheetRange();
 
     void updatePresetMenu();
     void savePresetDialog();
@@ -185,6 +195,9 @@ private:
     QSpinBox *m_sheet = nullptr;
     QLabel *m_sheetCount = nullptr;
     QLabel *m_proofLabel = nullptr;
+    QLineEdit *m_sheetRange = nullptr; // the sheets to export and print; empty for all
+    QAction *m_sheetRangeWarning = nullptr; // in the field, when it asks for too much
+    bool m_layoutReady = false; // the layout can be exported and printed
     QAction *m_previousSheet = nullptr;
     QAction *m_nextSheet = nullptr;
     QLabel *m_summary = nullptr;

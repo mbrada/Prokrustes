@@ -16,6 +16,7 @@ add_library(bleedbuddy_core STATIC
     printing.cpp printing.h
     resolution.cpp resolution.h
     sheet.cpp sheet.h
+    sheetrange.cpp sheetrange.h
     units.cpp units.h
 )
 add_library(BleedBuddy::Core ALIAS bleedbuddy_core)

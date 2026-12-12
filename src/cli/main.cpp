@@ -13,6 +13,7 @@
 #include "core/preset.h"
 #include "core/printing.h"
 #include "core/resolution.h"
+#include "core/sheetrange.h"
 #include "core/units.h"
 #include "render/colour.h"
 #include "render/imageio.h"
@@ -230,6 +231,11 @@ struct Options
         QStringLiteral("batch: the images, their crops and the preset of a job file saved in "
                        "the window (.bbjob); --preset replaces its preset."),
         QStringLiteral("file"));
+    QCommandLineOption sheets = makeOption(
+        QStringLiteral("sheets"),
+        QStringLiteral("poster, photo, grid, contact: write only these sheets, e.g. 1-3,5 or "
+                       "a poster sheet's name such as B3 (default: all)."),
+        QStringLiteral("list"));
     QCommandLineOption names = makeOption(
         QStringLiteral("names"),
         QStringLiteral("batch: file names of the PDFs, where {name}, {folder}, {mode}, {preset} "
@@ -240,7 +246,7 @@ struct Options
     QList<QCommandLineOption> all() const
     {
         return {output, paper,  margin, orientation, rotate, crop,  noMarks, bleed, dpi,
-                minDpi, cmyk,   profile, intent, noBlackPoint,
+                minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, size, fill, align,
                 registrationMarks, cutLines, cell, gap, fit, noRotate, title, noCaptions,
                 preset, job, names};
@@ -265,6 +271,7 @@ struct Options
             {align, {photo}},
             {bleed, {poster, photo, grid}},
             {minDpi, {poster, photo, grid, batch}},
+            {sheets, {poster, photo, grid, contact}},
             {noMarks, {poster, photo, grid}},
             {registrationMarks, {photo, grid}},
             {cutLines, {photo, grid}},
@@ -424,6 +431,7 @@ struct Job
     QSizeF adjustedPixels; // image size after the adjustment
     core::LayoutPreset preset; // the sheet settings; each command adds its own
     QString output;
+    QString sheets; // the sheets to write, as --sheets gives them; empty for all
 
     double aspectRatio() const { return adjustedPixels.width() / adjustedPixels.height(); }
 };
@@ -500,6 +508,7 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
     if (!readColour(parser, options, preset.colour))
         return std::nullopt;
 
+    job.sheets = parser.value(options.sheets);
     job.output = parser.isSet(options.output)
                      ? parser.value(options.output)
                      : sourceName(arguments.constFirst()) + u'-' + command + ".pdf";
@@ -521,9 +530,16 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
 
 // Writes the PDF, each image loaded only as large as the print resolution needs and
 // converted to CMYK for a CMYK PDF.
-bool write(const Job &job, const core::Layout &layout)
+bool write(const Job &job, const core::Layout &whole)
 {
     QString error;
+    const std::optional<std::vector<int>> sheets =
+        core::parseSheetRange(job.sheets, whole, &error);
+    if (!sheets) {
+        fail(QStringLiteral("--sheets: %1").arg(error));
+        return false;
+    }
+    const core::Layout layout = core::selectSheets(whole, *sheets);
     const std::optional<render::ColourConverter> cmyk =
         render::pdfConverter(job.preset.colour, &error);
     if (!cmyk) {
@@ -537,6 +553,18 @@ bool write(const Job &job, const core::Layout &layout)
         return false;
     }
     return true;
+}
+
+// Says which sheets of `layout` went into the PDF when --sheets left some out.
+void noteSheets(const Job &job, const core::Layout &layout)
+{
+    const std::optional<std::vector<int>> sheets = core::parseSheetRange(job.sheets, layout);
+    if (sheets && static_cast<int>(sheets->size()) < layout.sheetCount()) {
+        out() << QStringLiteral("note: only sheets %1 of %2 are in the PDF")
+                     .arg(core::sheetRangeText(*sheets))
+                     .arg(layout.sheetCount())
+              << Qt::endl;
+    }
 }
 
 // "150 dpi", or "450 dpi, printed at 300 dpi" when the image is reduced for the print.
@@ -613,6 +641,7 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
                  .arg(dpiText(dpi, job.preset.printDpi))
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
+    noteSheets(job, layout);
     warnIfSoft(job, dpi);
 
     const QString hint = bySize ? QStringLiteral("; --columns/--rows avoid that") : QString();
@@ -669,6 +698,7 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
                  .arg(dpiText(dpi, job.preset.printDpi))
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
+    noteSheets(job, layout);
     warnIfSoft(job, dpi);
     const double cut = 1.0 - plan.share.width() * plan.share.height();
     if (cut > 0.005)
@@ -791,6 +821,7 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
                  .arg(lowest, 0, 'f', 0)
                  .arg(native(job.output))
           << Qt::endl;
+    noteSheets(job, layout);
     warnAboutSoftImages(job, dpi);
     return 0;
 }
@@ -826,6 +857,7 @@ int runContact(const QCommandLineParser &parser, const Options &options, Job job
                       counted(static_cast<int>(images.size()), "photo", "photos"),
                       counted(layout.sheetCount(), "sheet", "sheets"), native(job.output))
           << Qt::endl;
+    noteSheets(job, layout);
     return 0;
 }
 

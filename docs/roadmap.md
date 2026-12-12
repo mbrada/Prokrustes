@@ -262,9 +262,16 @@ features.
       limit. Contact sheets are an overview and are not checked
       (`core::checksResolution()`). `CHANGELOG.md` gained an Unreleased section, which the
       release test skips.
-- [ ] **Print or export a page range**: "only sheet B3 again" when one tile of a poster comes out
+- [x] **Print or export a page range**: "only sheet B3 again" when one tile of a poster comes out
       wrong. A range field (`1-3, 5`) for PDF export and printing, and `--pages` on the command
-      line; core parses the range and picks the sheets.
+      line; core parses the range and picks the sheets. `core::parseSheetRange()` reads
+      numbers, ranges (`2-5`, `7-`, `-3`) and sheet names, `Sheet::name`, which posters set
+      to the tile label ("B3"); `selectSheets()` and `sheetRangeText()` go with it. The field
+      is *Print* in the bar under the preview, for Export and Print alike; it is not saved.
+      The summary says which sheets go out, and a range the layout does not have disables
+      both actions and says why. Print checks the range again against the layout on the
+      printer's paper. The command line calls it `--sheets`, as everything else there
+      speaks of sheets, for poster, photo, grid and contact.
 - [ ] **Poster assembly sheet**: an optional extra page with the whole poster small and a grid of
       the sheet labels over it, so it is clear which sheet goes where and which edges overlap.
       Geometry in core, drawn by `paintSheet()` like any other sheet.
