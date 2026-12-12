@@ -712,13 +712,17 @@ QWidget *MainWindow::createPreviewPane()
         updateSheetControls();
     });
 
+    // The pane's layout has no spacing, which a nested layout would inherit.
     auto *bar = new QHBoxLayout;
     bar->setContentsMargins(6, 4, 6, 4);
+    bar->setSpacing(6);
     bar->addStretch();
     bar->addWidget(previous);
+    bar->addSpacing(6);
     bar->addWidget(new QLabel(tr("Sheet")));
     bar->addWidget(m_sheet);
     bar->addWidget(m_sheetCount);
+    bar->addSpacing(6);
     bar->addWidget(next);
     bar->addStretch();
     // Says when the preview shows the print in CMYK instead of the screen colours.
