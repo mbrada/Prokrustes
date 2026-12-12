@@ -10,6 +10,7 @@
 #include <QVariant>
 
 #include <cmath>
+#include <set>
 
 namespace pk::app {
 namespace {
@@ -43,6 +44,7 @@ core::LayoutPreset LayoutInput::sheetPreset() const
     preset.orientation = orientation;
     preset.bleed = bleed;
     preset.marks = marks;
+    preset.text = text;
     preset.printDpi = printDpi;
     preset.minimumDpi = minimumDpi;
     preset.colour = colour;
@@ -174,8 +176,46 @@ std::vector<core::GridImage> gridImages(const LayoutInput &input)
     std::vector<core::GridImage> images;
     images.reserve(input.images.size());
     for (const InputImage &image : input.images)
-        images.push_back({QSizeF(image.pixels), image.adjust, QString()});
+        images.push_back({QSizeF(image.pixels), image.adjust, QString(), image.name, image.taken});
     return images;
+}
+
+core::GridImage currentGridImage(const LayoutInput &input)
+{
+    core::GridImage image{QSizeF(input.imagePixels), input.adjust, {}, {}, {}};
+    if (input.current >= 0 && input.current < static_cast<int>(input.images.size())) {
+        const InputImage &current = input.images[static_cast<size_t>(input.current)];
+        image.name = current.name;
+        image.taken = current.taken;
+    }
+    return image;
+}
+
+QString captionDatesNote(const LayoutInput &input, const core::Layout &layout, bool allImages)
+{
+    const core::CaptionContent content = input.text.caption.content;
+    if (content != core::CaptionContent::DateTaken && content != core::CaptionContent::NameAndDate)
+        return {};
+    std::set<int> undated;
+    for (const core::Sheet &sheet : layout.sheets) {
+        if (sheet.back)
+            continue;
+        for (const core::Placement &placement : sheet.placements) {
+            const int index = allImages ? placement.image : input.current;
+            if (index >= 0 && index < static_cast<int>(input.images.size())
+                && !input.images[static_cast<size_t>(index)].taken.isValid()) {
+                undated.insert(index);
+            }
+        }
+    }
+    if (undated.empty())
+        return {};
+    if (undated.size() == 1)
+        return ModePanel::tr("\n1 photo has no date taken in its file, so its caption leaves "
+                             "the date out.");
+    return ModePanel::tr("\n%1 photos have no date taken in their files, so their captions "
+                         "leave the date out.")
+        .arg(undated.size());
 }
 
 double typicalAspectRatio(const LayoutInput &input)

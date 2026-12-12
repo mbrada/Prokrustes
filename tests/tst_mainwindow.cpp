@@ -158,6 +158,7 @@ private slots:
     void gridRepeatsImages();
     void gridMixesOrientations();
     void gridPrintsBacks();
+    void printsTextOnPictures();
     void contactSheetOfTheImages();
     void appliesBuiltInPresets();
     void savesAndDeletesPresets();
@@ -1093,6 +1094,91 @@ void TestMainWindow::gridPrintsBacks()
     QVERIFY2(summaryText(w.window).contains(QStringLiteral("add the fronts before it")),
              qPrintable(summaryText(w.window)));
     QVERIFY(!child<QAction>(w.window, "exportAction")->isEnabled());
+}
+
+// The words of the text on the pictures of every sheet of the window's layout.
+QStringList pictureTexts(const pk::app::MainWindow &window)
+{
+    QStringList words;
+    for (const pk::core::Sheet &sheet : window.layout().sheets) {
+        for (const pk::core::PictureText &text : sheet.texts)
+            words << text.text;
+    }
+    return words;
+}
+
+void TestMainWindow::printsTextOnPictures()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *caption = child<QComboBox>(w.window, "caption");
+    auto *captionText = child<QLineEdit>(w.window, "captionText");
+    auto *position = child<QComboBox>(w.window, "captionPosition");
+    auto *watermark = child<QLineEdit>(w.window, "watermark");
+    auto *opacity = child<QSpinBox>(w.window, "watermarkOpacity");
+    QVERIFY(caption && captionText && position && watermark && opacity);
+    // Posters print no text; the rest stays hidden until there is some.
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("poster"));
+    QVERIFY(!caption->isEnabled());
+    QVERIFY(!watermark->isEnabled());
+    QVERIFY(!position->isVisibleTo(&w.window));
+    QVERIFY(!opacity->isVisibleTo(&w.window));
+
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(1);
+    QVERIFY(caption->isEnabled());
+    caption->setCurrentIndex(caption->findData(QStringLiteral("name")));
+    QVERIFY(position->isVisibleTo(&w.window));
+    QVERIFY(!captionText->isVisibleTo(&w.window));
+    QCOMPARE(pictureTexts(w.window), QStringList{QStringLiteral("photo.png")});
+    QCOMPARE(w.window.layout().sheets[0].texts[0].alignment, Qt::AlignRight | Qt::AlignVCenter);
+
+    // A PNG of the program's own says nothing of the day it was taken.
+    caption->setCurrentIndex(caption->findData(QStringLiteral("date")));
+    QVERIFY(pictureTexts(w.window).isEmpty());
+    QVERIFY2(
+        summaryText(w.window).contains(QStringLiteral("1 photo has no date taken in its file")),
+        qPrintable(summaryText(w.window)));
+
+    caption->setCurrentIndex(caption->findData(QStringLiteral("text")));
+    QVERIFY(captionText->isVisibleTo(&w.window));
+    captionText->setText(QStringLiteral("© 2026 Jan"));
+    position->setCurrentIndex(position->findData(QStringLiteral("top-left")));
+    watermark->setText(QStringLiteral("PROOF"));
+    QVERIFY(opacity->isVisibleTo(&w.window));
+    // The changes so far are one step, named after the first control; then one of its own.
+    QTRY_COMPARE(w.window.undoStack()->undoText(), QStringLiteral("Mode"));
+    opacity->setValue(50);
+    QCOMPARE(pictureTexts(w.window), QStringList({"PROOF", "© 2026 Jan"}));
+    QCOMPARE(w.window.layout().sheets[0].texts[0].opacity, 0.5);
+    QTRY_COMPARE(w.window.undoStack()->undoText(), QStringLiteral("Opacity"));
+    const pk::core::TextSettings text = w.window.currentPreset().text;
+    QCOMPARE(text.caption.content, pk::core::CaptionContent::Text);
+    QCOMPARE(text.caption.text, QStringLiteral("© 2026 Jan"));
+    QCOMPARE(text.caption.alignment, Qt::AlignTop | Qt::AlignLeft);
+    QCOMPARE(text.watermark.text, QStringLiteral("PROOF"));
+    QCOMPARE(text.watermark.opacity, 50);
+    saveScreenshot(w.window, QStringLiteral("mainwindow-text.png"));
+
+    // Contact sheets have captions of their own: the watermark alone.
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(3);
+    QVERIFY(!caption->isEnabled());
+    QVERIFY(watermark->isEnabled());
+    QCOMPARE(pictureTexts(w.window), QStringList{QStringLiteral("PROOF")});
+    QVERIFY(!w.window.currentPreset().text.caption.isOn());
+
+    // A preset brings its text, and the settings keep it for the next run.
+    pk::core::LayoutPreset grid;
+    grid.mode = pk::core::LayoutMode::Grid;
+    grid.text.caption.content = pk::core::CaptionContent::FileName;
+    grid.text.watermark.text = QStringLiteral("NÁHLED");
+    w.window.applyPreset(grid);
+    QCOMPARE(caption->currentData().toString(), QStringLiteral("name"));
+    QCOMPARE(watermark->text(), QStringLiteral("NÁHLED"));
+    QCOMPARE(pictureTexts(w.window), QStringList({"NÁHLED", "photo.png"}));
+    w.window.close(); // saves the settings
+    pk::app::MainWindow next;
+    QCOMPARE(child<QLineEdit>(next, "watermark")->text(), QStringLiteral("NÁHLED"));
+    QCOMPARE(child<QComboBox>(next, "caption")->currentData().toString(), QStringLiteral("name"));
 }
 
 void TestMainWindow::contactSheetOfTheImages()

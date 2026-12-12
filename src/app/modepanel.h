@@ -9,8 +9,10 @@
 #include "core/layout.h"
 #include "core/preset.h"
 #include "core/sheet.h"
+#include "core/text.h"
 #include "core/units.h"
 
+#include <QDate>
 #include <QMarginsF>
 #include <QSize>
 #include <QSizeF>
@@ -34,6 +36,7 @@ struct InputImage
     QString name; // the file's name, for captions
     bool loading = false;
     bool vector = false; // a drawing, sharp at any size
+    QDate taken;         // the day the photo was taken, from its EXIF data; invalid if unknown
 };
 
 // What every mode lays out from: the sheet settings all modes share, and the images.
@@ -50,6 +53,7 @@ struct LayoutInput
     int current = -1;               // the current image's index in `images`
     QString folder; // the name of the folder the first image is in
     core::MarkOptions marks;
+    core::TextSettings text; // on the pictures, as far as the mode prints it (core::modeText())
     int printDpi = core::kDefaultPrintDpi; // images are reduced to this when printed
     int minimumDpi = core::kDefaultMinimumDpi; // images below it are named as soft
     core::ColourSettings colour;             // of PDFs
@@ -171,6 +175,13 @@ QString unreadImagesNote(const LayoutInput &input);
 
 // The images of the input for a grid; without a size until read.
 std::vector<core::GridImage> gridImages(const LayoutInput &input);
+
+// The current image for a layout of it alone, which calls it image 0.
+core::GridImage currentGridImage(const LayoutInput &input);
+
+// A line naming the photos of the layout whose captions ask for the day they were taken
+// but whose files do not say; empty when none does. `allImages` as for listResolutions().
+QString captionDatesNote(const LayoutInput &input, const core::Layout &layout, bool allImages);
 
 // The shape of the first image that has one, for choosing an orientation.
 double typicalAspectRatio(const LayoutInput &input);

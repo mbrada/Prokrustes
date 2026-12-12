@@ -6,6 +6,7 @@
 #include "core/adjust.h"
 #include "render/imageio.h"
 
+#include <QDate>
 #include <QImage>
 #include <QListWidget>
 #include <QRectF>
@@ -38,6 +39,7 @@ struct ImageEntry
     QRectF trim; // the share of a PDF page inside its TrimBox, once read; empty otherwise
     double dpi = 0.0; // what it prints at in the window's layout; 0 when it does not print
     bool back = false; // the window's layout prints it on backs
+    QDate taken; // the day the photo was taken, from its EXIF data; invalid when unknown
 
     bool isReady() const { return !loading && pixels.isValid() && !pixels.isEmpty(); }
 };

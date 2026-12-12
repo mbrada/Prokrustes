@@ -8,6 +8,7 @@
 #include "core/layout.h"
 #include "core/sheet.h"
 
+#include <QDate>
 #include <QMarginsF>
 #include <QRectF>
 #include <QSizeF>
@@ -111,6 +112,8 @@ struct GridImage
     QSizeF size;
     ImageAdjust adjust;
     QString caption; // under the photo on a contact sheet
+    QString name;    // the file's name, for captions on the photo (core/text.h)
+    QDate taken;     // the day it was taken, from its EXIF data; invalid when unknown
 };
 
 // For gridLayout()'s `copies`: as many copies of each image as fill a sheet.

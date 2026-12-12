@@ -1292,6 +1292,18 @@ Nie można odczytać %1 plików; ich miejsca pozostają puste.</translation>
     </message>
     <message>
         <source>
+1 photo has no date taken in its file, so its caption leaves the date out.</source>
+        <translation>
+1 zdjęcie nie ma w pliku daty wykonania, więc jego podpis pomija datę.</translation>
+    </message>
+    <message>
+        <source>
+%1 photos have no date taken in their files, so their captions leave the date out.</source>
+        <translation>
+Liczba zdjęć bez daty wykonania w pliku: %1. Ich podpisy pomijają datę.</translation>
+    </message>
+    <message>
+        <source>
 Some crop marks are left out: the margins are too narrow.</source>
         <translation>
 Pominięto część znaczników cięcia: marginesy są zbyt wąskie.</translation>
@@ -1492,6 +1504,129 @@ Ostatnia kolumna ma tylko %1 szerokości.%2</translation>
 The last row is only %1 tall.%2</source>
         <translation>
 Ostatni rząd ma tylko %1 wysokości.%2</translation>
+    </message>
+</context>
+<context>
+    <name>pk::app::TextPanel</name>
+    <message>
+        <source>Text</source>
+        <translation>Tekst</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Brak</translation>
+    </message>
+    <message>
+        <source>File name</source>
+        <translation>Nazwa pliku</translation>
+    </message>
+    <message>
+        <source>Date taken</source>
+        <translation>Data wykonania</translation>
+    </message>
+    <message>
+        <source>File name and date</source>
+        <translation>Nazwa pliku i data</translation>
+    </message>
+    <message>
+        <source>Your text</source>
+        <translation>Własny tekst</translation>
+    </message>
+    <message>
+        <source>A line on every photo: its file name, the day it was taken, as the camera wrote it in the file, or your own text, such as a copyright. Contact sheets have their own captions under the photos.</source>
+        <translation>Wiersz na każdym zdjęciu: nazwa pliku, dzień wykonania zapisany w pliku przez aparat albo własny tekst, np. informacja o prawach autorskich. Stykówki mają własne podpisy pod zdjęciami.</translation>
+    </message>
+    <message>
+        <source>Text on every photo</source>
+        <translation>Tekst na każdym zdjęciu</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Prawy dolny róg</translation>
+    </message>
+    <message>
+        <source>Bottom centre</source>
+        <translation>Na dole pośrodku</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Lewy dolny róg</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Prawy górny róg</translation>
+    </message>
+    <message>
+        <source>Top centre</source>
+        <translation>Na górze pośrodku</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>Lewy górny róg</translation>
+    </message>
+    <message>
+        <source>Where on the photo as it stands upright, also when it is turned to fit its cell.</source>
+        <translation>Miejsce na zdjęciu we właściwym położeniu, także gdy obraca się, aby zmieścić się w komórce.</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>White</source>
+        <translation>Biały</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Czarny</translation>
+    </message>
+    <message>
+        <source>Black on white</source>
+        <translation>Czarny na białym</translation>
+    </message>
+    <message>
+        <source>Black on white stays readable on any photo. A PDF for a press prints black text in black ink alone.</source>
+        <translation>Czarny na białym jest czytelny na każdym zdjęciu. PDF dla maszyny drukarskiej drukuje czarny tekst samą czarną farbą.</translation>
+    </message>
+    <message>
+        <source>Large text across every photo, corner to corner, such as PROOF or your name, so that a proof cannot pass for the print.</source>
+        <translation>Duży tekst przez każde zdjęcie, od rogu do rogu, np. PODGLĄD albo Twoje imię, aby próbnego wydruku nie dało się uznać za gotowe zdjęcie.</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>How much the watermark covers the photo: at 100 % nothing of the photo shows through it.</source>
+        <translation>Jak bardzo znak wodny zakrywa zdjęcie: przy 100 % nic ze zdjęcia przez niego nie prześwituje.</translation>
+    </message>
+    <message>
+        <source>Caption:</source>
+        <translation>Podpis:</translation>
+    </message>
+    <message>
+        <source>Position:</source>
+        <translation>Położenie:</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>Rozmiar:</translation>
+    </message>
+    <message>
+        <source>Caption colour:</source>
+        <translation>Kolor podpisu:</translation>
+    </message>
+    <message>
+        <source>Watermark:</source>
+        <translation>Znak wodny:</translation>
+    </message>
+    <message>
+        <source>Watermark colour:</source>
+        <translation>Kolor znaku wodnego:</translation>
+    </message>
+    <message>
+        <source>Opacity:</source>
+        <translation>Krycie:</translation>
     </message>
 </context>
 <context>
@@ -1776,6 +1911,10 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>must be a whole number from 1 to %1, or &quot;fill&quot;</source>
         <translation>musi być liczbą całkowitą od 1 do %1 albo &quot;fill&quot;</translation>
+    </message>
+    <message>
+        <source>must be a number from %1 to %2</source>
+        <translation>musi być liczbą od %1 do %2</translation>
     </message>
     <message>
         <source>must be true or false</source>

@@ -47,6 +47,28 @@ struct SheetLabel
     bool onPicture = false; // over a picture: the text gets paper behind it, to stay readable
 };
 
+// How text over a picture looks: white, black, or black on a strip of paper, which stays
+// readable on any picture. In CMYK output black is black ink alone and white is the paper.
+enum class TextInk { White, Black, BlackOnPaper };
+
+// Text over a picture, such as a caption or a watermark: it turns with the picture and
+// never shows past its trim.
+struct PictureText
+{
+    QString text; // lines separated by '\n'
+    QPointF centre; // of its box, on the sheet
+    QSizeF size;    // of its box as the text reads: the lines run along its width
+    double angle = 0.0; // clockwise degrees the box is turned about its centre
+    Qt::Alignment alignment = Qt::AlignCenter; // of the text in its box
+    // In points; 0 for as large as the box holds. A line too long for the box loses its
+    // middle.
+    double fontSize = 0.0;
+    TextInk ink = TextInk::Black;
+    double opacity = 1.0; // 0 to 1
+    bool bold = false;
+    QRectF clip; // the picture's trim
+};
+
 // The edge a sheet turns over on between its two sides, as printers name their two-sided
 // printing: on its long edge like a book upright, on its short edge like a notepad.
 enum class DuplexFlip { LongEdge, ShortEdge };
@@ -67,6 +89,7 @@ struct Sheet
     std::vector<QPointF> registrationMarks; // centres of targets for lining up
     std::vector<QLineF> guides;             // on the image, e.g. where the next poster sheet goes
     std::vector<SheetLabel> labels;
+    std::vector<PictureText> texts; // over the pictures, under the marks
     // The finished piece and its bleed, for the PDF's TrimBox and BleedBox; empty when
     // the sheet has no single piece to cut out.
     QRectF trimBox;

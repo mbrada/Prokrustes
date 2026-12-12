@@ -17,6 +17,16 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   PDFs ask viewers to, the image list marks the backs, and the summary warns when the sheets
   chosen to print part a front from its back. Presets and job files keep the setting as
   `backs`.
+- **Captions and watermarks.** The new *Text* group puts a caption on every photo of a photo
+  or a grid: its file name, the day it was taken as the camera wrote it in the file (JPEG,
+  TIFF, PNG, WebP, HEIC, AVIF and JPEG XL), both, or your own text such as a copyright, at the
+  top or bottom of the photo, white, black or black on white. It stands upright on the photo
+  even where the photo is turned to fit its cell, so it reads right on the cut print. A
+  *Watermark* such as PROOF runs across every photo, contact sheets included, corner to
+  corner, white or black and as opaque as you like. In a CMYK PDF the text is black ink
+  alone. On the command line: `--caption`, `--caption-text`, `--caption-at`,
+  `--caption-size`, `--caption-colour`, `--watermark`, `--watermark-colour` and
+  `--watermark-opacity`; presets and job files keep them as `caption` and `watermark`.
 
 ## 0.3.0 — 2026-12-12
 

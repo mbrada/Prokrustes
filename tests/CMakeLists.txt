@@ -20,12 +20,14 @@ pk_add_test(tst_paper LIBS Prokrustes::Core)
 pk_add_test(tst_photo LIBS Prokrustes::Core)
 pk_add_test(tst_grid LIBS Prokrustes::Core)
 pk_add_test(tst_duplex LIBS Prokrustes::Core)
+pk_add_test(tst_text LIBS Prokrustes::Core)
 pk_add_test(tst_contact LIBS Prokrustes::Core)
 pk_add_test(tst_resolution LIBS Prokrustes::Core)
 pk_add_test(tst_sheetrange LIBS Prokrustes::Core)
 pk_add_test(tst_preset LIBS Prokrustes::Core)
 pk_add_test(tst_render LIBS Prokrustes::Render Qt6::PrintSupport)
 pk_add_test(tst_imageio LIBS Prokrustes::Render)
+pk_add_test(tst_exif LIBS Prokrustes::Render)
 pk_add_test(tst_colour LIBS Prokrustes::Render)
 pk_add_test(tst_presetstore LIBS Prokrustes::Batch)
 pk_add_test(tst_batch LIBS Prokrustes::Batch)
@@ -179,6 +181,30 @@ pk_add_cli_test(cli_rejects_bad_back_offset grid --backs last --back-offset 1mm 
     WILL_FAIL)
 pk_add_cli_test(cli_rejects_backs_for_photo photo --backs last WILL_FAIL)
 pk_add_cli_test(cli_rejects_copies_for_contact contact --copies 2 WILL_FAIL)
+# Captions and a watermark; the sample PNG has no date taken, so its caption names it alone.
+pk_add_cli_test(cli_photo_caption photo --caption name --watermark PROOF
+    EXPECT "277 .+ 185 mm on A4 landscape")
+pk_add_cli_test(cli_grid_text grid --columns 2 --rows 2 --caption name-date --caption-at top-left
+                --caption-size 12 --caption-colour black-on-white --watermark PROOF
+                --watermark-colour black --watermark-opacity 40% ${sample}
+    EXPECT "warning: 2 photos have no date taken in the file")
+pk_add_cli_test(cli_grid_text_cmyk grid --cell 9x13cm --cmyk --caption-text "© 2026"
+                --caption-colour black --watermark PROOF --watermark-colour black)
+pk_add_cli_test(cli_contact_watermark contact --watermark PROOF
+    EXPECT "1 photo on 1 sheet")
+pk_add_cli_test(cli_rejects_caption_shape_alone photo --caption-at top WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_caption photo --caption exif WILL_FAIL)
+pk_add_cli_test(cli_rejects_caption_and_text photo --caption name --caption-text Hi WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_caption_position photo --caption name --caption-at corner
+    WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_caption_size photo --caption name --caption-size 100 WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_caption_colour photo --caption name --caption-colour red WILL_FAIL)
+pk_add_cli_test(cli_rejects_opacity_alone grid --watermark-opacity 50 WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_opacity grid --watermark PROOF --watermark-opacity 0 WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_watermark_colour grid --watermark PROOF
+                --watermark-colour black-on-white WILL_FAIL)
+pk_add_cli_test(cli_rejects_caption_for_contact contact --caption name WILL_FAIL)
+pk_add_cli_test(cli_rejects_watermark_for_poster poster --watermark PROOF --columns 1 WILL_FAIL)
 pk_add_cli_test(cli_grid_skips_unreadable grid --cell 9x13cm ${CMAKE_CURRENT_LIST_FILE}
     EXPECT "cannot open .+ its cell stays empty")
 pk_add_cli_test(cli_rejects_gap_inside_bleed grid --cell 9x13cm --bleed 3mm --gap 2mm WILL_FAIL)
@@ -240,6 +266,9 @@ pk_add_cli_test(cli_batch_builtin batch --preset a4-poster-3x3
     EXPECT "1 image with A4 poster 3.+3: 9 sheets in 1 PDF")
 pk_add_cli_test(cli_batch_preset_file batch --preset ${data}/wall.json ${sample} ${sample}
     EXPECT "3 images with Wall: 1 sheet in 1 PDF")
+# Captions name each file, a camera's photo with the day it was taken too.
+pk_add_cli_test(cli_batch_text batch --preset ${data}/proofs.json ${data}/camera/dated.jpg
+    EXPECT "2 images with Proofs: 1 sheet in 1 PDF")
 pk_add_cli_test(cli_batch_reports_unreadable batch --preset a4-contact-sheet
                 ${CMAKE_CURRENT_LIST_FILE}
     EXPECT "warning: .+CMakeLists.txt: .+1 image with A4 contact sheet: 1 sheet in 1 PDF")
@@ -329,10 +358,23 @@ if(QPDF_EXECUTABLE)
         FIXTURES_REQUIRED cli_poster_sheets_pdf
         PASS_REGULAR_EXPRESSION "^2[\r\n]")
 
+    # The captions are text a PDF reader finds: the names, and the day the camera took its
+    # photo.
+    find_program(PDFTOTEXT_EXECUTABLE pdftotext)
+    if(PDFTOTEXT_EXECUTABLE)
+        set_tests_properties(cli_batch_text PROPERTIES FIXTURES_SETUP cli_batch_text_pdf)
+        add_test(NAME pdf_text_cli_batch_text
+            COMMAND ${PDFTOTEXT_EXECUTABLE} ${CMAKE_CURRENT_BINARY_DIR}/cli_batch_text.pdf -)
+        set_tests_properties(pdf_text_cli_batch_text PROPERTIES
+            FIXTURES_REQUIRED cli_batch_text_pdf
+            PASS_REGULAR_EXPRESSION "dated.jpg, [^\n]*2026")
+    endif()
+
     # CMYK PDFs: PDF/X-4 as far as qpdf, pdfimages and Ghostscript can tell.
     find_program(PDFIMAGES_EXECUTABLE pdfimages)
     find_program(GHOSTSCRIPT_EXECUTABLE NAMES gs gswin64c)
-    foreach(source cli_grid_cmyk cli_poster_profile cli_photo_profile_file cli_batch_cmyk)
+    foreach(source cli_grid_cmyk cli_grid_text_cmyk cli_poster_profile cli_photo_profile_file
+                   cli_batch_cmyk)
         set(marks OFF)
         if(source MATCHES "grid|photo")
             set(marks ON)

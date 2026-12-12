@@ -44,6 +44,7 @@ namespace pk::app {
 class ImageList;
 class LengthSpinBox;
 class PagePreview;
+class TextPanel;
 struct ImageListState;
 struct JobState;
 
@@ -71,6 +72,8 @@ public:
                                              QString *error = nullptr) const;
 
     ModePanel *currentPanel() const;
+    // The mode of the current panel.
+    core::LayoutMode currentMode() const;
     void setUnit(core::LengthUnit unit);
 
     // The settings on screen: the shared ones and those of the current mode.
@@ -236,6 +239,7 @@ private:
     QCheckBox *m_cropMarks = nullptr;
     QCheckBox *m_registrationMarks = nullptr;
     QCheckBox *m_cutLines = nullptr;
+    TextPanel *m_text = nullptr;
     QComboBox *m_pdfColour = nullptr;
     int m_pdfColourIndex = 0; // the last colour chosen, for when choosing a file fails
     QComboBox *m_intent = nullptr;

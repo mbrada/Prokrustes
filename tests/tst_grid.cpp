@@ -94,7 +94,8 @@ bool comesNear(const QLineF &line, const QRectF &rect, double distance)
 // `count` photos of 300 x 200 px (3:2 landscape).
 std::vector<GridImage> photos(int count)
 {
-    return std::vector<GridImage>(static_cast<size_t>(count), GridImage{QSizeF(300, 200), {}, {}});
+    return std::vector<GridImage>(static_cast<size_t>(count),
+                                  GridImage{QSizeF(300, 200), {}, {}, {}, {}});
 }
 
 } // namespace
@@ -438,7 +439,7 @@ void TestGrid::layoutAppliesTheAdjustment()
     spec.sizing = CellSizing::Fit;
     spec.autoRotate = false;
     const GridPlan plan = planGrid(spec);
-    const Layout layout = gridLayout(plan, {GridImage{QSizeF(300, 200), adjust, {}}});
+    const Layout layout = gridLayout(plan, {GridImage{QSizeF(300, 200), adjust, {}, {}, {}}});
     const Placement &placement = layout.sheets[0].placements[0];
     QCOMPARE(placement.quarterTurns, 1);
     QVERIFY(qAbs(placement.trim.width() / placement.trim.height() - 1.0 / 3.0) < kTolerance);

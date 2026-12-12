@@ -4,6 +4,7 @@
 #include "render/imageio.h"
 
 #include "render/drawing.h"
+#include "render/exif.h"
 #include "render/pdf_boxes.h"
 
 #include <QCoreApplication>
@@ -250,6 +251,7 @@ ImagePreview loadImagePreview(const QString &path, int maxSide)
         preview.pixelSize = image.size();
     }
     preview.thumbnail = makePreviewImage(image, maxSide);
+    preview.taken = photoTakenOn(path);
     return preview;
 }
 

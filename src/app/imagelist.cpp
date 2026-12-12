@@ -214,6 +214,7 @@ void ImageList::addLoaded(const QString &path, const render::ImagePreview &previ
     entry.error = preview.error;
     entry.vector = preview.vector;
     entry.trim = preview.trim;
+    entry.taken = preview.taken;
     entry.adjust = firstAdjust(entry);
     entry.thumbnail = render::makePreviewImage(preview.thumbnail, kThumbnailSide);
     append(m_nextId++, entry);
@@ -434,6 +435,7 @@ void ImageList::finishLoading(int id, const render::ImagePreview &preview)
     image->error = preview.error;
     image->vector = preview.vector;
     image->trim = preview.trim;
+    image->taken = preview.taken;
     // A PDF exported with a bleed starts cut at its trim, unless it was adjusted meanwhile
     // (a job sets each image's adjustment as soon as it adds them).
     if (!image->adjusted)

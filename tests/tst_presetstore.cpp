@@ -72,7 +72,8 @@ void TestPresetStore::builtInPresetsLayOut()
 {
     const std::vector<core::LayoutPreset> presets = batch::builtInPresets();
     QCOMPARE(presets.size(), size_t(kBuiltIn));
-    const std::vector<core::GridImage> images(7, core::GridImage{QSizeF(3000, 2000), {}, {}});
+    const std::vector<core::GridImage> images(7,
+                                              core::GridImage{QSizeF(3000, 2000), {}, {}, {}, {}});
     for (const core::LayoutPreset &preset : presets) {
         const core::Layout layout = core::presetLayout(preset, images);
         QVERIFY2(layout.isValid(), qPrintable(preset.name + QStringLiteral(": ") + layout.error));
@@ -105,7 +106,8 @@ void TestPresetStore::repeatsFillSheets()
     QFETCH(bool, cropMarks);
     QFETCH(bool, cutLines);
     const core::LayoutPreset repeated = batch::builtInPresets().at(static_cast<size_t>(preset));
-    const std::vector<core::GridImage> images(2, core::GridImage{QSizeF(1000, 1300), {}, {}});
+    const std::vector<core::GridImage> images(2,
+                                              core::GridImage{QSizeF(1000, 1300), {}, {}, {}, {}});
     const core::Layout layout = core::presetLayout(repeated, images);
     QVERIFY2(layout.isValid(), qPrintable(layout.error));
     // A sheet of each.
@@ -149,7 +151,7 @@ void TestPresetStore::labelPresetsHitTheLabels()
     // Pictures of either shape, so that turning cells would show.
     for (const QSizeF picture : {QSizeF(3000, 2000), QSizeF(2000, 3000)}) {
         const core::Layout layout =
-            core::presetLayout(sheet, {core::GridImage{picture, {}, {}}});
+            core::presetLayout(sheet, {core::GridImage{picture, {}, {}, {}, {}}});
         QVERIFY2(layout.isValid(), qPrintable(layout.error));
         QCOMPARE(layout.sheetCount(), 1);
         const core::Sheet &page = layout.sheets[0];

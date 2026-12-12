@@ -1292,6 +1292,18 @@ Soubory, které nelze přečíst: %1; jejich místa zůstanou prázdná.</transl
     </message>
     <message>
         <source>
+1 photo has no date taken in its file, so its caption leaves the date out.</source>
+        <translation>
+1 fotka nemá v souboru datum pořízení, její popisek ho proto vynechá.</translation>
+    </message>
+    <message>
+        <source>
+%1 photos have no date taken in their files, so their captions leave the date out.</source>
+        <translation>
+Počet fotek bez data pořízení v souboru: %1. Jejich popisky datum vynechají.</translation>
+    </message>
+    <message>
+        <source>
 Some crop marks are left out: the margins are too narrow.</source>
         <translation>
 Některé ořezové značky chybí: okraje jsou příliš úzké.</translation>
@@ -1492,6 +1504,129 @@ Poslední sloupec je široký jen %1.%2</translation>
 The last row is only %1 tall.%2</source>
         <translation>
 Poslední řada je vysoká jen %1.%2</translation>
+    </message>
+</context>
+<context>
+    <name>pk::app::TextPanel</name>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Žádný</translation>
+    </message>
+    <message>
+        <source>File name</source>
+        <translation>Název souboru</translation>
+    </message>
+    <message>
+        <source>Date taken</source>
+        <translation>Datum pořízení</translation>
+    </message>
+    <message>
+        <source>File name and date</source>
+        <translation>Název souboru a datum</translation>
+    </message>
+    <message>
+        <source>Your text</source>
+        <translation>Vlastní text</translation>
+    </message>
+    <message>
+        <source>A line on every photo: its file name, the day it was taken, as the camera wrote it in the file, or your own text, such as a copyright. Contact sheets have their own captions under the photos.</source>
+        <translation>Řádek na každé fotce: název souboru, den pořízení, jak ho fotoaparát zapsal do souboru, nebo vlastní text, třeba copyright. Kontaktní archy mají vlastní popisky pod fotkami.</translation>
+    </message>
+    <message>
+        <source>Text on every photo</source>
+        <translation>Text na každé fotce</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Vpravo dole</translation>
+    </message>
+    <message>
+        <source>Bottom centre</source>
+        <translation>Dole uprostřed</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Vlevo dole</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Vpravo nahoře</translation>
+    </message>
+    <message>
+        <source>Top centre</source>
+        <translation>Nahoře uprostřed</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>Vlevo nahoře</translation>
+    </message>
+    <message>
+        <source>Where on the photo as it stands upright, also when it is turned to fit its cell.</source>
+        <translation>Místo na fotce v její správné poloze, i když se otočí, aby se vešla do buňky.</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>White</source>
+        <translation>Bílá</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Černá</translation>
+    </message>
+    <message>
+        <source>Black on white</source>
+        <translation>Černá na bílém</translation>
+    </message>
+    <message>
+        <source>Black on white stays readable on any photo. A PDF for a press prints black text in black ink alone.</source>
+        <translation>Černá na bílém je čitelná na každé fotce. PDF pro tiskový stroj tiskne černý text jen černou barvou.</translation>
+    </message>
+    <message>
+        <source>Large text across every photo, corner to corner, such as PROOF or your name, so that a proof cannot pass for the print.</source>
+        <translation>Velký text přes každou fotku z rohu do rohu, třeba NÁHLED nebo vaše jméno, aby se náhled nedal vydávat za hotovou fotku.</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>How much the watermark covers the photo: at 100 % nothing of the photo shows through it.</source>
+        <translation>Jak moc vodoznak zakrývá fotku: při 100 % přes něj z fotky nic neprosvítá.</translation>
+    </message>
+    <message>
+        <source>Caption:</source>
+        <translation>Popisek:</translation>
+    </message>
+    <message>
+        <source>Position:</source>
+        <translation>Umístění:</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>Velikost:</translation>
+    </message>
+    <message>
+        <source>Caption colour:</source>
+        <translation>Barva popisku:</translation>
+    </message>
+    <message>
+        <source>Watermark:</source>
+        <translation>Vodoznak:</translation>
+    </message>
+    <message>
+        <source>Watermark colour:</source>
+        <translation>Barva vodoznaku:</translation>
+    </message>
+    <message>
+        <source>Opacity:</source>
+        <translation>Krytí:</translation>
     </message>
 </context>
 <context>
@@ -1776,6 +1911,10 @@ nebo 100 % místo přizpůsobení stránce.</translation>
     <message>
         <source>must be a whole number from 1 to %1, or &quot;fill&quot;</source>
         <translation>musí být celé číslo od 1 do %1, nebo &quot;fill&quot;</translation>
+    </message>
+    <message>
+        <source>must be a number from %1 to %2</source>
+        <translation>musí být číslo od %1 do %2</translation>
     </message>
     <message>
         <source>must be true or false</source>

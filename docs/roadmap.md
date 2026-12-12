@@ -436,6 +436,28 @@ features.
       preview, and warns when a sheet range parts a front from its back
       (`core::unpairedSheets()`); the command line takes `--backs`, `--flip` and
       `--back-offset`. Photo mode has no backs yet: postcards go through the grid.
-- [ ] **Text and watermark**: captions on photos (file name, date taken from EXIF, free text) and
+- [x] **Text and watermark**: captions on photos (file name, date taken from EXIF, free text) and
       a watermark or copyright line across them. Text positions in core, drawn in render with
       `fontSizeFor()`; in CMYK output text is black only, like the labels.
+      Done as `TextSettings` in `core/text` (`LayoutPreset::text`, `"caption"` and
+      `"watermark"` in presets, each written only when on): a caption (`CaptionContent`: the
+      file's name, the day taken, both, or text of one's own) and a watermark.
+      `addPictureText()` adds them to a finished layout as `Sheet::texts`
+      (`PictureText`: a box by its centre, size and angle, clipped to the picture's trim),
+      upright on each picture as it stands, so a photo turned to fit its cell
+      (`Placement::quarterTurns` beyond its adjustment's) gets them turned with it. A caption
+      runs along the top or bottom edge, inside it by `captionInset()`, in white, black, or
+      black on a strip of paper like the labels on posters; backs get none, as they show the
+      other side of a photo. The watermark rises from the bottom-left corner to the top-right
+      one, a fifth of the shorter side high, bold and half seen through; the renderer fits
+      its size to the box, as only it measures text. Black is `SheetColours::ink`, white the
+      paper, so in CMYK both stay off the colour plates. Photos and grids print all of it,
+      contact sheets the watermark alone beside their own captions, posters none
+      (`core::modeText()`). The day taken comes from `render::photoTakenOn()`, a small EXIF
+      reader of its own for JPEG, TIFF, PNG, WebP, HEIF/AVIF and JPEG XL files (the
+      original date, then the digitised and changed ones), which the image list runs with
+      each preview, the command line and batches when a caption asks for the date. The
+      window has the shared *Text* group below *Marks*; the summary and the command line
+      name photos whose files have no date. On the command line: `--caption`,
+      `--caption-text`, `--caption-at`, `--caption-size`, `--caption-colour`,
+      `--watermark`, `--watermark-colour` and `--watermark-opacity`.

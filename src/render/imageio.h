@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <QDate>
 #include <QImage>
 #include <QRectF>
 #include <QSize>
@@ -59,6 +60,7 @@ struct ImagePreview
     bool vector = false; // a drawing: it prints sharp at any size
     int pages = 0;       // the pages of the PDF file it is in; 0 for other files
     QRectF trim; // of a PDF page exported with a bleed, where it is cut (sourceTrim())
+    QDate taken; // the day a photo was taken, from its EXIF data (photoTakenOn())
 };
 
 // Reads a thumbnail. Formats that can decode at a reduced size (JPEG) do so,

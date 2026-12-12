@@ -6,6 +6,7 @@
 #include "batch/presetstore.h"
 #include "core/contact.h"
 #include "core/resolution.h"
+#include "render/exif.h"
 #include "render/imageio.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
@@ -57,6 +58,19 @@ QString numbered(const QString &fileName, int number)
     return QStringLiteral("%1 (%2).%3").arg(base).arg(number).arg(suffix);
 }
 
+// An image as a layout of `preset` sees it: its size, its adjustment, its name and, when
+// its caption shows it, the day it was taken.
+core::GridImage layoutImage(const core::LayoutPreset &preset, const BatchImage &image,
+                            QSize pixels)
+{
+    core::GridImage grid{QSizeF(pixels), image.adjust, QString(), render::sourceName(image.path),
+                         QDate()};
+    const core::CaptionContent caption = core::modeText(preset.mode, preset.text).caption.content;
+    if (caption == core::CaptionContent::DateTaken || caption == core::CaptionContent::NameAndDate)
+        grid.taken = render::photoTakenOn(image.path);
+    return grid;
+}
+
 // The sheets of one document and the images on them.
 struct DocumentLayout
 {
@@ -83,7 +97,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
             const bool vector = render::isVectorSource(image.path);
             // A drawing never prints soft: an empty size leaves its resolution out.
             sizes[static_cast<size_t>(index)] = vector ? QSizeF() : QSizeF(pixels);
-            core::GridImage grid{QSizeF(pixels), image.adjust, QString()};
+            core::GridImage grid = layoutImage(preset, image, pixels);
             if (preset.mode == core::LayoutMode::Contact && preset.contact.captions) {
                 grid.caption = core::contactCaption(render::sourceName(image.path),
                                                     vector ? QSize() : pixels);
@@ -113,8 +127,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
             }
             if (!render::isVectorSource(image.path))
                 sizes[static_cast<size_t>(index)] = QSizeF(pixels);
-            core::Layout own =
-                core::presetLayout(preset, {core::GridImage{QSizeF(pixels), image.adjust, {}}});
+            core::Layout own = core::presetLayout(preset, {layoutImage(preset, image, pixels)});
             if (!own.isValid()) {
                 report.problems.push_back({image.path, own.error});
                 continue;

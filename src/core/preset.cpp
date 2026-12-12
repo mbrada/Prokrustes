@@ -93,6 +93,26 @@ constexpr Choice<DuplexFlip> kDuplexFlips[] = {
     {"short-edge", DuplexFlip::ShortEdge},
 };
 
+constexpr Choice<CaptionContent> kCaptionContents[] = {
+    {"name", CaptionContent::FileName},
+    {"date", CaptionContent::DateTaken},
+    {"name-date", CaptionContent::NameAndDate},
+    {"text", CaptionContent::Text},
+    {"none", CaptionContent::None}, // read, never written: a caption that is off is left out
+};
+
+constexpr Choice<TextInk> kTextInks[] = {
+    {"white", TextInk::White},
+    {"black", TextInk::Black},
+    {"black-on-white", TextInk::BlackOnPaper},
+};
+
+// Watermarks are white or black.
+constexpr Choice<TextInk> kWatermarkInks[] = {
+    {"white", TextInk::White},
+    {"black", TextInk::Black},
+};
+
 constexpr Choice<RenderingIntent> kIntents[] = {
     {"perceptual", RenderingIntent::Perceptual},
     {"relative", RenderingIntent::RelativeColorimetric},
@@ -123,6 +143,15 @@ std::optional<T> valueOf(std::span<const Choice<T>> choices, QStringView key)
             return choice.value;
     }
     return std::nullopt;
+}
+
+template <typename T>
+QStringList keysOf(std::span<const Choice<T>> choices)
+{
+    QStringList keys;
+    for (const Choice<T> &choice : choices)
+        keys << QString::fromLatin1(choice.key);
+    return keys;
 }
 
 // A full alignment, so it compares with the table: a missing direction is centred.
@@ -330,6 +359,18 @@ public:
             fail(key, Tr::tr("must be a whole number from 1 to %1, or \"fill\"").arg(kMaxCount));
     }
 
+    void number(const char *key, double &target, double minimum, double maximum) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return;
+        const double number = value.toDouble(-1.0);
+        if (value.isDouble() && number >= minimum && number <= maximum)
+            target = number;
+        else
+            fail(key, Tr::tr("must be a number from %1 to %2").arg(minimum).arg(maximum));
+    }
+
     void flag(const char *key, bool &target) const
     {
         const QJsonValue value = m_json.value(QLatin1StringView(key));
@@ -524,6 +565,57 @@ std::optional<DuplexFlip> duplexFlipFromKey(QStringView key)
     return valueOf<DuplexFlip>(kDuplexFlips, key);
 }
 
+QString captionContentKey(CaptionContent content)
+{
+    return keyOf<CaptionContent>(kCaptionContents, content);
+}
+
+std::optional<CaptionContent> captionContentFromKey(QStringView key)
+{
+    return valueOf<CaptionContent>(kCaptionContents, key);
+}
+
+QStringList captionContentKeys()
+{
+    QStringList keys = keysOf<CaptionContent>(kCaptionContents);
+    keys.removeAll(QStringLiteral("none"));
+    return keys;
+}
+
+QString textInkKey(TextInk ink)
+{
+    return keyOf<TextInk>(kTextInks, ink);
+}
+
+std::optional<TextInk> textInkFromKey(QStringView key)
+{
+    return valueOf<TextInk>(kTextInks, key);
+}
+
+QStringList textInkKeys()
+{
+    return keysOf<TextInk>(kTextInks);
+}
+
+QString alignmentKey(Qt::Alignment alignment)
+{
+    return keyOf<int>(kAlignments, completeAlignment(alignment));
+}
+
+std::optional<Qt::Alignment> alignmentFromKey(QStringView key)
+{
+    if (const std::optional<int> alignment = valueOf<int>(kAlignments, key))
+        return Qt::Alignment(*alignment);
+    return std::nullopt;
+}
+
+QStringList alignmentKeys()
+{
+    QStringList keys = keysOf<int>(kAlignments);
+    keys.removeAll(QStringLiteral("center"));
+    return keys;
+}
+
 QString intentName(RenderingIntent intent)
 {
     switch (intent) {
@@ -557,6 +649,26 @@ bool usesAllImages(LayoutMode mode)
 bool checksResolution(LayoutMode mode)
 {
     return mode != LayoutMode::Contact;
+}
+
+bool printsCaptions(LayoutMode mode)
+{
+    return mode == LayoutMode::Photo || mode == LayoutMode::Grid;
+}
+
+bool printsWatermark(LayoutMode mode)
+{
+    return mode != LayoutMode::Poster;
+}
+
+TextSettings modeText(LayoutMode mode, const TextSettings &text)
+{
+    TextSettings shown;
+    if (printsCaptions(mode))
+        shown.caption = text.caption;
+    if (printsWatermark(mode))
+        shown.watermark = text.watermark;
+    return shown;
 }
 
 QJsonObject presetToJson(const LayoutPreset &preset)
@@ -600,6 +712,25 @@ QJsonObject presetToJson(const LayoutPreset &preset)
         if (!colour.profile.isEmpty())
             object[u"profile"] = colour.profile;
         json[u"colour"] = object;
+    }
+    if (const CaptionSettings &caption = preset.text.caption; caption.isOn()) {
+        QJsonObject object{
+            {QStringLiteral("content"), captionContentKey(caption.content)},
+            {QStringLiteral("align"), alignmentKey(caption.alignment)},
+            {QStringLiteral("size"), caption.fontSize},
+            {QStringLiteral("colour"), textInkKey(caption.ink)},
+        };
+        if (caption.content == CaptionContent::Text)
+            object[u"text"] = caption.text;
+        json[u"caption"] = object;
+    }
+    if (const WatermarkSettings &watermark = preset.text.watermark; watermark.isOn()) {
+        json[u"watermark"] = QJsonObject{
+            {QStringLiteral("text"), watermark.text},
+            {QStringLiteral("colour"),
+             watermark.ink == TextInk::White ? QStringLiteral("white") : QStringLiteral("black")},
+            {QStringLiteral("opacity"), watermark.opacity},
+        };
     }
     json[modeKey(preset.mode)] = modeToJson(preset);
     return json;
@@ -656,6 +787,22 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
     colour.text("profile", preset.colour.profile);
     colour.choice<RenderingIntent>("intent", kIntents, preset.colour.intent);
     colour.flag("blackPointCompensation", preset.colour.blackPointCompensation);
+    const Reader caption = reader.nested("caption");
+    CaptionSettings &captionSettings = preset.text.caption;
+    if (reader.has("caption"))
+        captionSettings.content = CaptionContent::FileName;
+    caption.choice<CaptionContent>("content", kCaptionContents, captionSettings.content);
+    caption.text("text", captionSettings.text);
+    int alignment = completeAlignment(captionSettings.alignment);
+    caption.choice<int>("align", kAlignments, alignment);
+    captionSettings.alignment = Qt::Alignment(alignment);
+    caption.number("size", captionSettings.fontSize, kMinCaptionSize, kMaxCaptionSize);
+    caption.choice<TextInk>("colour", kTextInks, captionSettings.ink);
+    const Reader watermark = reader.nested("watermark");
+    watermark.text("text", preset.text.watermark.text);
+    watermark.choice<TextInk>("colour", kWatermarkInks, preset.text.watermark.ink);
+    watermark.count("opacity", preset.text.watermark.opacity, kMinWatermarkOpacity,
+                    kMaxWatermarkOpacity);
     if (problem.isEmpty())
         readMode(reader, preset);
     if (!problem.isEmpty())
@@ -713,8 +860,10 @@ ContactPlan planContactSheet(const LayoutPreset &preset, double aspectRatio)
     return planContactSheet(spec, aspectRatio);
 }
 
-Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
-                    const QString &folderTitle)
+namespace {
+
+Layout layoutWithoutText(const LayoutPreset &preset, const std::vector<GridImage> &images,
+                         const QString &folderTitle)
 {
     switch (preset.mode) {
     case LayoutMode::Poster:
@@ -741,6 +890,16 @@ Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &im
     }
     }
     return {};
+}
+
+} // namespace
+
+Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
+                    const QString &folderTitle)
+{
+    Layout layout = layoutWithoutText(preset, images, folderTitle);
+    addPictureText(layout, images, modeText(preset.mode, preset.text));
+    return layout;
 }
 
 } // namespace pk::core

@@ -14,8 +14,10 @@
 #include "core/printing.h"
 #include "core/resolution.h"
 #include "core/sheetrange.h"
+#include "core/text.h"
 #include "core/units.h"
 #include "render/colour.h"
+#include "render/exif.h"
 #include "render/imageio.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
@@ -30,6 +32,7 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <set>
 #include <utility>
 
 using namespace pk;
@@ -274,6 +277,45 @@ struct Options
     QCommandLineOption noCaptions = makeOption(
         QStringLiteral("no-captions"),
         QStringLiteral("contact: leave out the file name and size under each photo."));
+    // text on the pictures
+    QCommandLineOption caption = makeOption(
+        QStringLiteral("caption"),
+        QStringLiteral("photo, grid: a line on every photo: name (the file's), date (the day "
+                       "it was taken, from its EXIF data) or name-date."),
+        QStringLiteral("content"));
+    QCommandLineOption captionText = makeOption(
+        QStringLiteral("caption-text"),
+        QStringLiteral("photo, grid: your own text on every photo instead, such as a "
+                       "copyright."),
+        QStringLiteral("text"));
+    QCommandLineOption captionAt = makeOption(
+        QStringLiteral("caption-at"),
+        QStringLiteral("photo, grid: where the caption goes on the photo standing upright: "
+                       "bottom-right (default), bottom, bottom-left, top-right, top or "
+                       "top-left."),
+        QStringLiteral("position"));
+    QCommandLineOption captionSize = makeOption(
+        QStringLiteral("caption-size"),
+        QStringLiteral("photo, grid: the caption's size in points, 4 to 72 (default 9)."),
+        QStringLiteral("points"));
+    QCommandLineOption captionColour = makeOption(
+        QStringLiteral("caption-colour"),
+        QStringLiteral("photo, grid: white (default), black or black-on-white."),
+        QStringLiteral("colour"));
+    QCommandLineOption watermark = makeOption(
+        QStringLiteral("watermark"),
+        QStringLiteral("photo, grid, contact: large text across every photo, corner to "
+                       "corner, such as PROOF."),
+        QStringLiteral("text"));
+    QCommandLineOption watermarkColour = makeOption(
+        QStringLiteral("watermark-colour"),
+        QStringLiteral("photo, grid, contact: white (default) or black."),
+        QStringLiteral("colour"));
+    QCommandLineOption watermarkOpacity = makeOption(
+        QStringLiteral("watermark-opacity"),
+        QStringLiteral("photo, grid, contact: how much the watermark covers the photo, 5 to "
+                       "100 percent (default 30)."),
+        QStringLiteral("percent"));
     // batch
     QCommandLineOption preset = makeOption(
         QStringLiteral("preset"),
@@ -304,7 +346,8 @@ struct Options
                 minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
                 registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, mixed,
-                backs, flip, backOffset, title, noCaptions,
+                backs, flip, backOffset, title, noCaptions, caption, captionText, captionAt,
+                captionSize, captionColour, watermark, watermarkColour, watermarkOpacity,
                 preset, job, names};
     }
 
@@ -344,6 +387,14 @@ struct Options
             {backOffset, {grid}},
             {title, {contact}},
             {noCaptions, {contact}},
+            {caption, {photo, grid}},
+            {captionText, {photo, grid}},
+            {captionAt, {photo, grid}},
+            {captionSize, {photo, grid}},
+            {captionColour, {photo, grid}},
+            {watermark, {photo, grid, contact}},
+            {watermarkColour, {photo, grid, contact}},
+            {watermarkOpacity, {photo, grid, contact}},
             {preset, {batch}},
             {job, {batch}},
             {names, {batch}},
@@ -432,6 +483,152 @@ bool readColour(const QCommandLineParser &parser, const Options &options,
 }
 
 // The format's key, or its size for custom paper: "A4", "100 × 150 mm".
+// Reads the caption and watermark options; false after reporting an error, such as an
+// option that shapes a caption or a watermark without one.
+bool readText(const QCommandLineParser &parser, const Options &options, core::TextSettings &text)
+{
+    core::CaptionSettings &caption = text.caption;
+    if (parser.isSet(options.caption) && parser.isSet(options.captionText)) {
+        fail(QStringLiteral("give only one of --caption and --caption-text"));
+        return false;
+    }
+    if (parser.isSet(options.caption)) {
+        const std::optional<core::CaptionContent> content =
+            core::captionContentFromKey(parser.value(options.caption));
+        if (!content || *content == core::CaptionContent::None
+            || *content == core::CaptionContent::Text) {
+            fail(QStringLiteral("--caption takes name, date or name-date (or use --caption-text "
+                                "for your own): %1")
+                     .arg(parser.value(options.caption)));
+            return false;
+        }
+        caption.content = *content;
+    }
+    if (parser.isSet(options.captionText)) {
+        caption.content = core::CaptionContent::Text;
+        caption.text = parser.value(options.captionText).trimmed();
+        if (caption.text.isEmpty()) {
+            fail(QStringLiteral("--caption-text needs some text"));
+            return false;
+        }
+    }
+    for (const QCommandLineOption *option :
+         {&options.captionAt, &options.captionSize, &options.captionColour}) {
+        if (!caption.isOn() && parser.isSet(*option)) {
+            fail(QStringLiteral("%1 applies to captions: add --caption or --caption-text")
+                     .arg(optionName(*option)));
+            return false;
+        }
+    }
+    if (parser.isSet(options.captionAt)) {
+        const QString position = parser.value(options.captionAt);
+        const std::optional<Qt::Alignment> alignment = core::alignmentFromKey(position);
+        if (!alignment) {
+            fail(QStringLiteral("--caption-at takes %1: %2")
+                     .arg(core::alignmentKeys().join(QStringLiteral(", ")), position));
+            return false;
+        }
+        caption.alignment = *alignment;
+    }
+    if (parser.isSet(options.captionSize)) {
+        bool ok = false;
+        const double size = parser.value(options.captionSize).toDouble(&ok);
+        if (!ok || !(size >= core::kMinCaptionSize && size <= core::kMaxCaptionSize)) {
+            fail(QStringLiteral("--caption-size takes points from %1 to %2: %3")
+                     .arg(core::kMinCaptionSize)
+                     .arg(core::kMaxCaptionSize)
+                     .arg(parser.value(options.captionSize)));
+            return false;
+        }
+        caption.fontSize = size;
+    }
+    if (parser.isSet(options.captionColour)) {
+        const std::optional<core::TextInk> ink =
+            core::textInkFromKey(parser.value(options.captionColour));
+        if (!ink) {
+            fail(QStringLiteral("--caption-colour takes white, black or black-on-white: %1")
+                     .arg(parser.value(options.captionColour)));
+            return false;
+        }
+        caption.ink = *ink;
+    }
+
+    core::WatermarkSettings &watermark = text.watermark;
+    if (parser.isSet(options.watermark)) {
+        watermark.text = parser.value(options.watermark).trimmed();
+        if (watermark.text.isEmpty()) {
+            fail(QStringLiteral("--watermark needs some text"));
+            return false;
+        }
+    }
+    for (const QCommandLineOption *option : {&options.watermarkColour, &options.watermarkOpacity}) {
+        if (!watermark.isOn() && parser.isSet(*option)) {
+            fail(QStringLiteral("%1 applies to a watermark: add --watermark")
+                     .arg(optionName(*option)));
+            return false;
+        }
+    }
+    if (parser.isSet(options.watermarkColour)) {
+        const std::optional<core::TextInk> ink =
+            core::textInkFromKey(parser.value(options.watermarkColour));
+        if (!ink || *ink == core::TextInk::BlackOnPaper) {
+            fail(QStringLiteral("--watermark-colour takes white or black: %1")
+                     .arg(parser.value(options.watermarkColour)));
+            return false;
+        }
+        watermark.ink = *ink;
+    }
+    if (parser.isSet(options.watermarkOpacity)) {
+        QString given = parser.value(options.watermarkOpacity).trimmed();
+        if (given.endsWith(u'%'))
+            given.chop(1);
+        bool ok = false;
+        const int opacity = given.trimmed().toInt(&ok);
+        if (!ok || opacity < core::kMinWatermarkOpacity || opacity > core::kMaxWatermarkOpacity) {
+            fail(QStringLiteral("--watermark-opacity takes a percentage from %1 to %2: %3")
+                     .arg(core::kMinWatermarkOpacity)
+                     .arg(core::kMaxWatermarkOpacity)
+                     .arg(parser.value(options.watermarkOpacity)));
+            return false;
+        }
+        watermark.opacity = opacity;
+    }
+    return true;
+}
+
+// The image at `path` for captions: its name, and the day it was taken when they show it.
+void nameForText(core::GridImage &image, const QString &path, const core::TextSettings &text)
+{
+    image.name = render::sourceName(path);
+    const core::CaptionContent content = text.caption.content;
+    if (content == core::CaptionContent::DateTaken || content == core::CaptionContent::NameAndDate)
+        image.taken = render::photoTakenOn(path);
+}
+
+// Warns about photos on fronts whose captions ask for the day they were taken, which their
+// files do not say.
+void warnAboutUndatedPhotos(const core::Layout &layout, const std::vector<core::GridImage> &images,
+                            const core::TextSettings &text)
+{
+    const core::CaptionContent content = text.caption.content;
+    if (content != core::CaptionContent::DateTaken && content != core::CaptionContent::NameAndDate)
+        return;
+    std::set<int> undated;
+    for (const core::Sheet &sheet : layout.sheets) {
+        for (const core::Placement &placement : sheet.placements) {
+            if (!sheet.back && placement.image >= 0
+                && placement.image < static_cast<int>(images.size())
+                && !images[static_cast<size_t>(placement.image)].taken.isValid())
+                undated.insert(placement.image);
+        }
+    }
+    if (!undated.empty()) {
+        warn(QStringLiteral("%1 no date taken in the file, so the caption leaves the date out")
+                 .arg(undated.size() == 1 ? QStringLiteral("1 photo has")
+                                          : QStringLiteral("%1 photos have").arg(undated.size())));
+    }
+}
+
 QString paperName(QSizeF size)
 {
     if (const core::PaperFormat *format = core::findPaperFormat(size))
@@ -615,6 +812,8 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         return std::nullopt;
     preset.minimumDpi = *minDpi;
     if (!readColour(parser, options, preset.colour))
+        return std::nullopt;
+    if (!readText(parser, options, preset.text))
         return std::nullopt;
 
     job.sheets = parser.value(options.sheets);
@@ -820,7 +1019,10 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
     const core::PhotoPlan plan = core::planPhoto(job.preset, job.aspectRatio());
     if (!plan.isValid())
         return fail(plan.error);
-    const core::Layout layout = core::photoLayout(plan, job.preset.marks, job.adjust);
+    core::Layout layout = core::photoLayout(plan, job.preset.marks, job.adjust);
+    core::GridImage image{job.pixels, job.adjust, {}, {}, {}};
+    nameForText(image, job.imagePaths.constFirst(), job.preset.text);
+    core::addPictureText(layout, {image}, job.preset.text);
     if (!write(job, layout))
         return 1;
 
@@ -834,6 +1036,7 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
           << Qt::endl;
     noteSheets(job, layout);
     warnIfSoft(job, dpi);
+    warnAboutUndatedPhotos(layout, {image}, job.preset.text);
     const double cut = 1.0 - plan.share.width() * plan.share.height();
     if (cut > 0.005)
         out() << QStringLiteral("note: %1 % of the image is cut off to fill the frame")
@@ -970,7 +1173,8 @@ std::vector<core::GridImage> readGridImages(const Job &job, bool captions)
             warn(QStringLiteral("cannot open %1: %2; its cell stays empty")
                      .arg(native(path), error));
         }
-        core::GridImage image{QSizeF(pixels), adjustFor(job, path), QString()};
+        core::GridImage image{QSizeF(pixels), adjustFor(job, path), QString(), {}, {}};
+        nameForText(image, path, job.preset.text);
         if (captions) {
             image.caption = core::contactCaption(render::sourceName(path),
                                                  render::isVectorSource(path) ? QSize() : pixels);
@@ -1032,10 +1236,11 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     const core::GridPlan plan = core::planGrid(job.preset, core::typicalAspectRatio(images));
     if (!plan.isValid())
         return fail(plan.error);
-    const core::Layout layout =
+    core::Layout layout =
         core::gridLayout(plan, images, job.preset.marks, grid.copies, grid.backs);
     if (!layout.isValid())
         return fail(layout.error);
+    core::addPictureText(layout, images, job.preset.text);
     if (!write(job, layout))
         return 1;
 
@@ -1081,6 +1286,7 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
         warn(QStringLiteral("the last image has no back: add its back after it"));
     noteSheets(job, layout);
     warnAboutSoftImages(job, dpi);
+    warnAboutUndatedPhotos(layout, images, job.preset.text);
     return 0;
 }
 
@@ -1104,7 +1310,9 @@ int runContact(const QCommandLineParser &parser, const Options &options, Job job
                           : QFileInfo(first).isDir()
                               ? sourceName(first)
                               : QFileInfo(job.imagePaths.constFirst()).absoluteDir().dirName();
-    const core::Layout layout = core::contactLayout(plan, images, title);
+    core::Layout layout = core::contactLayout(plan, images, title);
+    core::addPictureText(layout, images,
+                         core::modeText(core::LayoutMode::Contact, job.preset.text));
     if (!write(job, layout))
         return 1;
 

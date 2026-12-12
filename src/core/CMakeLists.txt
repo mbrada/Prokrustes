@@ -18,6 +18,7 @@ add_library(prokrustes_core STATIC
     resolution.cpp resolution.h
     sheet.cpp sheet.h
     sheetrange.cpp sheetrange.h
+    text.cpp text.h
     units.cpp units.h
 )
 add_library(Prokrustes::Core ALIAS prokrustes_core)

@@ -10,6 +10,7 @@
 #include "core/poster.h"
 #include "core/resolution.h"
 #include "core/sheet.h"
+#include "core/text.h"
 #include "core/units.h"
 
 #include <QJsonObject>
@@ -57,6 +58,19 @@ QString backImagesKey(BackImages images);
 std::optional<BackImages> backImagesFromKey(QStringView key);
 QString duplexFlipKey(DuplexFlip flip);
 std::optional<DuplexFlip> duplexFlipFromKey(QStringView key);
+
+// "name", "date", "name-date" and "text" (and "none"), "white", "black" and
+// "black-on-white", and "top-left", "top", …, "bottom-right": for preset files and the
+// command line. The lists name what may be written, without "none".
+QString captionContentKey(CaptionContent content);
+std::optional<CaptionContent> captionContentFromKey(QStringView key);
+QStringList captionContentKeys();
+QString textInkKey(TextInk ink);
+std::optional<TextInk> textInkFromKey(QStringView key);
+QStringList textInkKeys();
+QString alignmentKey(Qt::Alignment alignment);
+std::optional<Qt::Alignment> alignmentFromKey(QStringView key);
+QStringList alignmentKeys();
 
 // The colours of PDFs: RGB for home and office printers, or CMYK as PDF/X-4 for a press
 // (docs/adr/0003-colour-management.md). Printing on a printer stays RGB.
@@ -144,6 +158,9 @@ struct LayoutPreset
     // (softResolutionLimit()); kMinPrintDpi to kMaxPrintDpi.
     int minimumDpi = kDefaultMinimumDpi;
     ColourSettings colour; // of PDFs
+    // Captions and a watermark on the pictures of photos, grids and contact sheets, which
+    // have their own captions, so they get the watermark alone.
+    TextSettings text;
     // Every mode's settings, so a change of mode keeps them; files keep the mode's own.
     PosterSettings poster;
     PhotoSettings photo;
@@ -168,6 +185,11 @@ inline constexpr int kPresetVersion = 1;
 // predate it lay them one way. A grid printed on both sides has "backs": {"images":
 // "last" or "pairs", "flip": "long-edge" or "short-edge", and "right" and "down", the
 // offset of the backs, when not 0}; versions that predate it print the fronts alone.
+// Text on the pictures adds "caption": {"content": "name", "date", "name-date" or "text",
+// "text" for the last, "align": "bottom-right", "size": 9 (points), "colour": "white",
+// "black" or "black-on-white"} and "watermark": {"text": "PROOF", "colour": "white" or
+// "black", "opacity": 30 (percent)}, each only when it is on; versions that predate them
+// print the pictures without.
 QJsonObject presetToJson(const LayoutPreset &preset);
 
 // A preset from JSON as presetToJson() writes it. Missing values keep their defaults, so
@@ -186,8 +208,18 @@ ContactPlan planContactSheet(const LayoutPreset &preset, double aspectRatio);
 
 // The layout of a preset: every image for a grid or a contact sheet, the first one for a
 // poster or a photo (Placement::image is then 0). A contact sheet shows the captions the
-// images carry and the preset's title, or `folderTitle` when it has none.
+// images carry and the preset's title, or `folderTitle` when it has none. Photos and grids
+// get the preset's text (addPictureText()), contact sheets its watermark alone
+// (modeText()).
 Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
                     const QString &folderTitle = {});
+
+// Whether a mode prints captions on its pictures (photos and grids) and a watermark
+// (contact sheets too, which have captions of their own under the pictures); posters,
+// whose sheets each hold a part of one picture, print neither.
+bool printsCaptions(LayoutMode mode);
+bool printsWatermark(LayoutMode mode);
+// `text` without what `mode` does not print.
+TextSettings modeText(LayoutMode mode, const TextSettings &text);
 
 } // namespace pk::core

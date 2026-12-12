@@ -148,6 +148,7 @@ LayoutResult PhotoPanel::compute(const LayoutInput &input) const
     const core::PhotoPlan plan = this->plan(input);
     LayoutResult result;
     result.layout = core::photoLayout(plan, input.marks, input.adjust);
+    core::addPictureText(result.layout, {currentGridImage(input)}, input.text);
     if (!plan.isValid()) {
         result.summary = plan.error;
         return result;
@@ -164,6 +165,7 @@ LayoutResult PhotoPanel::compute(const LayoutInput &input) const
     if (cut > 0.005)
         text += tr("\n%1 % of the image is cut off to fill the print.").arg(100.0 * cut, 0, 'f', 0);
     text += marksSummary(input, result.layout);
+    text += captionDatesNote(input, result.layout, false);
     result.summary = text;
     return result;
 }

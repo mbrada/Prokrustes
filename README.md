@@ -37,6 +37,11 @@ Screenshots and an overview are on the website,
   card's PDF. Each back lands behind its front whether the printer turns the paper over on
   its long or its short edge, reads upright when the card is turned over, and can be moved a
   little for a printer that prints the second side off. PDFs ask viewers to print both sides.
+- **Captions and watermarks** — a line on every photo with its file name, the day it was
+  taken (read from the camera's EXIF data, HEIC and AVIF included) or your own text such as a
+  copyright, in a corner or the middle of an edge, upright on the photo even where it is
+  turned to fit its cell; and a watermark such as PROOF across every photo, corner to corner,
+  half seen through. In a PDF for a press the text is black ink alone.
 - **PDF and SVG as sources** — a poster from Canva, Inkscape or any PDF tiled sharp at any
   size, business cards from a PDF that already has its bleed: drawings are rendered at the
   print resolution, each page of a PDF is an image of its own, and a page exported with a
@@ -172,6 +177,9 @@ prokrustes-cli grid card.png --cell 85x55mm --margin 5mm --copies fill  # busine
 prokrustes-cli grid cards.pdf --cell 85x55mm --bleed 3mm --copies fill  # each page, its own bleed
 prokrustes-cli grid card.pdf --cell 85x55mm --copies fill --backs pairs  # page 2 on the back
 prokrustes-cli grid a.png b.png logo.png --cell 85x55mm --copies fill --backs last --flip short-edge
+prokrustes-cli grid holidays/ --cell 10x15cm --caption date      # the day each was taken
+prokrustes-cli photo photo.jpg --caption-text "© 2026 Jan Novák" --caption-colour black-on-white
+prokrustes-cli contact shoot/ --watermark PROOF --watermark-opacity 20   # proofs to choose from
 prokrustes-cli poster design.pdf#page=2 --width 120cm   # page 2 of a PDF, sharp at any size
 prokrustes-cli batch --preset labels-63-5x38-1-mm-avery-l7160-herma-4677 label.png -o labels.pdf
 prokrustes-cli contact holidays/ --columns 5 --rows 6                # an overview with captions
@@ -202,7 +210,13 @@ only some sheets: numbers, ranges and the names printed on poster sheets, such a
 behind all the others, or `pairs`, every second image behind the one before it; `--flip`
 names the edge the printer turns the paper over on (`long-edge`, the default, or
 `short-edge`) and `--back-offset 0.5mm,-1mm` moves the backs right and down, as seen on the
-back. Each back then follows its sheet. `batch` takes a preset by its name or key, a
+back. Each back then follows its sheet. `--caption` puts a line on every photo of a photo or a
+grid: `name`, `date` (the day it was taken, from its EXIF data) or `name-date`, or
+`--caption-text` your own; `--caption-at` places it (`bottom-right`, the default, `bottom`,
+`bottom-left`, `top-right`, `top` or `top-left`), `--caption-size` gives its size in points and
+`--caption-colour` its colour (`white`, `black` or `black-on-white`). `--watermark` writes text
+across every photo, contact sheets too, in `--watermark-colour` (`white` or `black`) at
+`--watermark-opacity` (5 to 100 %, default 30). `batch` takes a preset by its name or key, a
 preset file, or a job file saved in the window; the window and the command line share the
 saved presets (`PROKRUSTES_PRESETS` points them at another folder). PDFs are RGB unless
 `--cmyk` or `--profile` asks for a CMYK PDF/X-4: `fogra39` (coated paper, the default),

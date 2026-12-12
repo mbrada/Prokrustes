@@ -1,0 +1,10 @@
+{
+    "format": "prokrustes-preset",
+    "version": 1,
+    "name": "Proofs",
+    "mode": "grid",
+    "paper": "A4",
+    "grid": {"cells": "count", "columns": 2, "rows": 2, "gap": "5 mm"},
+    "caption": {"content": "name-date", "colour": "black-on-white"},
+    "watermark": {"text": "PROOF", "colour": "black", "opacity": 25}
+}

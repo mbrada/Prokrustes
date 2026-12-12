@@ -35,8 +35,9 @@ QImage straightenedImage(const QImage &image, double degrees);
 struct SheetColours
 {
     QColor marks = Qt::black; // crop marks, cut lines and registration marks
-    QColor ink = Qt::black;   // labels and guides
-    QColor paper = Qt::white; // under guides and labels, so they show on dark pictures
+    QColor ink = Qt::black;   // labels, guides and black text on pictures
+    QColor paper = Qt::white; // under guides and labels, so they show on dark pictures, and
+                              // white text on pictures
 
     // Plain black, for screens, printers and RGB PDFs.
     static SheetColours rgb() { return {}; }

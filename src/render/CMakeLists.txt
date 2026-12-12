@@ -5,6 +5,7 @@
 add_library(prokrustes_render STATIC
     colour.cpp colour.h
     drawing.cpp drawing.h
+    exif.cpp exif.h
     imageio.cpp imageio.h
     pdf_boxes.cpp pdf_boxes.h
     printimages.cpp printimages.h

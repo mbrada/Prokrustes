@@ -51,7 +51,7 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
         || !near(a.margins, b.margins) || a.orientation != b.orientation
         || !near(a.bleed, b.bleed) || !sameMarks(a.marks, b.marks)
         || a.printDpi != b.printDpi || a.minimumDpi != b.minimumDpi
-        || a.colour != b.colour) {
+        || a.colour != b.colour || a.text != b.text) {
         return false;
     }
     switch (a.mode) {
@@ -93,7 +93,7 @@ QJsonObject json(const char *text)
 
 GridImage photo(double width, double height)
 {
-    return {QSizeF(width, height), {}, {}};
+    return {QSizeF(width, height), {}, {}, {}, {}};
 }
 
 } // namespace
@@ -116,6 +116,7 @@ private slots:
     void plansLikeTheSpecs();
     void laysOutEachMode();
     void layoutNeedsAnImage();
+    void layoutsPrintText();
 };
 
 void TestPreset::modeKeys()
@@ -239,6 +240,23 @@ void TestPreset::roundTrips_data()
     duplex.grid.backs.offset = QPointF(mmToPt(-0.5), mmToPt(1.25));
     QTest::newRow("grid backs") << duplex;
 
+    LayoutPreset dated;
+    dated.mode = LayoutMode::Photo;
+    dated.text.caption.content = CaptionContent::NameAndDate;
+    dated.text.caption.alignment = Qt::AlignTop | Qt::AlignLeft;
+    dated.text.caption.fontSize = 12.5;
+    dated.text.caption.ink = TextInk::BlackOnPaper;
+    QTest::newRow("photo caption") << dated;
+
+    LayoutPreset proofs;
+    proofs.mode = LayoutMode::Grid;
+    proofs.text.caption.content = CaptionContent::Text;
+    proofs.text.caption.text = QStringLiteral("© 2026 Jan Novák");
+    proofs.text.watermark.text = QStringLiteral("NÁHLED");
+    proofs.text.watermark.ink = TextInk::Black;
+    proofs.text.watermark.opacity = 45;
+    QTest::newRow("grid text") << proofs;
+
     LayoutPreset contact;
     contact.mode = LayoutMode::Contact;
     contact.contact.cells.columns = 6;
@@ -335,6 +353,22 @@ void TestPreset::writesReadableJson()
     grid.grid.backs.offset = QPointF(0.0, mmToPt(-0.3));
     QCOMPARE(presetToJson(grid).value(u"grid").toObject().value(u"backs").toObject(),
              json(R"({"images": "last", "flip": "long-edge", "down": "-0.3 mm"})"));
+
+    // Text on the pictures appears only when it is on, its own text only with its own.
+    LayoutPreset text;
+    text.mode = LayoutMode::Photo;
+    text.text.caption.content = CaptionContent::Text;
+    text.text.watermark.text = QStringLiteral("  ");
+    QVERIFY(!presetToJson(text).contains(u"caption"));
+    QVERIFY(!presetToJson(text).contains(u"watermark"));
+    text.text.caption.content = CaptionContent::DateTaken;
+    text.text.caption.text = QStringLiteral("left over");
+    QCOMPARE(presetToJson(text).value(u"caption").toObject(),
+             json(R"({"content": "date", "align": "bottom-right", "size": 9,
+                      "colour": "white"})"));
+    text.text.watermark.text = QStringLiteral("PROOF");
+    QCOMPARE(presetToJson(text).value(u"watermark").toObject(),
+             json(R"({"text": "PROOF", "colour": "white", "opacity": 30})"));
 }
 
 void TestPreset::readsShortPresets()
@@ -400,6 +434,20 @@ void TestPreset::readsShortPresets()
     QVERIFY(press->colour.profile.isEmpty());
     QCOMPARE(press->colour.intent, RenderingIntent::Saturation);
     QVERIFY(press->colour.blackPointCompensation);
+
+    // A caption names the file unless told otherwise; the rest keeps its defaults.
+    const std::optional<LayoutPreset> text = presetFromJson(
+        json(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                 "caption": {"align": "top"}, "watermark": {"text": "PROOF"}})"));
+    QVERIFY(text);
+    QCOMPARE(text->text.caption.content, CaptionContent::FileName);
+    QCOMPARE(text->text.caption.alignment, Qt::AlignTop | Qt::AlignHCenter);
+    QCOMPARE(text->text.caption.fontSize, kDefaultCaptionSize);
+    QCOMPARE(text->text.caption.ink, TextInk::White);
+    QCOMPARE(text->text.watermark.text, QStringLiteral("PROOF"));
+    QCOMPARE(text->text.watermark.ink, TextInk::White);
+    QCOMPARE(text->text.watermark.opacity, kDefaultWatermarkOpacity);
+    QVERIFY(!grid->text.isOn());
 }
 
 void TestPreset::rejectsBadPresets_data()
@@ -505,6 +553,29 @@ void TestPreset::rejectsBadPresets_data()
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
                           "photo": {"sizing": "stretch"}})")
         << QStringLiteral("Invalid preset: \"photo.sizing\" must be one of fit, fill, exact.");
+    QTest::newRow("caption content")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
+                          "caption": {"content": "exif"}})")
+        << QStringLiteral("Invalid preset: \"caption.content\" must be one of name, date, "
+                          "name-date, text, none.");
+    QTest::newRow("caption size")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
+                          "caption": {"size": 100}})")
+        << QStringLiteral("Invalid preset: \"caption.size\" must be a number from 4 to 72.");
+    QTest::newRow("caption colour")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
+                          "caption": {"colour": "red"}})")
+        << QStringLiteral("Invalid preset: \"caption.colour\" must be one of white, black, "
+                          "black-on-white.");
+    QTest::newRow("watermark colour")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "watermark": {"text": "PROOF", "colour": "black-on-white"}})")
+        << QStringLiteral("Invalid preset: \"watermark.colour\" must be one of white, black.");
+    QTest::newRow("watermark opacity")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "watermark": {"text": "PROOF", "opacity": 0}})")
+        << QStringLiteral("Invalid preset: \"watermark.opacity\" must be a whole number from 5 "
+                          "to 100.");
     QTest::newRow("mode object")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "contact",
                           "contact": []})")
@@ -637,6 +708,35 @@ void TestPreset::layoutNeedsAnImage()
     QCOMPARE(presetLayout(preset, {photo(0, 0)}).error, QStringLiteral("The image has no size."));
     preset.mode = LayoutMode::Grid;
     QVERIFY(!presetLayout(preset, {}).isValid());
+}
+
+// Photos and grids print all of the text, contact sheets the watermark alone, posters none.
+void TestPreset::layoutsPrintText()
+{
+    LayoutPreset preset;
+    preset.text.caption.content = CaptionContent::FileName;
+    preset.text.watermark.text = QStringLiteral("PROOF");
+    std::vector<GridImage> images{photo(3000, 2000), photo(2000, 3000)};
+    images[0].name = QStringLiteral("first.jpg");
+    images[1].name = QStringLiteral("second.jpg");
+    const auto texts = [&](LayoutMode mode) {
+        preset.mode = mode;
+        QStringList words;
+        for (const Sheet &sheet : presetLayout(preset, images).sheets) {
+            for (const PictureText &text : sheet.texts)
+                words << text.text;
+        }
+        return words;
+    };
+    QCOMPARE(texts(LayoutMode::Photo), QStringList({"PROOF", "first.jpg"}));
+    QCOMPARE(texts(LayoutMode::Grid), QStringList({"PROOF", "first.jpg", "PROOF", "second.jpg"}));
+    QCOMPARE(texts(LayoutMode::Contact), QStringList({"PROOF", "PROOF"}));
+    QCOMPARE(texts(LayoutMode::Poster), QStringList());
+    QVERIFY(printsCaptions(LayoutMode::Grid));
+    QVERIFY(!printsCaptions(LayoutMode::Contact));
+    QVERIFY(printsWatermark(LayoutMode::Contact));
+    QVERIFY(!printsWatermark(LayoutMode::Poster));
+    QVERIFY(!modeText(LayoutMode::Contact, preset.text).caption.isOn());
 }
 
 QTEST_GUILESS_MAIN(TestPreset)

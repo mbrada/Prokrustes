@@ -130,6 +130,9 @@ LayoutResult ContactPanel::compute(const LayoutInput &input) const
                                                                : m_title->text().trimmed();
     LayoutResult result;
     result.layout = core::contactLayout(plan, images, title);
+    // The captions under the photos are the sheet's own.
+    core::addPictureText(result.layout, images,
+                         core::modeText(core::LayoutMode::Contact, input.text));
     if (!plan.isValid()) {
         result.summary = plan.error();
         return result;

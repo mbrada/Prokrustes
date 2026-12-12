@@ -322,6 +322,7 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
     const core::BackSettings backs = this->backs();
     LayoutResult result;
     result.layout = core::gridLayout(plan, images, input.marks, copies(), backs);
+    core::addPictureText(result.layout, images, input.text);
     if (!plan.isValid()) {
         result.summary = plan.error;
         return result;
@@ -389,6 +390,7 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
         text += tr("\nThe grid leaves no room for crop marks in the margins: try cut lines.");
     if (!sides.backs.empty() && sides.backs.back() < 0 && backs.isOn())
         text += tr("\nThe last photo has no back: add its back after it.");
+    text += captionDatesNote(input, result.layout, true);
     text += unreadImagesNote(input);
     result.summary = text;
     return result;

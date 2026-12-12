@@ -38,7 +38,7 @@ std::vector<GridImage> photos(int count)
 {
     std::vector<GridImage> images;
     for (int i = 0; i < count; ++i)
-        images.push_back({QSizeF(300, 200), {}, QStringLiteral("photo-%1.jpg").arg(i)});
+        images.push_back({QSizeF(300, 200), {}, QStringLiteral("photo-%1.jpg").arg(i), {}, {}});
     return images;
 }
 

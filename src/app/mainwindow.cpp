@@ -17,6 +17,7 @@
 #include "app/photopanel.h"
 #include "app/posterpanel.h"
 #include "app/printing.h"
+#include "app/textpanel.h"
 #include "core/paper.h"
 #include "core/printing.h"
 #include "core/resolution.h"
@@ -236,6 +237,9 @@ QVariantMap MainWindow::settingsValues(bool job) const
         {QStringLiteral("marks/registrationMarks"), m_registrationMarks->isChecked()},
         {QStringLiteral("marks/cutLines"), m_cutLines->isChecked()},
     };
+    const QVariantMap text = m_text->settings();
+    for (auto it = text.cbegin(); it != text.cend(); ++it)
+        values.insert(QStringLiteral("text/") + it.key(), it.value());
     for (const ModePanel *panel : m_panels) {
         const QVariantMap own = job ? panel->jobSettings() : panel->settings();
         for (auto it = own.cbegin(); it != own.cend(); ++it)
@@ -307,15 +311,17 @@ void MainWindow::setJobSettings(const QVariantMap &settings)
     if (has("marks/cutLines"))
         m_cutLines->setChecked(value("marks/cutLines").toBool());
 
-    for (ModePanel *panel : m_panels) {
-        const QString group = panel->key() + u'/';
+    const auto group = [&settings](const QString &prefix) {
         QVariantMap own;
         for (auto it = settings.cbegin(); it != settings.cend(); ++it) {
-            if (it.key().startsWith(group))
-                own.insert(it.key().mid(group.size()), it.value());
+            if (it.key().startsWith(prefix))
+                own.insert(it.key().mid(prefix.size()), it.value());
         }
-        panel->setJobSettings(own);
-    }
+        return own;
+    };
+    m_text->setSettings(group(QStringLiteral("text/")));
+    for (ModePanel *panel : m_panels)
+        panel->setJobSettings(group(panel->key() + u'/'));
     const QString mode = value("mode").toString();
     for (int i = 0; i < m_panels.size(); ++i) {
         if (m_panels[i]->key() == mode)
@@ -601,6 +607,10 @@ QWidget *MainWindow::createSettingsPanel()
     marksForm->addRow(m_registrationMarks);
     marksForm->addRow(m_cutLines);
 
+    // Text on the pictures, also shared.
+    m_text = new TextPanel;
+    m_text->setObjectName(QStringLiteral("text"));
+
     // The colour of PDFs; printing on a printer always sends RGB.
     m_pdfColour = new QComboBox;
     m_pdfColour->setObjectName(QStringLiteral("pdfColour"));
@@ -664,6 +674,7 @@ QWidget *MainWindow::createSettingsPanel()
     layout->addWidget(m_modes);
     layout->addWidget(paperGroup);
     layout->addWidget(marksGroup);
+    layout->addWidget(m_text);
     layout->addWidget(colourGroup);
     layout->addWidget(m_summary);
     layout->addStretch();
@@ -684,6 +695,7 @@ QWidget *MainWindow::createSettingsPanel()
     connect(m_minimumDpi, &QSpinBox::valueChanged, this, &MainWindow::settingsChanged);
     for (QCheckBox *box : {m_cropMarks, m_registrationMarks, m_cutLines})
         connect(box, &QCheckBox::toggled, this, &MainWindow::settingsChanged);
+    connect(m_text, &TextPanel::changed, this, &MainWindow::settingsChanged);
     connect(m_pdfColour, &QComboBox::currentIndexChanged, this, [this] {
         if (m_pdfColour->currentData().toString() == kProfileFile)
             return; // activated() asks for the file
@@ -910,6 +922,13 @@ ModePanel *MainWindow::currentPanel() const
     return m_panels.value(m_modes->currentIndex());
 }
 
+core::LayoutMode MainWindow::currentMode() const
+{
+    const ModePanel *panel = currentPanel();
+    return panel ? core::modeFromKey(panel->key()).value_or(core::LayoutMode::Poster)
+                 : core::LayoutMode::Poster;
+}
+
 core::LayoutPreset MainWindow::currentPreset() const
 {
     return currentPanel()->preset(currentInput());
@@ -956,6 +975,13 @@ void MainWindow::showPreset(const core::LayoutPreset &preset, ModePanel *panel)
         m_registrationMarks->setChecked(preset.marks.registrationMarks);
     if (support.cutLines)
         m_cutLines->setChecked(preset.marks.cutLines);
+    // So does text the mode does not print.
+    core::TextSettings text = m_text->textSettings();
+    if (core::printsCaptions(preset.mode))
+        text.caption = preset.text.caption;
+    if (core::printsWatermark(preset.mode))
+        text.watermark = preset.text.watermark;
+    m_text->setTextSettings(text);
     panel->readPreset(preset);
     m_modes->setCurrentWidget(panel);
     m_applyingPreset = false;
@@ -1269,6 +1295,7 @@ LayoutInput MainWindow::currentInput() const
     input.marks.cropMarks = support.cropMarks && m_cropMarks->isChecked();
     input.marks.registrationMarks = support.registrationMarks && m_registrationMarks->isChecked();
     input.marks.cutLines = support.cutLines && m_cutLines->isChecked();
+    input.text = core::modeText(currentMode(), m_text->textSettings());
     input.orientation = static_cast<core::OrientationMode>(m_orientation->currentData().toInt());
     input.printDpi = printDpi();
     input.minimumDpi = m_minimumDpi->value();
@@ -1282,7 +1309,7 @@ LayoutInput MainWindow::currentInput() const
         const ImageEntry *image = m_images->entry(i);
         input.images.push_back({image->isReady() ? image->pixels : QSize(), image->adjust,
                                 render::sourceName(image->path), image->loading,
-                                image->vector});
+                                image->vector, image->taken});
     }
     input.current = m_images->currentIndex();
     if (m_images->count() > 0)
@@ -1392,6 +1419,7 @@ void MainWindow::updateLayout()
     m_cropMarks->setEnabled(support.cropMarks);
     m_registrationMarks->setEnabled(support.registrationMarks);
     m_cutLines->setEnabled(support.cutLines);
+    m_text->setSupport(core::printsCaptions(currentMode()), core::printsWatermark(currentMode()));
 
     const bool hasImages = this->hasImages();
     const LayoutInput input = currentInput();
@@ -1711,6 +1739,8 @@ QString MainWindow::settingsStepName(const QVariantMap &before, const QVariantMa
     };
     for (const auto &[key, label] : shared)
         names.push_back({QString::fromLatin1(key), labelText(label)});
+    for (const SettingName &name : m_text->settingNames())
+        names.push_back({QStringLiteral("text/") + name.key, name.name});
     for (const SettingName &name : names) {
         if (changed.contains(name.key))
             return name.name;

@@ -20,6 +20,7 @@ add_library(prokrustes_ui STATIC
     photopanel.cpp photopanel.h
     posterpanel.cpp posterpanel.h
     printing.cpp printing.h
+    textpanel.cpp textpanel.h
 )
 add_library(Prokrustes::Ui ALIAS prokrustes_ui)
 

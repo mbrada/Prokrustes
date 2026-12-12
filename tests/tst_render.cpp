@@ -17,6 +17,9 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
+#include <vector>
+
 using namespace pk;
 using core::mmToPt;
 
@@ -149,6 +152,7 @@ private slots:
     void drawsCutLines();
     void fitsLabelsIntoTheirBoxes();
     void putsPaperBehindLabelsOnPictures();
+    void drawsTextOverPictures();
     void drawsRegistrationMarks();
     void exportsOnePagePerSheet();
     void pageSizeFollowsEachSheet();
@@ -411,6 +415,78 @@ void TestRender::putsPaperBehindLabelsOnPictures()
     QVERIFY2(whiteShare(QPointF(150, 150)) > 0.4, qPrintable(QString::number(whiteShare(QPointF(150, 150)))));
     QCOMPARE(whiteShare(QPointF(150, 250)), 0.0);
     QCOMPARE(whiteShare(QPointF(40, 40)), 0.0); // the picture elsewhere
+}
+
+void TestRender::drawsTextOverPictures()
+{
+    // Text as large as its box, but never past the picture.
+    core::Sheet sheet;
+    sheet.size = QSizeF(300, 300);
+    const QRectF trim(50, 50, 200, 100);
+    sheet.placements.push_back({0, QRectF(0, 0, 1, 1), trim, {}, 0});
+    core::PictureText wide;
+    wide.text = QStringLiteral("MMMMMMMMMMMM");
+    wide.centre = trim.center();
+    wide.size = QSizeF(400, 60);
+    wide.clip = trim;
+    sheet.texts.push_back(wide);
+    QImage page = renderSheet(sheet, solidImage(Qt::white));
+    QVERIFY(hasInk(page, QRectF(55, 60, 30, 80)));
+    QVERIFY(hasInk(page, QRectF(215, 60, 30, 80)));
+    QVERIFY(!hasInk(page, QRectF(0, 40, 48, 120)));
+    QVERIFY(!hasInk(page, QRectF(252, 40, 48, 120)));
+
+    // Turned a quarter, it runs down the picture.
+    sheet.placements[0].trim = QRectF(50, 50, 100, 200);
+    core::PictureText turned = wide;
+    turned.centre = QPointF(100, 150);
+    turned.size = QSizeF(180, 40);
+    turned.angle = 90.0;
+    turned.clip = sheet.placements[0].trim;
+    sheet.texts = {turned};
+    page = renderSheet(sheet, solidImage(Qt::white));
+    QVERIFY(hasInk(page, QRectF(80, 62, 40, 25)));
+    QVERIFY(hasInk(page, QRectF(80, 213, 40, 25)));
+    QVERIFY(!hasInk(page, QRectF(52, 60, 25, 180)));
+    QVERIFY(!hasInk(page, QRectF(123, 60, 25, 180)));
+
+    // White at 30 % over black lets the picture show through; black on white brings paper.
+    sheet.placements[0].trim = trim;
+    core::PictureText faint = wide;
+    faint.size = QSizeF(180, 60);
+    faint.ink = core::TextInk::White;
+    faint.opacity = 0.3;
+    faint.bold = true;
+    sheet.texts = {faint};
+    page = renderSheet(sheet, solidImage(Qt::black));
+    // Gray levels in an area of the page, given in points.
+    const auto grays = [&](const QRectF &areaPt) {
+        const QRect area = QRectF(areaPt.topLeft() * kPixelsPerPoint,
+                                  areaPt.size() * kPixelsPerPoint)
+                               .toRect();
+        std::vector<int> levels;
+        for (int y = area.top(); y <= area.bottom(); ++y) {
+            for (int x = area.left(); x <= area.right(); ++x)
+                levels.push_back(qGray(page.pixel(x, y)));
+        }
+        return levels;
+    };
+    const std::vector<int> faintLevels = grays(QRectF(60, 60, 180, 80));
+    const int lightest = *std::max_element(faintLevels.begin(), faintLevels.end());
+    QVERIFY2(lightest > 50 && lightest < 110, qPrintable(QString::number(lightest)));
+
+    core::PictureText caption = wide;
+    caption.text = QStringLiteral("B3");
+    caption.size = QSizeF(180, 30);
+    caption.fontSize = 20.0;
+    caption.ink = core::TextInk::BlackOnPaper;
+    sheet.texts = {caption};
+    page = renderSheet(sheet, solidImage(Qt::black));
+    const std::vector<int> captionLevels = grays(QRectF(135, 90, 30, 20));
+    QVERIFY(std::count_if(captionLevels.begin(), captionLevels.end(),
+                          [](int level) { return level > 240; })
+            > 100);
+    QVERIFY(hasInk(page, QRectF(60, 60, 20, 20))); // the picture beside it
 }
 
 void TestRender::drawsRegistrationMarks()

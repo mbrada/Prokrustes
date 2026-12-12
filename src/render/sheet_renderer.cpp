@@ -125,6 +125,61 @@ void drawLabels(QPainter &painter, const std::vector<core::SheetLabel> &labels,
     }
 }
 
+// Text over a picture, turned with it and never past its trim. Black on paper gets a patch
+// of paper behind it, as labels on pictures do; text of no given size fills its box.
+void drawPictureTexts(QPainter &painter, const std::vector<core::PictureText> &texts,
+                      const SheetColours &colours)
+{
+    for (const core::PictureText &text : texts) {
+        if (text.text.isEmpty() || text.size.isEmpty())
+            continue;
+        painter.save();
+        painter.setClipRect(text.clip, Qt::IntersectClip);
+        painter.translate(text.centre);
+        painter.rotate(text.angle);
+        painter.setOpacity(text.opacity);
+        QFont font = painter.font();
+        font.setBold(text.bold);
+        QStringList lines = text.text.split(u'\n');
+        double points = text.fontSize;
+        if (points <= 0.0) {
+            // Measured at 100 points, before the painter's scale, then scaled to the box.
+            constexpr double kMeasured = 100.0;
+            font.setPointSizeF(fontSizeFor(painter, kMeasured));
+            const QFontMetricsF metrics(font, painter.device());
+            double widest = 0.0;
+            for (const QString &line : lines)
+                widest = std::max(widest, metrics.horizontalAdvance(line));
+            const double tall = metrics.height() * static_cast<double>(lines.size());
+            if (widest <= 0.0 || tall <= 0.0) {
+                painter.restore();
+                continue;
+            }
+            points = kMeasured * std::min(text.size.width() / widest, text.size.height() / tall);
+        }
+        font.setPointSizeF(fontSizeFor(painter, points));
+        painter.setFont(font);
+        const QFontMetricsF metrics(font, painter.device());
+        for (QString &line : lines)
+            line = metrics.elidedText(line, Qt::ElideMiddle, text.size.width());
+        const QString shown = lines.join(u'\n');
+        const QRectF box(QPointF(-text.size.width() / 2.0, -text.size.height() / 2.0), text.size);
+        const int flags = static_cast<int>(text.alignment);
+        if (text.ink == core::TextInk::BlackOnPaper) {
+            const double pad = points * 0.25;
+            const QRectF behind =
+                painter.boundingRect(box, flags, shown).adjusted(-pad, -pad / 2.0, pad, pad / 2.0);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(colours.paper);
+            painter.drawRect(behind);
+            painter.setBrush(Qt::NoBrush);
+        }
+        painter.setPen(text.ink == core::TextInk::White ? colours.paper : colours.ink);
+        painter.drawText(box, flags, shown);
+        painter.restore();
+    }
+}
+
 // The printing condition of a PDF/X file, with the profile embedded.
 QPdfOutputIntent outputIntent(const OutputProfile &profile)
 {
@@ -226,6 +281,7 @@ bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &
         }
         drawPlacement(painter, placement, image);
     }
+    drawPictureTexts(painter, sheet.texts, colours);
     drawHairlines(painter, sheet.cutLines, colours.marks);
     drawGuides(painter, sheet.guides, colours);
     drawHairlines(painter, sheet.cropMarks, colours.marks);
