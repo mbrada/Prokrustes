@@ -6,12 +6,15 @@
 #include "render/pdf_boxes.h"
 #include "render/printimages.h"
 
+#include <QColorSpace>
 #include <QFile>
+#include <QImageReader>
 #include <QImageWriter>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include <algorithm>
+#include <cstdlib>
 
 using namespace bb::render;
 
@@ -42,6 +45,8 @@ private slots:
     void pdfPagesRenderTurned();
     void pdfTrimBoxIsTheCrop();
     void foldersListDrawings();
+    void readsPhonePictures_data();
+    void readsPhonePictures();
 
 private:
     QString writeImage(const QString &name, QSize size, const char *format,
@@ -425,6 +430,64 @@ void TestImageIo::foldersListDrawings()
     QCOMPARE(found, (QStringList{dir.filePath(QStringLiteral("a.png")),
                                  dir.filePath(QStringLiteral("b.svg"))}));
     QVERIFY(imageFilePatterns().contains(QStringLiteral("*.svg")));
+}
+
+void TestImageIo::readsPhonePictures_data()
+{
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<QByteArray>("format");
+    QTest::addColumn<QSize>("size");
+    QTest::addColumn<QColorSpace::Primaries>("primaries");
+    // As a phone held upright saves it: stored landscape with a quarter turn clockwise to
+    // show it, in Display P3.
+    QTest::newRow("heic") << QStringLiteral("data/phone/photo.heic") << QByteArray("heic")
+                          << QSize(64, 96) << QColorSpace::Primaries::DciP3D65;
+    QTest::newRow("avif") << QStringLiteral("data/phone/photo.avif") << QByteArray("avif")
+                          << QSize(96, 64) << QColorSpace::Primaries::SRgb;
+}
+
+void TestImageIo::readsPhonePictures()
+{
+    QFETCH(QString, file);
+    QFETCH(QByteArray, format);
+    QFETCH(QSize, size);
+    QFETCH(QColorSpace::Primaries, primaries);
+    // The plugins of KImageFormats read them, which the packages bring along; a Qt
+    // without them does not.
+    if (!QImageReader::supportedImageFormats().contains(format))
+        QSKIP("No image plugin for this format here");
+    const QString path = QFINDTESTDATA(file);
+    QVERIFY(imageFilePatterns().contains(QStringLiteral("*.") + QString::fromLatin1(format)));
+
+    QCOMPARE(readImageSize(path), size);
+    const ImagePreview preview = loadImagePreview(path, 48);
+    QVERIFY2(preview.error.isEmpty(), qPrintable(preview.error));
+    QCOMPARE(preview.pixelSize, size);
+    QCOMPARE(std::max(preview.thumbnail.width(), preview.thumbnail.height()), 48);
+
+    // Turned the right way: red, green / blue, yellow quadrants, in their own colours.
+    const QImage image = loadImage(path);
+    QCOMPARE(image.size(), size);
+    QCOMPARE(image.colorSpace().primaries(), primaries);
+    const int w = size.width() / 4;
+    const int h = size.height() / 4;
+    const struct
+    {
+        QPoint at;
+        QColor colour;
+    } quadrants[] = {{{w, h}, QColor(220, 40, 40)},
+                     {{3 * w, h}, QColor(40, 180, 60)},
+                     {{w, 3 * h}, QColor(40, 60, 200)},
+                     {{3 * w, 3 * h}, QColor(230, 200, 40)}};
+    for (const auto &quadrant : quadrants) {
+        const QColor found = image.pixelColor(quadrant.at);
+        const int off = std::max({std::abs(found.red() - quadrant.colour.red()),
+                                  std::abs(found.green() - quadrant.colour.green()),
+                                  std::abs(found.blue() - quadrant.colour.blue())});
+        QVERIFY2(off <= 6, qPrintable(found.name() + QStringLiteral(" at %1, %2")
+                                                         .arg(quadrant.at.x())
+                                                         .arg(quadrant.at.y())));
+    }
 }
 
 QTEST_MAIN(TestImageIo)

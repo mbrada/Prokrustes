@@ -6,6 +6,10 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
 
 ## Unreleased
 
+- **HEIC and AVIF pictures.** Photos straight from a phone, HEIC from an iPhone or AVIF, open
+  like JPEG files, turned the way they were taken and in their own colours. The AppImage and
+  the Windows installer bring the HEIF and AVIF plugins of KDE's KImageFormats, with libheif
+  and libavif; other builds read them where KImageFormats is installed.
 - **Fixed:** an image added and taken back with Undo before it had been read could, now and
   then, stay "Reading…" for good after Redo.
 

@@ -10,8 +10,8 @@ Signs with signtool, SHA-256 and a time stamp, which keeps the signatures valid 
 certificate expires. The certificate, with its private key, is the one in the current user's
 certificate store whose SHA-1 thumbprint $env:BB_SIGN_THUMBPRINT gives: the public half is
 packaging/windows/BleedBuddy-code-signing.cer, made by scripts/make-signing-cert.sh.
-scripts/windows-installer.ps1 calls it for the programs, and makensis for the uninstaller and
-the installer.
+scripts/windows-installer.ps1 calls it for the programs and the image plugins it builds, and
+makensis for the uninstaller and the installer.
 
 .EXAMPLE
 $env:BB_SIGN_THUMBPRINT = 'F875B99D82809A1CD5AF54CE2C7F6EA302ED5B35'

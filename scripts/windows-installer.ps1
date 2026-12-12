@@ -15,14 +15,16 @@ install-qt-action sets it) or the qmake on PATH; give it a Qt with qtimageformat
 TIFF and WebP pictures, and qtpdf, for PDF pages as pictures. makensis comes from PATH or
 the folder NSIS installs into.
 lcms2 and qpdf come from vcpkg: set CMAKE_TOOLCHAIN_FILE to vcpkg's toolchain file.
+vcpkg also builds libheif and libavif for the plugins of KImageFormats that read HEIC
+and AVIF pictures (packaging/kimageformats).
 The translations need Qt's qttools and qttranslations parts.
 
 The version is the tag on HEAD without its "v", else <project version>-<commit>;
 $env:BB_VERSION overrides it.
 
 When $env:BB_SIGN_THUMBPRINT names the code signing certificate in the current user's
-certificate store, scripts/sign-windows.ps1 signs both programs, the uninstaller and the
-installer with it.
+certificate store, scripts/sign-windows.ps1 signs both programs, the image plugins built
+here, the uninstaller and the installer with it.
 
 .PARAMETER Output
 Folder for the installer, build\installer by default.
@@ -59,7 +61,12 @@ if (-not $Output) { $Output = Join-Path $root 'build\installer' }
 New-Item -ItemType Directory -Force $Output | Out-Null
 $Output = (Resolve-Path $Output).Path
 $build = Join-Path $root 'build\installer-release'
+$imageFormats = Join-Path $root 'build\installer-kimageformats'
 $stage = Join-Path $Output 'stage'
+
+if (-not $env:CMAKE_TOOLCHAIN_FILE) {
+    throw "No vcpkg: set CMAKE_TOOLCHAIN_FILE to vcpkg's toolchain file."
+}
 
 $qmake = if ($env:QT_ROOT_DIR) { Join-Path $env:QT_ROOT_DIR 'bin\qmake.exe' }
          else { (Get-Command qmake -ErrorAction SilentlyContinue).Source }
@@ -112,11 +119,21 @@ Invoke-Checked $windeployqt @options (Join-Path $bin 'bleedbuddy.exe') `
 Copy-Item (Join-Path (& $qmake -query QT_INSTALL_PLUGINS) 'platforms\qoffscreen.dll') `
     (Join-Path $bin 'platforms')
 
+# HEIC and AVIF: the plugins of KImageFormats, next to Qt's own image plugins.
+Invoke-Checked cmake -S (Join-Path $root 'packaging\kimageformats') -B $imageFormats -G Ninja `
+    "-DCMAKE_PREFIX_PATH=$qtPrefix" "-DCMAKE_TOOLCHAIN_FILE=$env:CMAKE_TOOLCHAIN_FILE"
+Invoke-Checked cmake --build $imageFormats
+$plugins = @('kimg_heif.dll', 'kimg_avif.dll') |
+    ForEach-Object { Join-Path $bin "imageformats\$_" }
+foreach ($plugin in $plugins) {
+    Copy-Item (Join-Path $imageFormats "imageformats\$(Split-Path -Leaf $plugin)") $plugin
+}
+
 $sign = @()
 if ($env:BB_SIGN_THUMBPRINT) {
     Invoke-Checked powershell -NoProfile -ExecutionPolicy Bypass `
         -File (Join-Path $PSScriptRoot 'sign-windows.ps1') `
-        (Join-Path $bin 'bleedbuddy.exe') (Join-Path $bin 'bleedbuddy-cli.exe')
+        (Join-Path $bin 'bleedbuddy.exe') (Join-Path $bin 'bleedbuddy-cli.exe') @plugins
     $sign = @('/DSIGN') # the uninstaller and the installer, by makensis
 }
 

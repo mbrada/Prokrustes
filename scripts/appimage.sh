@@ -14,6 +14,9 @@
 # sessions, whose window decorations need Qt SVG, TIFF and WebP pictures, PDF pages as
 # pictures, and the translations; linuxdeploy's Qt plugin brings Qt's own when
 # qttranslations is there.
+# HEIC and AVIF pictures come from the plugins of KImageFormats, which
+# packaging/kimageformats builds with vcpkg: vcpkg comes from $VCPKG_ROOT, else
+# $VCPKG_INSTALLATION_ROOT (as GitHub's runners set it); it needs nasm.
 # The version is the tag on HEAD without its "v", else <project version>-<commit>;
 # $BB_VERSION overrides it.
 #
@@ -21,7 +24,7 @@
 set -euo pipefail
 
 if [[ ${1-} == -h || ${1-} == --help ]]; then
-    sed -n '4,19p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '4,22p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
 fi
 die() { echo "appimage.sh: $*" >&2; exit 1; }
@@ -31,6 +34,7 @@ out=${1:-$root/build/appimage}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 build=$root/build/appimage-release
+imageformats=$root/build/appimage-kimageformats
 tools=$root/build/appimage-tools
 appdir=$out/AppDir
 app_id=cz.miloslavbrada.BleedBuddy
@@ -46,6 +50,10 @@ fi
 qt_prefix=$("$qmake" -query QT_INSTALL_PREFIX)
 qt_plugins=$("$qmake" -query QT_INSTALL_PLUGINS)
 echo "Qt $("$qmake" -query QT_VERSION) from $qt_prefix"
+vcpkg_root=${VCPKG_ROOT:-${VCPKG_INSTALLATION_ROOT:-}}
+vcpkg_toolchain=$vcpkg_root/scripts/buildsystems/vcpkg.cmake
+[[ -n $vcpkg_root && -f $vcpkg_toolchain ]] ||
+    die "no vcpkg for the HEIC and AVIF plugins; set VCPKG_ROOT"
 
 version=${BB_VERSION:-}
 if [[ -z $version ]]; then
@@ -82,6 +90,17 @@ DESTDIR=$appdir cmake --install "$build"
 # appimagetool reads AppStream metadata under its older name only.
 ln -s "$app_id.metainfo.xml" "$appdir/usr/share/metainfo/$app_id.appdata.xml"
 
+# HEIC and AVIF: the plugins of KImageFormats, next to Qt's own image plugins.
+cmake -S "$root/packaging/kimageformats" -B "$imageformats" -G Ninja \
+    -DCMAKE_PREFIX_PATH="$qt_prefix" -DCMAKE_TOOLCHAIN_FILE="$vcpkg_toolchain"
+cmake --build "$imageformats"
+mkdir -p "$appdir/usr/plugins/imageformats"
+kimg_plugins=()
+for plugin in kimg_heif kimg_avif; do
+    cp "$imageformats/imageformats/$plugin.so" "$appdir/usr/plugins/imageformats/"
+    kimg_plugins+=(--deploy-deps-only "$appdir/usr/plugins/imageformats/$plugin.so")
+done
+
 # Platform plugins besides xcb: Wayland, and offscreen, which bleedbuddy-cli uses
 # so that it needs no display.
 plugins=()
@@ -105,6 +124,7 @@ linuxdeploy-x86_64.AppImage --appdir "$appdir" \
     --executable "$appdir/usr/bin/bleedbuddy-cli" \
     --desktop-file "$appdir/usr/share/applications/$app_id.desktop" \
     --custom-apprun "$root/packaging/linux/AppRun" \
+    "${kimg_plugins[@]}" \
     --plugin qt
 # The AppImage's own icon, which file managers draw as its thumbnail, at 256 px:
 # linuxdeploy takes the SVG, which must not be, or the 64 px one.

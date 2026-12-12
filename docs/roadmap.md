@@ -369,8 +369,25 @@ features.
       the signed Windows installer of Phase 6, and the image editor. Version 0.2.0 in CMake,
       its section in `CHANGELOG.md` and its release in the AppStream metadata; the website's
       download links point at it, and its texts no longer single out 0.1.0 as unsigned.
-- [ ] **HEIC and AVIF** from phones: bundle KImageFormats (LGPL) with libheif and libavif in the
+- [x] **HEIC and AVIF** from phones: bundle KImageFormats (LGPL) with libheif and libavif in the
       AppImage and the Windows installer, and test that a sample file loads in both.
+      Done: the program itself is unchanged, as it reads every picture with `QImageReader`:
+      with the plugins `kimg_heif` and `kimg_avif` of KImageFormats, Qt reads both, file
+      dialogs and folders take their suffixes, and HEIC's turns (`irot`, `imir`) come as the
+      transformation the reader applies, like EXIF's. `packaging/kimageformats` builds the
+      two plugins against the Qt being packaged, from download.kde.org (version and hashes
+      pinned there). vcpkg builds libheif with the libde265 decoder alone (not the default
+      x265 encoder, which is large and GPL-2.0) and libavif with dav1d, static and release
+      only (`x64-linux-release`, `x64-windows-static-md-release`), so each plugin is one
+      file of about 4 MB that needs only Qt. KImageFormats 6.33 needs Qt 6.10, libheif 1.17
+      and libavif 1, newer than the Ubuntu 22.04 the AppImage is built on has.
+      `scripts/appimage.sh` (vcpkg from `VCPKG_ROOT` or the runners'
+      `VCPKG_INSTALLATION_ROOT`, and nasm) and `scripts/windows-installer.ps1` put them next
+      to Qt's image plugins; the installer signs them with the programs. In CI both packages
+      print `tests/data/phone/photo.heic`, stored landscape with a quarter turn and in
+      Display P3 as a phone held upright saves it, and `photo.avif`; `tst_imageio` checks
+      their size, turn and colours where Qt has the plugins (here the system Qt with
+      `kimageformat6-plugins`) and skips elsewhere.
 - [ ] **Mixed orientation on one sheet**: portrait and landscape cells side by side (bin packing),
       the extension Phase 3 left for later. A packing algorithm in core with unit tests; the
       cut lines must still work for a guillotine, or the layout says it needs crop marks only.

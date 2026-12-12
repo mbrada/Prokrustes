@@ -42,11 +42,27 @@ jobs:
           modules: qtimageformats qtpdf
           cache: true
 
+      # nasm for dav1d, which vcpkg builds for the AVIF plugin.
       - name: Libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libqpdf-dev liblcms2-dev poppler-utils \
-            libwayland-client0 libwayland-cursor0 libwayland-egl1
+            libwayland-client0 libwayland-cursor0 libwayland-egl1 nasm
+
+      # vcpkg builds libheif and libavif for the HEIC and AVIF plugins of KImageFormats
+      # (packaging/kimageformats); the packages CI built are kept between runs.
+      - name: Restore vcpkg packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('packaging/kimageformats/vcpkg.json') }}-${{ github.run_id }}
+          restore-keys: vcpkg-${{ runner.os }}-${{ hashFiles('packaging/kimageformats/vcpkg.json') }}-
+
+      - name: Use vcpkg
+        run: |
+          cache=${{ github.workspace }}/vcpkg-cache
+          mkdir -p "$cache"
+          echo "VCPKG_BINARY_SOURCES=clear;files,$cache,readwrite" >> "$GITHUB_ENV"
 
       - name: Build the AppImage
         run: scripts/appimage.sh build/appimage
@@ -63,6 +79,7 @@ jobs:
           plugins=build/appimage/AppDir/usr/plugins
           ls "$plugins/platforms/libqxcb.so" "$plugins/platforms/libqwayland.so" \
              "$plugins/imageformats/libqtiff.so" "$plugins/imageformats/libqwebp.so" \
+             "$plugins/imageformats/kimg_heif.so" "$plugins/imageformats/kimg_avif.so" \
              build/appimage/AppDir/usr/lib/libQt6Pdf.so.6 \
              build/appimage/AppDir/usr/translations/qtbase_{cs,pl,sk}.qm
           QT_QPA_PLATFORM=offscreen "$app" --version
@@ -74,6 +91,11 @@ jobs:
             --cell 85x55mm -o cards.pdf | tee cards.txt
           grep -q "3 photos on 1 sheet, vector" cards.txt
           pdfinfo cards.pdf
+          # KImageFormats reads a HEIC photo from a phone and an AVIF picture.
+          "$app" cli grid tests/data/phone/photo.heic tests/data/phone/photo.avif \
+            --cell 85x55mm -o phone.pdf | tee phone.txt
+          grep -q "2 photos on 1 sheet" phone.txt
+          pdfinfo phone.pdf
 
       - uses: actions/upload-artifact@v7
         with:
@@ -101,13 +123,15 @@ jobs:
       # cl.exe, and dumpbin for the check below.
       - uses: ilammy/msvc-dev-cmd@v1
 
-      # vcpkg builds lcms2 and qpdf, statically; the packages CI built are kept between runs.
+      # vcpkg builds lcms2 and qpdf, and libheif and libavif for the HEIC and AVIF plugins of
+      # KImageFormats (packaging/kimageformats), statically; the packages CI built are kept
+      # between runs.
       - name: Restore vcpkg packages
         uses: actions/cache@v6
         with:
           path: ${{ github.workspace }}/vcpkg-cache
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
-          restore-keys: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'packaging/kimageformats/vcpkg.json') }}-${{ github.run_id }}
+          restore-keys: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'packaging/kimageformats/vcpkg.json') }}-
 
       - name: Use vcpkg
         shell: pwsh
@@ -157,11 +181,12 @@ jobs:
         shell: pwsh
         run: scripts/windows-installer.ps1 -CMakeArgs '-DVCPKG_TARGET_TRIPLET=x64-windows-static-md'
 
-      # A silent install into a folder with a space in its name; every DLL the programs
-      # and the platform plugin import is there or part of Windows; both programs run from
-      # there; a silent uninstall leaves nothing behind. When signed, Windows accepts the
-      # signatures of the installer, the programs and the uninstaller once the certificate is
-      # among the computer's trusted roots, as the website tells users to put it.
+      # A silent install into a folder with a space in its name; every DLL the programs, the
+      # platform plugins and the HEIC and AVIF plugins import is there or part of Windows;
+      # both programs run from there and print pictures of every kind; a silent uninstall
+      # leaves nothing behind. When signed, Windows accepts the signatures of the installer,
+      # the programs, the image plugins built for it and the uninstaller once the certificate
+      # is among the computer's trusted roots, as the website tells users to put it.
       - name: Try the installer
         shell: pwsh
         timeout-minutes: 10
@@ -205,13 +230,15 @@ jobs:
           if ($p.ExitCode) { throw "setup: exit code $($p.ExitCode)" }
           Get-ItemProperty $key | Format-List DisplayName, DisplayVersion, InstallLocation, EstimatedSize
           foreach ($file in 'platforms\qwindows.dll', 'platforms\qoffscreen.dll',
-                            'imageformats\qtiff.dll', 'imageformats\qwebp.dll', 'Qt6Pdf.dll',
+                            'imageformats\qtiff.dll', 'imageformats\qwebp.dll',
+                            'imageformats\kimg_heif.dll', 'imageformats\kimg_avif.dll', 'Qt6Pdf.dll',
                             'translations\qt_cs.qm', 'translations\qt_pl.qm',
                             'translations\qt_sk.qm', 'vcruntime140.dll', 'LICENSE.txt') {
             if (-not (Test-Path (Join-Path $dir $file))) { throw "not installed: $file" }
           }
           foreach ($binary in 'bleedbuddy.exe', 'bleedbuddy-cli.exe', 'platforms\qwindows.dll',
-                              'platforms\qoffscreen.dll') {
+                              'platforms\qoffscreen.dll', 'imageformats\kimg_heif.dll',
+                              'imageformats\kimg_avif.dll') {
             $dlls = dumpbin /dependents (Join-Path $dir $binary) |
               Select-String '^\s+(\S+\.dll)$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
             foreach ($dll in $dlls) {
@@ -222,7 +249,8 @@ jobs:
               }
             }
           }
-          Test-Signature "$dir\bleedbuddy.exe", "$dir\bleedbuddy-cli.exe", "$dir\uninstall.exe"
+          Test-Signature "$dir\bleedbuddy.exe", "$dir\bleedbuddy-cli.exe", "$dir\uninstall.exe",
+            "$dir\imageformats\kimg_heif.dll", "$dir\imageformats\kimg_avif.dll"
           Invoke-Program "$dir\bleedbuddy-cli.exe" '--version'
           Invoke-Program "$dir\bleedbuddy-cli.exe" "calibration -o `"$PWD\calibration.pdf`""
           if (-not (Test-Path calibration.pdf)) { throw 'no calibration.pdf' }
@@ -231,6 +259,12 @@ jobs:
             "tests\data\vector\drawing.svg --cell 85x55mm -o `"$PWD\cards.pdf`"")
           if (-not (Select-String -Quiet '3 photos on 1 sheet, vector' out.txt)) {
             throw 'the PDF and SVG pictures did not print'
+          }
+          # KImageFormats reads a HEIC photo from a phone and an AVIF picture.
+          Invoke-Program "$dir\bleedbuddy-cli.exe" ("grid tests\data\phone\photo.heic " +
+            "tests\data\phone\photo.avif --cell 85x55mm -o `"$PWD\phone.pdf`"")
+          if (-not (Select-String -Quiet '2 photos on 1 sheet' out.txt)) {
+            throw 'the HEIC and AVIF pictures did not print'
           }
           # The window program prints its version instead of showing a message box.
           $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = 1

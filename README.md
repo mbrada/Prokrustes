@@ -36,6 +36,9 @@ Screenshots and an overview are on the website,
   print resolution, each page of a PDF is an image of its own, and a page exported with a
   bleed starts cut at its TrimBox, so the cut lands on its trim and the bleed comes from the
   artwork beyond it.
+- **Photos straight from a phone** — HEIC from iPhones and AVIF besides JPEG, PNG, TIFF and
+  WebP, turned the way they were taken and in their own colours. The packages bring the
+  plugins of KImageFormats that read them.
 - **Batch processing** — named presets and built-in ones; batches to a PDF per image, one PDF
   or the printer, in the background; job files that keep the images, their edits and the
   settings.
@@ -106,7 +109,7 @@ On Debian or Ubuntu:
 ```sh
 sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-svg-dev qt6-pdf-dev \
     liblcms2-dev libqpdf-dev qt6-tools-dev qt6-l10n-tools qt6-translations-l10n
-# optional: HEIF, AVIF, JPEG XL and RAW support
+# optional: HEIC, AVIF, JPEG XL and RAW pictures
 sudo apt install kimageformat6-plugins
 ```
 
@@ -121,7 +124,9 @@ ctest --preset debug
 Run the app with `build/debug/src/app/bleedbuddy [image]`. On Linux,
 `cmake --install build/release --prefix ~/.local` (after a release build) installs both
 programs with a menu entry, the icon and the job file type, and `scripts/appimage.sh` builds
-the AppImage from a Qt given by `QMAKE`; see the comment at its top.
+the AppImage from a Qt given by `QMAKE`, with the HEIC and AVIF plugins of KImageFormats
+built by `packaging/kimageformats` and [vcpkg](https://vcpkg.io) in `VCPKG_ROOT`; see the
+comment at its top.
 
 Before sending a change, `scripts/check.sh` (Linux) builds and tests it as CI does: with
 Qt 6.8, which it installs into `~/Qt` through [uv](https://docs.astral.sh/uv/) and
@@ -137,8 +142,8 @@ Windows builds use the same presets from a Visual Studio developer prompt, with 
 by the Qt Online Installer or `aqtinstall` (with the `qtpdf` module), and lcms2 and qpdf from [vcpkg](https://vcpkg.io): set
 `CMAKE_TOOLCHAIN_FILE` to vcpkg's `scripts/buildsystems/vcpkg.cmake` and it installs what
 `vcpkg.json` lists while CMake configures. `scripts/windows-installer.ps1` builds the
-installer there, with windeployqt and [NSIS](https://nsis.sourceforge.io); see its help
-(`Get-Help scripts\windows-installer.ps1`).
+installer there, with windeployqt, the HEIC and AVIF plugins and
+[NSIS](https://nsis.sourceforge.io); see its help (`Get-Help scripts\windows-installer.ps1`).
 
 ## Command line
 
@@ -203,7 +208,7 @@ See `bleedbuddy-cli --help`.
 | `src/cli` | Command-line tool (`bleedbuddy-cli`). |
 | `tests` | Qt Test unit and smoke tests. |
 | `translations` | The user interface in Czech, Polish and Slovak (Qt Linguist `.ts` files). |
-| `packaging` | Linux desktop entry, AppStream metadata, job file type and the AppImage's entry point; the Windows installer (NSIS) and program resources. |
+| `packaging` | Linux desktop entry, AppStream metadata, job file type and the AppImage's entry point; the Windows installer (NSIS) and program resources; the HEIC and AVIF plugins of KImageFormats for both packages. |
 | `scripts` | `check.sh`: the checks to run before a push; `appimage.sh` and `windows-installer.ps1` build the packages; `make-icons.sh` renders the icon. |
 | `docs` | Roadmap; architecture decisions in `docs/adr`. |
 
@@ -218,3 +223,7 @@ see [LICENSE](LICENSE) for the full text.
 
 The built-in CMYK profiles in `src/render/profiles` are by basICColor GmbH, under the zlib
 licence; see the [README there](src/render/profiles/README.md).
+
+The packages bring libraries under their own licences: Qt (LGPL-3.0), lcms2 (MIT), qpdf
+(Apache-2.0) and, for HEIC and AVIF pictures, KImageFormats (LGPL-2.1-or-later), libheif and
+libde265 (LGPL-3.0), libavif, libyuv and dav1d (BSD-style licences).
