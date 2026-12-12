@@ -51,11 +51,13 @@ jobs:
         run: scripts/appimage.sh build/appimage
 
       # Both programs start from the AppImage and find their Qt plugins, and the
-      # command line one writes a PDF without a display.
+      # command line one writes a PDF without a display. Without the paths
+      # install-qt-action sets, so that only the Qt inside the AppImage can load.
       - name: Try the AppImage
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
         run: |
+          unset LD_LIBRARY_PATH QT_PLUGIN_PATH QML2_IMPORT_PATH
           app=$(echo build/appimage/BleedBuddy-*-x86_64.AppImage)
           plugins=build/appimage/AppDir/usr/plugins
           ls "$plugins/platforms/libqxcb.so" "$plugins/platforms/libqwayland.so" \
