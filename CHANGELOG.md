@@ -4,6 +4,11 @@ What each release of BleedBuddy changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
+## Unreleased
+
+- **Fixed:** an image added and taken back with Undo before it had been read could, now and
+  then, stay "Reading…" for good after Redo.
+
 ## 0.2.0 — 2026-12-12
 
 Fewer wasted sheets and more to print from: images that would print soft are named before

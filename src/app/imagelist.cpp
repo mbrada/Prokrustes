@@ -192,6 +192,8 @@ void ImageList::addFiles(const QStringList &paths)
     emit changed();
 }
 
+// When the reading has already ended by the time the continuation is attached, it runs at
+// once, from here: the entry has to be in place before.
 void ImageList::read(int id, const QString &path)
 {
     m_reading.insert(id);
@@ -283,6 +285,7 @@ void ImageList::restore(const ImageListState &state)
 {
     std::map<int, ImageEntry> entries;
     std::vector<int> order;
+    std::vector<int> unread;
     for (const ImageListState::Image &image : state.images) {
         ImageEntry entry = image.entry;
         if (const ImageEntry *live = entryById(image.id)) {
@@ -297,7 +300,7 @@ void ImageList::restore(const ImageListState &state)
                 entry.adjusted = image.entry.adjusted;
             }
         } else if (entry.loading && !m_reading.contains(image.id)) {
-            read(image.id, entry.path); // what it read went with it when it left the list
+            unread.push_back(image.id); // what it read went with it when it left the list
         }
         entries[image.id] = entry;
         order.push_back(image.id);
@@ -323,6 +326,8 @@ void ImageList::restore(const ImageListState &state)
     updateHeader();
     emit currentChanged(currentIndex());
     emit changed();
+    for (int id : unread)
+        read(id, m_entries.at(id).path);
 }
 
 int ImageList::count() const
