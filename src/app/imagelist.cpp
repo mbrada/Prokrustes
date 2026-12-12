@@ -120,8 +120,8 @@ ImageList::ImageList(QWidget *parent)
     auto *buttons = new QHBoxLayout;
     buttons->addWidget(add);
     buttons->addWidget(m_remove);
+    // The style's margins, as the settings on the other side of the window have.
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(m_header);
     layout->addWidget(m_view);
     layout->addLayout(buttons);

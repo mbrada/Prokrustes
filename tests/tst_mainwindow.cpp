@@ -155,6 +155,7 @@ private slots:
     void savesAndOpensJobs();
     void applicationIcon();
     void aboutBoxShowsTheLogo();
+    void imageListHasMargins();
     void everyActionHasAnIcon();
 };
 
@@ -1135,6 +1136,30 @@ void TestMainWindow::aboutBoxShowsTheLogo()
 
     saveScreenshot(*box, QStringLiteral("about.png"));
     box->close();
+}
+
+// The image list keeps from the edges of the window what the settings keep on the other side,
+// and the controls under the preview keep it from the bottom.
+void TestMainWindow::imageListHasMargins()
+{
+    bb::app::MainWindow window;
+    window.resize(1100, 750);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QWidget *central = window.centralWidget();
+    const auto place = [&window, central](const char *name) {
+        auto *widget = child<QWidget>(window, name);
+        return widget ? QRect(widget->mapTo(central, QPoint(0, 0)), widget->size()) : QRect();
+    };
+    const QRect modes = place("modes");
+    const int margin = modes.left();
+    QVERIFY(margin > 0);
+    QCOMPARE(place("imageCount").top(), modes.top());
+    QCOMPARE(central->width() - 1 - place("imageList").right(), margin);
+    QCOMPARE(central->width() - 1 - place("removeImages").right(), margin);
+    QCOMPARE(central->height() - 1 - place("removeImages").bottom(), margin);
+    for (const char *name : {"sheet", "sheetRange"})
+        QVERIFY2(central->height() - 1 - place(name).bottom() >= margin, name);
 }
 
 // Every command of the menus and the toolbar shows an icon; the choices of a list (units,

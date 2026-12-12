@@ -753,9 +753,13 @@ QWidget *MainWindow::createPreviewPane()
         updateSheetControls();
     });
 
-    // The pane's layout has no spacing, which a nested layout would inherit.
+    // The pane's layout has no spacing, which a nested layout would inherit. The style's
+    // margins at the sides and the bottom, as the image list beside it has, so that their
+    // controls line up; close to the preview above.
     auto *bar = new QHBoxLayout;
-    bar->setContentsMargins(6, 4, 6, 4);
+    bar->setContentsMargins(style()->pixelMetric(QStyle::PM_LayoutLeftMargin), 4,
+                            style()->pixelMetric(QStyle::PM_LayoutRightMargin),
+                            style()->pixelMetric(QStyle::PM_LayoutBottomMargin));
     bar->setSpacing(6);
     bar->addStretch();
     bar->addWidget(previous);
