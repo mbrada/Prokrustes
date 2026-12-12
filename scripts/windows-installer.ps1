@@ -102,6 +102,9 @@ if ((Get-Output $windeployqt --help) -match '--no-system-dxc-compiler') {
 }
 Invoke-Checked $windeployqt @options (Join-Path $bin 'bleedbuddy.exe') `
     (Join-Path $bin 'bleedbuddy-cli.exe')
+# bleedbuddy-cli draws without a display, on the offscreen platform windeployqt leaves out.
+Copy-Item (Join-Path (& $qmake -query QT_INSTALL_PLUGINS) 'platforms\qoffscreen.dll') `
+    (Join-Path $bin 'platforms')
 
 # What the uninstaller removes: every file installed, then the folders, deepest first.
 $files = Get-ChildItem -Recurse -File $bin | ForEach-Object { $_.FullName.Substring($bin.Length + 1) }

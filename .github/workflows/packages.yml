@@ -126,6 +126,19 @@ jobs:
         shell: pwsh
         timeout-minutes: 10
         run: |
+          # A program that crashes ends instead of waiting for someone to close the report.
+          New-Item -Force 'HKCU:\Software\Microsoft\Windows\Windows Error Reporting' |
+            New-ItemProperty -Name DontShowUI -Value 1 -PropertyType DWord -Force | Out-Null
+          # Runs a program for at most a minute, shows what it printed and fails with it.
+          function Invoke-Program($program, [string]$arguments) {
+            $p = Start-Process $program -ArgumentList $arguments -PassThru -NoNewWindow `
+              -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+            $null = $p.Handle # or ExitCode stays empty
+            $done = $p.WaitForExit(60000)
+            Get-Content out.txt, err.txt
+            if (-not $done) { Stop-Process -Force $p; throw "${program} ${arguments}: still running" }
+            if ($p.ExitCode) { throw "${program} ${arguments}: exit code $($p.ExitCode)" }
+          }
           $setup = (Get-Item build/installer/BleedBuddy-*-x64-setup.exe).FullName
           $dir = 'C:\BleedBuddy test'
           $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BleedBuddy'
@@ -133,11 +146,13 @@ jobs:
           $p = Start-Process $setup -ArgumentList "/S /D=$dir" -Wait -PassThru
           if ($p.ExitCode) { throw "setup: exit code $($p.ExitCode)" }
           Get-ItemProperty $key | Format-List DisplayName, DisplayVersion, InstallLocation, EstimatedSize
-          foreach ($file in 'platforms\qwindows.dll', 'imageformats\qtiff.dll',
-                            'imageformats\qwebp.dll', 'vcruntime140.dll', 'LICENSE.txt') {
+          foreach ($file in 'platforms\qwindows.dll', 'platforms\qoffscreen.dll',
+                            'imageformats\qtiff.dll', 'imageformats\qwebp.dll',
+                            'vcruntime140.dll', 'LICENSE.txt') {
             if (-not (Test-Path (Join-Path $dir $file))) { throw "not installed: $file" }
           }
-          foreach ($binary in 'bleedbuddy.exe', 'bleedbuddy-cli.exe', 'platforms\qwindows.dll') {
+          foreach ($binary in 'bleedbuddy.exe', 'bleedbuddy-cli.exe', 'platforms\qwindows.dll',
+                              'platforms\qoffscreen.dll') {
             $dlls = dumpbin /dependents (Join-Path $dir $binary) |
               Select-String '^\s+(\S+\.dll)$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
             foreach ($dll in $dlls) {
@@ -148,17 +163,13 @@ jobs:
               }
             }
           }
-          & "$dir\bleedbuddy-cli.exe" --version
-          & "$dir\bleedbuddy-cli.exe" calibration -o calibration.pdf
-          if ($LASTEXITCODE) { throw "bleedbuddy-cli: exit code $LASTEXITCODE" }
+          Invoke-Program "$dir\bleedbuddy-cli.exe" '--version'
+          Invoke-Program "$dir\bleedbuddy-cli.exe" "calibration -o `"$PWD\calibration.pdf`""
+          if (-not (Test-Path calibration.pdf)) { throw 'no calibration.pdf' }
           # The window program prints its version instead of showing a message box.
           $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = 1
-          $p = Start-Process "$dir\bleedbuddy.exe" -ArgumentList '--version' -Wait -PassThru `
-            -NoNewWindow -RedirectStandardOutput gui-version.txt
-          Get-Content gui-version.txt
-          if ($p.ExitCode -or -not (Select-String -Quiet 'BleedBuddy' gui-version.txt)) {
-            throw "bleedbuddy: exit code $($p.ExitCode)"
-          }
+          Invoke-Program "$dir\bleedbuddy.exe" '--version'
+          if (-not (Select-String -Quiet 'BleedBuddy' out.txt)) { throw 'no version from bleedbuddy' }
           # With _?= the uninstaller waits, and stays: it cannot delete itself.
           $p = Start-Process "$dir\uninstall.exe" -ArgumentList "/S _?=$dir" -Wait -PassThru
           if ($p.ExitCode) { throw "uninstall: exit code $($p.ExitCode)" }
