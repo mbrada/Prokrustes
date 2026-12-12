@@ -24,7 +24,7 @@
 class QComboBox;
 class QVariant;
 
-namespace bb::app {
+namespace cs::app {
 
 // An image of the list as layouts see it.
 struct InputImage
@@ -200,4 +200,4 @@ QString sizeKey(const Sizes &keys, QSizeF size, bool eitherWay)
     return {};
 }
 
-} // namespace bb::app
+} // namespace cs::app

@@ -4,7 +4,7 @@ Date: 2026-12-11. Status: accepted.
 
 ## Context
 
-BleedBuddy lays out images on physical paper: poster tiles, bleeds, crop marks, contact
+Cropsmith lays out images on physical paper: poster tiles, bleeds, crop marks, contact
 sheets. It must print directly (CUPS on Linux, the Windows print system) and export
 print-ready PDF. Linux comes first; a Windows build must stay possible. The UI is mostly
 property panels, a job queue and one page canvas.

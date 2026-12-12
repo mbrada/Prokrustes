@@ -7,7 +7,7 @@
 
 #include <QTest>
 
-using namespace bb::core;
+using namespace cs::core;
 
 namespace {
 

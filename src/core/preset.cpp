@@ -14,17 +14,17 @@
 #include <span>
 #include <utility>
 
-namespace bb::core {
+namespace cs::core {
 namespace {
 
-const QString kFormat = QStringLiteral("bleedbuddy-preset");
+const QString kFormat = QStringLiteral("cropsmith-preset");
 // The largest number of columns, rows or sheets a preset may ask for.
 constexpr int kMaxCount = 10000;
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(bb::core::LayoutPreset)
+    Q_DECLARE_TR_FUNCTIONS(cs::core::LayoutPreset)
 };
 
 template <typename T>
@@ -549,12 +549,12 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
         return std::nullopt;
     };
     if (json.value(u"format").toString() != kFormat)
-        return failed(Tr::tr("This is not a BleedBuddy preset."));
+        return failed(Tr::tr("This is not a Cropsmith preset."));
     const QJsonValue version = json.value(u"version");
     if (!version.isDouble() || version.toDouble() < 1.0)
         return failed(Tr::tr("The preset has no valid version."));
     if (version.toDouble() > kPresetVersion)
-        return failed(Tr::tr("The preset needs a newer BleedBuddy (format version %1).")
+        return failed(Tr::tr("The preset needs a newer Cropsmith (format version %1).")
                           .arg(version.toDouble()));
 
     LayoutPreset preset;
@@ -678,4 +678,4 @@ Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &im
     return {};
 }
 
-} // namespace bb::core
+} // namespace cs::core

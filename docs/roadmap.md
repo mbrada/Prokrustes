@@ -13,10 +13,11 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 
 | Topic | Decision |
 |---|---|
-| PDF boxes | Post-process the PDF with the qpdf library (Apache-2.0) to write exact `MediaBox`, `TrimBox` and `BleedBox`. CMake option `BB_WITH_QPDF`, on by default; without it PDFs have no bleed boxes. |
+| PDF boxes | Post-process the PDF with the qpdf library (Apache-2.0) to write exact `MediaBox`, `TrimBox` and `BleedBox`. CMake option `CS_WITH_QPDF`, on by default; without it PDFs have no bleed boxes. |
 | UI | One window: a shared image list, a mode switch (Poster, Photo, Grid, Contact sheet) with one settings panel per mode, and one preview. |
 | CI | GitHub Actions builds and tests on Linux and on Windows with MSVC. |
 | Colour | CMYK output is in scope: PDF/X-4 with an output intent and images converted with lcms2 (MIT). RGB stays the default and the path for direct printing. |
+| Name | BleedBuddy until version 0.2, then Cropsmith (2026-12-12): bleedbuddy.com, a paid web service for PDF bleeds since 2025, had the name first. The old repository was deleted; nothing of BleedBuddy carries over, as no one had it installed. |
 
 ## Phase 0: foundations (no visible change)
 
@@ -59,7 +60,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       `LengthSpinBox` shows lengths in mm, cm or in, as the user prefers. `QSettings` keeps the
       last paper, margins, folder and window geometry.
 - [x] **`CropEditor`**: handles, drag to move, aspect lock to the target frame, 90° rotation, reset.
-- [x] CLI: `bleedbuddy-cli photo img.jpg --size 100x150mm | --fill`, and `--rotate`/`--crop` for
+- [x] CLI: `cropsmith-cli photo img.jpg --size 100x150mm | --fill`, and `--rotate`/`--crop` for
       both commands.
 
 ## Phase 2: bleeds, crop and registration marks, PDF boxes
@@ -113,9 +114,9 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       and the command line plan through the preset, so all three lay out alike.
 - [x] Named presets in `AppConfigLocation`, plus built-in ones (A4 poster 3×3, 10×15 borderless,
       A4 contact sheet). `batch::PresetStore` keeps one JSON file per preset, named by its key
-      ("a4-poster-3x3"), in `GenericConfigLocation/BleedBuddy/presets` rather than
+      ("a4-poster-3x3"), in `GenericConfigLocation/Cropsmith/presets` rather than
       `AppConfigLocation`, which differs between the window and the command line;
-      `BLEEDBUDDY_PRESETS` names another folder. The Presets menu applies, saves
+      `CROPSMITH_PRESETS` names another folder. The Presets menu applies, saves
       and deletes them; the Poster tab can now size a poster by its height as well.
 - [x] **Batch queue**: images plus one preset. Output: one PDF per image, one combined PDF, or the
       printer. Output name template such as `{name}-poster.pdf`. `batch::runBatch()` takes
@@ -128,10 +129,10 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       GUI thread. File › Batch… opens `BatchDialog` for the images of the list with the current
       settings or a named preset; stopping uses a flag of its own, because a cancelled
       `QFuture` drops the report.
-- [x] **Job file `.bbjob`**: images with paths relative to the job file, their crops and the preset.
+- [x] **Job file `.csjob`**: images with paths relative to the job file, their crops and the preset.
       Turns are written as `"rotate": 90` and crops as shares of the image, both only when they
-      change something. File › Open Job… and Save Job…; `bleedbuddy holiday.bbjob` opens one.
-- [x] CLI: `bleedbuddy-cli batch --preset … -o outdir *.jpg` and `--job file.bbjob`. `-o` ending in
+      change something. File › Open Job… and Save Job…; `cropsmith holiday.csjob` opens one.
+- [x] CLI: `cropsmith-cli batch --preset … -o outdir *.jpg` and `--job file.csjob`. `-o` ending in
       `.pdf` writes one PDF, `--names` sets the template, and `presets` lists the presets; options
       that change the sheet are refused for `batch`, because the preset decides.
 - [x] **Print resolution** as a setting instead of a fixed 300 dpi: `LayoutPreset::printDpi`
@@ -185,7 +186,7 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       printers that scale. `core::printerMargins()` takes the printer's margins for the paper
       upright; a landscape sheet takes the larger of the two sides that may turn to each edge,
       as drivers turn landscape either way. CUPS gets `print-scaling=none` (Qt's private
-      `PPK_CupsOptions` key). File › Print Calibration Page… and `bleedbuddy-cli calibration`
+      `PPK_CupsOptions` key). File › Print Calibration Page… and `cropsmith-cli calibration`
       draw a 100 mm square (50 mm on small paper) with millimetre scales.
 - [x] Tests: `pdfinfo` (version, boxes), output intent present, CMYK images in the PDF,
       `qpdf --check`; veraPDF in CI if it is practical. veraPDF checks PDF/A and PDF/UA, not
@@ -198,8 +199,8 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 - [x] Windows: `windeployqt` and an installer (Inno Setup or WiX), built by CI. NSIS instead,
       as the user chose (2026-12-12): `scripts/windows-installer.ps1` installs a release build
       with the MSVC runtime (`InstallRequiredSystemLibraries`) into a staging folder, deploys
-      Qt with windeployqt and packs it with `packaging/windows/bleedbuddy.nsi`, English and
-      Czech: all users, Program Files, Start menu, optional desktop shortcut and `.bbjob`
+      Qt with windeployqt and packs it with `packaging/windows/cropsmith.nsi`, English and
+      Czech: all users, Program Files, Start menu, optional desktop shortcut and `.csjob`
       type, *Open with* for pictures, Apps & features entry; an update first runs the old
       uninstaller, and the uninstaller removes only the files listed when it was built. The
       programs carry the icon and version details (`packaging/windows/resources.rc.in`).
@@ -209,11 +210,11 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       `scripts/appimage.sh` with linuxdeploy and its Qt plugin, on Ubuntu 22.04 in CI
       (`packages.yml`) with Qt 6.12, its Wayland plugin and TIFF and WebP; every push to `main`
       keeps it as an artifact, a tag `v*` puts it on the release. `cli` as the first argument,
-      or a link named `bleedbuddy-cli`, runs the command line program. The icon (a page on a
-      fan of sheets bleeding past crop marks) is `src/app/icons/bleedbuddy.svg`, rendered to
+      or a link named `cropsmith-cli`, runs the command line program. The icon (a page on a
+      fan of sheets bleeding past crop marks) is `src/app/icons/cropsmith.svg`, rendered to
       PNGs by `scripts/make-icons.sh`, also the window icon. `cmake --install` puts the desktop
       entry, the icon, AppStream metadata and the job file type under the prefix; the
-      application id is `cz.miloslavbrada.BleedBuddy`. qpdf 10.6 without a CMake package is
+      application id is `cz.miloslavbrada.Cropsmith`. qpdf 10.6 without a CMake package is
       found through pkg-config.
 - [x] Icons for the actions of the menus, the toolbar and the image list, bundled because Windows
       and many Linux desktops have no icon theme: SVG in `src/app/icons/actions` in the colours
@@ -244,13 +245,13 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       `scripts/sign-windows.ps1` signs both programs, and through `!uninstfinalize` and
       `!finalize` the uninstaller and the installer, with a time stamp, and the job checks
       every signature with the certificate among the trusted roots. A tag without the key
-      fails. The public certificate, `packaging/windows/BleedBuddy-code-signing.cer`, comes
+      fails. The public certificate, `packaging/windows/Cropsmith-code-signing.cer`, comes
       with every release and from the website, which tells how to add it to the computer's
       trusted roots, after which Windows names the publisher. SmartScreen goes by reputation,
       not by the certificate, so it may still warn about a fresh download.
 - [ ] Flathub and winget listings, once a release exists. On Flathub, Qt PDF comes with
       the `io.qt.qtwebengine.BaseApp` base app on top of the KDE runtime, or the build
-      turns `BB_WITH_QTPDF` off.
+      turns `CS_WITH_QTPDF` off.
 
 ## Phase 7: print checks, repeats, more sources
 
@@ -325,7 +326,7 @@ features.
       300 dpi", and no warning. A page with a TrimBox inside its CropBox starts cropped to
       it (read with qpdf, turned with `/Rotate`), so the bleed comes from the artwork
       beyond the trim through the crop the core already uses for bleeds; with one cut
-      between cards, the cut lands on each trim. Qt PDF is optional (`BB_WITH_QTPDF`, on
+      between cards, the cut lands on each trim. Qt PDF is optional (`CS_WITH_QTPDF`, on
       by default): Debian has `qt6-pdf-dev`; aqtinstall 3.3 installs `qtpdf` for Qt 6.8 to
       6.11 on Linux and 6.10 on Windows but cannot read Qt 6.12's new extension layout,
       so CI builds the Qt 6.12 job without it and the AppImage moved to Qt 6.11. Both

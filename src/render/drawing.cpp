@@ -8,7 +8,7 @@
 #include <QPainter>
 #include <QSvgRenderer>
 
-#ifdef BB_WITH_QTPDF
+#ifdef CS_WITH_QTPDF
 #include <QPdfDocument>
 #include <QPdfDocumentRenderOptions>
 #endif
@@ -16,13 +16,13 @@
 #include <algorithm>
 #include <cmath>
 
-namespace bb::render {
+namespace cs::render {
 namespace {
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(bb::render)
+    Q_DECLARE_TR_FUNCTIONS(cs::render)
 };
 
 QString suffixOf(const QString &file)
@@ -82,7 +82,7 @@ Drawing loadSvg(const QString &file, int page,
     return drawing;
 }
 
-#ifdef BB_WITH_QTPDF
+#ifdef CS_WITH_QTPDF
 // Lays a picture with transparency on white paper, in place, as Format_RGB32.
 void layOnWhite(QImage &image)
 {
@@ -170,7 +170,7 @@ Drawing loadPdf(const QString &file, int page,
 
 bool canReadPdf()
 {
-#ifdef BB_WITH_QTPDF
+#ifdef CS_WITH_QTPDF
     return true;
 #else
     return false;
@@ -193,13 +193,13 @@ bool isDrawingFile(const QString &file)
 Drawing loadDrawing(const QString &file, int page,
                     const std::function<QSize(QSizeF natural)> &renderSize)
 {
-#ifdef BB_WITH_QTPDF
+#ifdef CS_WITH_QTPDF
     if (isPdfFile(file))
         return loadPdf(file, page, renderSize);
 #else
     if (isPdfFile(file)) {
         Drawing drawing;
-        drawing.error = Tr::tr("This build of BleedBuddy cannot read PDF files.");
+        drawing.error = Tr::tr("This build of Cropsmith cannot read PDF files.");
         return drawing;
     }
 #endif
@@ -224,4 +224,4 @@ QSize drawingRenderSize(QSizeF natural, QSizeF minimum)
                  std::max(1, static_cast<int>(std::ceil(height))));
 }
 
-} // namespace bb::render
+} // namespace cs::render

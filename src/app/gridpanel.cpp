@@ -19,7 +19,7 @@
 #include <cmath>
 #include <limits>
 
-namespace bb::app {
+namespace cs::app {
 namespace {
 
 const QString kCount = QStringLiteral("count");
@@ -378,4 +378,4 @@ std::vector<SettingName> GridPanel::settingNames() const
     };
 }
 
-} // namespace bb::app
+} // namespace cs::app

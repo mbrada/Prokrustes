@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace bb::render {
+namespace cs::render {
 namespace {
 
 struct PrintImageCache
@@ -77,4 +77,4 @@ ImageSource printImages(const QStringList &paths, const core::Layout &layout, do
     return [cache](int index) { return cache->image(index); };
 }
 
-} // namespace bb::render
+} // namespace cs::render

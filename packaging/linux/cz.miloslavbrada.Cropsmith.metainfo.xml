@@ -4,11 +4,11 @@
 <!-- AppStream metadata for software centres. AppStream wants the metadata itself under a
      permissive licence, hence CC0 here and GPL for the program. -->
 <component type="desktop-application">
-  <id>cz.miloslavbrada.BleedBuddy</id>
+  <id>cz.miloslavbrada.Cropsmith</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
 
-  <name>BleedBuddy</name>
+  <name>Cropsmith</name>
   <summary>Lay out posters, photos and contact sheets for print</summary>
   <summary xml:lang="cs">Plakáty, fotky a kontaktní archy připravené k tisku</summary>
   <summary xml:lang="pl">Plakaty, zdjęcia i stykówki przygotowane do druku</summary>
@@ -19,7 +19,7 @@
 
   <description>
     <p>
-      BleedBuddy is a print layout studio for the jobs between a photo printer and DTP
+      Cropsmith is a print layout studio for the jobs between a photo printer and DTP
       software: posters tiled across ordinary sheets, single photos at an exact size, photo
       grids and contact sheets, with bleeds, crop marks and registration marks.
     </p>
@@ -32,19 +32,19 @@
       <li>CMYK PDF/X-4 for a print shop, with built-in FOGRA39 and FOGRA47 profiles or the
         shop's own, and a soft proof with gamut warning</li>
       <li>Printing at actual size, presets, batches and job files</li>
-      <li>bleedbuddy-cli for the same layouts from the command line</li>
+      <li>cropsmith-cli for the same layouts from the command line</li>
     </ul>
   </description>
 
-  <launchable type="desktop-id">cz.miloslavbrada.BleedBuddy.desktop</launchable>
-  <url type="homepage">https://bleedbuddy.miloslavbrada.cz/</url>
-  <url type="bugtracker">https://github.com/mbrada/BleedBuddy/issues</url>
-  <url type="vcs-browser">https://github.com/mbrada/BleedBuddy</url>
+  <launchable type="desktop-id">cz.miloslavbrada.Cropsmith.desktop</launchable>
+  <url type="homepage">https://cropsmith.miloslavbrada.cz/</url>
+  <url type="bugtracker">https://github.com/mbrada/Cropsmith/issues</url>
+  <url type="vcs-browser">https://github.com/mbrada/Cropsmith</url>
 
   <provides>
-    <binary>bleedbuddy</binary>
-    <binary>bleedbuddy-cli</binary>
-    <mediatype>application/x-bleedbuddy-job</mediatype>
+    <binary>cropsmith</binary>
+    <binary>cropsmith-cli</binary>
+    <mediatype>application/x-cropsmith-job</mediatype>
   </provides>
   <categories>
     <category>Graphics</category>
@@ -61,7 +61,7 @@
   <!-- Newest first, in step with CHANGELOG.md. -->
   <releases>
     <release version="0.2.0" date="2026-12-12">
-      <url type="details">https://github.com/mbrada/BleedBuddy/releases/tag/v0.2.0</url>
+      <url type="details">https://github.com/mbrada/Cropsmith/releases/tag/v0.2.0</url>
       <description>
         <p>
           Fewer wasted sheets and more to print from: images that would print soft are named
@@ -73,7 +73,7 @@
       </description>
     </release>
     <release version="0.1.0" date="2026-12-12">
-      <url type="details">https://github.com/mbrada/BleedBuddy/releases/tag/v0.1.0</url>
+      <url type="details">https://github.com/mbrada/Cropsmith/releases/tag/v0.1.0</url>
       <description>
         <p>
           The first release: posters, photos, photo grids and contact sheets laid out for

@@ -13,7 +13,7 @@
 #include <limits>
 #include <optional>
 
-namespace bb::core {
+namespace cs::core {
 namespace {
 
 // Tolerance for lengths coming out of unit conversions (0.001 pt is ~0.35 µm).
@@ -22,7 +22,7 @@ constexpr double kEpsilon = 1e-3;
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(bb::core::GridPlan)
+    Q_DECLARE_TR_FUNCTIONS(cs::core::GridPlan)
 };
 
 GridPlan failedPlan(QString error)
@@ -709,4 +709,4 @@ double typicalAspectRatio(const std::vector<GridImage> &images)
     return 1.5;
 }
 
-} // namespace bb::core
+} // namespace cs::core

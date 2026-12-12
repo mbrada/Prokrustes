@@ -3,53 +3,53 @@
 
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
-function(bb_add_test name)
+function(cs_add_test name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "LIBS")
     qt_add_executable(${name} ${name}.cpp)
-    target_link_libraries(${name} PRIVATE Qt6::Test ${ARG_LIBS} bb_project_options)
+    target_link_libraries(${name} PRIVATE Qt6::Test ${ARG_LIBS} cs_project_options)
     add_test(NAME ${name} COMMAND ${name})
     # Tests that need a QGuiApplication run without a display.
     set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endfunction()
 
-bb_add_test(tst_units LIBS BleedBuddy::Core)
-bb_add_test(tst_poster LIBS BleedBuddy::Core)
-bb_add_test(tst_marks LIBS BleedBuddy::Core)
-bb_add_test(tst_adjust LIBS BleedBuddy::Core)
-bb_add_test(tst_paper LIBS BleedBuddy::Core)
-bb_add_test(tst_photo LIBS BleedBuddy::Core)
-bb_add_test(tst_grid LIBS BleedBuddy::Core)
-bb_add_test(tst_contact LIBS BleedBuddy::Core)
-bb_add_test(tst_resolution LIBS BleedBuddy::Core)
-bb_add_test(tst_sheetrange LIBS BleedBuddy::Core)
-bb_add_test(tst_preset LIBS BleedBuddy::Core)
-bb_add_test(tst_render LIBS BleedBuddy::Render Qt6::PrintSupport)
-bb_add_test(tst_imageio LIBS BleedBuddy::Render)
-bb_add_test(tst_colour LIBS BleedBuddy::Render)
-bb_add_test(tst_presetstore LIBS BleedBuddy::Batch)
-bb_add_test(tst_batch LIBS BleedBuddy::Batch)
-bb_add_test(tst_jobfile LIBS BleedBuddy::Batch)
-bb_add_test(tst_mainwindow LIBS BleedBuddy::Ui)
-bb_add_test(tst_imagefiledialog LIBS BleedBuddy::Ui)
-bb_add_test(tst_lengthspinbox LIBS BleedBuddy::Ui)
-bb_add_test(tst_cropeditor LIBS BleedBuddy::Ui)
-bb_add_test(tst_imagelist LIBS BleedBuddy::Ui)
-bb_add_test(tst_batchdialog LIBS BleedBuddy::Ui)
-bb_add_test(tst_printing LIBS BleedBuddy::Ui)
-bb_add_test(tst_translations LIBS BleedBuddy::Ui)
-bb_add_test(tst_actionicon LIBS BleedBuddy::Ui)
+cs_add_test(tst_units LIBS Cropsmith::Core)
+cs_add_test(tst_poster LIBS Cropsmith::Core)
+cs_add_test(tst_marks LIBS Cropsmith::Core)
+cs_add_test(tst_adjust LIBS Cropsmith::Core)
+cs_add_test(tst_paper LIBS Cropsmith::Core)
+cs_add_test(tst_photo LIBS Cropsmith::Core)
+cs_add_test(tst_grid LIBS Cropsmith::Core)
+cs_add_test(tst_contact LIBS Cropsmith::Core)
+cs_add_test(tst_resolution LIBS Cropsmith::Core)
+cs_add_test(tst_sheetrange LIBS Cropsmith::Core)
+cs_add_test(tst_preset LIBS Cropsmith::Core)
+cs_add_test(tst_render LIBS Cropsmith::Render Qt6::PrintSupport)
+cs_add_test(tst_imageio LIBS Cropsmith::Render)
+cs_add_test(tst_colour LIBS Cropsmith::Render)
+cs_add_test(tst_presetstore LIBS Cropsmith::Batch)
+cs_add_test(tst_batch LIBS Cropsmith::Batch)
+cs_add_test(tst_jobfile LIBS Cropsmith::Batch)
+cs_add_test(tst_mainwindow LIBS Cropsmith::Ui)
+cs_add_test(tst_imagefiledialog LIBS Cropsmith::Ui)
+cs_add_test(tst_lengthspinbox LIBS Cropsmith::Ui)
+cs_add_test(tst_cropeditor LIBS Cropsmith::Ui)
+cs_add_test(tst_imagelist LIBS Cropsmith::Ui)
+cs_add_test(tst_batchdialog LIBS Cropsmith::Ui)
+cs_add_test(tst_printing LIBS Cropsmith::Ui)
+cs_add_test(tst_translations LIBS Cropsmith::Ui)
+cs_add_test(tst_actionicon LIBS Cropsmith::Ui)
 
 # The command line runs without a display and with presets of its own, not the user's.
-set(cli_environment "QT_QPA_PLATFORM=offscreen;BLEEDBUDDY_PRESETS=${CMAKE_CURRENT_BINARY_DIR}/presets")
+set(cli_environment "QT_QPA_PLATFORM=offscreen;CROPSMITH_PRESETS=${CMAKE_CURRENT_BINARY_DIR}/presets")
 
 # Command-line smoke tests on data/sample.png (300 x 200 px, 3:2), A4 with the
-# default 10 mm margins and overlap: bb_add_cli_test(<name> <command> <options>...).
+# default 10 mm margins and overlap: cs_add_cli_test(<name> <command> <options>...).
 # EXPECT is a regex on the output; "×" is two bytes in UTF-8, so the patterns match
 # it with ".+".
-function(bb_add_cli_test name command)
+function(cs_add_cli_test name command)
     cmake_parse_arguments(PARSE_ARGV 2 ARG "WILL_FAIL" "EXPECT" "")
     add_test(NAME ${name}
-        COMMAND bleedbuddy-cli ${command} ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png
+        COMMAND cropsmith-cli ${command} ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png
                 -o ${CMAKE_CURRENT_BINARY_DIR}/${name}.pdf ${ARG_UNPARSED_ARGUMENTS})
     set_tests_properties(${name} PROPERTIES ENVIRONMENT "${cli_environment}")
     if(ARG_EXPECT)
@@ -60,126 +60,126 @@ function(bb_add_cli_test name command)
     endif()
 endfunction()
 
-bb_add_cli_test(cli_width poster --width 500mm
+cs_add_cli_test(cli_width poster --width 500mm
     EXPECT "500 .+ 333 mm on A4 landscape: 2 .+ 2 = 4 sheets")
-bb_add_cli_test(cli_fit_columns poster --columns 3
+cs_add_cli_test(cli_fit_columns poster --columns 3
     EXPECT "811 .+ 541 mm on A4 landscape: 3 .+ 3 = 9 sheets")
-bb_add_cli_test(cli_fit_grid poster --columns 2 --rows 2
+cs_add_cli_test(cli_fit_grid poster --columns 2 --rows 2
     EXPECT "544 .+ 363 mm on A4 landscape: 2 .+ 2 = 4 sheets")
-bb_add_cli_test(cli_thin_strip_note poster --width 560mm
+cs_add_cli_test(cli_thin_strip_note poster --width 560mm
     EXPECT "last column is only 20 mm wide")
-bb_add_cli_test(cli_rejects_size_and_sheets poster --width 500mm --columns 3 WILL_FAIL)
-bb_add_cli_test(cli_rejects_zero_columns poster --columns 0 WILL_FAIL)
-bb_add_cli_test(cli_rejects_bad_length poster --width 10km WILL_FAIL)
-bb_add_cli_test(cli_custom_paper poster --columns 2 --paper 300x200mm --margin 5mm --overlap 0
+cs_add_cli_test(cli_rejects_size_and_sheets poster --width 500mm --columns 3 WILL_FAIL)
+cs_add_cli_test(cli_rejects_zero_columns poster --columns 0 WILL_FAIL)
+cs_add_cli_test(cli_rejects_bad_length poster --width 10km WILL_FAIL)
+cs_add_cli_test(cli_custom_paper poster --columns 2 --paper 300x200mm --margin 5mm --overlap 0
     EXPECT "580 .+ 387 mm on 300 .+ 200 mm landscape: 2 .+ 3 = 6 sheets")
-bb_add_cli_test(cli_poster_crop poster --crop 0,0,50,100 --columns 1 --rows 1
+cs_add_cli_test(cli_poster_crop poster --crop 0,0,50,100 --columns 1 --rows 1
     EXPECT "190 .+ 253 mm on A4 portrait: 1 .+ 1 = 1 sheets")
-bb_add_cli_test(cli_rejects_bad_crop poster --crop 50,0,60,100 --columns 1 WILL_FAIL)
-bb_add_cli_test(cli_rejects_bad_rotate poster --rotate left --columns 1 WILL_FAIL)
-bb_add_cli_test(cli_rejects_photo_option poster --size 100x150mm --columns 1 WILL_FAIL)
+cs_add_cli_test(cli_rejects_bad_crop poster --crop 50,0,60,100 --columns 1 WILL_FAIL)
+cs_add_cli_test(cli_rejects_bad_rotate poster --rotate left --columns 1 WILL_FAIL)
+cs_add_cli_test(cli_rejects_photo_option poster --size 100x150mm --columns 1 WILL_FAIL)
 
-bb_add_cli_test(cli_photo_fit photo
+cs_add_cli_test(cli_photo_fit photo
     EXPECT "277 .+ 185 mm on A4 landscape, 28 dpi")
-bb_add_cli_test(cli_photo_size photo --size 100x150mm
+cs_add_cli_test(cli_photo_size photo --size 100x150mm
     EXPECT "150 .+ 100 mm on A4 portrait, 51 dpi")
-bb_add_cli_test(cli_photo_turned photo --size 100x150mm --rotate 90
+cs_add_cli_test(cli_photo_turned photo --size 100x150mm --rotate 90
     EXPECT "100 .+ 150 mm on A4 portrait")
 # Straightened by 1.5 degrees, 300 x 200 px keep 287 x 192 px of the same shape.
-bb_add_cli_test(cli_photo_edited photo --rotate 1.5 --brightness 20 --contrast -10 --gamma 1.3
+cs_add_cli_test(cli_photo_edited photo --rotate 1.5 --brightness 20 --contrast -10 --gamma 1.3
     EXPECT "277 .+ 185 mm on A4 landscape, 26 dpi")
-bb_add_cli_test(cli_rejects_bad_brightness photo --brightness 150 WILL_FAIL)
-bb_add_cli_test(cli_rejects_bad_gamma photo --gamma 0 WILL_FAIL)
-bb_add_cli_test(cli_photo_fill photo --fill --orientation portrait
+cs_add_cli_test(cli_rejects_bad_brightness photo --brightness 150 WILL_FAIL)
+cs_add_cli_test(cli_rejects_bad_gamma photo --gamma 0 WILL_FAIL)
+cs_add_cli_test(cli_photo_fill photo --fill --orientation portrait
     EXPECT "note: 54 % of the image is cut off")
-bb_add_cli_test(cli_rejects_poster_option photo --columns 2 WILL_FAIL)
-bb_add_cli_test(cli_rejects_size_and_fill photo --size 100x150mm --fill WILL_FAIL)
-bb_add_cli_test(cli_rejects_photo_too_large photo --size 300x400mm WILL_FAIL)
-bb_add_cli_test(cli_photo_bleed photo --size 100x150mm --bleed 3mm --registration-marks
+cs_add_cli_test(cli_rejects_poster_option photo --columns 2 WILL_FAIL)
+cs_add_cli_test(cli_rejects_size_and_fill photo --size 100x150mm --fill WILL_FAIL)
+cs_add_cli_test(cli_rejects_photo_too_large photo --size 300x400mm WILL_FAIL)
+cs_add_cli_test(cli_photo_bleed photo --size 100x150mm --bleed 3mm --registration-marks
     EXPECT "150 .+ 100 mm on A4 portrait")
-bb_add_cli_test(cli_poster_bleed poster --columns 2 --bleed 3mm
+cs_add_cli_test(cli_poster_bleed poster --columns 2 --bleed 3mm
     EXPECT "2 .+ 2 = 4 sheets")
-bb_add_cli_test(cli_rejects_bleed_past_margin poster --columns 2 --bleed 20mm WILL_FAIL)
+cs_add_cli_test(cli_rejects_bleed_past_margin poster --columns 2 --bleed 20mm WILL_FAIL)
 # 300 px across 50 mm are 152 dpi; --dpi 100 reduces the image for the PDF.
-bb_add_cli_test(cli_photo_dpi photo --size 50x33mm --dpi 100
+cs_add_cli_test(cli_photo_dpi photo --size 50x33mm --dpi 100
     EXPECT "50 .+ 33 mm on A4 portrait, 152 dpi, printed at 100 dpi")
-bb_add_cli_test(cli_rejects_low_dpi photo --dpi 20 WILL_FAIL)
+cs_add_cli_test(cli_rejects_low_dpi photo --dpi 20 WILL_FAIL)
 # Images below the minimum resolution are named; the PDF is written all the same.
-bb_add_cli_test(cli_warns_soft_photo photo
+cs_add_cli_test(cli_warns_soft_photo photo
     EXPECT "warning: the image prints at 28 dpi, below 150 dpi: the print will look soft")
-bb_add_cli_test(cli_warns_soft_poster poster --columns 2 --min-dpi 50
+cs_add_cli_test(cli_warns_soft_poster poster --columns 2 --min-dpi 50
     EXPECT "warning: the image prints at [0-9]+ dpi, below 50 dpi")
-bb_add_cli_test(cli_min_dpi photo --size 50x33mm --min-dpi 100 EXPECT "152 dpi")
+cs_add_cli_test(cli_min_dpi photo --size 50x33mm --min-dpi 100 EXPECT "152 dpi")
 set_tests_properties(cli_min_dpi PROPERTIES FAIL_REGULAR_EXPRESSION "warning")
-bb_add_cli_test(cli_rejects_bad_min_dpi photo --min-dpi 10 WILL_FAIL)
-bb_add_cli_test(cli_rejects_bad_dpi poster --columns 2 --dpi high WILL_FAIL)
-bb_add_cli_test(cli_rejects_registration_for_poster poster --columns 2 --registration-marks
+cs_add_cli_test(cli_rejects_bad_min_dpi photo --min-dpi 10 WILL_FAIL)
+cs_add_cli_test(cli_rejects_bad_dpi poster --columns 2 --dpi high WILL_FAIL)
+cs_add_cli_test(cli_rejects_registration_for_poster poster --columns 2 --registration-marks
     WILL_FAIL)
 # Only some sheets: by number and by the name printed on a poster sheet (B3 is the sixth).
-bb_add_cli_test(cli_poster_sheets poster --columns 3 --sheets B3,1
+cs_add_cli_test(cli_poster_sheets poster --columns 3 --sheets B3,1
     EXPECT "note: only sheets 1, 6 of 9 are in the PDF")
-bb_add_cli_test(cli_rejects_missing_sheet poster --columns 3 --sheets 10 WILL_FAIL)
-bb_add_cli_test(cli_poster_assembly poster --columns 3 --assembly-sheet --sheets 10
+cs_add_cli_test(cli_rejects_missing_sheet poster --columns 3 --sheets 10 WILL_FAIL)
+cs_add_cli_test(cli_poster_assembly poster --columns 3 --assembly-sheet --sheets 10
     EXPECT "note: sheet 10 shows how the sheets go together")
-bb_add_cli_test(cli_rejects_assembly_for_photo photo --assembly-sheet WILL_FAIL)
-bb_add_cli_test(cli_rejects_sheets_for_batch batch --preset a4-poster-3x3 --sheets 1 WILL_FAIL)
+cs_add_cli_test(cli_rejects_assembly_for_photo photo --assembly-sheet WILL_FAIL)
+cs_add_cli_test(cli_rejects_sheets_for_batch batch --preset a4-poster-3x3 --sheets 1 WILL_FAIL)
 
 # grid and contact take more images: further copies of the sample come after the options.
 set(sample ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png)
 
 # CMYK PDF/X-4 for a press; check_pdfx.cmake below checks the files.
-bb_add_cli_test(cli_grid_cmyk grid --cell 9x13cm --bleed 2mm --cut-lines --registration-marks
+cs_add_cli_test(cli_grid_cmyk grid --cell 9x13cm --bleed 2mm --cut-lines --registration-marks
                 --cmyk ${sample} ${sample}
     EXPECT "3 photos on 1 sheet")
-bb_add_cli_test(cli_poster_profile poster --columns 2 --profile fogra47 --intent perceptual
+cs_add_cli_test(cli_poster_profile poster --columns 2 --profile fogra47 --intent perceptual
                 --no-bpc
     EXPECT "2 .+ 2 = 4 sheets")
-bb_add_cli_test(cli_photo_profile_file photo --bleed 3mm --registration-marks
+cs_add_cli_test(cli_photo_profile_file photo --bleed 3mm --registration-marks
                 --profile ${PROJECT_SOURCE_DIR}/src/render/profiles/PSO_Uncoated_ISO12647_bas.ICC
     EXPECT "on A4 landscape")
-bb_add_cli_test(cli_rejects_unknown_profile photo --profile glossy WILL_FAIL)
-bb_add_cli_test(cli_rejects_rgb_profile photo --profile ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png
+cs_add_cli_test(cli_rejects_unknown_profile photo --profile glossy WILL_FAIL)
+cs_add_cli_test(cli_rejects_rgb_profile photo --profile ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png
     WILL_FAIL)
-bb_add_cli_test(cli_rejects_intent_without_cmyk photo --intent perceptual WILL_FAIL)
-bb_add_cli_test(cli_rejects_bad_intent photo --cmyk --intent vivid WILL_FAIL)
-bb_add_cli_test(cli_grid_cell grid --cell 9x13cm --bleed 2mm --cut-lines ${sample} ${sample}
+cs_add_cli_test(cli_rejects_intent_without_cmyk photo --intent perceptual WILL_FAIL)
+cs_add_cli_test(cli_rejects_bad_intent photo --cmyk --intent vivid WILL_FAIL)
+cs_add_cli_test(cli_grid_cell grid --cell 9x13cm --bleed 2mm --cut-lines ${sample} ${sample}
     EXPECT "2 .+ 2 cells of 90 .+ 130 mm on A4 portrait: 3 photos on 1 sheet")
-bb_add_cli_test(cli_grid_count grid --columns 3 --rows 1 --fit --no-rotate
+cs_add_cli_test(cli_grid_count grid --columns 3 --rows 1 --fit --no-rotate
                 --orientation landscape
     EXPECT "3 .+ 1 cells of 92.3 .+ 190 mm on A4 landscape: 1 photo on 1 sheet")
-bb_add_cli_test(cli_grid_pages grid --columns 2 --rows 1 ${sample} ${sample}
+cs_add_cli_test(cli_grid_pages grid --columns 2 --rows 1 ${sample} ${sample}
     EXPECT "3 photos on 2 sheets")
 # Step and repeat: business cards ten to a sheet, and a sheet of labels with no gap
 # between the rows.
-bb_add_cli_test(cli_grid_copies grid --cell 85x55mm --margin 5mm --copies 7 ${sample}
+cs_add_cli_test(cli_grid_copies grid --cell 85x55mm --margin 5mm --copies 7 ${sample}
     EXPECT "2 .+ 5 cells of 85 .+ 55 mm on A4 portrait: 2 photos, 7 copies each, on 2 sheets")
-bb_add_cli_test(cli_grid_labels grid --cell 63.5x38.1mm --margin 7mm --orientation portrait
+cs_add_cli_test(cli_grid_labels grid --cell 63.5x38.1mm --margin 7mm --orientation portrait
                 --gap 2.54mm --row-gap 0 --copies fill --no-marks
     EXPECT "3 .+ 7 cells of 63.5 .+ 38.1 mm on A4 portrait: 1 photo, 21 copies each, on 1 sheet")
 # 10 x 15 cm on A4: two upright, and with --mixed a third across below them.
-bb_add_cli_test(cli_grid_mixed grid --cell 10x15cm --margin 5mm --mixed --cut-lines ${sample}
+cs_add_cli_test(cli_grid_mixed grid --cell 10x15cm --margin 5mm --mixed --cut-lines ${sample}
                 ${sample}
     EXPECT "2 .+ 1 cells of 100 .+ 150 mm and 1 .+ 1 turned on A4 portrait: 3 photos on 1 sheet")
-bb_add_cli_test(cli_rejects_mixed_columns grid --columns 2 --rows 2 --mixed WILL_FAIL)
-bb_add_cli_test(cli_rejects_mixed_without_turning grid --cell 10x15cm --mixed --no-rotate
+cs_add_cli_test(cli_rejects_mixed_columns grid --columns 2 --rows 2 --mixed WILL_FAIL)
+cs_add_cli_test(cli_rejects_mixed_without_turning grid --cell 10x15cm --mixed --no-rotate
     WILL_FAIL)
-bb_add_cli_test(cli_rejects_no_copies grid --copies 0 WILL_FAIL)
-bb_add_cli_test(cli_rejects_copies_for_contact contact --copies 2 WILL_FAIL)
-bb_add_cli_test(cli_grid_skips_unreadable grid --cell 9x13cm ${CMAKE_CURRENT_LIST_FILE}
+cs_add_cli_test(cli_rejects_no_copies grid --copies 0 WILL_FAIL)
+cs_add_cli_test(cli_rejects_copies_for_contact contact --copies 2 WILL_FAIL)
+cs_add_cli_test(cli_grid_skips_unreadable grid --cell 9x13cm ${CMAKE_CURRENT_LIST_FILE}
     EXPECT "cannot open .+ its cell stays empty")
-bb_add_cli_test(cli_rejects_gap_inside_bleed grid --cell 9x13cm --bleed 3mm --gap 2mm WILL_FAIL)
-bb_add_cli_test(cli_rejects_cell_and_columns grid --cell 9x13cm --columns 2 WILL_FAIL)
-bb_add_cli_test(cli_rejects_grid_option_for_photo photo --cell 9x13cm WILL_FAIL)
-bb_add_cli_test(cli_rejects_two_images_for_photo photo ${sample} WILL_FAIL)
-bb_add_cli_test(cli_contact_images contact --title Samples --no-captions ${sample}
+cs_add_cli_test(cli_rejects_gap_inside_bleed grid --cell 9x13cm --bleed 3mm --gap 2mm WILL_FAIL)
+cs_add_cli_test(cli_rejects_cell_and_columns grid --cell 9x13cm --columns 2 WILL_FAIL)
+cs_add_cli_test(cli_rejects_grid_option_for_photo photo --cell 9x13cm WILL_FAIL)
+cs_add_cli_test(cli_rejects_two_images_for_photo photo ${sample} WILL_FAIL)
+cs_add_cli_test(cli_contact_images contact --title Samples --no-captions ${sample}
     EXPECT "4 .+ 5 photos per sheet on A4 landscape: 2 photos on 1 sheet")
-bb_add_cli_test(cli_rejects_bleed_for_contact contact --bleed 3mm WILL_FAIL)
-bb_add_cli_test(cli_rejects_min_dpi_for_contact contact --min-dpi 100 WILL_FAIL)
-bb_add_cli_test(cli_grid_warns_soft grid --cell 9x13cm ${sample}
+cs_add_cli_test(cli_rejects_bleed_for_contact contact --bleed 3mm WILL_FAIL)
+cs_add_cli_test(cli_rejects_min_dpi_for_contact contact --min-dpi 100 WILL_FAIL)
+cs_add_cli_test(cli_grid_warns_soft grid --cell 9x13cm ${sample}
     EXPECT "warning: .+sample.png prints at [0-9]+ dpi, below 150 dpi: it will look soft")
 # A folder stands for the images in it.
 add_test(NAME cli_contact_folder
-    COMMAND bleedbuddy-cli contact ${CMAKE_CURRENT_SOURCE_DIR}/data
+    COMMAND cropsmith-cli contact ${CMAKE_CURRENT_SOURCE_DIR}/data
             -o ${CMAKE_CURRENT_BINARY_DIR}/cli_contact_folder.pdf)
 set_tests_properties(cli_contact_folder PROPERTIES
     ENVIRONMENT "${cli_environment}"
@@ -189,10 +189,10 @@ set_tests_properties(cli_contact_folder PROPERTIES
 # each of their pages, "#page=" names one; data/vector/cards.pdf is a business card of
 # 91 x 61 mm with a 3 mm bleed and a TrimBox, and its back.
 set(vector ${CMAKE_CURRENT_SOURCE_DIR}/data/vector)
-function(bb_add_vector_test name)
+function(cs_add_vector_test name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "WILL_FAIL" "EXPECT" "")
     add_test(NAME ${name}
-        COMMAND bleedbuddy-cli ${ARG_UNPARSED_ARGUMENTS}
+        COMMAND cropsmith-cli ${ARG_UNPARSED_ARGUMENTS}
                 -o ${CMAKE_CURRENT_BINARY_DIR}/${name}.pdf)
     set_tests_properties(${name} PROPERTIES ENVIRONMENT "${cli_environment}")
     if(ARG_EXPECT)
@@ -202,56 +202,56 @@ function(bb_add_vector_test name)
         set_tests_properties(${name} PROPERTIES WILL_FAIL TRUE)
     endif()
 endfunction()
-bb_add_vector_test(cli_poster_svg poster ${vector}/drawing.svg --columns 2
+cs_add_vector_test(cli_poster_svg poster ${vector}/drawing.svg --columns 2
     EXPECT "2 .+ 2 = 4 sheets, vector, printed at 300 dpi")
 set_tests_properties(cli_poster_svg PROPERTIES FAIL_REGULAR_EXPRESSION "warning")
-if(BB_WITH_QTPDF)
-    bb_add_vector_test(cli_grid_pdf grid ${vector}/cards.pdf --cell 85x55mm --margin 5mm
+if(CS_WITH_QTPDF)
+    cs_add_vector_test(cli_grid_pdf grid ${vector}/cards.pdf --cell 85x55mm --margin 5mm
                        --copies fill
         EXPECT "2 .+ 5 cells of 85 .+ 55 mm on A4 portrait: 2 photos, 10 copies each, on 2 sheets, vector -> ")
-    bb_add_vector_test(cli_photo_pdf_page photo "${vector}/cards.pdf#page=2"
+    cs_add_vector_test(cli_photo_pdf_page photo "${vector}/cards.pdf#page=2"
         EXPECT "on A4 portrait, vector, printed at 300 dpi")
-    bb_add_vector_test(cli_poster_pdf_first_page poster ${vector}/cards.pdf --columns 2
+    cs_add_vector_test(cli_poster_pdf_first_page poster ${vector}/cards.pdf --columns 2
         EXPECT "note: .+cards.pdf has 2 pages; this prints the first")
-    bb_add_vector_test(cli_rejects_missing_pdf_page photo "${vector}/cards.pdf#page=3" WILL_FAIL)
+    cs_add_vector_test(cli_rejects_missing_pdf_page photo "${vector}/cards.pdf#page=3" WILL_FAIL)
 endif()
 
 # batch: -o ends in .pdf, so every sheet goes into that one file.
 set(data ${CMAKE_CURRENT_SOURCE_DIR}/data)
-bb_add_cli_test(cli_batch_builtin batch --preset a4-poster-3x3
+cs_add_cli_test(cli_batch_builtin batch --preset a4-poster-3x3
     EXPECT "1 image with A4 poster 3.+3: 9 sheets in 1 PDF")
-bb_add_cli_test(cli_batch_preset_file batch --preset ${data}/wall.json ${sample} ${sample}
+cs_add_cli_test(cli_batch_preset_file batch --preset ${data}/wall.json ${sample} ${sample}
     EXPECT "3 images with Wall: 1 sheet in 1 PDF")
-bb_add_cli_test(cli_batch_reports_unreadable batch --preset a4-contact-sheet
+cs_add_cli_test(cli_batch_reports_unreadable batch --preset a4-contact-sheet
                 ${CMAKE_CURRENT_LIST_FILE}
     EXPECT "warning: .+CMakeLists.txt: .+1 image with A4 contact sheet: 1 sheet in 1 PDF")
-bb_add_cli_test(cli_batch_dpi batch --preset a4-poster-3x3 --dpi 150
+cs_add_cli_test(cli_batch_dpi batch --preset a4-poster-3x3 --dpi 150
     EXPECT "1 image with A4 poster 3.+3: 9 sheets in 1 PDF")
-bb_add_cli_test(cli_rejects_batch_dpi batch --preset a4-poster-3x3 --dpi 5000 WILL_FAIL)
-bb_add_cli_test(cli_batch_soft batch --preset 10x15-cm-borderless --min-dpi 200
+cs_add_cli_test(cli_rejects_batch_dpi batch --preset a4-poster-3x3 --dpi 5000 WILL_FAIL)
+cs_add_cli_test(cli_batch_soft batch --preset 10x15-cm-borderless --min-dpi 200
     EXPECT "warning: .+sample.png: Prints at [0-9]+ dpi, below 200 dpi: it will look soft.")
-bb_add_cli_test(cli_batch_cmyk batch --preset a4-contact-sheet --cmyk
+cs_add_cli_test(cli_batch_cmyk batch --preset a4-contact-sheet --cmyk
     EXPECT "1 image with A4 contact sheet: 1 sheet in 1 PDF")
-bb_add_cli_test(cli_rejects_unknown_preset batch --preset nonsense WILL_FAIL)
-bb_add_cli_test(cli_rejects_batch_without_preset batch WILL_FAIL)
-bb_add_cli_test(cli_rejects_paper_for_batch batch --preset a4-poster-3x3 --paper A3 WILL_FAIL)
-bb_add_cli_test(cli_rejects_preset_for_poster poster --preset a4-poster-3x3 --columns 2 WILL_FAIL)
+cs_add_cli_test(cli_rejects_unknown_preset batch --preset nonsense WILL_FAIL)
+cs_add_cli_test(cli_rejects_batch_without_preset batch WILL_FAIL)
+cs_add_cli_test(cli_rejects_paper_for_batch batch --preset a4-poster-3x3 --paper A3 WILL_FAIL)
+cs_add_cli_test(cli_rejects_preset_for_poster poster --preset a4-poster-3x3 --columns 2 WILL_FAIL)
 add_test(NAME cli_batch_job
-    COMMAND bleedbuddy-cli batch --job ${data}/sample.bbjob
+    COMMAND cropsmith-cli batch --job ${data}/sample.csjob
             -o ${CMAKE_CURRENT_BINARY_DIR}/cli_batch_job.pdf)
 add_test(NAME cli_batch_folder
-    COMMAND bleedbuddy-cli batch --preset 10x15-cm-borderless ${data} ${sample}
+    COMMAND cropsmith-cli batch --preset 10x15-cm-borderless ${data} ${sample}
             -o ${CMAKE_CURRENT_BINARY_DIR}/cli_batch_folder --names "{n} {preset}")
-add_test(NAME cli_presets COMMAND bleedbuddy-cli presets)
+add_test(NAME cli_presets COMMAND cropsmith-cli presets)
 # A page with a 100 mm square, or 50 mm on small paper, to check the printer's scale.
 add_test(NAME cli_calibration
-    COMMAND bleedbuddy-cli calibration --paper A5
+    COMMAND cropsmith-cli calibration --paper A5
             -o ${CMAKE_CURRENT_BINARY_DIR}/cli_calibration.pdf)
 add_test(NAME cli_calibration_small
-    COMMAND bleedbuddy-cli calibration --paper 10x15cm
+    COMMAND cropsmith-cli calibration --paper 10x15cm
             -o ${CMAKE_CURRENT_BINARY_DIR}/cli_calibration_small.pdf)
-add_test(NAME cli_rejects_calibration_image COMMAND bleedbuddy-cli calibration ${sample})
-add_test(NAME cli_rejects_calibration_margin COMMAND bleedbuddy-cli calibration --margin 5mm)
+add_test(NAME cli_rejects_calibration_image COMMAND cropsmith-cli calibration ${sample})
+add_test(NAME cli_rejects_calibration_margin COMMAND cropsmith-cli calibration --margin 5mm)
 set_tests_properties(cli_calibration cli_calibration_small cli_rejects_calibration_image
                      cli_rejects_calibration_margin PROPERTIES ENVIRONMENT "${cli_environment}")
 set_tests_properties(cli_calibration PROPERTIES
@@ -288,7 +288,7 @@ if(QPDF_EXECUTABLE)
     set_tests_properties(pdf_pages_cli_grid_copies PROPERTIES
         FIXTURES_REQUIRED cli_grid_copies_pdf
         PASS_REGULAR_EXPRESSION "^2[\r\n]")
-    if(BB_WITH_QTPDF)
+    if(CS_WITH_QTPDF)
         # A sheet of each page of the PDF.
         set_tests_properties(cli_grid_pdf PROPERTIES FIXTURES_SETUP cli_grid_pdf_pdf)
         add_test(NAME pdf_pages_cli_grid_pdf
@@ -327,5 +327,5 @@ endif()
 add_test(NAME release_notes
     COMMAND ${CMAKE_COMMAND} -DVERSION=${PROJECT_VERSION}
             -DCHANGELOG=${PROJECT_SOURCE_DIR}/CHANGELOG.md
-            -DMETAINFO=${PROJECT_SOURCE_DIR}/packaging/linux/${BB_APP_ID}.metainfo.xml
+            -DMETAINFO=${PROJECT_SOURCE_DIR}/packaging/linux/${CS_APP_ID}.metainfo.xml
             -P ${CMAKE_CURRENT_SOURCE_DIR}/check_release.cmake)

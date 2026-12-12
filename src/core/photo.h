@@ -13,7 +13,7 @@
 #include <QString>
 #include <Qt>
 
-namespace bb::core {
+namespace cs::core {
 
 enum class PhotoSizing {
     FitPage,  // as large as fits inside the margins, nothing cut off
@@ -57,4 +57,4 @@ PhotoPlan planPhoto(const PhotoSpec &spec, double aspectRatio);
 Layout photoLayout(const PhotoPlan &plan, const MarkOptions &marks = {},
                    const ImageAdjust &adjust = {});
 
-} // namespace bb::core
+} // namespace cs::core

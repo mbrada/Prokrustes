@@ -7,7 +7,7 @@
 
 class QPrinter;
 
-namespace bb::app {
+namespace cs::app {
 
 // CUPS options that make a printer print at actual size instead of fitting the page into
 // its printable area: `options` with "print-scaling" set to "none" and "fit-to-page" to
@@ -18,4 +18,4 @@ QStringList actualSizeOptions(QStringList options);
 // Only CUPS takes these options; other systems print at actual size in full-page mode.
 void printAtActualSize(QPrinter &printer);
 
-} // namespace bb::app
+} // namespace cs::app

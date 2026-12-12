@@ -12,7 +12,7 @@
 #include <optional>
 #include <vector>
 
-namespace bb::batch {
+namespace cs::batch {
 
 // A print job to come back to: the images with their adjustments, and the preset.
 struct Job
@@ -21,13 +21,13 @@ struct Job
     std::vector<BatchImage> images; // absolute paths
 };
 
-// The newest format version this BleedBuddy reads. Version 2 added rotations other than
+// The newest format version this Cropsmith reads. Version 2 added rotations other than
 // quarter turns and the tones; a job that uses neither is written as version 1, which
-// BleedBuddy 0.1 opens.
+// version 0.1 opens.
 inline constexpr int kJobVersion = 2;
-inline constexpr char kJobSuffix[] = "bbjob";
+inline constexpr char kJobSuffix[] = "csjob";
 
-// {"format": "bleedbuddy-job", "version": 2, "preset": {...}, "images": [{"path":
+// {"format": "cropsmith-job", "version": 2, "preset": {...}, "images": [{"path":
 // "photos/a.jpg", "rotate": 92.5, "crop": {"left": 0.1, "top": 0, "width": 0.8, "height": 1},
 // "brightness": 10, "contrast": -5, "gamma": 1.2}, {"path": "cards.pdf", "page": 2}]}.
 // Paths are relative to `folder`, the job file's, with '/' between names, so the job
@@ -44,4 +44,4 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder,
 bool writeJobFile(const QString &path, const Job &job, QString *error = nullptr);
 std::optional<Job> readJobFile(const QString &path, QString *error = nullptr);
 
-} // namespace bb::batch
+} // namespace cs::batch

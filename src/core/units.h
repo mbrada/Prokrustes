@@ -7,9 +7,9 @@
 
 #include <optional>
 
-namespace bb::core {
+namespace cs::core {
 
-// Every length inside BleedBuddy is in PostScript points (1/72 inch), the native
+// Every length inside Cropsmith is in PostScript points (1/72 inch), the native
 // unit of PDF and of Qt's paged paint devices. Millimetres and inches exist only
 // at the edges: user input, the command line and labels.
 enum class LengthUnit { Point, Millimeter, Centimeter, Inch };
@@ -43,4 +43,4 @@ double fromPoints(double points, LengthUnit unit);
 std::optional<double> parseLength(QStringView text,
                                   LengthUnit defaultUnit = LengthUnit::Millimeter);
 
-} // namespace bb::core
+} // namespace cs::core

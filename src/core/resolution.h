@@ -9,7 +9,7 @@
 
 #include <vector>
 
-namespace bb::core {
+namespace cs::core {
 
 // The print resolution (LayoutPreset::printDpi) images are prepared for when printed or
 // exported: a larger image is loaded only as large as that resolution needs, a smaller
@@ -46,4 +46,4 @@ bool isSoft(double dpi, int limit);
 // The images whose resolution is below `limit`, in order.
 std::vector<int> softImages(const std::vector<double> &resolutions, int limit);
 
-} // namespace bb::core
+} // namespace cs::core

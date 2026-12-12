@@ -11,7 +11,7 @@
 #include <optional>
 #include <vector>
 
-namespace bb::core {
+namespace cs::core {
 
 // The sheets of `layout` that `text` asks for, as indices into layout.sheets in ascending
 // order, each once: sheet numbers from 1 ("3"), ranges ("2-5", "7-" to the last, "-3" from
@@ -27,4 +27,4 @@ Layout selectSheets(const Layout &layout, const std::vector<int> &indices);
 // The sheets at `indices` (ascending) as people number them: "1-3, 5".
 QString sheetRangeText(const std::vector<int> &indices);
 
-} // namespace bb::core
+} // namespace cs::core

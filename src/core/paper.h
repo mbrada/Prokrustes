@@ -9,7 +9,7 @@
 #include <optional>
 #include <span>
 
-namespace bb::core {
+namespace cs::core {
 
 struct PaperFormat
 {
@@ -36,4 +36,4 @@ const PaperFormat *findPaperFormat(QSizeF size);
 // Returns the size in points, or nullopt when the text is neither or a side is zero.
 std::optional<QSizeF> parsePaperSize(QStringView text);
 
-} // namespace bb::core
+} // namespace cs::core

@@ -24,7 +24,7 @@ After `QPdfWriter` has written a PDF, `render/pdf_boxes` rewrites it with the qp
   content stays where it is (A4: `[0 0.110236 595.275591 842]`).
 - The file is read into memory, rewritten there and replaced with `QSaveFile`, which also
   works on Windows, where an open file cannot be replaced.
-- The CMake option `BB_WITH_QPDF` is on by default; without qpdf the PDFs keep Qt's boxes.
+- The CMake option `CS_WITH_QPDF` is on by default; without qpdf the PDFs keep Qt's boxes.
   Linux uses the distribution's package (`libqpdf-dev`, qpdf 11 or newer). Windows uses
   vcpkg through `vcpkg.json`, with the static triplet `x64-windows-static-md`, so no DLL
   has to travel with the program.

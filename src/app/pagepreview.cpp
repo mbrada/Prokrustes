@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace bb::app {
+namespace cs::app {
 namespace {
 
 constexpr qreal kPadding = 24.0;
@@ -71,4 +71,4 @@ void PagePreview::paintEvent(QPaintEvent *)
     render::paintSheet(painter, current, m_images);
 }
 
-} // namespace bb::app
+} // namespace cs::app

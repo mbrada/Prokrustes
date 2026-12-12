@@ -6,7 +6,7 @@
 #include <QIcon>
 #include <QString>
 
-namespace bb::app {
+namespace cs::app {
 
 // The icon of a menu or toolbar action, from src/app/icons/actions/<name>.svg. Its lines
 // take the text colour of the palette when they are drawn, so they suit a dark palette as
@@ -14,4 +14,4 @@ namespace bb::app {
 // with the program: Windows and many Linux desktops have no icon theme to ask.
 QIcon actionIcon(const QString &name);
 
-} // namespace bb::app
+} // namespace cs::app

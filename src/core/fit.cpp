@@ -3,7 +3,7 @@
 
 #include "core/fit.h"
 
-namespace bb::core {
+namespace cs::core {
 
 bool orientationsDiffer(double aspectRatio, QSizeF size)
 {
@@ -48,4 +48,4 @@ QRectF fillShare(double imageAspect, double frameAspect)
     return {0.0, (1.0 - height) / 2.0, 1.0, height};
 }
 
-} // namespace bb::core
+} // namespace cs::core

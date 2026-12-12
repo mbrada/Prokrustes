@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Layout math only. Links Qt6::Core and nothing that paints: keep it that way.
-add_library(bleedbuddy_core STATIC
+add_library(cropsmith_core STATIC
     adjust.cpp adjust.h
     contact.cpp contact.h
     fit.cpp fit.h
@@ -19,9 +19,9 @@ add_library(bleedbuddy_core STATIC
     sheetrange.cpp sheetrange.h
     units.cpp units.h
 )
-add_library(BleedBuddy::Core ALIAS bleedbuddy_core)
+add_library(Cropsmith::Core ALIAS cropsmith_core)
 
-target_include_directories(bleedbuddy_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(bleedbuddy_core
+target_include_directories(cropsmith_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(cropsmith_core
     PUBLIC Qt6::Core
-    PRIVATE bb_project_options)
+    PRIVATE cs_project_options)

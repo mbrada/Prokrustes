@@ -10,7 +10,7 @@
 
 #include <optional>
 
-namespace bb::core {
+namespace cs::core {
 
 // How light the picture is: brightness, contrast and gamma, applied to its pixels when
 // it is loaded, before any conversion to CMYK. The default changes nothing.
@@ -114,4 +114,4 @@ QRectF moveCrop(const QRectF &crop, QPointF offset, const QRectF &bounds);
 // Returns it in 0..1, or nullopt when it is malformed or leaves the image.
 std::optional<QRectF> parseCropPercent(QStringView text);
 
-} // namespace bb::core
+} // namespace cs::core

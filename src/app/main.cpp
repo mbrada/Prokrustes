@@ -11,13 +11,13 @@
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
-    // Settings live under this name: ~/.config/BleedBuddy/BleedBuddy.conf, or the registry.
-    QApplication::setOrganizationName(QStringLiteral("BleedBuddy"));
-    QApplication::setApplicationName(QStringLiteral("BleedBuddy"));
-    QApplication::setApplicationVersion(QStringLiteral(BLEEDBUDDY_VERSION));
-    QApplication::setDesktopFileName(bb::app::applicationId());
-    QApplication::setWindowIcon(bb::app::applicationIcon());
-    bb::app::installTranslations(bb::app::uiLanguage(bb::app::languageSetting()));
+    // Settings live under this name: ~/.config/Cropsmith/Cropsmith.conf, or the registry.
+    QApplication::setOrganizationName(QStringLiteral("Cropsmith"));
+    QApplication::setApplicationName(QStringLiteral("Cropsmith"));
+    QApplication::setApplicationVersion(QStringLiteral(CROPSMITH_VERSION));
+    QApplication::setDesktopFileName(cs::app::applicationId());
+    QApplication::setWindowIcon(cs::app::applicationIcon());
+    cs::app::installTranslations(cs::app::uiLanguage(cs::app::languageSetting()));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
@@ -27,14 +27,14 @@ int main(int argc, char *argv[])
     parser.addVersionOption();
     parser.addPositionalArgument(
         QStringLiteral("images"),
-        QApplication::translate("main", "Images to open, or a job file (.bbjob)."),
+        QApplication::translate("main", "Images to open, or a job file (.csjob)."),
         QStringLiteral("[image...]"));
     parser.process(app);
 
-    bb::app::MainWindow window;
+    cs::app::MainWindow window;
     window.resize(1100, 750);
     const QStringList images = parser.positionalArguments();
-    if (images.size() == 1 && images.constFirst().endsWith(QStringLiteral(".bbjob"))) {
+    if (images.size() == 1 && images.constFirst().endsWith(QStringLiteral(".csjob"))) {
         QString error;
         if (!window.openJob(images.constFirst(), &error))
             qWarning("Cannot open %s: %s", qPrintable(QDir::toNativeSeparators(images.constFirst())),

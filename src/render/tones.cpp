@@ -9,7 +9,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace bb::render {
+namespace cs::render {
 namespace {
 
 using Levels = std::array<std::uint8_t, 256>;
@@ -65,4 +65,4 @@ QImage withTones(const QImage &image, const core::ImageTones &tones)
     return result;
 }
 
-} // namespace bb::render
+} // namespace cs::render

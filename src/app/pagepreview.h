@@ -8,7 +8,7 @@
 
 #include <QWidget>
 
-namespace bb::app {
+namespace cs::app {
 
 // Shows one sheet exactly as it will be printed, using the same render code.
 class PagePreview : public QWidget
@@ -34,4 +34,4 @@ private:
     int m_sheet = 0;
 };
 
-} // namespace bb::app
+} // namespace cs::app

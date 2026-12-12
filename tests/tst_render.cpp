@@ -16,7 +16,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-using namespace bb;
+using namespace cs;
 using core::mmToPt;
 
 namespace {
@@ -492,7 +492,7 @@ void TestRender::printerPathMatchesPdfExport()
 void TestRender::writesExactPageBoxes()
 {
     if (!render::canWritePageBoxes())
-        QSKIP("Built without qpdf (BB_WITH_QPDF=OFF).");
+        QSKIP("Built without qpdf (CS_WITH_QPDF=OFF).");
 
     // A 100 x 150 mm photo with 3 mm of bleed, centred on portrait A4.
     core::PhotoSpec spec;

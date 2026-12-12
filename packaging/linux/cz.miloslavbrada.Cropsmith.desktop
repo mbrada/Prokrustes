@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [Desktop Entry]
 Type=Application
-Name=BleedBuddy
+Name=Cropsmith
 GenericName=Print Layout
 GenericName[cs]=Příprava tisku
 GenericName[pl]=Przygotowanie do druku
@@ -11,13 +11,13 @@ Comment=Lay out posters, photos, grids and contact sheets for print, with bleeds
 Comment[cs]=Plakáty, fotky, mřížky a kontaktní archy pro tisk, se spadávkou a ořezovými značkami
 Comment[pl]=Plakaty, zdjęcia, siatki i stykówki do druku, ze spadem i znacznikami cięcia
 Comment[sk]=Plagáty, fotky, mriežky a kontaktné hárky na tlač, so spadávkou a orezovými značkami
-Exec=bleedbuddy %F
-Icon=cz.miloslavbrada.BleedBuddy
+Exec=cropsmith %F
+Icon=cz.miloslavbrada.Cropsmith
 Terminal=false
 Categories=Graphics;2DGraphics;RasterGraphics;Qt;
 Keywords=poster;tiling;print;bleed;crop marks;contact sheet;photo grid;PDF;CMYK;
 Keywords[cs]=plakát;tisk;spadávka;ořezové značky;kontaktní arch;mřížka fotek;PDF;CMYK;
 Keywords[pl]=plakat;druk;spad;znaczniki cięcia;stykówka;siatka zdjęć;PDF;CMYK;
 Keywords[sk]=plagát;tlač;spadávka;orezové značky;kontaktný hárok;mriežka fotiek;PDF;CMYK;
-MimeType=image/jpeg;image/png;image/tiff;image/webp;image/bmp;application/x-bleedbuddy-job;
-StartupWMClass=BleedBuddy
+MimeType=image/jpeg;image/png;image/tiff;image/webp;image/bmp;application/x-cropsmith-job;
+StartupWMClass=Cropsmith

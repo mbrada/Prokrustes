@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace bb::app {
+namespace cs::app {
 namespace {
 
 // Millimetres need no fraction for a person to read; centimetres and inches do.
@@ -130,4 +130,4 @@ void LengthSpinBox::showPoints()
     m_showing = false;
 }
 
-} // namespace bb::app
+} // namespace cs::app

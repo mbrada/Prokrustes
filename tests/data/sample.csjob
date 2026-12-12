@@ -1,8 +1,8 @@
 {
-    "format": "bleedbuddy-job",
+    "format": "cropsmith-job",
     "version": 1,
     "preset": {
-        "format": "bleedbuddy-preset",
+        "format": "cropsmith-preset",
         "version": 1,
         "mode": "photo",
         "paper": "A4",

@@ -39,7 +39,7 @@ class QTabWidget;
 class QTimer;
 class QUndoStack;
 
-namespace bb::app {
+namespace cs::app {
 
 class ImageList;
 class LengthSpinBox;
@@ -273,4 +273,4 @@ private:
     bool m_editing = false;   // within recordEdit()
 };
 
-} // namespace bb::app
+} // namespace cs::app

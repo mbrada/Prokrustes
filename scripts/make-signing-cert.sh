@@ -7,11 +7,11 @@
 # signing code only (extended key usage codeSigning, CA:FALSE), so it can neither issue
 # other certificates nor stand for a website.
 #
-# The private key stays outside the repository, in $BB_SIGN_DIR (~/.config/bleedbuddy-signing
+# The private key stays outside the repository, in $CS_SIGN_DIR (~/.config/cropsmith-signing
 # by default, readable by its owner only): key.pem, and signing.pfx with its password in
 # pfx-password for the CI. Keep a copy of that folder somewhere safe; whoever has the key can
-# sign programs that computers trusting the certificate accept as BleedBuddy's.
-# The public certificate goes into packaging/windows/BleedBuddy-code-signing.cer, which the
+# sign programs that computers trusting the certificate accept as Cropsmith's.
+# The public certificate goes into packaging/windows/Cropsmith-code-signing.cer, which the
 # website and every release offer to those who want Windows to check the signature.
 #
 #   scripts/make-signing-cert.sh           makes the key and the certificate (never replaces them)
@@ -21,8 +21,8 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-dir=${BB_SIGN_DIR:-$HOME/.config/bleedbuddy-signing}
-public=$root/packaging/windows/BleedBuddy-code-signing.cer
+dir=${CS_SIGN_DIR:-$HOME/.config/cropsmith-signing}
+public=$root/packaging/windows/Cropsmith-code-signing.cer
 days=3653 # ten years, leap days included
 
 if [[ -e $dir/key.pem ]]; then
@@ -55,7 +55,7 @@ EOF
         -config "$config" -keyout "$dir/key.pem" -out "$dir/cert.pem" 2>/dev/null
     openssl rand -base64 33 > "$dir/pfx-password"
     openssl pkcs12 -export -inkey "$dir/key.pem" -in "$dir/cert.pem" \
-        -name "BleedBuddy code signing" -passout "file:$dir/pfx-password" \
+        -name "Cropsmith code signing" -passout "file:$dir/pfx-password" \
         -out "$dir/signing.pfx"
     chmod 600 "$dir"/*
 fi

@@ -11,7 +11,7 @@
 
 #include <cmath>
 
-namespace bb::app {
+namespace cs::app {
 namespace {
 
 // A summary names at most this many soft images.
@@ -241,4 +241,4 @@ void restoreComboData(QComboBox *box, const QVariant &data)
     }
 }
 
-} // namespace bb::app
+} // namespace cs::app

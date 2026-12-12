@@ -6,7 +6,7 @@
 #include <QRegularExpression>
 #include <QString>
 
-namespace bb::core {
+namespace cs::core {
 
 double toPoints(double value, LengthUnit unit)
 {
@@ -59,4 +59,4 @@ std::optional<double> parseLength(QStringView text, LengthUnit defaultUnit)
     return toPoints(value, unit);
 }
 
-} // namespace bb::core
+} // namespace cs::core

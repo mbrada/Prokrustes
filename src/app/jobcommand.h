@@ -12,7 +12,7 @@
 #include <functional>
 #include <optional>
 
-namespace bb::app {
+namespace cs::app {
 
 // What the undo history keeps of a job: its settings, its images, or both.
 struct JobState
@@ -57,4 +57,4 @@ private:
     bool m_pushed = false; // push() redoes it, but the change has happened already
 };
 
-} // namespace bb::app
+} // namespace cs::app

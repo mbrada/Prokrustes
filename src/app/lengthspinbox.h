@@ -9,7 +9,7 @@
 #include <QSizeF>
 #include <QString>
 
-namespace bb::app {
+namespace cs::app {
 
 // " mm", " cm", " in" or " pt".
 QString unitSuffix(core::LengthUnit unit);
@@ -48,4 +48,4 @@ private:
     bool m_showing = false;
 };
 
-} // namespace bb::app
+} // namespace cs::app

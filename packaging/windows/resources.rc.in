@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Windows resources of @BB_RC_NAME@.exe, filled in by bb_windows_resources() in the top
+// Windows resources of @CS_RC_NAME@.exe, filled in by cs_windows_resources() in the top
 // CMakeLists.txt: the icon Explorer shows, and the details of its Properties dialog.
 #include <winver.h>
 
-IDI_ICON1 ICON "@BB_RC_ICON@"
+IDI_ICON1 ICON "@CS_RC_ICON@"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
@@ -21,12 +21,12 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "Miloslav Brada"
-            VALUE "FileDescription", "@BB_RC_DESCRIPTION@"
+            VALUE "FileDescription", "@CS_RC_DESCRIPTION@"
             VALUE "FileVersion", "@PROJECT_VERSION@"
-            VALUE "InternalName", "@BB_RC_NAME@"
+            VALUE "InternalName", "@CS_RC_NAME@"
             VALUE "LegalCopyright", "Copyright (C) 2026 Miloslav Brada, GPL-3.0-or-later"
-            VALUE "OriginalFilename", "@BB_RC_NAME@.exe"
-            VALUE "ProductName", "BleedBuddy"
+            VALUE "OriginalFilename", "@CS_RC_NAME@.exe"
+            VALUE "ProductName", "Cropsmith"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         END
     END

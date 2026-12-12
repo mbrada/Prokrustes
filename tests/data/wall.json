@@ -1,5 +1,5 @@
 {
-    "format": "bleedbuddy-preset",
+    "format": "cropsmith-preset",
     "version": 1,
     "name": "Wall",
     "mode": "grid",

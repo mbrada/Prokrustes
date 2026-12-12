@@ -3,7 +3,7 @@
 
 cmake_minimum_required(VERSION 3.25)
 
-project(BleedBuddy
+project(Cropsmith
     VERSION 0.2.0
     DESCRIPTION "Print layout studio for posters, bleeds and contact sheets"
     LANGUAGES CXX)
@@ -25,12 +25,12 @@ include(CTest)
 
 # QPdfWriter rounds the page size and writes no trim or bleed box; qpdf fixes that
 # afterwards. See docs/adr/0002-pdf-page-boxes.md.
-option(BB_WITH_QPDF "Write exact MediaBox, TrimBox and BleedBox into PDFs (needs qpdf)" ON)
+option(CS_WITH_QPDF "Write exact MediaBox, TrimBox and BleedBox into PDFs (needs qpdf)" ON)
 
 # PDF pages as pictures, rendered by Qt PDF (PDFium inside, part of Qt WebEngine's
 # sources). Without it, SVG drawings still work and PDFs are not offered.
-option(BB_WITH_QTPDF "Read pages of PDF files as images (needs Qt PDF)" ON)
-if(BB_WITH_QTPDF)
+option(CS_WITH_QTPDF "Read pages of PDF files as images (needs Qt PDF)" ON)
+if(CS_WITH_QTPDF)
     find_package(Qt6 QUIET COMPONENTS Pdf)
     if(NOT Qt6Pdf_FOUND)
         message(FATAL_ERROR "Qt PDF was not found. Install it (Debian, Ubuntu: qt6-pdf-dev; "
@@ -40,29 +40,29 @@ if(BB_WITH_QTPDF)
 endif()
 
 # Names the desktop file, the icon and the AppStream metadata on Linux (packaging/linux).
-set(BB_APP_ID cz.miloslavbrada.BleedBuddy)
+set(CS_APP_ID cz.miloslavbrada.Cropsmith)
 # The PNG icons in src/app/icons, rendered by scripts/make-icons.sh.
-set(BB_ICON_SIZES 16 24 32 48 64 128 256 512)
+set(CS_ICON_SIZES 16 24 32 48 64 128 256 512)
 
-# Settings shared by every BleedBuddy target.
-add_library(bb_project_options INTERFACE)
-target_compile_definitions(bb_project_options INTERFACE
-    BLEEDBUDDY_VERSION="${PROJECT_VERSION}"
-    BLEEDBUDDY_APP_ID="${BB_APP_ID}")
+# Settings shared by every Cropsmith target.
+add_library(cs_project_options INTERFACE)
+target_compile_definitions(cs_project_options INTERFACE
+    CROPSMITH_VERSION="${PROJECT_VERSION}"
+    CROPSMITH_APP_ID="${CS_APP_ID}")
 if(MSVC)
-    target_compile_options(bb_project_options INTERFACE /W4 /utf-8)
+    target_compile_options(cs_project_options INTERFACE /W4 /utf-8)
 else()
-    target_compile_options(bb_project_options INTERFACE -Wall -Wextra -Wpedantic)
+    target_compile_options(cs_project_options INTERFACE -Wall -Wextra -Wpedantic)
 endif()
 
 # The icon and the version details of a Windows program (packaging/windows/resources.rc.in).
-function(bb_windows_resources target description)
+function(cs_windows_resources target description)
     if(NOT WIN32)
         return()
     endif()
-    set(BB_RC_NAME ${target})
-    set(BB_RC_DESCRIPTION "${description}")
-    set(BB_RC_ICON ${PROJECT_SOURCE_DIR}/src/app/icons/bleedbuddy.ico)
+    set(CS_RC_NAME ${target})
+    set(CS_RC_DESCRIPTION "${description}")
+    set(CS_RC_ICON ${PROJECT_SOURCE_DIR}/src/app/icons/cropsmith.ico)
     configure_file(${PROJECT_SOURCE_DIR}/packaging/windows/resources.rc.in
         ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc @ONLY)
     target_sources(${target} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc)
@@ -80,15 +80,15 @@ add_subdirectory(src/cli)
 # command line stays English, so that scripts can read what it prints.
 find_package(Qt6 QUIET COMPONENTS LinguistTools)
 if(Qt6LinguistTools_FOUND)
-    qt_add_translations(TARGETS bleedbuddy_ui
-        SOURCE_TARGETS bleedbuddy bleedbuddy_ui bleedbuddy_batch bleedbuddy_render bleedbuddy_core
+    qt_add_translations(TARGETS cropsmith_ui
+        SOURCE_TARGETS cropsmith cropsmith_ui cropsmith_batch cropsmith_render cropsmith_core
         TS_FILE_DIR ${PROJECT_SOURCE_DIR}/translations
-        TS_FILE_BASE bleedbuddy
-        RESOURCE_PREFIX /bleedbuddy/i18n
+        TS_FILE_BASE cropsmith
+        RESOURCE_PREFIX /cropsmith/i18n
         NO_GENERATE_PLURALS_TS_FILE
         LUPDATE_OPTIONS -no-obsolete -locations none)
 else()
-    message(WARNING "Qt Linguist was not found, so BleedBuddy is built in English only. "
+    message(WARNING "Qt Linguist was not found, so Cropsmith is built in English only. "
                     "Install it for the translations (Debian, Ubuntu: qt6-l10n-tools and "
                     "qt6-tools-dev; aqtinstall: the qttools archive).")
 endif()

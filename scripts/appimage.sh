@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Miloslav Brada
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Builds the Linux AppImage, BleedBuddy-<version>-x86_64.AppImage: a release build
+# Builds the Linux AppImage, Cropsmith-<version>-x86_64.AppImage: a release build
 # installed into an AppDir, with Qt and the other libraries it needs bundled by
 # linuxdeploy and its Qt plugin (downloaded into build/appimage-tools on first use).
 # An AppImage runs on systems with the same glibc as the one it was built on or a
@@ -18,7 +18,7 @@
 # packaging/kimageformats builds with vcpkg: vcpkg comes from $VCPKG_ROOT, else
 # $VCPKG_INSTALLATION_ROOT (as GitHub's runners set it); it needs nasm.
 # The version is the tag on HEAD without its "v", else <project version>-<commit>;
-# $BB_VERSION overrides it.
+# $CS_VERSION overrides it.
 #
 # Usage: scripts/appimage.sh [output directory, default build/appimage]
 set -euo pipefail
@@ -37,7 +37,7 @@ build=$root/build/appimage-release
 imageformats=$root/build/appimage-kimageformats
 tools=$root/build/appimage-tools
 appdir=$out/AppDir
-app_id=cz.miloslavbrada.BleedBuddy
+app_id=cz.miloslavbrada.Cropsmith
 
 qmake=${QMAKE:-}
 if [[ -z $qmake && -n ${QT_ROOT_DIR:-} ]]; then
@@ -55,7 +55,7 @@ vcpkg_toolchain=$vcpkg_root/scripts/buildsystems/vcpkg.cmake
 [[ -n $vcpkg_root && -f $vcpkg_toolchain ]] ||
     die "no vcpkg for the HEIC and AVIF plugins; set VCPKG_ROOT"
 
-version=${BB_VERSION:-}
+version=${CS_VERSION:-}
 if [[ -z $version ]]; then
     if tag=$(git -C "$root" describe --tags --exact-match --match 'v*' 2>/dev/null); then
         version=${tag#v}
@@ -64,10 +64,10 @@ if [[ -z $version ]]; then
         version=$version-$(git -C "$root" rev-parse --short HEAD)
     fi
 fi
-echo "BleedBuddy $version"
+echo "Cropsmith $version"
 
 # linuxdeploy and its Qt plugin, the continuous builds: the tagged releases are older
-# than the Qt versions BleedBuddy builds with.
+# than the Qt versions Cropsmith builds with.
 mkdir -p "$tools"
 for tool in linuxdeploy linuxdeploy-plugin-qt; do
     file=$tools/$tool-x86_64.AppImage
@@ -101,7 +101,7 @@ for plugin in kimg_heif kimg_avif; do
     kimg_plugins+=(--deploy-deps-only "$appdir/usr/plugins/imageformats/$plugin.so")
 done
 
-# Platform plugins besides xcb: Wayland, and offscreen, which bleedbuddy-cli uses
+# Platform plugins besides xcb: Wayland, and offscreen, which cropsmith-cli uses
 # so that it needs no display.
 plugins=()
 for plugin in "$qt_plugins"/platforms/libqwayland*.so "$qt_plugins"/platforms/libqoffscreen.so; do
@@ -116,12 +116,12 @@ export QMAKE=$qmake
 # without this, a system Qt would come along in place of the one given.
 LD_LIBRARY_PATH=$("$qmake" -query QT_INSTALL_LIBS)${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export LD_LIBRARY_PATH
-export LDAI_OUTPUT=$out/BleedBuddy-$version-x86_64.AppImage
+export LDAI_OUTPUT=$out/Cropsmith-$version-x86_64.AppImage
 export LINUXDEPLOY_OUTPUT_VERSION=$version
 
 linuxdeploy-x86_64.AppImage --appdir "$appdir" \
-    --executable "$appdir/usr/bin/bleedbuddy" \
-    --executable "$appdir/usr/bin/bleedbuddy-cli" \
+    --executable "$appdir/usr/bin/cropsmith" \
+    --executable "$appdir/usr/bin/cropsmith-cli" \
     --desktop-file "$appdir/usr/share/applications/$app_id.desktop" \
     --custom-apprun "$root/packaging/linux/AppRun" \
     "${kimg_plugins[@]}" \

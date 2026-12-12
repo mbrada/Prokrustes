@@ -12,8 +12,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-using bb::app::ImageFileDialog;
-using bb::app::ImagePreviewPanel;
+using cs::app::ImageFileDialog;
+using cs::app::ImagePreviewPanel;
 
 namespace {
 
@@ -146,7 +146,7 @@ void TestImageFileDialog::dialogPreselectsLastImage()
                  qPrintable(infoText(*dialog.previewPanel())));
     QTRY_COMPARE(dialog.selectedFiles().value(0), m_photo);
 
-    if (const QString artifacts = qEnvironmentVariable("BB_TEST_ARTIFACTS"); !artifacts.isEmpty()) {
+    if (const QString artifacts = qEnvironmentVariable("CS_TEST_ARTIFACTS"); !artifacts.isEmpty()) {
         QTest::qWait(50);
         dialog.grab().save(QDir(artifacts).filePath(QStringLiteral("open-dialog.png")));
     }

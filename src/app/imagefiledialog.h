@@ -13,7 +13,7 @@
 
 class QLabel;
 
-namespace bb::app {
+namespace cs::app {
 
 // Thumbnail of the selected file, its pixel size and how large it prints at
 // 300 and 150 dpi. Decoding runs in the background, so big files never block the
@@ -62,4 +62,4 @@ private:
     ImagePreviewPanel *m_preview = nullptr;
 };
 
-} // namespace bb::app
+} // namespace cs::app

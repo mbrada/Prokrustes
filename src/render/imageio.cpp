@@ -16,13 +16,13 @@
 #include <algorithm>
 #include <cmath>
 
-namespace bb::render {
+namespace cs::render {
 namespace {
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(bb::render)
+    Q_DECLARE_TR_FUNCTIONS(cs::render)
 };
 
 constexpr int kAllocationLimitMiB = 4096;
@@ -308,4 +308,4 @@ QImage makePreviewImage(const QImage &image, int maxSide)
     return image.scaled(maxSide, maxSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 }
 
-} // namespace bb::render
+} // namespace cs::render

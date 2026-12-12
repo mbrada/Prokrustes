@@ -25,7 +25,7 @@
 
 #include <algorithm>
 
-namespace bb::render {
+namespace cs::render {
 namespace {
 
 constexpr double kMarkWidthPt = 0.25;
@@ -35,7 +35,7 @@ constexpr int kPdfResolution = 1200;
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(bb::render)
+    Q_DECLARE_TR_FUNCTIONS(cs::render)
 };
 
 // QFont sizes are applied at the device resolution, but the painter is already
@@ -320,7 +320,7 @@ bool exportPdf(const QString &path, const core::Layout &layout, const ImageSourc
         // The writer finishes the file when it goes out of scope.
         QPdfWriter writer(path);
         writer.setResolution(kPdfResolution);
-        writer.setCreator(QStringLiteral("BleedBuddy " BLEEDBUDDY_VERSION));
+        writer.setCreator(QStringLiteral("Cropsmith " CROPSMITH_VERSION));
         writer.setTitle(QFileInfo(path).completeBaseName());
         if (isCmyk) {
             writer.setPdfVersion(QPagedPaintDevice::PdfVersion_X4);
@@ -337,4 +337,4 @@ bool exportPdf(const QString &path, const core::Layout &layout, const ImageSourc
     return writePageBoxes(path, layout, error, isCmyk);
 }
 
-} // namespace bb::render
+} // namespace cs::render

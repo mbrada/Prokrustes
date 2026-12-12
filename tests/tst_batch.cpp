@@ -14,7 +14,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-using namespace bb;
+using namespace cs;
 
 namespace {
 

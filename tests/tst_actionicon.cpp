@@ -15,7 +15,7 @@ namespace {
 QStringList iconNames()
 {
     QStringList names;
-    const QStringList files = QDir(QStringLiteral(":/bleedbuddy/icons/actions"))
+    const QStringList files = QDir(QStringLiteral(":/cropsmith/icons/actions"))
                                   .entryList({QStringLiteral("*.svg")}, QDir::Files);
     for (const QString &file : files)
         names << QFileInfo(file).completeBaseName();
@@ -69,7 +69,7 @@ private slots:
         const QStringList names = iconNames();
         QVERIFY(names.size() >= 20);
         for (const QString &name : names) {
-            const QIcon icon = bb::app::actionIcon(name);
+            const QIcon icon = cs::app::actionIcon(name);
             QVERIFY2(!icon.isNull(), qPrintable(name));
             for (const qreal scale : {1.0, 2.0}) {
                 const QPixmap pixmap = icon.pixmap(QSize(24, 24), scale);
@@ -84,7 +84,7 @@ private slots:
     void inkFollowsThePalette()
     {
         const QPalette original = QApplication::palette();
-        const QIcon icon = bb::app::actionIcon(QStringLiteral("next-sheet"));
+        const QIcon icon = cs::app::actionIcon(QStringLiteral("next-sheet"));
 
         QApplication::setPalette(withInk(QColor(0x10, 0x20, 0x30)));
         QCOMPARE(inkOf(icon.pixmap(QSize(32, 32), 1.0).toImage()).rgb(), qRgb(0x10, 0x20, 0x30));
@@ -98,7 +98,7 @@ private slots:
     // A disabled action loses its colours, the magenta warning triangle included.
     void disabledIsGrey()
     {
-        const QIcon icon = bb::app::actionIcon(QStringLiteral("gamut-warning"));
+        const QIcon icon = cs::app::actionIcon(QStringLiteral("gamut-warning"));
         const QColor normal = inkOf(icon.pixmap(QSize(32, 32), 1.0).toImage());
         QCOMPARE(normal.rgb(), qRgb(0xff, 0x00, 0xff));
         const QImage disabled = icon.pixmap(QSize(32, 32), 1.0, QIcon::Disabled).toImage();

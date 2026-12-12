@@ -3,10 +3,10 @@
 ;
 ; The Windows installer, built by scripts/windows-installer.ps1, which calls
 ;   makensis /DVERSION=<shown version> /DPRODUCT_VERSION=<x.y.z> /DSTAGE=<programs and Qt>
-;            /DUNINSTALL_LIST=<Delete and RMDir lines> /DOUTFILE=<setup.exe> [/DSIGN] bleedbuddy.nsi
-; It speaks the languages BleedBuddy does: English, Czech, Polish and Slovak.
+;            /DUNINSTALL_LIST=<Delete and RMDir lines> /DOUTFILE=<setup.exe> [/DSIGN] cropsmith.nsi
+; It speaks the languages Cropsmith does: English, Czech, Polish and Slovak.
 ; It installs for all users into Program Files, with a Start menu entry, an optional desktop
-; shortcut and the .bbjob job file type, and adds BleedBuddy to "Open with" for pictures.
+; shortcut and the .csjob job file type, and adds Cropsmith to "Open with" for pictures.
 ; The uninstaller removes only what the installer put there: UNINSTALL_LIST names the files.
 ; Saved as UTF-8 with a byte order mark, which NSIS needs for the texts with diacritics.
 
@@ -24,16 +24,16 @@ SetCompressor /SOLID lzma
   !error "Build it with scripts/windows-installer.ps1, which defines these."
 !endif
 
-!define APP "BleedBuddy"
-!define EXE "bleedbuddy.exe"
+!define APP "Cropsmith"
+!define EXE "cropsmith.exe"
 !define PUBLISHER "Miloslav Brada"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}"
 !define APP_PATH_KEY "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}"
-!define JOB_TYPE "BleedBuddy.Job"
+!define JOB_TYPE "Cropsmith.Job"
 !define ROOT "${__FILEDIR__}\..\.."
 
 ; With SIGN, scripts/sign-windows.ps1 signs the uninstaller before it is packed and the
-; installer once written, with the certificate $BB_SIGN_THUMBPRINT names; %1 is the file.
+; installer once written, with the certificate $CS_SIGN_THUMBPRINT names; %1 is the file.
 !ifdef SIGN
   !define SIGN_COMMAND 'powershell -NoProfile -ExecutionPolicy Bypass -File "${ROOT}\scripts\sign-windows.ps1" "%1"'
   !uninstfinalize '${SIGN_COMMAND}' = 0
@@ -56,8 +56,8 @@ VIAddVersionKey /LANG=0 "FileDescription" "${APP} Setup"
 VIAddVersionKey /LANG=0 "CompanyName" "${PUBLISHER}"
 VIAddVersionKey /LANG=0 "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}, GPL-3.0-or-later"
 
-!define MUI_ICON "${ROOT}\src\app\icons\bleedbuddy.ico"
-!define MUI_UNICON "${ROOT}\src\app\icons\bleedbuddy.ico"
+!define MUI_ICON "${ROOT}\src\app\icons\cropsmith.ico"
+!define MUI_UNICON "${ROOT}\src\app\icons\cropsmith.ico"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_NODESC
 
@@ -65,9 +65,9 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}, GPL-3
 !define MUI_LICENSEPAGE_TEXT_BOTTOM "$(LicenseNote)"
 !define MUI_LICENSEPAGE_BUTTON "$(^NextBtn)"
 
-; Through Explorer, so that BleedBuddy does not run with the installer's administrator rights.
+; Through Explorer, so that Cropsmith does not run with the installer's administrator rights.
 !define MUI_FINISHPAGE_RUN
-!define MUI_FINISHPAGE_RUN_FUNCTION RunBleedBuddy
+!define MUI_FINISHPAGE_RUN_FUNCTION RunCropsmith
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${ROOT}\LICENSE"
@@ -84,28 +84,28 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}, GPL-3
 !insertmacro MUI_LANGUAGE "Polish"
 !insertmacro MUI_LANGUAGE "Slovak"
 
-LangString LicenseNote ${LANG_ENGLISH} "BleedBuddy is free software: you may use it for any purpose, and share and change it under these terms."
-LangString LicenseNote ${LANG_CZECH} "BleedBuddy je svobodný software: smíte ho používat k čemukoli a za těchto podmínek šířit a upravovat."
-LangString LicenseNote ${LANG_POLISH} "BleedBuddy jest wolnym oprogramowaniem: możesz go używać w dowolnym celu oraz rozpowszechniać i zmieniać na tych warunkach."
-LangString LicenseNote ${LANG_SLOVAK} "BleedBuddy je slobodný softvér: môžete ho používať na akýkoľvek účel a za týchto podmienok šíriť a upravovať."
+LangString LicenseNote ${LANG_ENGLISH} "Cropsmith is free software: you may use it for any purpose, and share and change it under these terms."
+LangString LicenseNote ${LANG_CZECH} "Cropsmith je svobodný software: smíte ho používat k čemukoli a za těchto podmínek šířit a upravovat."
+LangString LicenseNote ${LANG_POLISH} "Cropsmith jest wolnym oprogramowaniem: możesz go używać w dowolnym celu oraz rozpowszechniać i zmieniać na tych warunkach."
+LangString LicenseNote ${LANG_SLOVAK} "Cropsmith je slobodný softvér: môžete ho používať na akýkoľvek účel a za týchto podmienok šíriť a upravovať."
 LangString DesktopSection ${LANG_ENGLISH} "Desktop shortcut"
 LangString DesktopSection ${LANG_CZECH} "Zástupce na ploše"
 LangString DesktopSection ${LANG_POLISH} "Skrót na pulpicie"
 LangString DesktopSection ${LANG_SLOVAK} "Odkaz na pracovnej ploche"
-LangString JobsSection ${LANG_ENGLISH} "Open job files (.bbjob)"
-LangString JobsSection ${LANG_CZECH} "Otevírat soubory úloh (.bbjob)"
-LangString JobsSection ${LANG_POLISH} "Otwieraj pliki zadań (.bbjob)"
-LangString JobsSection ${LANG_SLOVAK} "Otvárať súbory úloh (.bbjob)"
-LangString JobType ${LANG_ENGLISH} "BleedBuddy job"
-LangString JobType ${LANG_CZECH} "Úloha BleedBuddy"
-LangString JobType ${LANG_POLISH} "Zadanie BleedBuddy"
-LangString JobType ${LANG_SLOVAK} "Úloha BleedBuddy"
-LangString NeedsWindows10 ${LANG_ENGLISH} "BleedBuddy needs 64-bit Windows 10 or newer."
-LangString NeedsWindows10 ${LANG_CZECH} "BleedBuddy potřebuje 64bitové Windows 10 nebo novější."
-LangString NeedsWindows10 ${LANG_POLISH} "BleedBuddy wymaga 64-bitowego systemu Windows 10 lub nowszego."
-LangString NeedsWindows10 ${LANG_SLOVAK} "BleedBuddy potrebuje 64-bitový systém Windows 10 alebo novší."
+LangString JobsSection ${LANG_ENGLISH} "Open job files (.csjob)"
+LangString JobsSection ${LANG_CZECH} "Otevírat soubory úloh (.csjob)"
+LangString JobsSection ${LANG_POLISH} "Otwieraj pliki zadań (.csjob)"
+LangString JobsSection ${LANG_SLOVAK} "Otvárať súbory úloh (.csjob)"
+LangString JobType ${LANG_ENGLISH} "Cropsmith job"
+LangString JobType ${LANG_CZECH} "Úloha Cropsmith"
+LangString JobType ${LANG_POLISH} "Zadanie Cropsmith"
+LangString JobType ${LANG_SLOVAK} "Úloha Cropsmith"
+LangString NeedsWindows10 ${LANG_ENGLISH} "Cropsmith needs 64-bit Windows 10 or newer."
+LangString NeedsWindows10 ${LANG_CZECH} "Cropsmith potřebuje 64bitové Windows 10 nebo novější."
+LangString NeedsWindows10 ${LANG_POLISH} "Cropsmith wymaga 64-bitowego systemu Windows 10 lub nowszego."
+LangString NeedsWindows10 ${LANG_SLOVAK} "Cropsmith potrebuje 64-bitový systém Windows 10 alebo novší."
 
-; Lists a file type for BleedBuddy under "Open with".
+; Lists a file type for Cropsmith under "Open with".
 !macro OpensType extension
   WriteRegStr HKLM "Software\Classes\Applications\${EXE}\SupportedTypes" "${extension}" ""
 !macroend
@@ -130,14 +130,14 @@ Section "${APP}" ProgramSection
   WriteRegStr HKLM "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKLM "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
-  WriteRegStr HKLM "${UNINSTALL_KEY}" "URLInfoAbout" "https://bleedbuddy.miloslavbrada.cz/"
-  WriteRegStr HKLM "${UNINSTALL_KEY}" "HelpLink" "https://github.com/mbrada/BleedBuddy"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" "URLInfoAbout" "https://cropsmith.miloslavbrada.cz/"
+  WriteRegStr HKLM "${UNINSTALL_KEY}" "HelpLink" "https://github.com/mbrada/Cropsmith"
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoRepair" 1
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   WriteRegDWORD HKLM "${UNINSTALL_KEY}" "EstimatedSize" $0
 
-  ; "bleedbuddy" in the Run dialog, and BleedBuddy under "Open with" for pictures.
+  ; "cropsmith" in the Run dialog, and Cropsmith under "Open with" for pictures.
   WriteRegStr HKLM "${APP_PATH_KEY}" "" "$INSTDIR\${EXE}"
   WriteRegStr HKLM "Software\Classes\Applications\${EXE}" "FriendlyAppName" "${APP}"
   WriteRegStr HKLM "Software\Classes\Applications\${EXE}\shell\open\command" "" '"$INSTDIR\${EXE}" "%1"'
@@ -155,12 +155,12 @@ Section "$(DesktopSection)" DesktopSection
 SectionEnd
 
 Section "$(JobsSection)" JobsSection
-  WriteRegStr HKLM "Software\Classes\.bbjob" "" "${JOB_TYPE}"
-  WriteRegStr HKLM "Software\Classes\.bbjob" "Content Type" "application/x-bleedbuddy-job"
+  WriteRegStr HKLM "Software\Classes\.csjob" "" "${JOB_TYPE}"
+  WriteRegStr HKLM "Software\Classes\.csjob" "Content Type" "application/x-cropsmith-job"
   WriteRegStr HKLM "Software\Classes\${JOB_TYPE}" "" "$(JobType)"
   WriteRegStr HKLM "Software\Classes\${JOB_TYPE}\DefaultIcon" "" "$INSTDIR\${EXE},0"
   WriteRegStr HKLM "Software\Classes\${JOB_TYPE}\shell\open\command" "" '"$INSTDIR\${EXE}" "%1"'
-  !insertmacro OpensType ".bbjob"
+  !insertmacro OpensType ".csjob"
 SectionEnd
 
 Section "-Refresh"
@@ -179,9 +179,9 @@ Section "Uninstall"
   DeleteRegKey HKLM "${UNINSTALL_KEY}"
   DeleteRegKey HKLM "${APP_PATH_KEY}"
   DeleteRegKey HKLM "Software\Classes\Applications\${EXE}"
-  ReadRegStr $0 HKLM "Software\Classes\.bbjob" ""
+  ReadRegStr $0 HKLM "Software\Classes\.csjob" ""
   ${If} $0 == "${JOB_TYPE}"
-    DeleteRegKey HKLM "Software\Classes\.bbjob"
+    DeleteRegKey HKLM "Software\Classes\.csjob"
   ${EndIf}
   DeleteRegKey HKLM "Software\Classes\${JOB_TYPE}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
@@ -202,6 +202,6 @@ Function un.onInit
   SetShellVarContext all
 FunctionEnd
 
-Function RunBleedBuddy
+Function RunCropsmith
   Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
 FunctionEnd

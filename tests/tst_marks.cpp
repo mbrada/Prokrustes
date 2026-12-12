@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-using namespace bb::core;
+using namespace cs::core;
 
 namespace {
 

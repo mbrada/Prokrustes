@@ -21,7 +21,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-using namespace bb;
+using namespace cs;
 
 namespace {
 
@@ -47,10 +47,10 @@ core::LayoutPreset posterOnTwoByTwo()
     return preset;
 }
 
-// Saves a picture of the widget when BB_TEST_ARTIFACTS names a folder.
+// Saves a picture of the widget when CS_TEST_ARTIFACTS names a folder.
 void saveScreenshot(QWidget &widget, const QString &name)
 {
-    const QString folder = qEnvironmentVariable("BB_TEST_ARTIFACTS");
+    const QString folder = qEnvironmentVariable("CS_TEST_ARTIFACTS");
     if (folder.isEmpty())
         return;
     widget.show();
@@ -77,7 +77,7 @@ private slots:
     void initTestCase()
     {
         QVERIFY(m_settingsDir.isValid());
-        QCoreApplication::setOrganizationName(QStringLiteral("BleedBuddyTests"));
+        QCoreApplication::setOrganizationName(QStringLiteral("CropsmithTests"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_batchdialog"));
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settingsDir.path());

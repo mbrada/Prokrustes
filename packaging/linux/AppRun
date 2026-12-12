@@ -2,17 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Entry point of the AppImage (scripts/appimage.sh). Starts BleedBuddy; with "cli" as
-# the first argument, or through a link to the AppImage named bleedbuddy-cli, it runs
+# Entry point of the AppImage (scripts/appimage.sh). Starts Cropsmith; with "cli" as
+# the first argument, or through a link to the AppImage named cropsmith-cli, it runs
 # the command line program instead:
-#   BleedBuddy-x86_64.AppImage cli poster photo.jpg --width 120cm
-#   ln -s BleedBuddy-x86_64.AppImage ~/bin/bleedbuddy-cli
+#   Cropsmith-x86_64.AppImage cli poster photo.jpg --width 120cm
+#   ln -s Cropsmith-x86_64.AppImage ~/bin/cropsmith-cli
 here=$(dirname "$(readlink -f "$0")")
 if [ "${1-}" = cli ]; then
     shift
-    exec "$here/usr/bin/bleedbuddy-cli" "$@"
+    exec "$here/usr/bin/cropsmith-cli" "$@"
 fi
 case $(basename "${ARGV0:-$0}") in
-bleedbuddy-cli*) exec "$here/usr/bin/bleedbuddy-cli" "$@" ;;
+cropsmith-cli*) exec "$here/usr/bin/cropsmith-cli" "$@" ;;
 esac
-exec "$here/usr/bin/bleedbuddy" "$@"
+exec "$here/usr/bin/cropsmith" "$@"

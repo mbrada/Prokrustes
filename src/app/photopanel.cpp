@@ -10,7 +10,7 @@
 #include <QComboBox>
 #include <QFormLayout>
 
-namespace bb::app {
+namespace cs::app {
 namespace {
 
 const QString kFit = QStringLiteral("fit");
@@ -206,4 +206,4 @@ std::vector<SettingName> PhotoPanel::settingNames() const
     };
 }
 
-} // namespace bb::app
+} // namespace cs::app

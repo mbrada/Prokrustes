@@ -8,7 +8,7 @@
 
 #include <QCoreApplication>
 
-namespace bb::core {
+namespace cs::core {
 namespace {
 
 // Space between a photo and its caption, and between the header text and the grid.
@@ -20,7 +20,7 @@ constexpr double kPageNumberWidth = mmToPt(30.0);
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(bb::core::ContactPlan)
+    Q_DECLARE_TR_FUNCTIONS(cs::core::ContactPlan)
 };
 
 ContactPlan planFor(const ContactSpec &spec, Orientation orientation, double aspectRatio)
@@ -122,4 +122,4 @@ QString contactCaption(const QString &fileName, QSize pixels)
     return fileName + u'\n' + Tr::tr("%1 × %2 px").arg(pixels.width()).arg(pixels.height());
 }
 
-} // namespace bb::core
+} // namespace cs::core

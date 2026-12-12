@@ -12,7 +12,7 @@
 #include <optional>
 #include <vector>
 
-namespace bb::batch {
+namespace cs::batch {
 
 // A preset file: the preset's JSON. nullopt, with `error` set, when the file cannot be
 // read or holds no preset.
@@ -25,7 +25,7 @@ bool writePresetFile(const QString &path, const core::LayoutPreset &preset,
 // else separates words with one '-'.
 QString presetKey(QStringView name);
 
-// The presets that come with BleedBuddy: "A4 poster 3×3", "10×15 cm borderless", "A4
+// The presets that come with Cropsmith: "A4 poster 3×3", "10×15 cm borderless", "A4
 // contact sheet", then sheets of business cards, ID photos and labels.
 std::vector<core::LayoutPreset> builtInPresets();
 
@@ -42,8 +42,8 @@ struct StoredPreset
 class PresetStore
 {
 public:
-    // "BleedBuddy/presets" in the user's configuration folder, the same for the window and
-    // the command line; the environment variable BLEEDBUDDY_PRESETS names another.
+    // "Cropsmith/presets" in the user's configuration folder, the same for the window and
+    // the command line; the environment variable CROPSMITH_PRESETS names another.
     static QString defaultFolder();
 
     explicit PresetStore(QString folder = defaultFolder());
@@ -70,4 +70,4 @@ private:
     QString m_folder;
 };
 
-} // namespace bb::batch
+} // namespace cs::batch

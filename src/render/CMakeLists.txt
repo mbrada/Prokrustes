@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # QPainter code shared by the screen preview, PDF export and printing.
-add_library(bleedbuddy_render STATIC
+add_library(cropsmith_render STATIC
     colour.cpp colour.h
     drawing.cpp drawing.h
     imageio.cpp imageio.h
@@ -11,20 +11,20 @@ add_library(bleedbuddy_render STATIC
     sheet_renderer.cpp sheet_renderer.h
     tones.cpp tones.h
 )
-add_library(BleedBuddy::Render ALIAS bleedbuddy_render)
+add_library(Cropsmith::Render ALIAS cropsmith_render)
 
-target_link_libraries(bleedbuddy_render
-    PUBLIC BleedBuddy::Core Qt6::Gui
-    PRIVATE Qt6::Svg bb_project_options)
+target_link_libraries(cropsmith_render
+    PUBLIC Cropsmith::Core Qt6::Gui
+    PRIVATE Qt6::Svg cs_project_options)
 
-if(BB_WITH_QTPDF)
-    target_link_libraries(bleedbuddy_render PRIVATE Qt6::Pdf)
-    target_compile_definitions(bleedbuddy_render PRIVATE BB_WITH_QTPDF)
+if(CS_WITH_QTPDF)
+    target_link_libraries(cropsmith_render PRIVATE Qt6::Pdf)
+    target_compile_definitions(cropsmith_render PRIVATE CS_WITH_QTPDF)
 endif()
 
 # CMYK printer profiles built into the program; see profiles/README.md.
-qt_add_resources(bleedbuddy_render "profiles"
-    PREFIX "/bleedbuddy/profiles"
+qt_add_resources(cropsmith_render "profiles"
+    PREFIX "/cropsmith/profiles"
     BASE profiles
     FILES profiles/ISOcoated_v2_bas.ICC profiles/PSO_Uncoated_ISO12647_bas.ICC)
 
@@ -32,7 +32,7 @@ qt_add_resources(bleedbuddy_render "profiles"
 # a CMake package, Linux distributions a pkg-config file.
 find_package(lcms2 CONFIG QUIET)
 if(TARGET lcms2::lcms2)
-    target_link_libraries(bleedbuddy_render PRIVATE lcms2::lcms2)
+    target_link_libraries(cropsmith_render PRIVATE lcms2::lcms2)
 else()
     find_package(PkgConfig QUIET)
     if(PkgConfig_FOUND)
@@ -42,10 +42,10 @@ else()
         message(FATAL_ERROR "lcms2 2.8 or newer was not found. Install it (Debian, Ubuntu: "
                             "liblcms2-dev; Windows: vcpkg with this project's vcpkg.json).")
     endif()
-    target_link_libraries(bleedbuddy_render PRIVATE PkgConfig::LCMS2)
+    target_link_libraries(cropsmith_render PRIVATE PkgConfig::LCMS2)
 endif()
 
-if(BB_WITH_QPDF)
+if(CS_WITH_QPDF)
     find_package(qpdf CONFIG QUIET)
     if(NOT qpdf_FOUND)
         # qpdf before 11 (Ubuntu 22.04, where the AppImage is built) has no CMake
@@ -78,6 +78,6 @@ if(BB_WITH_QPDF)
         find_package(JPEG REQUIRED)
         set_property(TARGET ${qpdf_target} PROPERTY INTERFACE_LINK_LIBRARIES ZLIB::ZLIB JPEG::JPEG)
     endif()
-    target_link_libraries(bleedbuddy_render PRIVATE ${qpdf_target})
-    target_compile_definitions(bleedbuddy_render PRIVATE BB_WITH_QPDF)
+    target_link_libraries(cropsmith_render PRIVATE ${qpdf_target})
+    target_compile_definitions(cropsmith_render PRIVATE CS_WITH_QPDF)
 endif()

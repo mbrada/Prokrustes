@@ -4,18 +4,18 @@
 # Desktop integration on Linux: the menu entry, the icon in the hicolor theme, AppStream
 # metadata for software centres and the MIME type of job files. `cmake --install` puts
 # them under the prefix, and scripts/appimage.sh takes them into the AppImage from there.
-set(app_id ${BB_APP_ID})
+set(app_id ${CS_APP_ID})
 install(FILES ${app_id}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES ${app_id}.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 install(FILES ${app_id}.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/mime/packages)
 
 set(icons ${PROJECT_SOURCE_DIR}/src/app/icons)
-foreach(size IN LISTS BB_ICON_SIZES)
-    install(FILES ${icons}/bleedbuddy-${size}.png
+foreach(size IN LISTS CS_ICON_SIZES)
+    install(FILES ${icons}/cropsmith-${size}.png
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps
         RENAME ${app_id}.png)
 endforeach()
-install(FILES ${icons}/bleedbuddy.svg
+install(FILES ${icons}/cropsmith.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
     RENAME ${app_id}.svg)
 
