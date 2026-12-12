@@ -7,7 +7,6 @@
 
 #include <QFileInfo>
 #include <QGridLayout>
-#include <QImageReader>
 #include <QLabel>
 #include <QLocale>
 #include <QPixmap>
@@ -101,11 +100,19 @@ void ImagePreviewPanel::showPreview(const render::ImagePreview &preview)
     pixmap.setDevicePixelRatio(devicePixelRatioF());
     m_image->setPixmap(pixmap);
 
+    const QString fileSize = QLocale().formattedDataSize(QFileInfo(m_path).size());
+    if (preview.vector) {
+        const QString what = preview.pages > 1 ? tr("PDF, %1 pages").arg(preview.pages)
+                             : preview.pages == 1 ? tr("PDF, 1 page")
+                                                  : tr("SVG drawing");
+        m_info->setText(tr("%1 · %2\nVector: prints sharp at any size").arg(what, fileSize));
+        return;
+    }
     const QSize px = preview.pixelSize;
     m_info->setText(tr("%1 × %2 px · %3\nPrints at 300 dpi: %4\nat 150 dpi: %5")
                         .arg(px.width())
                         .arg(px.height())
-                        .arg(QLocale().formattedDataSize(QFileInfo(m_path).size()))
+                        .arg(fileSize)
                         .arg(printSizeMm(px, 300.0), printSizeMm(px, 150.0)));
 }
 
@@ -141,10 +148,7 @@ void ImageFileDialog::preselectFile(const QString &path)
 
 QString ImageFileDialog::imageNameFilter()
 {
-    QStringList patterns;
-    for (const QByteArray &format : QImageReader::supportedImageFormats())
-        patterns << QStringLiteral("*.") + QString::fromLatin1(format);
-    return tr("Images (%1)").arg(patterns.join(u' '));
+    return tr("Images (%1)").arg(render::imageFilePatterns().join(u' '));
 }
 
 } // namespace bb::app

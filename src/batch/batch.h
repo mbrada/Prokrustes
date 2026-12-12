@@ -19,7 +19,7 @@ namespace bb::batch {
 // An image of a batch: a file and the turns and crop it gets.
 struct BatchImage
 {
-    QString path;
+    QString path; // a page of a PDF as "poster.pdf#page=2" (render::splitSource())
     core::ImageAdjust adjust;
 };
 
@@ -42,8 +42,9 @@ struct BatchSpec
 };
 
 // The file name of an output of BatchOutput::PdfFiles. In the template, {name} is `name`
-// (the image's file name without its suffix, or for a grid or a contact sheet the
-// folder's name), {folder} the name of the image's folder, {mode} the preset's mode
+// (the image's file name without its suffix and with a PDF page's number after a dash,
+// render::sourceBaseName(), or for a grid or a contact sheet the folder's name),
+// {folder} the name of the image's folder, {mode} the preset's mode
 // ("poster"), {preset} the preset's key ("a4-poster-3x3"), or the mode when it has no
 // name, and {n} `number` padded with zeros to the width of `count`. Characters that do
 // not belong in a file name become '_', and ".pdf" is added when it is missing.

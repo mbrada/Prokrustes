@@ -31,12 +31,15 @@ struct ImageEntry
     QImage thumbnail; // small, for the list and for previews of many images
     QString error;    // why the file cannot be read
     bool loading = true;
+    bool vector = false; // a drawing: sharp at any size, so dpi does not matter
+    bool adjusted = false; // setAdjust() set `adjust`, so reading it changes it no more
     double dpi = 0.0; // what it prints at in the window's layout; 0 when it does not print
 
     bool isReady() const { return !loading && pixels.isValid() && !pixels.isEmpty(); }
 };
 
-// The local files among dropped URLs; a folder stands for the images in it.
+// The local files among dropped URLs; a folder stands for the images in it, a PDF file
+// for each of its pages (render::expandSources()).
 QStringList droppedImageFiles(const QMimeData *mime);
 
 // The list view, which also takes image files dropped on it from outside.
@@ -67,7 +70,8 @@ public:
     explicit ImageList(QWidget *parent = nullptr);
 
     // Adds files at the end and makes the first of them current; each is read in the
-    // background, and changed() follows.
+    // background, and changed() follows. A page of a PDF exported with a bleed starts
+    // cropped to its trim (render::sourceTrim()).
     void addFiles(const QStringList &paths);
     // Adds a file already read, without waiting; `preview` may be larger than a thumbnail.
     void addLoaded(const QString &path, const render::ImagePreview &preview);

@@ -173,6 +173,37 @@ set_tests_properties(cli_contact_folder PROPERTIES
     ENVIRONMENT "${cli_environment}"
     PASS_REGULAR_EXPRESSION "4 .+ 5 photos per sheet on A4 portrait: 1 photo on 1 sheet")
 
+# Drawings print sharp at any size: no resolution, no warning about one. PDFs stand for
+# each of their pages, "#page=" names one; data/vector/cards.pdf is a business card of
+# 91 x 61 mm with a 3 mm bleed and a TrimBox, and its back.
+set(vector ${CMAKE_CURRENT_SOURCE_DIR}/data/vector)
+function(bb_add_vector_test name)
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "WILL_FAIL" "EXPECT" "")
+    add_test(NAME ${name}
+        COMMAND bleedbuddy-cli ${ARG_UNPARSED_ARGUMENTS}
+                -o ${CMAKE_CURRENT_BINARY_DIR}/${name}.pdf)
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${cli_environment}")
+    if(ARG_EXPECT)
+        set_tests_properties(${name} PROPERTIES PASS_REGULAR_EXPRESSION "${ARG_EXPECT}")
+    endif()
+    if(ARG_WILL_FAIL)
+        set_tests_properties(${name} PROPERTIES WILL_FAIL TRUE)
+    endif()
+endfunction()
+bb_add_vector_test(cli_poster_svg poster ${vector}/drawing.svg --columns 2
+    EXPECT "2 .+ 2 = 4 sheets, vector, printed at 300 dpi")
+set_tests_properties(cli_poster_svg PROPERTIES FAIL_REGULAR_EXPRESSION "warning")
+if(BB_WITH_QTPDF)
+    bb_add_vector_test(cli_grid_pdf grid ${vector}/cards.pdf --cell 85x55mm --margin 5mm
+                       --copies fill
+        EXPECT "2 .+ 5 cells of 85 .+ 55 mm on A4 portrait: 2 photos, 10 copies each, on 2 sheets, vector -> ")
+    bb_add_vector_test(cli_photo_pdf_page photo "${vector}/cards.pdf#page=2"
+        EXPECT "on A4 portrait, vector, printed at 300 dpi")
+    bb_add_vector_test(cli_poster_pdf_first_page poster ${vector}/cards.pdf --columns 2
+        EXPECT "note: .+cards.pdf has 2 pages; this prints the first")
+    bb_add_vector_test(cli_rejects_missing_pdf_page photo "${vector}/cards.pdf#page=3" WILL_FAIL)
+endif()
+
 # batch: -o ends in .pdf, so every sheet goes into that one file.
 set(data ${CMAKE_CURRENT_SOURCE_DIR}/data)
 bb_add_cli_test(cli_batch_builtin batch --preset a4-poster-3x3
@@ -245,6 +276,15 @@ if(QPDF_EXECUTABLE)
     set_tests_properties(pdf_pages_cli_grid_copies PROPERTIES
         FIXTURES_REQUIRED cli_grid_copies_pdf
         PASS_REGULAR_EXPRESSION "^2[\r\n]")
+    if(BB_WITH_QTPDF)
+        # A sheet of each page of the PDF.
+        set_tests_properties(cli_grid_pdf PROPERTIES FIXTURES_SETUP cli_grid_pdf_pdf)
+        add_test(NAME pdf_pages_cli_grid_pdf
+            COMMAND ${QPDF_EXECUTABLE} --show-npages ${CMAKE_CURRENT_BINARY_DIR}/cli_grid_pdf.pdf)
+        set_tests_properties(pdf_pages_cli_grid_pdf PROPERTIES
+            FIXTURES_REQUIRED cli_grid_pdf_pdf
+            PASS_REGULAR_EXPRESSION "^2[\r\n]")
+    endif()
     # --sheets writes those sheets alone.
     set_tests_properties(cli_poster_sheets PROPERTIES FIXTURES_SETUP cli_poster_sheets_pdf)
     add_test(NAME pdf_pages_cli_poster_sheets

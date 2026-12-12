@@ -248,7 +248,9 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       with every release and from the website, which tells how to add it to the computer's
       trusted roots, after which Windows names the publisher. SmartScreen goes by reputation,
       not by the certificate, so it may still warn about a fresh download.
-- [ ] Flathub and winget listings, once a release exists.
+- [ ] Flathub and winget listings, once a release exists. On Flathub, Qt PDF comes with
+      the `io.qt.qtwebengine.BaseApp` base app on top of the KDE runtime, or the build
+      turns `BB_WITH_QTPDF` off.
 
 ## Phase 7: print checks, repeats, more sources
 
@@ -306,13 +308,30 @@ features.
       Herma's die-cut drawings, checked to 0.01 mm in `tst_presetstore`. Business cards
       (85 × 55 mm, 10 on A4 with 5 mm margins so the crop marks fit) and ID photos (8 on
       10 × 15 cm, cells turned, cut lines) are built in too.
-- [ ] **PDF and SVG as sources**: tile a vector poster from Canva or Inkscape sharp at any size,
+- [x] **PDF and SVG as sources**: tile a vector poster from Canva or Inkscape sharp at any size,
       or print business cards from a PDF that already has its bleed. Qt PDF (`QPdfDocument`)
       and Qt SVG render a page at the print resolution into a `QImage`, so they fit behind
       `ImageSource`; each PDF page is one entry of the image list. The output stays raster;
       passing vectors through unchanged (qpdf form XObjects) is a later extension. Check
       that Qt PDF is available for every supported Qt version on Linux and Windows, and
       bundle it in both packages.
+      Done: `render/drawing` loads a page or a drawing once for its natural size (points
+      for PDF, CSS pixels for SVG) and renders it on white at the size asked for, at most
+      256 megapixels (`kMaxDrawingPixels`, a poster of 1.8 m² at 300 dpi). A page is the
+      path `file.pdf#page=N` (the fragment PDF viewers know), so lists, batches, presets and
+      the command line keep plain paths; job files write it as `"path"` and `"page"`.
+      `expandSources()` turns a PDF of several pages into its pages wherever files come in.
+      Drawings have no resolution to check: the list says "Vector", summaries "printed at
+      300 dpi", and no warning. A page with a TrimBox inside its CropBox starts cropped to
+      it (read with qpdf, turned with `/Rotate`), so the bleed comes from the artwork
+      beyond the trim through the crop the core already uses for bleeds; with one cut
+      between cards, the cut lands on each trim. Qt PDF is optional (`BB_WITH_QTPDF`, on
+      by default): Debian has `qt6-pdf-dev`; aqtinstall 3.3 installs `qtpdf` for Qt 6.8 to
+      6.11 on Linux and 6.10 on Windows but cannot read Qt 6.12's new extension layout,
+      so CI builds the Qt 6.12 job without it and the AppImage moved to Qt 6.11. Both
+      packages render a PDF page and an SVG in their CI check. Later: a page's own crop
+      marks and bleed boxes beyond the TrimBox, and rendering only the visible share of a
+      very large poster per sheet.
 - [ ] **Undo and redo** with `QUndoStack`: crops, turns, adding, removing and reordering images,
       and settings changes.
 - [ ] **HEIC and AVIF** from phones: bundle KImageFormats (LGPL) with libheif and libavif in the

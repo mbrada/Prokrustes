@@ -3,6 +3,8 @@
 
 #include "app/batchdialog.h"
 
+#include "render/imageio.h"
+
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -329,7 +331,7 @@ QString BatchDialog::reportText() const
         for (const batch::BatchProblem &entry : entries) {
             const QString what = entry.path.isEmpty()
                                      ? QString()
-                                     : QFileInfo(entry.path).fileName() + QStringLiteral(": ");
+                                     : render::sourceName(entry.path) + QStringLiteral(": ");
             lines << QStringLiteral("  ") + what + entry.message;
         }
     };

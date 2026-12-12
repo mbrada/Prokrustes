@@ -5,7 +5,10 @@
 
 #include "core/layout.h"
 
+#include <QRectF>
 #include <QString>
+
+#include <optional>
 
 namespace bb::render {
 
@@ -22,5 +25,11 @@ bool canWritePageBoxes();
 // Without qpdf it leaves the file as it is and succeeds.
 bool writePageBoxes(const QString &path, const core::Layout &layout, QString *error = nullptr,
                     bool cmyk = false);
+
+// The TrimBox of page `page` (from 1) of the PDF file at `path`: where a document exported
+// with a bleed is cut. As a share (0..1, y down) of the page as it is shown and rendered,
+// the CropBox within the MediaBox turned by the page's /Rotate. nullopt when the page has
+// no TrimBox smaller than that, the file cannot be read, or this build has no qpdf.
+std::optional<QRectF> pdfTrimShare(const QString &path, int page);
 
 } // namespace bb::render

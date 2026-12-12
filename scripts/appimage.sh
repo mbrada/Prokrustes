@@ -10,9 +10,10 @@
 #
 # Qt comes from qmake: $QMAKE, else $QT_ROOT_DIR/bin/qmake (as install-qt-action
 # sets it), else qmake6 or qmake on PATH. Give it a Qt with the qtwayland, qtsvg,
-# qtimageformats, qttools (with qtdeclarative) and qttranslations parts: Wayland
-# sessions, whose window decorations need Qt SVG, TIFF and WebP pictures, and the
-# translations; linuxdeploy's Qt plugin brings Qt's own when qttranslations is there.
+# qtimageformats, qtpdf, qttools (with qtdeclarative) and qttranslations parts: Wayland
+# sessions, whose window decorations need Qt SVG, TIFF and WebP pictures, PDF pages as
+# pictures, and the translations; linuxdeploy's Qt plugin brings Qt's own when
+# qttranslations is there.
 # The version is the tag on HEAD without its "v", else <project version>-<commit>;
 # $BB_VERSION overrides it.
 #

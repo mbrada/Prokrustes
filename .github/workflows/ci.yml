@@ -30,16 +30,21 @@ jobs:
             os: ubuntu-latest
             qt: "6.8.*"
             arch: linux_gcc_64
-          - name: Linux, Qt 6.12
+            modules: qtpdf
+          # aqtinstall 3.3 cannot read where Qt 6.12 keeps Qt PDF, so this one builds
+          # without PDF sources, which tests that build too; give it qtpdf once a release can.
+          - name: Linux, Qt 6.12, no Qt PDF
             os: ubuntu-latest
             qt: "6.12.*"
             arch: linux_gcc_64
+            cmake_args: -DBB_WITH_QTPDF=OFF
           # aqtinstall 3.3 cannot read the Windows repository layout of Qt 6.11 and
           # later yet; move up once a release can.
           - name: Windows MSVC, Qt 6.10
             os: windows-latest
             qt: "6.10.*"
             arch: win64_msvc2022_64
+            modules: qtpdf
             # vcpkg builds qpdf; static, so no DLL has to sit next to the programs.
             cmake_args: -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
 
@@ -50,10 +55,12 @@ jobs:
       - uses: lukka/get-cmake@v4.5.1
 
       # Also installs the apt packages Qt needs on Linux.
+      # Qt PDF renders PDF pages used as pictures.
       - uses: jurplel/install-qt-action@v4
         with:
           version: ${{ matrix.qt }}
           arch: ${{ matrix.arch }}
+          modules: ${{ matrix.modules }}
           cache: true
 
       # Puts cl.exe on PATH, as a Visual Studio developer prompt does.

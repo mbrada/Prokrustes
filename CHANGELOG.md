@@ -28,6 +28,12 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   label sheets (`"rowGap"`, `--row-gap`). New built-in presets: business cards 85 × 55 mm,
   ID photos 35 × 45 mm on 10 × 15 cm, and label sheets Avery L7160, L7163, 3474 and 5160
   with their Herma twins.
+- **PDF and SVG as sources.** PDF pages and SVG drawings go into the image list like photos
+  and are rendered at the print resolution, so a poster from Canva or Inkscape stays sharp
+  at any size and never gets a warning about resolution. Each page of a PDF is an image of
+  its own (`"page"` in job files, `file.pdf#page=2` on the command line). A page exported
+  with a bleed starts cut at its TrimBox: the cut lands on the trim, and the bleed comes
+  from the artwork beyond it, also for business cards side by side with one cut between.
 
 ## 0.1.0 — 2026-12-12
 

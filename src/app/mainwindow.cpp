@@ -1013,6 +1013,12 @@ void MainWindow::setPrintDpi(int dpi)
 
 bool MainWindow::openImage(const QString &path, QString *error)
 {
+    // A PDF of several pages opens as one image for each page.
+    if (const QStringList pages = render::expandSources({path}); pages.size() > 1) {
+        m_images->clear();
+        addImages(pages);
+        return true;
+    }
     const render::ImagePreview preview = render::loadImagePreview(path, kPreviewSide);
     if (preview.thumbnail.isNull()) {
         if (error)
@@ -1033,13 +1039,13 @@ void MainWindow::addImages(const QStringList &paths)
     if (paths.isEmpty())
         return;
     m_imageDirectory = QFileInfo(paths.constFirst()).absolutePath();
-    m_images->addFiles(paths);
+    m_images->addFiles(render::expandSources(paths));
 }
 
 void MainWindow::currentImageChanged()
 {
     const ImageEntry *current = m_images->currentEntry();
-    setWindowTitle(current ? tr("%1 — BleedBuddy").arg(QFileInfo(current->path).fileName())
+    setWindowTitle(current ? tr("%1 — BleedBuddy").arg(render::sourceName(current->path))
                            : QStringLiteral("BleedBuddy"));
     if (!current) {
         m_currentPreview = QImage();
@@ -1161,12 +1167,14 @@ LayoutInput MainWindow::currentInput() const
     input.colour = colourSettings();
     if (const ImageEntry *current = m_images->currentEntry(); current && current->isReady()) {
         input.imagePixels = current->pixels;
+        input.imageVector = current->vector;
         input.adjust = current->adjust;
     }
     for (int i = 0; i < m_images->count(); ++i) {
         const ImageEntry *image = m_images->entry(i);
         input.images.push_back({image->isReady() ? image->pixels : QSize(), image->adjust,
-                                QFileInfo(image->path).fileName(), image->loading});
+                                render::sourceName(image->path), image->loading,
+                                image->vector});
     }
     input.current = m_images->currentIndex();
     if (m_images->count() > 0)
@@ -1325,10 +1333,11 @@ void MainWindow::exportPdf()
     }
     // Named after the image, or after the folder when the mode prints them all.
     const ImageEntry *current = m_images->currentEntry();
-    const QFileInfo source(current ? current->path : m_images->paths().value(0));
+    const QString sourcePath = current ? current->path : m_images->paths().value(0);
+    const QFileInfo source(render::splitSource(sourcePath).file);
     const QString name = currentPanel()->usesAllImages() && m_images->count() > 1
                              ? source.absoluteDir().dirName()
-                             : source.completeBaseName();
+                             : render::sourceBaseName(sourcePath);
     const QString suggested = source.dir().filePath(name + u'-' + currentPanel()->key()
                                                     + ".pdf");
     QString path = QFileDialog::getSaveFileName(this, tr("Export PDF"), suggested,
@@ -1401,7 +1410,7 @@ void MainWindow::print()
     LayoutInput input = currentInput();
     QPrinter printer(QPrinter::HighResolution);
     if (const ImageEntry *current = m_images->currentEntry())
-        printer.setDocName(QFileInfo(current->path).completeBaseName());
+        printer.setDocName(render::sourceBaseName(current->path));
     if (!askForPrinter(printer, tr("Print"), input.paperSize))
         return;
 

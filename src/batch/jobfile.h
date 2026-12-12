@@ -25,9 +25,11 @@ inline constexpr int kJobVersion = 1;
 inline constexpr char kJobSuffix[] = "bbjob";
 
 // {"format": "bleedbuddy-job", "version": 1, "preset": {...}, "images": [{"path":
-// "photos/a.jpg", "rotate": 90, "crop": {"left": 0.1, "top": 0, "width": 0.8, "height": 1}}]}.
+// "photos/a.jpg", "rotate": 90, "crop": {"left": 0.1, "top": 0, "width": 0.8, "height": 1}},
+// {"path": "cards.pdf", "page": 2}]}.
 // Paths are relative to `folder`, the job file's, with '/' between names, so the job
-// moves with its photos; turns and crop appear only when they change something.
+// moves with its photos; turns and crop appear only when they change something, the page
+// of a PDF (from 1) only for a path that names one (render::splitSource()).
 QJsonObject jobToJson(const Job &job, const QString &folder);
 
 // A job as jobToJson() writes it, with relative paths taken from `folder`. nullopt, with

@@ -77,6 +77,8 @@ MarkSupport ModePanel::markSupport() const
 
 QString imageSummary(const LayoutInput &input, double dpi)
 {
+    if (input.imageVector)
+        return ModePanel::tr("Vector drawing, printed at %1 dpi").arg(input.printDpi);
     const QSizeF pixels = input.adjustedPixels();
     // Printing loads a larger image only as large as the print resolution needs.
     const bool reduced = std::lround(dpi) > input.printDpi;
@@ -97,10 +99,11 @@ std::vector<double> listResolutions(const LayoutInput &input, const core::Layout
 {
     std::vector<double> resolutions(input.images.size(), 0.0);
     if (allImages) {
+        // A drawing has no pixels to run out of: an empty size leaves it at 0.
         std::vector<QSizeF> sizes;
         sizes.reserve(input.images.size());
         for (const InputImage &image : input.images)
-            sizes.emplace_back(image.pixels);
+            sizes.emplace_back(image.vector ? QSizeF() : QSizeF(image.pixels));
         resolutions = core::imageResolutions(layout, sizes);
     } else if (input.current >= 0 && static_cast<size_t>(input.current) < resolutions.size()) {
         resolutions[static_cast<size_t>(input.current)] = currentImageDpi(input, layout);
@@ -110,6 +113,8 @@ std::vector<double> listResolutions(const LayoutInput &input, const core::Layout
 
 double currentImageDpi(const LayoutInput &input, const core::Layout &layout)
 {
+    if (input.imageVector)
+        return 0.0;
     return core::imageResolutions(layout, {QSizeF(input.imagePixels)}).front();
 }
 

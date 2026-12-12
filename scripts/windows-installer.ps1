@@ -12,7 +12,8 @@ packaging/windows/bleedbuddy.nsi, plus the list of files its uninstaller removes
 
 Run it from a Visual Studio x64 developer prompt. Qt comes from $env:QT_ROOT_DIR (as
 install-qt-action sets it) or the qmake on PATH; give it a Qt with qtimageformats, for
-TIFF and WebP pictures. makensis comes from PATH or the folder NSIS installs into.
+TIFF and WebP pictures, and qtpdf, for PDF pages as pictures. makensis comes from PATH or
+the folder NSIS installs into.
 lcms2 and qpdf come from vcpkg: set CMAKE_TOOLCHAIN_FILE to vcpkg's toolchain file.
 The translations need Qt's qttools and qttranslations parts.
 

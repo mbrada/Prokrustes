@@ -30,15 +30,16 @@ jobs:
 
       - uses: lukka/get-cmake@v4.5.1
 
-      # qtwayland for Wayland sessions; qtsvg for their window decorations and the icons;
-      # qttools (with qtdeclarative) and qttranslations for the translations;
-      # qtimageformats for TIFF and WebP pictures.
+      # qtwayland for Wayland sessions; qtsvg for their window decorations, the icons and
+      # SVG pictures; qttools (with qtdeclarative) and qttranslations for the translations;
+      # qtimageformats for TIFF and WebP pictures; qtpdf for PDF pages as pictures, which
+      # aqtinstall 3.3 cannot find for Qt 6.12 yet: move up once a release can (see ci.yml).
       - uses: jurplel/install-qt-action@v4
         with:
-          version: "6.12.*"
+          version: "6.11.*"
           arch: linux_gcc_64
           archives: qtbase icu qtwayland qtsvg qttools qtdeclarative qttranslations
-          modules: qtimageformats
+          modules: qtimageformats qtpdf
           cache: true
 
       - name: Libraries
@@ -62,11 +63,17 @@ jobs:
           plugins=build/appimage/AppDir/usr/plugins
           ls "$plugins/platforms/libqxcb.so" "$plugins/platforms/libqwayland.so" \
              "$plugins/imageformats/libqtiff.so" "$plugins/imageformats/libqwebp.so" \
+             build/appimage/AppDir/usr/lib/libQt6Pdf.so.6 \
              build/appimage/AppDir/usr/translations/qtbase_{cs,pl,sk}.qm
           QT_QPA_PLATFORM=offscreen "$app" --version
           "$app" cli --version
           "$app" cli calibration -o calibration.pdf
           pdfinfo calibration.pdf
+          # Qt PDF and Qt SVG render pictures inside the AppImage.
+          "$app" cli grid tests/data/vector/cards.pdf tests/data/vector/drawing.svg \
+            --cell 85x55mm -o cards.pdf | tee cards.txt
+          grep -q "3 photos on 1 sheet, vector" cards.txt
+          pdfinfo cards.pdf
 
       - uses: actions/upload-artifact@v7
         with:
@@ -83,12 +90,12 @@ jobs:
       - uses: lukka/get-cmake@v4.5.1
 
       # The newest Qt aqtinstall can read on Windows (see ci.yml); qtimageformats for TIFF
-      # and WebP pictures.
+      # and WebP pictures, qtpdf for PDF pages as pictures.
       - uses: jurplel/install-qt-action@v4
         with:
           version: "6.10.*"
           arch: win64_msvc2022_64
-          modules: qtimageformats
+          modules: qtimageformats qtpdf
           cache: true
 
       # cl.exe, and dumpbin for the check below.
@@ -198,7 +205,7 @@ jobs:
           if ($p.ExitCode) { throw "setup: exit code $($p.ExitCode)" }
           Get-ItemProperty $key | Format-List DisplayName, DisplayVersion, InstallLocation, EstimatedSize
           foreach ($file in 'platforms\qwindows.dll', 'platforms\qoffscreen.dll',
-                            'imageformats\qtiff.dll', 'imageformats\qwebp.dll',
+                            'imageformats\qtiff.dll', 'imageformats\qwebp.dll', 'Qt6Pdf.dll',
                             'translations\qt_cs.qm', 'translations\qt_pl.qm',
                             'translations\qt_sk.qm', 'vcruntime140.dll', 'LICENSE.txt') {
             if (-not (Test-Path (Join-Path $dir $file))) { throw "not installed: $file" }
@@ -219,6 +226,12 @@ jobs:
           Invoke-Program "$dir\bleedbuddy-cli.exe" '--version'
           Invoke-Program "$dir\bleedbuddy-cli.exe" "calibration -o `"$PWD\calibration.pdf`""
           if (-not (Test-Path calibration.pdf)) { throw 'no calibration.pdf' }
+          # Qt PDF and Qt SVG render pictures in the installed program.
+          Invoke-Program "$dir\bleedbuddy-cli.exe" ("grid tests\data\vector\cards.pdf " +
+            "tests\data\vector\drawing.svg --cell 85x55mm -o `"$PWD\cards.pdf`"")
+          if (-not (Select-String -Quiet '3 photos on 1 sheet, vector' out.txt)) {
+            throw 'the PDF and SVG pictures did not print'
+          }
           # The window program prints its version instead of showing a message box.
           $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = 1
           Invoke-Program "$dir\bleedbuddy.exe" '--version'

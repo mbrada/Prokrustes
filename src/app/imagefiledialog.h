@@ -55,7 +55,7 @@ public:
     // Selects a file and shows its preview, e.g. the image opened last time.
     void preselectFile(const QString &path);
 
-    // "Images (*.jpg *.png …)" for every format Qt can read here.
+    // "Images (*.jpg *.png …)" for every format Qt can read here, and the drawings.
     static QString imageNameFilter();
 
 private:

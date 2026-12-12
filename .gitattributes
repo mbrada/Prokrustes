@@ -1,0 +1,3 @@
+# PDF files keep their bytes on every checkout: their cross-reference table counts them,
+# and Git for Windows would otherwise turn the line ends of a text-only PDF into CRLF.
+*.pdf binary

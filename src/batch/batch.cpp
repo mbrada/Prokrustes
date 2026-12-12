@@ -80,10 +80,14 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
             const QSize pixels = render::readImageSize(image.path, &error);
             if (!pixels.isValid())
                 report.problems.push_back({image.path, error});
-            sizes[static_cast<size_t>(index)] = QSizeF(pixels);
+            const bool vector = render::isVectorSource(image.path);
+            // A drawing never prints soft: an empty size leaves its resolution out.
+            sizes[static_cast<size_t>(index)] = vector ? QSizeF() : QSizeF(pixels);
             core::GridImage grid{QSizeF(pixels), image.adjust, QString()};
-            if (preset.mode == core::LayoutMode::Contact && preset.contact.captions)
-                grid.caption = core::contactCaption(QFileInfo(image.path).fileName(), pixels);
+            if (preset.mode == core::LayoutMode::Contact && preset.contact.captions) {
+                grid.caption = core::contactCaption(render::sourceName(image.path),
+                                                    vector ? QSize() : pixels);
+            }
             images.push_back(std::move(grid));
         }
         const QString &first = spec.images[static_cast<size_t>(document.images.front())].path;
@@ -107,7 +111,8 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
                 report.problems.push_back({image.path, error});
                 continue;
             }
-            sizes[static_cast<size_t>(index)] = QSizeF(pixels);
+            if (!render::isVectorSource(image.path))
+                sizes[static_cast<size_t>(index)] = QSizeF(pixels);
             core::Layout own =
                 core::presetLayout(preset, {core::GridImage{QSizeF(pixels), image.adjust, {}}});
             if (!own.isValid()) {
@@ -196,8 +201,8 @@ std::vector<BatchDocument> batchDocuments(const BatchSpec &spec)
         for (int i = 0; i < count; ++i) {
             const QString &path = spec.images[static_cast<size_t>(i)].path;
             const QString fileName =
-                outputName(spec.nameTemplate, QFileInfo(path).completeBaseName(),
-                           folderName(path), spec.preset, i + 1, count);
+                outputName(spec.nameTemplate, render::sourceBaseName(path), folderName(path),
+                           spec.preset, i + 1, count);
             QString unique = fileName;
             for (int n = 2; used.contains(unique.toLower()); ++n)
                 unique = numbered(fileName, n);

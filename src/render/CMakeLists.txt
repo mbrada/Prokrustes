@@ -4,6 +4,7 @@
 # QPainter code shared by the screen preview, PDF export and printing.
 add_library(bleedbuddy_render STATIC
     colour.cpp colour.h
+    drawing.cpp drawing.h
     imageio.cpp imageio.h
     pdf_boxes.cpp pdf_boxes.h
     printimages.cpp printimages.h
@@ -13,7 +14,12 @@ add_library(BleedBuddy::Render ALIAS bleedbuddy_render)
 
 target_link_libraries(bleedbuddy_render
     PUBLIC BleedBuddy::Core Qt6::Gui
-    PRIVATE bb_project_options)
+    PRIVATE Qt6::Svg bb_project_options)
+
+if(BB_WITH_QTPDF)
+    target_link_libraries(bleedbuddy_render PRIVATE Qt6::Pdf)
+    target_compile_definitions(bleedbuddy_render PRIVATE BB_WITH_QTPDF)
+endif()
 
 # CMYK printer profiles built into the program; see profiles/README.md.
 qt_add_resources(bleedbuddy_render "profiles"

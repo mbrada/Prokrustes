@@ -416,16 +416,17 @@ std::optional<core::OrientationMode> parseOrientation(const QString &text)
     return std::nullopt;
 }
 
-// A file's name without its suffix, or a folder's name.
+// A file's name without its suffix ("cards-2" for a page of a PDF), or a folder's name.
 QString sourceName(const QString &path)
 {
     const QFileInfo info(path);
     if (info.isDir())
         return QDir(info.absoluteFilePath()).dirName();
-    return info.completeBaseName();
+    return render::sourceBaseName(path);
 }
 
-// The image files of `arguments`, folders standing for the images in them.
+// The image files of `arguments`, folders standing for the images in them and PDF files
+// for each of their pages ("cards.pdf#page=2" names one).
 QStringList expandImages(const QStringList &arguments)
 {
     QStringList paths;
@@ -439,7 +440,7 @@ QStringList expandImages(const QStringList &arguments)
             paths << argument;
         }
     }
-    return paths;
+    return render::expandSources(paths);
 }
 
 // Everything the commands share, read and checked.
@@ -447,15 +448,32 @@ struct Job
 {
     QStringList arguments;  // images and folders as given
     QStringList imagePaths; // the image files, folders listed
-    core::ImageAdjust adjust; // poster and photo: of the one image
+    core::ImageAdjust adjust; // --rotate and --crop; for a poster or a photo, the image's
+                              // own after readJob() (adjustFor())
+    bool cropGiven = false;   // --crop was given
     QSizeF pixels;         // poster and photo: the image's size as stored
     QSizeF adjustedPixels; // image size after the adjustment
+    bool vector = false;   // poster and photo: the image is a drawing
     core::LayoutPreset preset; // the sheet settings; each command adds its own
     QString output;
     QString sheets; // the sheets to write, as --sheets gives them; empty for all
 
     double aspectRatio() const { return adjustedPixels.width() / adjustedPixels.height(); }
 };
+
+// The adjustment of the image at `path`: --rotate and --crop, and without --crop the
+// trim of a PDF page exported with a bleed, so that it is cut there.
+core::ImageAdjust adjustFor(const Job &job, const QString &path)
+{
+    if (job.cropGiven)
+        return job.adjust;
+    const std::optional<QRectF> trim = render::sourceTrim(path);
+    if (!trim)
+        return job.adjust;
+    core::ImageAdjust trimmed;
+    trimmed.crop = *trim;
+    return core::turned(trimmed, job.adjust.quarterTurns);
+}
 
 // Reads the shared options and, for a poster or a photo, the image; nullopt after
 // reporting an error.
@@ -509,6 +527,7 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
             return std::nullopt;
         }
         job.adjust.crop = *crop;
+        job.cropGiven = true;
     }
     const auto bleed = lengthValue(parser, options.bleed);
     if (!bleed)
@@ -538,14 +557,25 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         return job;
     // The image itself is read when the PDF is written, only as large as the print needs.
     const QString &imagePath = job.imagePaths.constFirst();
+    if (const render::SourceFile page = render::splitSource(imagePath);
+        page.page > 0 && job.imagePaths.size() > 1) {
+        out() << QStringLiteral("note: %1 has %2 pages; this prints the first, "
+                                "%3#page=2 would print the second")
+                     .arg(native(page.file))
+                     .arg(job.imagePaths.size())
+                     .arg(QFileInfo(page.file).fileName())
+              << Qt::endl;
+    }
     QString error;
     const QSize pixels = render::readImageSize(imagePath, &error);
     if (!pixels.isValid()) {
         fail(QStringLiteral("cannot open %1: %2").arg(native(imagePath), error));
         return std::nullopt;
     }
+    job.adjust = adjustFor(job, imagePath);
     job.pixels = QSizeF(pixels);
     job.adjustedPixels = core::adjustedSize(job.pixels, job.adjust);
+    job.vector = render::isVectorSource(imagePath);
     return job;
 }
 
@@ -588,9 +618,13 @@ void noteSheets(const Job &job, const core::Layout &layout)
     }
 }
 
-// "150 dpi", or "450 dpi, printed at 300 dpi" when the image is reduced for the print.
-QString dpiText(double dpi, int printDpi)
+// "150 dpi", or "450 dpi, printed at 300 dpi" when the image is reduced for the print,
+// or for a drawing "vector, printed at 300 dpi".
+QString dpiText(const Job &job, double dpi)
 {
+    const int printDpi = job.preset.printDpi;
+    if (job.vector)
+        return QStringLiteral("vector, printed at %1 dpi").arg(printDpi);
     if (std::lround(dpi) > printDpi)
         return QStringLiteral("%1 dpi, printed at %2 dpi").arg(std::lround(dpi)).arg(printDpi);
     return QStringLiteral("%1 dpi").arg(dpi, 0, 'f', 0);
@@ -605,7 +639,7 @@ int softLimit(const Job &job)
 // Warns when the one image of a poster or a photo prints at a soft `dpi`.
 void warnIfSoft(const Job &job, double dpi)
 {
-    if (core::isSoft(dpi, softLimit(job))) {
+    if (!job.vector && core::isSoft(dpi, softLimit(job))) {
         warn(QStringLiteral("the image prints at %1 dpi, below %2 dpi: the print will look soft")
                  .arg(std::lround(dpi))
                  .arg(softLimit(job)));
@@ -661,7 +695,7 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
                  .arg(plan.columns)
                  .arg(plan.rows)
                  .arg(plan.sheetCount())
-                 .arg(dpiText(dpi, job.preset.printDpi))
+                 .arg(dpiText(job, dpi))
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
     if (poster.assemblySheet) {
@@ -723,7 +757,7 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
                  .arg(core::ptToMm(plan.frame.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.frame.height()), 0, 'f', 0)
                  .arg(paperName(job.preset.paperSize), orientationName(plan.orientation))
-                 .arg(dpiText(dpi, job.preset.printDpi))
+                 .arg(dpiText(job, dpi))
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
     noteSheets(job, layout);
@@ -815,9 +849,11 @@ std::vector<core::GridImage> readGridImages(const Job &job, bool captions)
             warn(QStringLiteral("cannot open %1: %2; its cell stays empty")
                      .arg(native(path), error));
         }
-        core::GridImage image{QSizeF(pixels), job.adjust, QString()};
-        if (captions)
-            image.caption = core::contactCaption(QFileInfo(path).fileName(), pixels);
+        core::GridImage image{QSizeF(pixels), adjustFor(job, path), QString()};
+        if (captions) {
+            image.caption = core::contactCaption(render::sourceName(path),
+                                                 render::isVectorSource(path) ? QSize() : pixels);
+        }
         images.push_back(std::move(image));
     }
     if (readable == 0) {
@@ -869,25 +905,27 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     if (!write(job, layout))
         return 1;
 
+    // Drawings never print soft: an empty size leaves them out.
     std::vector<QSizeF> sizes;
-    for (const core::GridImage &image : images)
-        sizes.push_back(image.size);
+    for (size_t i = 0; i < images.size(); ++i)
+        sizes.push_back(render::isVectorSource(job.imagePaths[i]) ? QSizeF() : images[i].size);
     const std::vector<double> dpi = core::imageResolutions(layout, sizes);
     double lowest = std::numeric_limits<double>::infinity();
     for (double value : dpi) {
         if (value > 0.0)
             lowest = std::min(lowest, value);
     }
-    out() << QStringLiteral("%1 × %2 cells of %3 × %4 mm on %5 %6: %7 on %8, %9 dpi or "
-                            "finer -> %10")
+    const QString sharpness = std::isfinite(lowest)
+                                  ? QStringLiteral("%1 dpi or finer").arg(lowest, 0, 'f', 0)
+                                  : QStringLiteral("vector");
+    out() << QStringLiteral("%1 × %2 cells of %3 × %4 mm on %5 %6: %7 on %8, %9 -> %10")
                  .arg(plan.columns)
                  .arg(plan.rows)
                  .arg(mm(plan.cellSize.width()), mm(plan.cellSize.height()),
                       paperName(job.preset.paperSize), orientationName(plan.orientation),
                       photosText(static_cast<int>(images.size()),
                                  core::copiesPerImage(plan, grid.copies)),
-                      counted(layout.sheetCount(), "sheet", "sheets"))
-                 .arg(lowest, 0, 'f', 0)
+                      counted(layout.sheetCount(), "sheet", "sheets"), sharpness)
                  .arg(native(job.output))
           << Qt::endl;
     noteSheets(job, layout);
@@ -1036,8 +1074,13 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
     if (!hasPreset)
         return fail(QStringLiteral("give a preset with --preset or a job with --job; "
                                    "bleedbuddy-cli presets lists the presets"));
-    for (const QString &path : expandImages(arguments))
-        spec.images.push_back({path, {}});
+    // PDF pages exported with a bleed are cut at their trim, as in the window.
+    for (const QString &path : expandImages(arguments)) {
+        core::ImageAdjust adjust;
+        if (const std::optional<QRectF> trim = render::sourceTrim(path))
+            adjust.crop = *trim;
+        spec.images.push_back({path, adjust});
+    }
     if (spec.images.empty())
         return fail(QStringLiteral("no images to print"));
 
@@ -1102,8 +1145,10 @@ int main(int argc, char *argv[])
         "           A page with a 100 mm square that shows whether a printer prints at\n"
         "           actual size: print it at 100 % and measure it. Takes --paper and -o.\n\n"
         "Options marked with commands belong to those only. grid and contact take\n"
-        "several images; a folder stands for the images in it. PDFs are RGB unless\n"
-        "--cmyk or --profile asks for CMYK (PDF/X-4) for a press.\n"
+        "several images; a folder stands for the images in it. A PDF stands for each\n"
+        "of its pages, cards.pdf#page=2 for one; PDF pages and SVG drawings print sharp\n"
+        "at any size. PDFs are RGB unless --cmyk or --profile asks for CMYK (PDF/X-4)\n"
+        "for a press.\n"
         "Lengths take a unit: mm (default), cm, in or pt; a decimal comma works too."));
     parser.addHelpOption();
     parser.addVersionOption();
@@ -1111,8 +1156,8 @@ int main(int argc, char *argv[])
                                  QStringLiteral("poster, photo, grid, contact, batch, presets or "
                                                 "calibration."));
     parser.addPositionalArgument(QStringLiteral("image"),
-                                 QStringLiteral("Source image; grid and contact take several, "
-                                                "or folders."),
+                                 QStringLiteral("Source image, SVG drawing or PDF; grid and "
+                                                "contact take several, or folders."),
                                  QStringLiteral("image..."));
 
     const Options options;

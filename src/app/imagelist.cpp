@@ -57,7 +57,7 @@ QStringList droppedImageFiles(const QMimeData *mime)
         else
             paths << path;
     }
-    return paths;
+    return render::expandSources(paths);
 }
 
 void ImageListView::dragEnterEvent(QDragEnterEvent *event)
@@ -167,6 +167,9 @@ void ImageList::addLoaded(const QString &path, const render::ImagePreview &previ
     entry.loading = false;
     entry.pixels = preview.pixelSize;
     entry.error = preview.error;
+    entry.vector = preview.vector;
+    if (!preview.trim.isEmpty())
+        entry.adjust.crop = preview.trim;
     entry.thumbnail = render::makePreviewImage(preview.thumbnail, kThumbnailSide);
     append(m_nextId++, entry);
     if (wasEmpty)
@@ -275,6 +278,7 @@ void ImageList::setAdjust(int index, const core::ImageAdjust &adjust)
         return;
     image->adjust = adjust;
     image->adjust.quarterTurns = core::normalizedTurns(adjust.quarterTurns);
+    image->adjusted = true;
     updateItem(index);
     emit changed();
 }
@@ -301,6 +305,11 @@ void ImageList::finishLoading(int id, const render::ImagePreview &preview)
     image->loading = false;
     image->pixels = preview.pixelSize;
     image->error = preview.error;
+    image->vector = preview.vector;
+    // A PDF exported with a bleed starts cut at its trim, unless it was adjusted meanwhile
+    // (a job sets each image's adjustment as soon as it adds them).
+    if (!preview.trim.isEmpty() && !image->adjusted)
+        image->adjust.crop = preview.trim;
     image->thumbnail = preview.thumbnail;
     for (int i = 0; i < count(); ++i) {
         if (idAt(i) == id)
@@ -316,12 +325,14 @@ void ImageList::updateItem(int index)
     const ImageEntry *image = entry(index);
     if (!item || !image)
         return;
-    const bool soft = image->isReady() && core::isSoft(image->dpi, m_softLimit);
+    const bool soft = image->isReady() && !image->vector && core::isSoft(image->dpi, m_softLimit);
     QString detail;
     if (image->loading)
         detail = tr("Reading…");
     else if (!image->isReady())
         detail = tr("Cannot read this file");
+    else if (image->vector)
+        detail = tr("Vector, sharp at any size");
     else if (image->dpi > 0.0)
         detail = tr("%1 × %2 px, %3 dpi")
                      .arg(image->pixels.width())
@@ -329,7 +340,7 @@ void ImageList::updateItem(int index)
                      .arg(image->dpi, 0, 'f', 0);
     else
         detail = tr("%1 × %2 px").arg(image->pixels.width()).arg(image->pixels.height());
-    item->setText(QFileInfo(image->path).fileName() + u'\n' + detail);
+    item->setText(render::sourceName(image->path) + u'\n' + detail);
     QString tip = QDir::toNativeSeparators(image->path);
     if (!image->error.isEmpty())
         tip += u'\n' + image->error;

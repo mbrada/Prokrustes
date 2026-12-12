@@ -3,6 +3,8 @@
 
 #include "batch/jobfile.h"
 
+#include "render/imageio.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -26,6 +28,9 @@ struct Tr
 };
 
 const QRectF kWholeImage(0.0, 0.0, 1.0, 1.0);
+
+// As many pages as render::splitSource() reads from a path.
+constexpr double kMaxPage = 999999;
 
 // A crop from JSON, or nullopt when it is no part of the image.
 std::optional<QRectF> cropFromJson(const QJsonValue &value)
@@ -55,7 +60,10 @@ QJsonObject jobToJson(const Job &job, const QString &folder)
     QJsonArray images;
     for (const BatchImage &image : job.images) {
         QJsonObject entry;
-        entry[u"path"] = QDir::fromNativeSeparators(dir.relativeFilePath(image.path));
+        const render::SourceFile source = render::splitSource(image.path);
+        entry[u"path"] = QDir::fromNativeSeparators(dir.relativeFilePath(source.file));
+        if (source.page > 0)
+            entry[u"page"] = source.page;
         if (image.adjust.quarterTurns != 0)
             entry[u"rotate"] = 90 * image.adjust.quarterTurns;
         if (image.adjust.crop != kWholeImage) {
@@ -114,6 +122,12 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder, Q
             return failed(Tr::tr("Image %1 of the job has no path.").arg(number));
         BatchImage image;
         image.path = QDir::cleanPath(dir.absoluteFilePath(path));
+        if (entry.contains(u"page")) {
+            const double page = entry.value(u"page").toDouble(0.5);
+            if (page != std::floor(page) || page < 1.0 || page > kMaxPage)
+                return failed(Tr::tr("Image %1 of the job has no valid page number.").arg(number));
+            image.path = render::pageSource(image.path, static_cast<int>(page));
+        }
         if (entry.contains(u"rotate")) {
             const double degrees = entry.value(u"rotate").toDouble(0.5);
             if (degrees != std::floor(degrees) || static_cast<int>(degrees) % 90 != 0)

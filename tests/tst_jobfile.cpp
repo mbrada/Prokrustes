@@ -22,7 +22,8 @@ batch::Job sampleJob(const QString &folder)
     batch::BatchImage turned{QDir(folder).filePath(QStringLiteral("photos/a.jpg")), {}};
     turned.adjust.quarterTurns = 3;
     turned.adjust.crop = QRectF(0.1, 0.0, 0.8, 0.5);
-    job.images = {turned, {QDir(folder).filePath(QStringLiteral("b.png")), {}}};
+    job.images = {turned, {QDir(folder).filePath(QStringLiteral("b.png")), {}},
+                  {QDir(folder).filePath(QStringLiteral("cards.pdf#page=2")), {}}};
     return job;
 }
 
@@ -51,14 +52,17 @@ void TestJobFile::writesRelativePaths()
     QCOMPARE(json.value(u"version").toInt(), 1);
     QCOMPARE(json.value(u"preset").toObject(), core::presetToJson(job.preset));
     const QJsonArray images = json.value(u"images").toArray();
-    QCOMPARE(images.size(), 3);
+    QCOMPARE(images.size(), 4);
     QCOMPARE(images[0].toObject(),
              QJsonDocument::fromJson(R"({"path": "photos/a.jpg", "rotate": 270,
                  "crop": {"left": 0.1, "top": 0, "width": 0.8, "height": 0.5}})")
                  .object());
     QCOMPARE(images[1].toObject(),
              QJsonDocument::fromJson(R"({"path": "b.png"})").object());
-    QCOMPARE(images[2].toObject().value(u"path").toString(), QStringLiteral("../elsewhere/c.tif"));
+    // A page of a PDF as a number of its own.
+    QCOMPARE(images[2].toObject(),
+             QJsonDocument::fromJson(R"({"path": "cards.pdf", "page": 2})").object());
+    QCOMPARE(images[3].toObject().value(u"path").toString(), QStringLiteral("../elsewhere/c.tif"));
 }
 
 void TestJobFile::roundTripsThroughAFile()
@@ -121,6 +125,14 @@ void TestJobFile::rejectsBadJobs_data()
         << QByteArray(R"({"format": "bleedbuddy-job", "version": 1, )" + preset
                       + R"(, "images": [{"path": "a.jpg", "rotate": 45}]})")
         << QStringLiteral("Image 1 of the job turns by 90, 180 or 270 degrees only.");
+    QTest::newRow("page")
+        << QByteArray(R"({"format": "bleedbuddy-job", "version": 1, )" + preset
+                      + R"(, "images": [{"path": "a.pdf", "page": 0}]})")
+        << QStringLiteral("Image 1 of the job has no valid page number.");
+    QTest::newRow("fraction of a page")
+        << QByteArray(R"({"format": "bleedbuddy-job", "version": 1, )" + preset
+                      + R"(, "images": [{"path": "a.pdf", "page": 1.5}]})")
+        << QStringLiteral("Image 1 of the job has no valid page number.");
     QTest::newRow("crop")
         << QByteArray(R"({"format": "bleedbuddy-job", "version": 1, )" + preset
                       + R"(, "images": [{"path": "a.jpg", "crop": {"left": 0.5, "width": 0.7}}]})")

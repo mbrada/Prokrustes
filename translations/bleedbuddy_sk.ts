@@ -465,6 +465,10 @@ Mriežka nenecháva v okrajoch miesto na orezové značky: skúste rezacie čiar
         <translation>Tento súbor sa nedá načítať</translation>
     </message>
     <message>
+        <source>Vector, sharp at any size</source>
+        <translation>Vektor, ostrý v každej veľkosti</translation>
+    </message>
+    <message>
         <source>%1 × %2 px, %3 dpi</source>
         <translation>%1 × %2 px, %3 dpi</translation>
     </message>
@@ -506,6 +510,24 @@ Mriežka nenecháva v okrajoch miesto na orezové značky: skúste rezacie čiar
     <message>
         <source>No preview: not an image Qt can read.</source>
         <translation>Bez náhľadu: Qt tento súbor nedokáže načítať ako obrázok.</translation>
+    </message>
+    <message>
+        <source>PDF, %1 pages</source>
+        <translation>PDF, počet strán: %1</translation>
+    </message>
+    <message>
+        <source>PDF, 1 page</source>
+        <translation>PDF, 1 strana</translation>
+    </message>
+    <message>
+        <source>SVG drawing</source>
+        <translation>Kresba SVG</translation>
+    </message>
+    <message>
+        <source>%1 · %2
+Vector: prints sharp at any size</source>
+        <translation>%1 · %2
+Vektor: vytlačí sa ostro v každej veľkosti</translation>
     </message>
     <message>
         <source>%1 × %2 px · %3
@@ -1016,6 +1038,10 @@ pri 150 dpi: %5</translation>
 <context>
     <name>bb::app::ModePanel</name>
     <message>
+        <source>Vector drawing, printed at %1 dpi</source>
+        <translation>Vektorová kresba, tlačí sa pri %1 dpi</translation>
+    </message>
+    <message>
         <source>Image %1 × %2 px, %3 dpi, printed at %4 dpi</source>
         <translation>Obrázok %1 × %2 px, %3 dpi, tlačí sa pri %4 dpi</translation>
     </message>
@@ -1313,6 +1339,10 @@ Posledný rad je vysoký len %1.%2</translation>
     <message>
         <source>Image %1 of the job has no path.</source>
         <translation>Obrázok %1 v úlohe nemá cestu.</translation>
+    </message>
+    <message>
+        <source>Image %1 of the job has no valid page number.</source>
+        <translation>Obrázok %1 v úlohe nemá platné číslo strany.</translation>
     </message>
     <message>
         <source>Image %1 of the job turns by 90, 180 or 270 degrees only.</source>
@@ -1763,6 +1793,66 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
     <message>
         <source>Writing to the output device failed.</source>
         <translation>Zápis na výstupné zariadenie zlyhal.</translation>
+    </message>
+    <message>
+        <source>Not enough memory to render the drawing at %1 × %2 px.</source>
+        <translation>Na vykreslenie kresby v rozmere %1 × %2 px nie je dosť pamäte.</translation>
+    </message>
+    <message>
+        <source>An SVG drawing has one page only.</source>
+        <translation>Kresba SVG má len jednu stranu.</translation>
+    </message>
+    <message>
+        <source>The file is not an SVG drawing that can be read.</source>
+        <translation>Súbor nie je čitateľná kresba SVG.</translation>
+    </message>
+    <message>
+        <source>The drawing has no size.</source>
+        <translation>Kresba nemá veľkosť.</translation>
+    </message>
+    <message>
+        <source>The file cannot be opened.</source>
+        <translation>Súbor sa nedá otvoriť.</translation>
+    </message>
+    <message>
+        <source>The file is not a PDF, or it is damaged.</source>
+        <translation>Súbor nie je PDF alebo je poškodený.</translation>
+    </message>
+    <message>
+        <source>The PDF is protected by a password.</source>
+        <translation>PDF je chránené heslom.</translation>
+    </message>
+    <message>
+        <source>The PDF is encrypted in a way that cannot be read.</source>
+        <translation>PDF je zašifrované spôsobom, ktorý sa nedá prečítať.</translation>
+    </message>
+    <message>
+        <source>The PDF cannot be read.</source>
+        <translation>PDF sa nedá prečítať.</translation>
+    </message>
+    <message>
+        <source>The PDF has no page %1, only one.</source>
+        <translation>PDF nemá stranu %1, má len jednu.</translation>
+    </message>
+    <message>
+        <source>The PDF has no page %1, only %2.</source>
+        <translation>PDF nemá stranu %1, počet strán je len %2.</translation>
+    </message>
+    <message>
+        <source>Page %1 of the PDF has no size.</source>
+        <translation>Strana %1 v PDF nemá veľkosť.</translation>
+    </message>
+    <message>
+        <source>Page %1 of the PDF cannot be rendered at %2 × %3 px.</source>
+        <translation>Stranu %1 z PDF sa nedá vykresliť v rozmere %2 × %3 px.</translation>
+    </message>
+    <message>
+        <source>This build of BleedBuddy cannot read PDF files.</source>
+        <translation>Táto zostava BleedBuddy nevie čítať súbory PDF.</translation>
+    </message>
+    <message>
+        <source>%1, page %2</source>
+        <translation>%1, strana %2</translation>
     </message>
 </context>
 <context>

@@ -31,6 +31,11 @@ Screenshots and an overview are on the website,
 - **Step and repeat** — each image as many times as you need, or a whole sheet of it: business
   cards, ID photos and labels. Built-in presets fit common label sheets (Avery L7160, L7163,
   3474 and 5160, and the Herma sheets of the same layout) exactly.
+- **PDF and SVG as sources** — a poster from Canva, Inkscape or any PDF tiled sharp at any
+  size, business cards from a PDF that already has its bleed: drawings are rendered at the
+  print resolution, each page of a PDF is an image of its own, and a page exported with a
+  bleed starts cut at its TrimBox, so the cut lands on its trim and the bleed comes from the
+  artwork beyond it.
 - **Batch processing** — named presets and built-in ones; batches to a PDF per image, one PDF
   or the printer, in the background; job files that keep the images, their crops and the
   settings.
@@ -87,14 +92,16 @@ Requirements: a C++20 compiler, CMake 3.25+, Ninja, Qt 6.8 or newer
 (Core, Gui, Widgets, PrintSupport, Concurrent, Svg, Test), lcms2 2.8 or newer, which converts
 pictures to CMYK ([ADR 0003](docs/adr/0003-colour-management.md)), and qpdf 10.6 or newer, which
 writes exact trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md);
-configure with `-DBB_WITH_QPDF=OFF` to build without it). The translations need Qt Linguist
-(LinguistTools); without it the build warns and the program speaks English only.
+configure with `-DBB_WITH_QPDF=OFF` to build without it). Qt PDF renders PDF pages used as
+pictures (configure with `-DBB_WITH_QTPDF=OFF` to build without; SVG drawings still work).
+The translations need Qt Linguist (LinguistTools); without it the build warns and the
+program speaks English only.
 
 On Debian or Ubuntu:
 
 ```sh
-sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-svg-dev liblcms2-dev \
-    libqpdf-dev qt6-tools-dev qt6-l10n-tools qt6-translations-l10n
+sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-svg-dev qt6-pdf-dev \
+    liblcms2-dev libqpdf-dev qt6-tools-dev qt6-l10n-tools qt6-translations-l10n
 # optional: HEIF, AVIF, JPEG XL and RAW support
 sudo apt install kimageformat6-plugins
 ```
@@ -123,7 +130,7 @@ in `I18N_TRANSLATED_LANGUAGES` (top `CMakeLists.txt`), its name in `languages()`
 (`src/app/application.cpp`), and its texts in the installers in `packaging`.
 
 Windows builds use the same presets from a Visual Studio developer prompt, with Qt installed
-by the Qt Online Installer or `aqtinstall`, and lcms2 and qpdf from [vcpkg](https://vcpkg.io): set
+by the Qt Online Installer or `aqtinstall` (with the `qtpdf` module), and lcms2 and qpdf from [vcpkg](https://vcpkg.io): set
 `CMAKE_TOOLCHAIN_FILE` to vcpkg's `scripts/buildsystems/vcpkg.cmake` and it installs what
 `vcpkg.json` lists while CMake configures. `scripts/windows-installer.ps1` builds the
 installer there, with windeployqt and [NSIS](https://nsis.sourceforge.io); see its help
@@ -145,6 +152,8 @@ bleedbuddy-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
 bleedbuddy-cli grid holidays/ --cell 9x13cm --bleed 2mm --gap 4mm   # as many as fit per sheet
 bleedbuddy-cli grid a.jpg b.jpg c.jpg --columns 2 --rows 2 --cut-lines
 bleedbuddy-cli grid card.png --cell 85x55mm --margin 5mm --copies fill  # business cards
+bleedbuddy-cli grid cards.pdf --cell 85x55mm --bleed 3mm --copies fill  # each page, its own bleed
+bleedbuddy-cli poster design.pdf#page=2 --width 120cm   # page 2 of a PDF, sharp at any size
 bleedbuddy-cli batch --preset labels-63-5x38-1-mm-avery-l7160-herma-4677 label.png -o labels.pdf
 bleedbuddy-cli contact holidays/ --columns 5 --rows 6                # an overview with captions
 bleedbuddy-cli presets                                             # built-in and saved presets
@@ -158,7 +167,11 @@ bleedbuddy-cli calibration --paper A4 -o calibration.pdf  # a 100 mm square to m
 
 Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--paper` takes a
 format name or any size such as `300x200mm`; `--crop` is x, y, width and height in percent.
-`grid` and `contact` take several images, and a folder stands for the images in it. Photos are
+`grid` and `contact` take several images, and a folder stands for the images in it. A PDF
+stands for each of its pages and `file.pdf#page=2` for one; PDF pages and SVG drawings are
+rendered as large as the print resolution needs (up to 256 megapixels), so they never print
+soft, and a page exported with a bleed is cut at its TrimBox unless `--crop` says otherwise.
+Photos are
 loaded only as large as the print resolution needs: 300 dpi, or what `--dpi` or the preset
 says (50 to 2400); a smaller photo is used as it is. A photo that prints below 150 dpi, or
 what `--min-dpi` or the preset says, gets a warning, as it will look soft. `--sheets` writes

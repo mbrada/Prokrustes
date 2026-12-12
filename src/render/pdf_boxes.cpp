@@ -15,6 +15,7 @@
 #include <qpdf/QPDFPageObjectHelper.hh>
 #include <qpdf/QPDFWriter.hh>
 
+#include <algorithm>
 #include <exception>
 #endif
 
@@ -91,11 +92,89 @@ void useCmykForRgb(QPDFPageObjectHelper &page)
         pattern.setArrayItem(1, QPDFObjectHandle::newName("/DeviceCMYK"));
 }
 
+// A box of a page as a rectangle in user space, whichever corners the PDF gives.
+QRectF boxRect(QPDFObjectHandle box)
+{
+    const Rectangle r = box.getArrayAsRectangle();
+    return QRectF(QPointF(std::min(r.llx, r.urx), std::min(r.lly, r.ury)),
+                  QPointF(std::max(r.llx, r.urx), std::max(r.lly, r.ury)));
+}
+
+// `share` (0..1, y down) of a page turned `degrees` clockwise, as it is shown.
+QRectF turnedShare(const QRectF &share, int degrees)
+{
+    const double x = share.x();
+    const double y = share.y();
+    const double w = share.width();
+    const double h = share.height();
+    switch ((degrees % 360 + 360) % 360) {
+    case 90:
+        return QRectF(1.0 - y - h, x, h, w);
+    case 180:
+        return QRectF(1.0 - x - w, 1.0 - y - h, w, h);
+    case 270:
+        return QRectF(y, 1.0 - x - w, h, w);
+    default:
+        return share;
+    }
+}
+
 } // namespace
 
 bool canWritePageBoxes()
 {
     return true;
+}
+
+std::optional<QRectF> pdfTrimShare(const QString &path, int page)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || page < 1)
+        return std::nullopt;
+    // Mapped, so that only the parts qpdf reads come from the disk.
+    const qint64 size = file.size();
+    QByteArray copy;
+    const char *data = reinterpret_cast<const char *>(file.map(0, size));
+    if (!data) {
+        copy = file.readAll();
+        data = copy.constData();
+    }
+    try {
+        QPDF pdf;
+        pdf.setSuppressWarnings(true);
+        pdf.processMemoryFile(path.toUtf8().constData(), data, static_cast<size_t>(size));
+        std::vector<QPDFPageObjectHelper> pages = QPDFPageDocumentHelper(pdf).getAllPages();
+        if (static_cast<size_t>(page) > pages.size())
+            return std::nullopt;
+        QPDFPageObjectHelper &helper = pages[static_cast<size_t>(page - 1)];
+        // Not const: qpdf before 11 has no const accessors.
+        QPDFObjectHandle object = helper.getObjectHandle();
+        QPDFObjectHandle trimBox = object.getKey("/TrimBox");
+        QPDFObjectHandle mediaBox = helper.getAttribute("/MediaBox", false);
+        if (!trimBox.isRectangle() || !mediaBox.isRectangle())
+            return std::nullopt;
+        // What is shown, and rendered: the CropBox within the MediaBox.
+        QRectF shown = boxRect(mediaBox);
+        if (QPDFObjectHandle cropBox = helper.getAttribute("/CropBox", false);
+            cropBox.isRectangle())
+            shown = shown.intersected(boxRect(cropBox));
+        const QRectF trim = boxRect(trimBox).intersected(shown);
+        if (shown.isEmpty() || trim.isEmpty())
+            return std::nullopt;
+        // User space has y up; shares have it down from the top.
+        const QRectF share((trim.left() - shown.left()) / shown.width(),
+                           (shown.bottom() - trim.bottom()) / shown.height(),
+                           trim.width() / shown.width(), trim.height() / shown.height());
+        constexpr double kWhole = 1e-4;
+        if (share.width() > 1.0 - kWhole && share.height() > 1.0 - kWhole)
+            return std::nullopt;
+        int degrees = 0;
+        if (QPDFObjectHandle rotate = helper.getAttribute("/Rotate", false); rotate.isInteger())
+            degrees = static_cast<int>(rotate.getIntValue());
+        return turnedShare(share, degrees);
+    } catch (const std::exception &) {
+        return std::nullopt;
+    }
 }
 
 bool writePageBoxes(const QString &path, const core::Layout &layout, QString *error, bool cmyk)
@@ -154,6 +233,11 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
 bool canWritePageBoxes()
 {
     return false;
+}
+
+std::optional<QRectF> pdfTrimShare(const QString &, int)
+{
+    return std::nullopt;
 }
 
 bool writePageBoxes(const QString &, const core::Layout &, QString *, bool)

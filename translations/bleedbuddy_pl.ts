@@ -465,6 +465,10 @@ Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii ci�
         <translation>Nie można odczytać tego pliku</translation>
     </message>
     <message>
+        <source>Vector, sharp at any size</source>
+        <translation>Wektor, ostry w każdym rozmiarze</translation>
+    </message>
+    <message>
         <source>%1 × %2 px, %3 dpi</source>
         <translation>%1 × %2 px, %3 dpi</translation>
     </message>
@@ -506,6 +510,24 @@ Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii ci�
     <message>
         <source>No preview: not an image Qt can read.</source>
         <translation>Brak podglądu: Qt nie potrafi odczytać tego pliku jako obrazu.</translation>
+    </message>
+    <message>
+        <source>PDF, %1 pages</source>
+        <translation>PDF, liczba stron: %1</translation>
+    </message>
+    <message>
+        <source>PDF, 1 page</source>
+        <translation>PDF, 1 strona</translation>
+    </message>
+    <message>
+        <source>SVG drawing</source>
+        <translation>Rysunek SVG</translation>
+    </message>
+    <message>
+        <source>%1 · %2
+Vector: prints sharp at any size</source>
+        <translation>%1 · %2
+Wektor: drukuje się ostro w każdym rozmiarze</translation>
     </message>
     <message>
         <source>%1 × %2 px · %3
@@ -1016,6 +1038,10 @@ przy 150 dpi: %5</translation>
 <context>
     <name>bb::app::ModePanel</name>
     <message>
+        <source>Vector drawing, printed at %1 dpi</source>
+        <translation>Rysunek wektorowy, drukowany w %1 dpi</translation>
+    </message>
+    <message>
         <source>Image %1 × %2 px, %3 dpi, printed at %4 dpi</source>
         <translation>Obraz %1 × %2 px, %3 dpi, drukowany w %4 dpi</translation>
     </message>
@@ -1313,6 +1339,10 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     <message>
         <source>Image %1 of the job has no path.</source>
         <translation>Obraz nr %1 w zadaniu nie ma ścieżki.</translation>
+    </message>
+    <message>
+        <source>Image %1 of the job has no valid page number.</source>
+        <translation>Obraz nr %1 w zadaniu nie ma prawidłowego numeru strony.</translation>
     </message>
     <message>
         <source>Image %1 of the job turns by 90, 180 or 270 degrees only.</source>
@@ -1763,6 +1793,66 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>Writing to the output device failed.</source>
         <translation>Zapis na urządzenie wyjściowe nie powiódł się.</translation>
+    </message>
+    <message>
+        <source>Not enough memory to render the drawing at %1 × %2 px.</source>
+        <translation>Za mało pamięci, by wyrenderować rysunek w rozmiarze %1 × %2 px.</translation>
+    </message>
+    <message>
+        <source>An SVG drawing has one page only.</source>
+        <translation>Rysunek SVG ma tylko jedną stronę.</translation>
+    </message>
+    <message>
+        <source>The file is not an SVG drawing that can be read.</source>
+        <translation>Plik nie jest czytelnym rysunkiem SVG.</translation>
+    </message>
+    <message>
+        <source>The drawing has no size.</source>
+        <translation>Rysunek nie ma rozmiaru.</translation>
+    </message>
+    <message>
+        <source>The file cannot be opened.</source>
+        <translation>Nie można otworzyć pliku.</translation>
+    </message>
+    <message>
+        <source>The file is not a PDF, or it is damaged.</source>
+        <translation>Plik nie jest plikiem PDF lub jest uszkodzony.</translation>
+    </message>
+    <message>
+        <source>The PDF is protected by a password.</source>
+        <translation>Plik PDF jest chroniony hasłem.</translation>
+    </message>
+    <message>
+        <source>The PDF is encrypted in a way that cannot be read.</source>
+        <translation>Plik PDF jest zaszyfrowany w sposób, którego nie można odczytać.</translation>
+    </message>
+    <message>
+        <source>The PDF cannot be read.</source>
+        <translation>Nie można odczytać pliku PDF.</translation>
+    </message>
+    <message>
+        <source>The PDF has no page %1, only one.</source>
+        <translation>Plik PDF nie ma strony %1, ma tylko jedną.</translation>
+    </message>
+    <message>
+        <source>The PDF has no page %1, only %2.</source>
+        <translation>Plik PDF nie ma strony %1, liczba stron to tylko %2.</translation>
+    </message>
+    <message>
+        <source>Page %1 of the PDF has no size.</source>
+        <translation>Strona %1 pliku PDF nie ma rozmiaru.</translation>
+    </message>
+    <message>
+        <source>Page %1 of the PDF cannot be rendered at %2 × %3 px.</source>
+        <translation>Nie można wyrenderować strony %1 pliku PDF w rozmiarze %2 × %3 px.</translation>
+    </message>
+    <message>
+        <source>This build of BleedBuddy cannot read PDF files.</source>
+        <translation>Ta wersja BleedBuddy nie odczytuje plików PDF.</translation>
+    </message>
+    <message>
+        <source>%1, page %2</source>
+        <translation>%1, strona %2</translation>
     </message>
 </context>
 <context>

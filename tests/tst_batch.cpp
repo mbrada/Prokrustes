@@ -3,6 +3,8 @@
 
 #include "batch/batch.h"
 #include "batch/presetstore.h"
+#include "render/drawing.h"
+#include "render/imageio.h"
 
 #include <QDir>
 #include <QFile>
@@ -83,6 +85,7 @@ private slots:
     void printsOnAPagedDevice();
     void followsThePrintResolution();
     void namesSoftImages();
+    void drawingsNeverPrintSoft();
     void writesCmykPdfs();
     void stopsWhenCancelled();
     void refusesWhatCannotWork();
@@ -318,6 +321,45 @@ void TestBatch::namesSoftImages()
     report = batch::runBatch(spec);
     QVERIFY(report.succeeded());
     QVERIFY(report.softImages.empty());
+}
+
+void TestBatch::drawingsNeverPrintSoft()
+{
+    // 60 x 40 px as a photo would be soft anywhere; as a drawing it is sharp at any size.
+    QTemporaryDir dir;
+    const QString svg = QFINDTESTDATA("data/vector/drawing.svg");
+    batch::BatchSpec spec;
+    spec.preset = preset("10x15-cm-borderless");
+    spec.images = {{svg, {}}};
+    spec.target = dir.filePath(QStringLiteral("out"));
+    batch::BatchReport report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QCOMPARE(report.sheets, 1);
+    QVERIFY(report.softImages.empty());
+    QCOMPARE(fileNames(report.outputs), QStringList{QStringLiteral("drawing-photo.pdf")});
+
+    // Each page of a PDF its own document, named with the page.
+    if (!render::canReadPdf())
+        QSKIP("built without Qt PDF");
+    const QString pdf = QFINDTESTDATA("data/vector/cards.pdf");
+    spec.images.clear();
+    for (const QString &page : render::expandSources({pdf}))
+        spec.images.push_back({page, {}});
+    QCOMPARE(spec.images.size(), size_t(2));
+    report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QVERIFY(report.softImages.empty());
+    QCOMPARE(fileNames(report.outputs),
+             (QStringList{QStringLiteral("cards-1-photo.pdf"),
+                          QStringLiteral("cards-2-photo.pdf")}));
+
+    // A contact sheet names the pages, without a size in pixels.
+    spec.preset = preset("a4-contact-sheet");
+    spec.output = batch::BatchOutput::CombinedPdf;
+    spec.target = dir.filePath(QStringLiteral("pages.pdf"));
+    report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QCOMPARE(report.images, 2);
 }
 
 void TestBatch::writesCmykPdfs()

@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "render/drawing.h"
 #include "render/imageio.h"
+#include "render/pdf_boxes.h"
 #include "render/printimages.h"
 
 #include <QFile>
@@ -32,6 +34,13 @@ private slots:
     void printImagesLoadWhatThePrintNeeds();
     void printImagesKeepRecentOnes();
     void sortsNamesNaturally();
+    void sourcePathsNamePages();
+    void svgPrintsSharpAtAnySize();
+    void drawingRenderSizeHasALimit();
+    void pdfPagesAreSources();
+    void pdfPagesRenderTurned();
+    void pdfTrimBoxIsTheCrop();
+    void foldersListDrawings();
 
 private:
     QString writeImage(const QString &name, QSize size, const char *format,
@@ -221,6 +230,181 @@ void TestImageIo::sortsNamesNaturally()
 
     for (const QString &name : expected)
         QVERIFY(!naturalLess(name, name));
+}
+
+void TestImageIo::sourcePathsNamePages()
+{
+    const SourceFile page = splitSource(QStringLiteral("/photos/cards.pdf#page=12"));
+    QCOMPARE(page.file, QStringLiteral("/photos/cards.pdf"));
+    QCOMPARE(page.page, 12);
+    QCOMPARE(pageSource(page.file, page.page), QStringLiteral("/photos/cards.pdf#page=12"));
+    QCOMPARE(pageSource(page.file, 0), page.file);
+    QCOMPARE(splitSource(QStringLiteral("CARDS.PDF#page=2")).page, 2);
+    // Only PDF files have pages, from 1, and nothing may follow the number.
+    for (const char *path : {"cards.pdf", "a.png#page=2", "cards.pdf#page=0",
+                             "cards.pdf#page=2x", "cards.pdf#page=1234567", "#page=2"}) {
+        const SourceFile whole = splitSource(QString::fromLatin1(path));
+        QCOMPARE(whole.file, QString::fromLatin1(path));
+        QCOMPARE(whole.page, 0);
+    }
+    QCOMPARE(sourceName(QStringLiteral("/photos/cards.pdf#page=2")),
+             QStringLiteral("cards.pdf, page 2"));
+    QCOMPARE(sourceName(QStringLiteral("/photos/a.b.png")), QStringLiteral("a.b.png"));
+    QCOMPARE(sourceBaseName(QStringLiteral("/photos/cards.pdf#page=2")), QStringLiteral("cards-2"));
+    QCOMPARE(sourceBaseName(QStringLiteral("/photos/a.b.png")), QStringLiteral("a.b"));
+
+    QVERIFY(isVectorSource(QStringLiteral("logo.SVG")));
+    QVERIFY(isVectorSource(QStringLiteral("logo.svgz")));
+    QCOMPARE(isVectorSource(QStringLiteral("cards.pdf#page=2")), canReadPdf());
+    QVERIFY(!isVectorSource(QStringLiteral("photo.jpg")));
+}
+
+void TestImageIo::svgPrintsSharpAtAnySize()
+{
+    // 60 x 40 px: blue, with an orange circle in the middle.
+    const QString svg = QFINDTESTDATA("data/vector/drawing.svg");
+    QVERIFY(!svg.isEmpty());
+    QCOMPARE(readImageSize(svg), QSize(60, 40));
+    QCOMPARE(loadImage(svg).size(), QSize(60, 40));
+
+    // Unlike a photo, a drawing grows to what the print needs.
+    const QImage print = loadImageForPrint(svg, QSizeF(600, 100));
+    QCOMPARE(print.size(), QSize(600, 400));
+    QVERIFY(!print.hasAlphaChannel());
+    QCOMPARE(print.pixelColor(300, 200), QColor(0xd9, 0x54, 0x1a));
+    QCOMPARE(print.pixelColor(5, 5), QColor(0x1d, 0x4e, 0x89));
+    QCOMPARE(loadImageForPrint(svg, QSizeF(30, 10)).size(), QSize(30, 20));
+
+    const ImagePreview preview = loadImagePreview(svg, 300);
+    QVERIFY2(preview.error.isEmpty(), qPrintable(preview.error));
+    QVERIFY(preview.vector);
+    QCOMPARE(preview.pages, 0);
+    QCOMPARE(preview.pixelSize, QSize(60, 40));
+    QCOMPARE(preview.thumbnail.size(), QSize(300, 200));
+    QVERIFY(preview.trim.isEmpty());
+
+    // Not an SVG at all.
+    QFile file(m_dir.filePath(QStringLiteral("broken.svg")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("not a drawing\n");
+    file.close();
+    QString error;
+    QVERIFY(!readImageSize(file.fileName(), &error).isValid());
+    QVERIFY(!error.isEmpty());
+    QVERIFY(!loadImagePreview(file.fileName(), 100).error.isEmpty());
+}
+
+void TestImageIo::drawingRenderSizeHasALimit()
+{
+    QCOMPARE(drawingRenderSize(QSizeF(100, 50), QSizeF(1000, 100)), QSize(1000, 500));
+    QCOMPARE(drawingRenderSize(QSizeF(100, 50), QSizeF(10, 1)), QSize(10, 5));
+    QCOMPARE(drawingRenderSize(QSizeF(100.4, 50.2), QSizeF()), QSize(101, 51));
+    QCOMPARE(drawingRenderSize(QSizeF(), QSizeF(10, 10)), QSize());
+    // A wall: the most pixels there may be, in its shape.
+    const QSize wall = drawingRenderSize(QSizeF(200, 100), QSizeF(200000, 100000));
+    QVERIFY(double(wall.width()) * wall.height() <= kMaxDrawingPixels);
+    QVERIFY(double(wall.width()) * wall.height() > 0.99 * kMaxDrawingPixels);
+    QCOMPARE(wall.width() / 2, wall.height());
+}
+
+void TestImageIo::pdfPagesAreSources()
+{
+    if (!canReadPdf())
+        QSKIP("built without Qt PDF");
+    // Two pages: a business card of 91 x 61 mm with a 3 mm bleed, and its back.
+    const QString pdf = QFINDTESTDATA("data/vector/cards.pdf");
+    QVERIFY(!pdf.isEmpty());
+    const QString first = pageSource(pdf, 1);
+    const QString second = pageSource(pdf, 2);
+    const QString png = writeImage(QStringLiteral("between.png"), QSize(30, 20), "png");
+    QCOMPARE(expandSources({pdf, png, second}), (QStringList{first, second, png, second}));
+    QCOMPARE(expandSources({m_dir.filePath(QStringLiteral("missing.pdf"))}),
+             QStringList{m_dir.filePath(QStringLiteral("missing.pdf"))});
+
+    // In points; the back is turned upright by /Rotate.
+    QCOMPARE(readImageSize(first), QSize(258, 173));
+    QCOMPARE(readImageSize(pdf), QSize(258, 173));
+    QCOMPARE(readImageSize(second), QSize(173, 258));
+    QString error;
+    QVERIFY(!readImageSize(pageSource(pdf, 3), &error).isValid());
+    QVERIFY2(error.contains(u"page 3"), qPrintable(error));
+
+    const ImagePreview preview = loadImagePreview(first, 200);
+    QVERIFY2(preview.error.isEmpty(), qPrintable(preview.error));
+    QVERIFY(preview.vector);
+    QCOMPARE(preview.pages, 2);
+    QCOMPARE(preview.pixelSize, QSize(258, 173));
+    QCOMPARE(preview.thumbnail.width(), 200);
+    // The page is paper: white where it leaves it transparent.
+    QVERIFY(!preview.thumbnail.hasAlphaChannel());
+    QCOMPARE(preview.thumbnail.pixelColor(100, 30), QColor(Qt::white));
+
+    // Rendered at 300 dpi: 91 mm are 1075 px.
+    const QImage print = loadImageForPrint(first, QSizeF(1075, 10));
+    QCOMPARE(print.width(), 1075);
+    QVERIFY(qAbs(print.height() - 721) <= 1);
+}
+
+void TestImageIo::pdfPagesRenderTurned()
+{
+    if (!canReadPdf())
+        QSKIP("built without Qt PDF");
+    // The back is landscape in the file, with a blue strip on its left edge; /Rotate 90
+    // shows it upright with the strip on top.
+    const QImage back = loadImage(pageSource(QFINDTESTDATA("data/vector/cards.pdf"), 2));
+    QCOMPARE(back.size(), QSize(173, 258));
+    const QColor blue(0x1c, 0x4f, 0x8a);
+    const QColor orange(0xd9, 0x54, 0x1a);
+    const auto near = [](QColor a, QColor b) {
+        return qAbs(a.red() - b.red()) < 6 && qAbs(a.green() - b.green()) < 6
+               && qAbs(a.blue() - b.blue()) < 6;
+    };
+    QVERIFY(near(back.pixelColor(86, 3), blue));
+    QVERIFY(near(back.pixelColor(86, 129), orange));
+    QVERIFY(near(back.pixelColor(3, 129), orange));
+}
+
+void TestImageIo::pdfTrimBoxIsTheCrop()
+{
+    if (!canReadPdf() || !canWritePageBoxes())
+        QSKIP("built without Qt PDF or qpdf");
+    const QString pdf = QFINDTESTDATA("data/vector/cards.pdf");
+    const auto fuzzy = [](const QRectF &a, const QRectF &b) {
+        return qAbs(a.left() - b.left()) < 1e-3 && qAbs(a.top() - b.top()) < 1e-3
+               && qAbs(a.right() - b.right()) < 1e-3 && qAbs(a.bottom() - b.bottom()) < 1e-3;
+    };
+    // 3 mm (8.5 pt) inside the 257.95 x 172.91 pt page on every side.
+    const QRectF card(8.5 / 257.95, 8.5 / 172.91, 240.95 / 257.95, 155.91 / 172.91);
+    const std::optional<QRectF> front = sourceTrim(pageSource(pdf, 1));
+    QVERIFY(front);
+    QVERIFY(fuzzy(*front, card));
+    QVERIFY(fuzzy(loadImagePreview(pageSource(pdf, 1), 100).trim, card));
+    // The back is cut 3 mm from the edge that /Rotate 90 turns to the top.
+    const std::optional<QRectF> back = sourceTrim(pageSource(pdf, 2));
+    QVERIFY(back);
+    QVERIFY(fuzzy(*back, QRectF(0.0, 8.5 / 257.95, 1.0, 249.45 / 257.95)));
+
+    QVERIFY(!sourceTrim(QFINDTESTDATA("data/vector/drawing.svg")));
+    QVERIFY(!sourceTrim(writeImage(QStringLiteral("trim.png"), QSize(30, 20), "png")));
+    QVERIFY(!sourceTrim(pageSource(pdf, 3)));
+}
+
+void TestImageIo::foldersListDrawings()
+{
+    QTemporaryDir dir;
+    for (const char *name : {"b.svg", "a.png", "c.pdf", "notes.txt"}) {
+        QFile file(dir.filePath(QString::fromLatin1(name)));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+    }
+    const QString pdf = dir.filePath(QStringLiteral("c.pdf"));
+    QStringList found = imageFilesIn(dir.path());
+    if (canReadPdf())
+        QVERIFY(found.contains(pdf));
+    // Without Qt PDF, an image plugin of Qt's may still list it.
+    found.removeAll(pdf);
+    QCOMPARE(found, (QStringList{dir.filePath(QStringLiteral("a.png")),
+                                 dir.filePath(QStringLiteral("b.svg"))}));
+    QVERIFY(imageFilePatterns().contains(QStringLiteral("*.svg")));
 }
 
 QTEST_MAIN(TestImageIo)

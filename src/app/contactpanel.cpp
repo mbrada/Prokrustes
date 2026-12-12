@@ -123,7 +123,9 @@ LayoutResult ContactPanel::compute(const LayoutInput &input) const
     std::vector<core::GridImage> images = gridImages(input);
     if (m_captions->isChecked()) {
         for (size_t i = 0; i < images.size(); ++i)
-            images[i].caption = core::contactCaption(input.images[i].name, input.images[i].pixels);
+            // A drawing's natural size is no pixel count: its name says enough.
+            images[i].caption = core::contactCaption(
+                input.images[i].name, input.images[i].vector ? QSize() : input.images[i].pixels);
     }
     const QString title = m_title->text().trimmed().isEmpty() ? input.folder
                                                                : m_title->text().trimmed();

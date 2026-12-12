@@ -10,7 +10,11 @@
 #include "batch/presetstore.h"
 #include "core/preset.h"
 #include "core/units.h"
+#include "batch/jobfile.h"
 #include "render/colour.h"
+#include "render/drawing.h"
+#include "render/imageio.h"
+#include "render/pdf_boxes.h"
 
 #include <QAction>
 #include <QCheckBox>
@@ -21,6 +25,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -153,6 +158,8 @@ private slots:
     void appliesBuiltInPresets();
     void savesAndDeletesPresets();
     void savesAndOpensJobs();
+    void drawingsPrintSharp();
+    void pdfPagesAreImages();
     void applicationIcon();
     void aboutBoxShowsTheLogo();
     void imageListHasMargins();
@@ -1097,6 +1104,86 @@ void TestMainWindow::savesAndOpensJobs()
     QCOMPARE(child<QLineEdit>(window, "contactTitle")->text(), QStringLiteral("Holiday"));
     QVERIFY2(window.layout().isValid(), qPrintable(window.layout().error));
     QCOMPARE(window.layout().sheets.front().placements.size(), size_t(2));
+}
+
+// A drawing of 60 x 40 px as a poster: a photo that small would print soft, a drawing never.
+void TestMainWindow::drawingsPrintSharp()
+{
+    bb::app::MainWindow window;
+    QString error;
+    QVERIFY2(window.openImage(QFINDTESTDATA("data/vector/drawing.svg"), &error), qPrintable(error));
+    const bb::app::ImageEntry *entry = window.imageList()->currentEntry();
+    QVERIFY(entry && entry->vector);
+    QCOMPARE(entry->pixels, QSize(60, 40));
+    QVERIFY2(summaryText(window).contains(QStringLiteral("Vector drawing, printed at 300 dpi")),
+             qPrintable(summaryText(window)));
+    QVERIFY(!summaryText(window).contains(QStringLiteral("soft")));
+    const QListWidgetItem *item = child<QListWidget>(window, "imageList")->item(0);
+    QVERIFY2(item->text().contains(QStringLiteral("Vector, sharp at any size")),
+             qPrintable(item->text()));
+    QVERIFY(item->toolTip().indexOf(QStringLiteral("soft")) < 0);
+}
+
+// A PDF of two pages opens as two images, each cut at its trim when it has a bleed, and a
+// job keeps the pages and the crops.
+void TestMainWindow::pdfPagesAreImages()
+{
+    if (!bb::render::canReadPdf())
+        QSKIP("built without Qt PDF");
+    QTemporaryDir dir;
+    const QString pdf = dir.filePath(QStringLiteral("cards.pdf"));
+    QVERIFY(QFile::copy(QFINDTESTDATA("data/vector/cards.pdf"), pdf));
+    const QString jobPath = dir.filePath(QStringLiteral("cards.bbjob"));
+    {
+        bb::app::MainWindow window;
+        window.resize(1100, 750);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(window.openImage(pdf));
+        QCOMPARE(window.imageList()->count(), 2);
+        QTRY_VERIFY(!window.imageList()->isLoading());
+        QCOMPARE(window.imageList()->paths(),
+                 (QStringList{bb::render::pageSource(pdf, 1), bb::render::pageSource(pdf, 2)}));
+        QVERIFY(window.windowTitle().startsWith(QStringLiteral("cards.pdf, page 1")));
+        const auto *list = child<QListWidget>(window, "imageList");
+        QVERIFY2(list->item(1)->text().startsWith(QStringLiteral("cards.pdf, page 2\n")),
+                 qPrintable(list->item(1)->text()));
+        if (bb::render::canWritePageBoxes()) {
+            const QRectF crop = window.imageList()->entry(0)->adjust.crop;
+            QVERIFY(qAbs(crop.left() - 8.5 / 257.95) < 1e-3);
+            QVERIFY(qAbs(crop.width() - 240.95 / 257.95) < 1e-3);
+        }
+
+        // Business cards: ten of each page, no warnings about resolution.
+        const std::vector<bb::core::LayoutPreset> presets = bb::batch::builtInPresets();
+        const auto cards = std::find_if(presets.begin(), presets.end(), [](const auto &preset) {
+            return preset.name.contains(QStringLiteral("85×55"));
+        });
+        QVERIFY(cards != presets.end());
+        window.applyPreset(*cards);
+        QCOMPARE(window.layout().sheetCount(), 2);
+        QVERIFY2(summaryText(window).contains(QStringLiteral("2 photos, 10 copies each, on 2 "
+                                                             "sheets")),
+                 qPrintable(summaryText(window)));
+        QVERIFY(!summaryText(window).contains(QStringLiteral("dpi")));
+        saveScreenshot(window, QStringLiteral("mainwindow-pdf-cards.png"));
+
+        // The user's own crop stays, in the job too.
+        window.imageList()->setAdjust(1, {1, QRectF(0.1, 0.1, 0.5, 0.5)});
+        QString error;
+        QVERIFY2(window.saveJob(jobPath, &error), qPrintable(error));
+    }
+
+    const std::optional<bb::batch::Job> job = bb::batch::readJobFile(jobPath);
+    QVERIFY(job);
+    QCOMPARE(job->images[1].path, bb::render::pageSource(pdf, 2));
+    bb::app::MainWindow window;
+    QVERIFY(window.openJob(jobPath));
+    QCOMPARE(window.imageList()->count(), 2);
+    QTRY_VERIFY(!window.imageList()->isLoading());
+    QCOMPARE(window.imageList()->entry(0)->adjust, job->images[0].adjust);
+    QCOMPARE(window.imageList()->entry(1)->adjust,
+             (bb::core::ImageAdjust{1, QRectF(0.1, 0.1, 0.5, 0.5)}));
 }
 
 QTEST_MAIN(TestMainWindow)

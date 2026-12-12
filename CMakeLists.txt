@@ -14,7 +14,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # 6.8 brings PDF/X-4, PDF output intents and CMYK images in QtGui. Svg draws the icons
-# of the actions.
+# of the actions and SVG drawings used as pictures.
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets PrintSupport Concurrent Svg)
 # English in the sources; translations/ has the other languages of the user interface.
 qt_standard_project_setup(REQUIRES 6.8
@@ -26,6 +26,18 @@ include(CTest)
 # QPdfWriter rounds the page size and writes no trim or bleed box; qpdf fixes that
 # afterwards. See docs/adr/0002-pdf-page-boxes.md.
 option(BB_WITH_QPDF "Write exact MediaBox, TrimBox and BleedBox into PDFs (needs qpdf)" ON)
+
+# PDF pages as pictures, rendered by Qt PDF (PDFium inside, part of Qt WebEngine's
+# sources). Without it, SVG drawings still work and PDFs are not offered.
+option(BB_WITH_QTPDF "Read pages of PDF files as images (needs Qt PDF)" ON)
+if(BB_WITH_QTPDF)
+    find_package(Qt6 QUIET COMPONENTS Pdf)
+    if(NOT Qt6Pdf_FOUND)
+        message(FATAL_ERROR "Qt PDF was not found. Install it (Debian, Ubuntu: qt6-pdf-dev; "
+                            "Qt's installer or aqtinstall: the qtpdf module) or configure "
+                            "with -DBB_WITH_QTPDF=OFF to build without PDF sources.")
+    endif()
+endif()
 
 # Names the desktop file, the icon and the AppStream metadata on Linux (packaging/linux).
 set(BB_APP_ID cz.miloslavbrada.BleedBuddy)
