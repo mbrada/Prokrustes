@@ -94,7 +94,8 @@ struct CellSettings
     int columns = 2; // for GridCells::Count
     int rows = 2;
     QSizeF cellSize{mmToPt(90.0), mmToPt(130.0)}; // for GridCells::Size, width × height
-    double gap = 0.0; // between columns and between rows
+    double columnGap = 0.0; // paper between columns
+    double rowGap = 0.0;    // and between rows; label sheets often have none there
 };
 
 struct GridSettings
@@ -102,11 +103,15 @@ struct GridSettings
     CellSettings cells;
     CellSizing sizing = CellSizing::Fill;
     bool autoRotate = true;
+    // Cells for each image: 1, more to repeat it (business cards, labels), or kFillSheet
+    // for a sheet of each.
+    int copies = 1;
 };
 
 struct ContactSettings
 {
-    CellSettings cells{GridCells::Count, 4, 5, {mmToPt(90.0), mmToPt(130.0)}, mmToPt(5.0)};
+    CellSettings cells{GridCells::Count, 4, 5, {mmToPt(90.0), mmToPt(130.0)}, mmToPt(5.0),
+                       mmToPt(5.0)};
     bool captions = true;
     QString title; // empty: the name of the folder the photos are in
 };
@@ -146,6 +151,8 @@ inline constexpr int kPresetVersion = 1;
 // CMYK output adds "colour": {"output": "cmyk", "profile": "fogra39", "intent":
 // "relative", "blackPointCompensation": true}; RGB, the default, leaves it out, so
 // versions that predate it read the preset as they always did.
+// Cells have "gap", between columns and rows, and "rowGap" when the rows differ; a grid
+// has "copies" (a number, or "fill" for a sheet of each) when that is not 1.
 QJsonObject presetToJson(const LayoutPreset &preset);
 
 // A preset from JSON as presetToJson() writes it. Missing values keep their defaults, so

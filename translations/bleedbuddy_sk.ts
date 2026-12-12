@@ -319,6 +319,18 @@
         <translation>Pri vyplnení sa každá fotka oreže na tvar svojho políčka; celá fotka nechá vedľa seba voľný papier.</translation>
     </message>
     <message>
+        <source>How many cells each photo gets: more than one for business cards, labels or ID photos.</source>
+        <translation>Koľko políčok dostane každá fotka: viac ako jedno pre vizitky, štítky alebo preukazové fotky.</translation>
+    </message>
+    <message>
+        <source>A sheet of each</source>
+        <translation>Celý hárok z každej</translation>
+    </message>
+    <message>
+        <source>Fills a whole sheet with each photo.</source>
+        <translation>Každou fotkou zaplní celý hárok.</translation>
+    </message>
+    <message>
         <source>Turn photos to fit</source>
         <translation>Otáčať fotky, aby sa zmestili</translation>
     </message>
@@ -347,12 +359,20 @@
         <translation>Výška:</translation>
     </message>
     <message>
-        <source>Gap:</source>
-        <translation>Medzera:</translation>
+        <source>Between columns:</source>
+        <translation>Medzi stĺpcami:</translation>
+    </message>
+    <message>
+        <source>Between rows:</source>
+        <translation>Medzi riadkami:</translation>
     </message>
     <message>
         <source>Photo:</source>
         <translation>Fotka:</translation>
+    </message>
+    <message>
+        <source>Copies:</source>
+        <translation>Kópie:</translation>
     </message>
     <message>
         <source>Grid</source>
@@ -383,6 +403,10 @@
     <message>
         <source>%1 photos</source>
         <translation>Fotky: %1</translation>
+    </message>
+    <message>
+        <source>, %1 copies each,</source>
+        <translation>, každá %1×,</translation>
     </message>
     <message>
         <source> on 1 sheet</source>
@@ -1322,6 +1346,30 @@ Posledný rad je vysoký len %1.%2</translation>
         <translation>Kontaktný hárok A4</translation>
     </message>
     <message>
+        <source>Business cards 85×55 mm</source>
+        <translation>Vizitky 85×55 mm</translation>
+    </message>
+    <message>
+        <source>ID photos 35×45 mm on 10×15 cm</source>
+        <translation>Preukazové fotky 35×45 mm na 10×15 cm</translation>
+    </message>
+    <message>
+        <source>Labels 63.5×38.1 mm (Avery L7160, Herma 4677)</source>
+        <translation>Štítky 63,5×38,1 mm (Avery L7160, Herma 4677)</translation>
+    </message>
+    <message>
+        <source>Labels 99.1×38.1 mm (Avery L7163, Herma 4678)</source>
+        <translation>Štítky 99,1×38,1 mm (Avery L7163, Herma 4678)</translation>
+    </message>
+    <message>
+        <source>Labels 70×37 mm (Avery 3474, Herma 4464)</source>
+        <translation>Štítky 70×37 mm (Avery 3474, Herma 4464)</translation>
+    </message>
+    <message>
+        <source>Labels 2.625×1 in (Avery 5160)</source>
+        <translation>Štítky 2,625×1 in (Avery 5160)</translation>
+    </message>
+    <message>
         <source>A preset needs a name with a letter or a digit.</source>
         <translation>Názov predvoľby musí obsahovať písmeno alebo číslicu.</translation>
     </message>
@@ -1445,6 +1493,14 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
         <source>There are no photos to place.</source>
         <translation>Nie sú žiadne fotky na umiestnenie.</translation>
     </message>
+    <message>
+        <source>The number of copies cannot be negative.</source>
+        <translation>Počet kópií nemôže byť záporný.</translation>
+    </message>
+    <message>
+        <source>So many copies do not fit in one job.</source>
+        <translation>Toľko kópií sa do jednej úlohy nezmestí.</translation>
+    </message>
 </context>
 <context>
     <name>bb::core::LayoutPreset</name>
@@ -1467,6 +1523,10 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
     <message>
         <source>must be a whole number from %1 to %2</source>
         <translation>musí byť celé číslo od %1 do %2</translation>
+    </message>
+    <message>
+        <source>must be a whole number from 1 to %1, or &quot;fill&quot;</source>
+        <translation>musí byť celé číslo od 1 do %1 alebo &quot;fill&quot;</translation>
     </message>
     <message>
         <source>must be true or false</source>

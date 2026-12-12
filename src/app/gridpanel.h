@@ -38,6 +38,7 @@ public:
 
 private:
     void updateCellControls();
+    int copies() const; // for GridSettings::copies
 
     QFormLayout *m_form = nullptr;
     QComboBox *m_cells = nullptr;
@@ -45,8 +46,11 @@ private:
     QSpinBox *m_rows = nullptr;
     LengthSpinBox *m_cellWidth = nullptr;
     LengthSpinBox *m_cellHeight = nullptr;
-    LengthSpinBox *m_gap = nullptr;
+    LengthSpinBox *m_columnGap = nullptr;
+    LengthSpinBox *m_rowGap = nullptr;
     QComboBox *m_sizing = nullptr;
+    QSpinBox *m_copies = nullptr;
+    QCheckBox *m_fillSheets = nullptr;
     QCheckBox *m_autoRotate = nullptr;
 };
 

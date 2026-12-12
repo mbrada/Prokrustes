@@ -162,7 +162,10 @@ QJsonObject cellsToJson(const CellSettings &cells)
     } else {
         json[u"cell"] = sizeText(cells.cellSize);
     }
-    json[u"gap"] = lengthText(cells.gap);
+    json[u"gap"] = lengthText(cells.columnGap);
+    // Left out when the same, so files stay as versions before it wrote them.
+    if (cells.rowGap != cells.columnGap)
+        json[u"rowGap"] = lengthText(cells.rowGap);
     return json;
 }
 
@@ -199,6 +202,10 @@ QJsonObject modeToJson(const LayoutPreset &preset)
         json = cellsToJson(preset.grid.cells);
         json[u"sizing"] = keyOf<CellSizing>(kCellSizings, preset.grid.sizing);
         json[u"autoRotate"] = preset.grid.autoRotate;
+        if (preset.grid.copies == kFillSheet)
+            json[u"copies"] = QStringLiteral("fill");
+        else if (preset.grid.copies != 1)
+            json[u"copies"] = preset.grid.copies;
         break;
     case LayoutMode::Contact:
         json = cellsToJson(preset.contact.cells);
@@ -270,6 +277,15 @@ public:
     {
         if (!whole(key, target, minimum, maximum))
             fail(key, Tr::tr("must be a whole number from %1 to %2").arg(minimum).arg(maximum));
+    }
+
+    // A number of copies, or "fill" for kFillSheet.
+    void copies(const char *key, int &target) const
+    {
+        if (m_json.value(QLatin1StringView(key)) == QJsonValue(QStringLiteral("fill")))
+            target = kFillSheet;
+        else if (!whole(key, target, 1, kMaxCount))
+            fail(key, Tr::tr("must be a whole number from 1 to %1, or \"fill\"").arg(kMaxCount));
     }
 
     void flag(const char *key, bool &target) const
@@ -344,7 +360,9 @@ void readCells(const Reader &reader, CellSettings &cells, int minimumCount)
     reader.count("columns", cells.columns, minimumCount);
     reader.count("rows", cells.rows, minimumCount);
     reader.size("cell", cells.cellSize);
-    reader.length("gap", cells.gap);
+    reader.length("gap", cells.columnGap);
+    cells.rowGap = cells.columnGap;
+    reader.length("rowGap", cells.rowGap);
 }
 
 void readMode(const Reader &json, LayoutPreset &preset)
@@ -379,6 +397,7 @@ void readMode(const Reader &json, LayoutPreset &preset)
         readCells(reader, preset.grid.cells, 1);
         reader.choice<CellSizing>("sizing", kCellSizings, preset.grid.sizing);
         reader.flag("autoRotate", preset.grid.autoRotate);
+        reader.copies("copies", preset.grid.copies);
         break;
     }
     case LayoutMode::Contact: {
@@ -402,8 +421,8 @@ GridSpec gridSpec(const LayoutPreset &preset, const CellSettings &cells)
     spec.columns = cells.columns;
     spec.rows = cells.rows;
     spec.cellSize = cells.cellSize;
-    spec.columnGap = cells.gap;
-    spec.rowGap = cells.gap;
+    spec.columnGap = cells.columnGap;
+    spec.rowGap = cells.rowGap;
     return spec;
 }
 
@@ -644,7 +663,8 @@ Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &im
         return photoLayout(planPhoto(preset, aspectRatio), preset.marks, adjust);
     }
     case LayoutMode::Grid:
-        return gridLayout(planGrid(preset, typicalAspectRatio(images)), images, preset.marks);
+        return gridLayout(planGrid(preset, typicalAspectRatio(images)), images, preset.marks,
+                          preset.grid.copies);
     case LayoutMode::Contact: {
         const QString title = preset.contact.title.isEmpty() ? folderTitle : preset.contact.title;
         return contactLayout(planContactSheet(preset, typicalAspectRatio(images)), images, title);

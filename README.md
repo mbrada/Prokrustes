@@ -28,6 +28,9 @@ Screenshots and an overview are on the website,
   two cuts between photos, shared crop marks and cut lines, and auto-rotation to save paper;
   contact sheets with captions. Images go into a list by drag and drop, in the order you give
   them.
+- **Step and repeat** — each image as many times as you need, or a whole sheet of it: business
+  cards, ID photos and labels. Built-in presets fit common label sheets (Avery L7160, L7163,
+  3474 and 5160, and the Herma sheets of the same layout) exactly.
 - **Batch processing** — named presets and built-in ones; batches to a PDF per image, one PDF
   or the printer, in the background; job files that keep the images, their crops and the
   settings.
@@ -141,6 +144,8 @@ bleedbuddy-cli photo photo.jpg --size 100x150mm --paper 10x15cm --margin 0
 bleedbuddy-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
 bleedbuddy-cli grid holidays/ --cell 9x13cm --bleed 2mm --gap 4mm   # as many as fit per sheet
 bleedbuddy-cli grid a.jpg b.jpg c.jpg --columns 2 --rows 2 --cut-lines
+bleedbuddy-cli grid card.png --cell 85x55mm --margin 5mm --copies fill  # business cards
+bleedbuddy-cli batch --preset labels-63-5x38-1-mm-avery-l7160-herma-4677 label.png -o labels.pdf
 bleedbuddy-cli contact holidays/ --columns 5 --rows 6                # an overview with captions
 bleedbuddy-cli presets                                             # built-in and saved presets
 bleedbuddy-cli batch --preset a4-poster-3x3 *.jpg -o posters/      # a PDF for each image

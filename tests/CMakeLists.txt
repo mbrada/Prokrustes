@@ -144,6 +144,15 @@ bb_add_cli_test(cli_grid_count grid --columns 3 --rows 1 --fit --no-rotate
     EXPECT "3 .+ 1 cells of 92.3 .+ 190 mm on A4 landscape: 1 photo on 1 sheet")
 bb_add_cli_test(cli_grid_pages grid --columns 2 --rows 1 ${sample} ${sample}
     EXPECT "3 photos on 2 sheets")
+# Step and repeat: business cards ten to a sheet, and a sheet of labels with no gap
+# between the rows.
+bb_add_cli_test(cli_grid_copies grid --cell 85x55mm --margin 5mm --copies 7 ${sample}
+    EXPECT "2 .+ 5 cells of 85 .+ 55 mm on A4 portrait: 2 photos, 7 copies each, on 2 sheets")
+bb_add_cli_test(cli_grid_labels grid --cell 63.5x38.1mm --margin 7mm --orientation portrait
+                --gap 2.54mm --row-gap 0 --copies fill --no-marks
+    EXPECT "3 .+ 7 cells of 63.5 .+ 38.1 mm on A4 portrait: 1 photo, 21 copies each, on 1 sheet")
+bb_add_cli_test(cli_rejects_no_copies grid --copies 0 WILL_FAIL)
+bb_add_cli_test(cli_rejects_copies_for_contact contact --copies 2 WILL_FAIL)
 bb_add_cli_test(cli_grid_skips_unreadable grid --cell 9x13cm ${CMAKE_CURRENT_LIST_FILE}
     EXPECT "cannot open .+ its cell stays empty")
 bb_add_cli_test(cli_rejects_gap_inside_bleed grid --cell 9x13cm --bleed 3mm --gap 2mm WILL_FAIL)
@@ -229,6 +238,13 @@ if(QPDF_EXECUTABLE)
             FIXTURES_REQUIRED ${source}_pdf
             PASS_REGULAR_EXPRESSION "No syntax or stream encoding errors")
     endforeach()
+    # Seven copies of two images need two sheets of ten.
+    set_tests_properties(cli_grid_copies PROPERTIES FIXTURES_SETUP cli_grid_copies_pdf)
+    add_test(NAME pdf_pages_cli_grid_copies
+        COMMAND ${QPDF_EXECUTABLE} --show-npages ${CMAKE_CURRENT_BINARY_DIR}/cli_grid_copies.pdf)
+    set_tests_properties(pdf_pages_cli_grid_copies PROPERTIES
+        FIXTURES_REQUIRED cli_grid_copies_pdf
+        PASS_REGULAR_EXPRESSION "^2[\r\n]")
     # --sheets writes those sheets alone.
     set_tests_properties(cli_poster_sheets PROPERTIES FIXTURES_SETUP cli_poster_sheets_pdf)
     add_test(NAME pdf_pages_cli_poster_sheets

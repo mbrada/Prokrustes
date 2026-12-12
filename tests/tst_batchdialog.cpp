@@ -3,6 +3,7 @@
 
 #include "app/batchdialog.h"
 #include "app/mainwindow.h"
+#include "batch/presetstore.h"
 
 #include <QAction>
 #include <QComboBox>
@@ -98,7 +99,7 @@ void TestBatchDialog::offersPresetsAndOutputs()
     auto *preset = child<QComboBox>(dialog, "batchPreset");
     auto *output = child<QComboBox>(dialog, "batchOutput");
     QVERIFY(preset && output);
-    QCOMPARE(preset->count(), 4);
+    QCOMPARE(preset->count(), 1 + static_cast<int>(batch::builtInPresets().size()));
     QCOMPARE(preset->itemText(0), QStringLiteral("Current settings (poster)"));
     QCOMPARE(preset->itemText(3), QStringLiteral("A4 contact sheet"));
 

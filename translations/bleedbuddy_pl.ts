@@ -319,6 +319,18 @@
         <translation>Wypełnienie przycina każde zdjęcie do proporcji jego komórki; całe zdjęcie zostawia obok wolny papier.</translation>
     </message>
     <message>
+        <source>How many cells each photo gets: more than one for business cards, labels or ID photos.</source>
+        <translation>Ile komórek dostaje każde zdjęcie: więcej niż jedną dla wizytówek, etykiet lub zdjęć legitymacyjnych.</translation>
+    </message>
+    <message>
+        <source>A sheet of each</source>
+        <translation>Cały arkusz każdego</translation>
+    </message>
+    <message>
+        <source>Fills a whole sheet with each photo.</source>
+        <translation>Wypełnia każdym zdjęciem cały arkusz.</translation>
+    </message>
+    <message>
         <source>Turn photos to fit</source>
         <translation>Obracaj zdjęcia, aby pasowały</translation>
     </message>
@@ -347,12 +359,20 @@
         <translation>Wysokość:</translation>
     </message>
     <message>
-        <source>Gap:</source>
-        <translation>Odstęp:</translation>
+        <source>Between columns:</source>
+        <translation>Między kolumnami:</translation>
+    </message>
+    <message>
+        <source>Between rows:</source>
+        <translation>Między wierszami:</translation>
     </message>
     <message>
         <source>Photo:</source>
         <translation>Zdjęcie:</translation>
+    </message>
+    <message>
+        <source>Copies:</source>
+        <translation>Kopie:</translation>
     </message>
     <message>
         <source>Grid</source>
@@ -383,6 +403,10 @@
     <message>
         <source>%1 photos</source>
         <translation>Zdjęcia: %1</translation>
+    </message>
+    <message>
+        <source>, %1 copies each,</source>
+        <translation>, każde %1×,</translation>
     </message>
     <message>
         <source> on 1 sheet</source>
@@ -1322,6 +1346,30 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
         <translation>Stykówka A4</translation>
     </message>
     <message>
+        <source>Business cards 85×55 mm</source>
+        <translation>Wizytówki 85×55 mm</translation>
+    </message>
+    <message>
+        <source>ID photos 35×45 mm on 10×15 cm</source>
+        <translation>Zdjęcia legitymacyjne 35×45 mm na 10×15 cm</translation>
+    </message>
+    <message>
+        <source>Labels 63.5×38.1 mm (Avery L7160, Herma 4677)</source>
+        <translation>Etykiety 63,5×38,1 mm (Avery L7160, Herma 4677)</translation>
+    </message>
+    <message>
+        <source>Labels 99.1×38.1 mm (Avery L7163, Herma 4678)</source>
+        <translation>Etykiety 99,1×38,1 mm (Avery L7163, Herma 4678)</translation>
+    </message>
+    <message>
+        <source>Labels 70×37 mm (Avery 3474, Herma 4464)</source>
+        <translation>Etykiety 70×37 mm (Avery 3474, Herma 4464)</translation>
+    </message>
+    <message>
+        <source>Labels 2.625×1 in (Avery 5160)</source>
+        <translation>Etykiety 2,625×1 in (Avery 5160)</translation>
+    </message>
+    <message>
         <source>A preset needs a name with a letter or a digit.</source>
         <translation>Nazwa ustawienia predefiniowanego musi zawierać literę lub cyfrę.</translation>
     </message>
@@ -1445,6 +1493,14 @@ lub 100 % zamiast dopasowania do strony.</translation>
         <source>There are no photos to place.</source>
         <translation>Brak zdjęć do rozmieszczenia.</translation>
     </message>
+    <message>
+        <source>The number of copies cannot be negative.</source>
+        <translation>Liczba kopii nie może być ujemna.</translation>
+    </message>
+    <message>
+        <source>So many copies do not fit in one job.</source>
+        <translation>Tyle kopii nie zmieści się w jednym zadaniu.</translation>
+    </message>
 </context>
 <context>
     <name>bb::core::LayoutPreset</name>
@@ -1467,6 +1523,10 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>must be a whole number from %1 to %2</source>
         <translation>musi być liczbą całkowitą od %1 do %2</translation>
+    </message>
+    <message>
+        <source>must be a whole number from 1 to %1, or &quot;fill&quot;</source>
+        <translation>musi być liczbą całkowitą od 1 do %1 albo &quot;fill&quot;</translation>
     </message>
     <message>
         <source>must be true or false</source>

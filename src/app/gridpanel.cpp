@@ -12,6 +12,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
+#include <QHBoxLayout>
 #include <QSettings>
 #include <QSpinBox>
 
@@ -37,10 +38,13 @@ struct CellSize
 constexpr CellSize kCellSizes[] = {
     {"9x13cm", "9 × 13 cm"},   {"10x15cm", "10 × 15 cm"}, {"13x18cm", "13 × 18 cm"},
     {"15x20cm", "15 × 20 cm"}, {"35x45mm", "3.5 × 4.5 cm (passport)"},
+    {"85x55mm", "8.5 × 5.5 cm (business card)"},
     {"4x6in", "4 × 6 in"},     {"5x7in", "5 × 7 in"},
+    {"3.5x2in", "3.5 × 2 in (business card)"},
 };
 
 constexpr int kMaxCells = 50;
+constexpr int kMaxCopies = 999;
 constexpr double kDefaultCellWidthMm = 90.0;
 constexpr double kDefaultCellHeightMm = 130.0;
 
@@ -83,9 +87,12 @@ GridPanel::GridPanel(QWidget *parent)
                                   kDefaultCellWidthMm);
     m_cellHeight = createLengthBox(QStringLiteral("gridCellHeight"), 5.0, 2000.0,
                                    kDefaultCellHeightMm);
-    m_gap = createLengthBox(QStringLiteral("gridGap"), 0.0, 100.0, 0.0);
-    m_gap->setToolTip(tr("Paper between photos. With none, one cut separates two photos; "
-                         "with a bleed, a gap needs at least twice the bleed."));
+    m_columnGap = createLengthBox(QStringLiteral("gridGap"), 0.0, 100.0, 0.0);
+    m_rowGap = createLengthBox(QStringLiteral("gridRowGap"), 0.0, 100.0, 0.0);
+    for (LengthSpinBox *box : {m_columnGap, m_rowGap}) {
+        box->setToolTip(tr("Paper between photos. With none, one cut separates two photos; "
+                           "with a bleed, a gap needs at least twice the bleed."));
+    }
 
     m_sizing = new QComboBox;
     m_sizing->setObjectName(QStringLiteral("gridSizing"));
@@ -93,6 +100,18 @@ GridPanel::GridPanel(QWidget *parent)
     m_sizing->addItem(tr("Whole photo"), kFit);
     m_sizing->setToolTip(tr("Filling cuts each photo to the shape of its cell; the whole "
                             "photo leaves paper beside it."));
+
+    m_copies = new QSpinBox;
+    m_copies->setObjectName(QStringLiteral("gridCopies"));
+    m_copies->setRange(1, kMaxCopies);
+    m_copies->setToolTip(tr("How many cells each photo gets: more than one for business "
+                            "cards, labels or ID photos."));
+    m_fillSheets = new QCheckBox(tr("A sheet of each"));
+    m_fillSheets->setObjectName(QStringLiteral("gridFillSheets"));
+    m_fillSheets->setToolTip(tr("Fills a whole sheet with each photo."));
+    auto *copiesRow = new QHBoxLayout;
+    copiesRow->addWidget(m_copies);
+    copiesRow->addWidget(m_fillSheets, 1);
 
     m_autoRotate = new QCheckBox(tr("Turn photos to fit"));
     m_autoRotate->setObjectName(QStringLiteral("gridAutoRotate"));
@@ -106,8 +125,10 @@ GridPanel::GridPanel(QWidget *parent)
     m_form->addRow(tr("Rows:"), m_rows);
     m_form->addRow(tr("Width:"), m_cellWidth);
     m_form->addRow(tr("Height:"), m_cellHeight);
-    m_form->addRow(tr("Gap:"), m_gap);
+    m_form->addRow(tr("Between columns:"), m_columnGap);
+    m_form->addRow(tr("Between rows:"), m_rowGap);
     m_form->addRow(tr("Photo:"), m_sizing);
+    m_form->addRow(tr("Copies:"), copiesRow);
     m_form->addRow(m_autoRotate);
     updateCellControls();
 
@@ -115,11 +136,15 @@ GridPanel::GridPanel(QWidget *parent)
         updateCellControls();
         emit changed();
     });
-    for (QSpinBox *box : {m_columns, m_rows})
+    for (QSpinBox *box : {m_columns, m_rows, m_copies})
         connect(box, &QSpinBox::valueChanged, this, &ModePanel::changed);
-    for (LengthSpinBox *box : {m_cellWidth, m_cellHeight, m_gap})
+    for (LengthSpinBox *box : {m_cellWidth, m_cellHeight, m_columnGap, m_rowGap})
         connect(box, &LengthSpinBox::pointsChanged, this, &ModePanel::changed);
     connect(m_sizing, &QComboBox::currentIndexChanged, this, &ModePanel::changed);
+    connect(m_fillSheets, &QCheckBox::toggled, this, [this](bool fill) {
+        m_copies->setEnabled(!fill);
+        emit changed();
+    });
     connect(m_autoRotate, &QCheckBox::toggled, this, &ModePanel::changed);
 }
 
@@ -152,11 +177,18 @@ void GridPanel::updateCellControls()
     m_form->setRowVisible(m_cellHeight, cells == kCustom);
 }
 
+int GridPanel::copies() const
+{
+    return m_fillSheets->isChecked() ? core::kFillSheet : m_copies->value();
+}
+
 void GridPanel::writePreset(core::LayoutPreset &preset) const
 {
     preset.mode = core::LayoutMode::Grid;
     core::GridSettings &grid = preset.grid;
-    grid.cells.gap = m_gap->points();
+    grid.cells.columnGap = m_columnGap->points();
+    grid.cells.rowGap = m_rowGap->points();
+    grid.copies = copies();
     grid.sizing = m_sizing->currentData().toString() == kFit ? core::CellSizing::Fit
                                                              : core::CellSizing::Fill;
     grid.autoRotate = m_autoRotate->isChecked();
@@ -176,7 +208,11 @@ void GridPanel::readPreset(const core::LayoutPreset &preset)
     m_rows->setValue(grid.cells.rows);
     m_cellWidth->setPoints(grid.cells.cellSize.width());
     m_cellHeight->setPoints(grid.cells.cellSize.height());
-    m_gap->setPoints(grid.cells.gap);
+    m_columnGap->setPoints(grid.cells.columnGap);
+    m_rowGap->setPoints(grid.cells.rowGap);
+    m_fillSheets->setChecked(grid.copies == core::kFillSheet);
+    if (grid.copies != core::kFillSheet)
+        m_copies->setValue(grid.copies);
     restoreComboData(m_sizing, grid.sizing == core::CellSizing::Fit ? kFit : kFill);
     m_autoRotate->setChecked(grid.autoRotate);
     QString cells = kCount;
@@ -198,7 +234,7 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
     const core::GridPlan plan = this->plan(input);
     const std::vector<core::GridImage> images = gridImages(input);
     LayoutResult result;
-    result.layout = core::gridLayout(plan, images, input.marks);
+    result.layout = core::gridLayout(plan, images, input.marks, copies());
     if (!plan.isValid()) {
         result.summary = plan.error;
         return result;
@@ -213,8 +249,10 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
                        .arg(plan.rows)
                        .arg(plan.orientation == core::Orientation::Portrait ? tr("portrait")
                                                                             : tr("landscape"));
-    text += (photos == 1 ? tr("1 photo") : tr("%1 photos").arg(photos))
-            + (sheets == 1 ? tr(" on 1 sheet") : tr(" on %1 sheets").arg(sheets));
+    text += photos == 1 ? tr("1 photo") : tr("%1 photos").arg(photos);
+    if (const int each = core::copiesPerImage(plan, copies()); each > 1)
+        text += tr(", %1 copies each,").arg(each);
+    text += sheets == 1 ? tr(" on 1 sheet") : tr(" on %1 sheets").arg(sheets);
 
     double lowest = std::numeric_limits<double>::infinity();
     for (double dpi : listResolutions(input, result.layout, true)) {
@@ -258,8 +296,11 @@ void GridPanel::saveSettings(QSettings &settings) const
     settings.setValue(QStringLiteral("rows"), m_rows->value());
     settings.setValue(QStringLiteral("cellWidth"), m_cellWidth->points());
     settings.setValue(QStringLiteral("cellHeight"), m_cellHeight->points());
-    settings.setValue(QStringLiteral("gap"), m_gap->points());
+    settings.setValue(QStringLiteral("gap"), m_columnGap->points());
+    settings.setValue(QStringLiteral("rowGap"), m_rowGap->points());
     settings.setValue(QStringLiteral("sizing"), m_sizing->currentData());
+    settings.setValue(QStringLiteral("copies"), m_copies->value());
+    settings.setValue(QStringLiteral("fillSheets"), m_fillSheets->isChecked());
     settings.setValue(QStringLiteral("autoRotate"), m_autoRotate->isChecked());
 }
 
@@ -275,8 +316,15 @@ void GridPanel::restoreSettings(const QSettings &settings)
     if (settings.contains(QStringLiteral("cellHeight")))
         m_cellHeight->setPoints(settings.value(QStringLiteral("cellHeight")).toDouble());
     if (settings.contains(QStringLiteral("gap")))
-        m_gap->setPoints(settings.value(QStringLiteral("gap")).toDouble());
+        m_columnGap->setPoints(settings.value(QStringLiteral("gap")).toDouble());
+    // Versions before rowGap had one gap for both.
+    m_rowGap->setPoints(
+        settings.value(QStringLiteral("rowGap"), m_columnGap->points()).toDouble());
     restoreComboData(m_sizing, settings.value(QStringLiteral("sizing")));
+    if (settings.contains(QStringLiteral("copies")))
+        m_copies->setValue(settings.value(QStringLiteral("copies")).toInt());
+    if (settings.contains(QStringLiteral("fillSheets")))
+        m_fillSheets->setChecked(settings.value(QStringLiteral("fillSheets")).toBool());
     if (settings.contains(QStringLiteral("autoRotate")))
         m_autoRotate->setChecked(settings.value(QStringLiteral("autoRotate")).toBool());
 }

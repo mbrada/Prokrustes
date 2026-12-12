@@ -291,10 +291,21 @@ features.
       are `SheetLabel`s with `onPicture`, which the renderer gives a patch of paper. No
       marks and no trim box. `PosterSettings::assemblySheet` (`"assemblySheet"`, written
       only when on), the Assembly sheet box on the Poster tab, `--assembly-sheet`.
-- [ ] **Step and repeat**: one image N times on a sheet, or the sheet filled with it, for
+- [x] **Step and repeat**: one image N times on a sheet, or the sheet filled with it, for
       business cards (85 × 55 mm), labels and ID photos (35 × 45 mm). Copies per image as a
       grid setting, `"copies"` in preset and job files, `--copies` on the command line.
       Built-in presets for label sheets (Herma, Avery) with their exact margins and gaps.
+      `gridLayout()` takes the copies, `kFillSheet` for a sheet of each; images keep their
+      order and the last sheet of one image is shared with the next. `GridSettings::copies`
+      (`"copies"`: a number or `"fill"`, written when not 1) goes into job files with the
+      preset. Label sheets have a gap between columns and none between rows, so
+      `CellSettings` has `columnGap` and `rowGap` (`"gap"` and, when different, `"rowGap"`;
+      `--row-gap`); the Grid tab shows both, the contact sheet keeps one. Label presets rely
+      on the sheets being symmetric: the grid is centred, and one margin just below the
+      narrowest keeps the count; the geometry comes from Avery's Word and PDF templates and
+      Herma's die-cut drawings, checked to 0.01 mm in `tst_presetstore`. Business cards
+      (85 × 55 mm, 10 on A4 with 5 mm margins so the crop marks fit) and ID photos (8 on
+      10 × 15 cm, cells turned, cut lines) are built in too.
 - [ ] **PDF and SVG as sources**: tile a vector poster from Canva or Inkscape sharp at any size,
       or print business cards from a PDF that already has its bleed. Qt PDF (`QPdfDocument`)
       and Qt SVG render a page at the print resolution into a `QImage`, so they fit behind

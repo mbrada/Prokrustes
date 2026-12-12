@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace bb::core {
 namespace {
@@ -306,8 +307,13 @@ GridPlan planGrid(const GridSpec &spec, double aspectRatio)
         });
 }
 
+int copiesPerImage(const GridPlan &plan, int copies)
+{
+    return copies == kFillSheet ? plan.cellsPerSheet() : copies;
+}
+
 Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
-                  const MarkOptions &marks)
+                  const MarkOptions &marks, int copies)
 {
     Layout layout;
     if (!plan.isValid()) {
@@ -318,9 +324,23 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
         layout.error = Tr::tr("There are no photos to place.");
         return layout;
     }
+    if (copies < 0) {
+        layout.error = Tr::tr("The number of copies cannot be negative.");
+        return layout;
+    }
 
+    // Cell n of the job holds image n / each.
+    const int each = copiesPerImage(plan, copies);
     const int perSheet = plan.cellsPerSheet();
-    const int count = static_cast<int>(images.size());
+    const qint64 total = static_cast<qint64>(images.size()) * each;
+    if (total > std::numeric_limits<int>::max()) {
+        layout.error = Tr::tr("So many copies do not fit in one job.");
+        return layout;
+    }
+    const int count = static_cast<int>(total);
+    const auto imageOf = [&images, each](int cell) -> const GridImage & {
+        return images[static_cast<size_t>(cell / each)];
+    };
     const auto hasSize = [](const GridImage &image) {
         const QSizeF size = adjustedSize(image.size, image.adjust);
         return !size.isEmpty() && std::isfinite(size.width() / size.height());
@@ -329,7 +349,7 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
         const int onSheet = std::min(perSheet, count - first);
         Occupancy occupied(plan);
         for (int index = 0; index < onSheet; ++index) {
-            if (hasSize(images[static_cast<size_t>(first + index)]))
+            if (hasSize(imageOf(first + index)))
                 occupied.fill(index);
         }
 
@@ -340,7 +360,7 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
             const int row = index / plan.columns;
             if (!occupied.at(column, row))
                 continue;
-            const GridImage &image = images[static_cast<size_t>(first + index)];
+            const GridImage &image = imageOf(first + index);
             ImageAdjust adjust = image.adjust;
             QSizeF size = adjustedSize(image.size, adjust);
             const QRectF &cell = plan.cells[static_cast<size_t>(index)];
@@ -354,8 +374,8 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
                                                fill.trim, cell);
             const QRectF share = bleedShare(fill.share, fill.trim.size(), bleed,
                                             uncroppedArea(adjust));
-            sheet.placements.push_back(
-                {first + index, storedShare(share, adjust), fill.trim, bleed, adjust.quarterTurns});
+            sheet.placements.push_back({(first + index) / each, storedShare(share, adjust),
+                                        fill.trim, bleed, adjust.quarterTurns});
         }
         addMarks(sheet, plan, occupied, marks);
         layout.sheets.push_back(std::move(sheet));

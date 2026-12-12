@@ -87,13 +87,21 @@ struct GridImage
     QString caption; // under the photo on a contact sheet
 };
 
-// One cell per image, in order, on as many sheets as they need; Placement::image is
-// the index into `images`. The cell of an image without a size stays empty. A photo
-// bleeds on every edge with a gap, or with no photo, beyond it. Marks show each cut
-// once, around the cells in use, as far as the margins leave room. An invalid plan,
-// or no images, gives a layout with an error.
+// For gridLayout()'s `copies`: as many copies of each image as fill a sheet.
+inline constexpr int kFillSheet = 0;
+
+// `copies` cells per image (kFillSheet: a sheet of each), in the order of the images, on
+// as many sheets as they need; Placement::image is the index into `images`. The cells of
+// an image without a size stay empty. A photo bleeds on every edge with a gap, or with
+// no photo, beyond it. Marks show each cut once, around the cells in use, as far as the
+// margins leave room. An invalid plan, no images or a negative number of copies give a
+// layout with an error.
 Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
-                  const MarkOptions &marks = {});
+                  const MarkOptions &marks = {}, int copies = 1);
+
+// How many cells each image gets with `copies` in a grid of `plan`: `copies` itself, or
+// the cells of a sheet for kFillSheet.
+int copiesPerImage(const GridPlan &plan, int copies);
 
 // The shape (width / height) of the first photo with a size, after its adjustment, for
 // choosing the orientation of a grid; 1.5 when no photo has one.

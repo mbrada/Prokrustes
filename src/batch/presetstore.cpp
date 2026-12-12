@@ -113,6 +113,56 @@ std::vector<core::LayoutPreset> builtInPresets()
     contact.name = Tr::tr("A4 contact sheet");
     contact.mode = core::LayoutMode::Contact;
     presets.push_back(contact);
+
+    // A sheet of each image, in cells of a given size.
+    const auto repeated = [](const QString &name, QSizeF paper, double margin, QSizeF cell) {
+        core::LayoutPreset preset;
+        preset.name = name;
+        preset.mode = core::LayoutMode::Grid;
+        preset.paperSize = paper;
+        preset.margins = QMarginsF(margin, margin, margin, margin);
+        preset.grid.cells.cells = core::GridCells::Size;
+        preset.grid.cells.cellSize = cell;
+        preset.grid.copies = core::kFillSheet;
+        return preset;
+    };
+    const QSizeF a4(mmToPt(210.0), mmToPt(297.0));
+
+    // Ten on A4, with room for crop marks above and below.
+    presets.push_back(repeated(Tr::tr("Business cards 85×55 mm"), a4, mmToPt(5.0),
+                               QSizeF(mmToPt(85.0), mmToPt(55.0))));
+
+    // Eight on photo paper, the cells turned; cut lines, as crop marks find no room.
+    core::LayoutPreset idPhotos = repeated(Tr::tr("ID photos 35×45 mm on 10×15 cm"),
+                                           QSizeF(mmToPt(100.0), mmToPt(150.0)), mmToPt(3.0),
+                                           QSizeF(mmToPt(35.0), mmToPt(45.0)));
+    idPhotos.marks.cropMarks = false;
+    idPhotos.marks.cutLines = true;
+    presets.push_back(idPhotos);
+
+    // Label sheets: die-cut, so no marks; upright, as the labels are. Their layouts are
+    // symmetric, so the grid centred on the page lands on the labels; the margin is just
+    // below the sheet's narrowest one, which keeps the number of labels.
+    const auto labels = [&repeated](const QString &name, QSizeF paper, double margin,
+                                    QSizeF label, double columnGap) {
+        core::LayoutPreset preset = repeated(name, paper, margin, label);
+        preset.orientation = core::OrientationMode::Portrait;
+        preset.marks = core::MarkOptions::none();
+        preset.grid.cells.columnGap = columnGap;
+        preset.grid.cells.rowGap = 0.0;
+        return preset;
+    };
+    presets.push_back(labels(Tr::tr("Labels 63.5×38.1 mm (Avery L7160, Herma 4677)"), a4,
+                             mmToPt(7.0), QSizeF(mmToPt(63.5), mmToPt(38.1)), mmToPt(2.54)));
+    presets.push_back(labels(Tr::tr("Labels 99.1×38.1 mm (Avery L7163, Herma 4678)"), a4,
+                             mmToPt(4.0), QSizeF(mmToPt(99.1), mmToPt(38.1)), mmToPt(2.5)));
+    // Edge to edge: eight rows of 37.125 mm fill the height.
+    presets.push_back(labels(Tr::tr("Labels 70×37 mm (Avery 3474, Herma 4464)"), a4,
+                             0.0, QSizeF(mmToPt(70.0), mmToPt(37.125)), 0.0));
+    presets.push_back(labels(Tr::tr("Labels 2.625×1 in (Avery 5160)"),
+                             QSizeF(mmToPt(215.9), mmToPt(279.4)), core::inToPt(0.125),
+                             QSizeF(core::inToPt(2.625), core::inToPt(1.0)),
+                             core::inToPt(0.125)));
     return presets;
 }
 

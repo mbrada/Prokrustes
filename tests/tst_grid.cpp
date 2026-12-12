@@ -101,6 +101,10 @@ private slots:
     void cellsTurnToFitMore();
     void photosTurnToTheirCell();
     void layoutErrors();
+    void copiesRepeatEachImage();
+    void fillSheetGivesASheetOfEach();
+    void copiesOfAnImageWithoutSizeStayEmpty();
+    void rowGapDiffersFromColumnGap();
     void bleedRunsWhereNoPhotoFollows();
     void cropMarksShowEachCutOnce();
     void cropMarksForTwoCuts();
@@ -492,6 +496,88 @@ void TestGrid::layoutErrors()
 
     layout = gridLayout(planGrid(countSpec(2, 2)), {});
     QVERIFY(!layout.isValid());
+}
+
+void TestGrid::copiesRepeatEachImage()
+{
+    // Three copies of two photos in 2 x 2 cells: six cells on two sheets, in order.
+    const GridPlan plan = planGrid(countSpec(2, 2));
+    QCOMPARE(copiesPerImage(plan, 3), 3);
+    const Layout layout = gridLayout(plan, photos(2), {}, 3);
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    QCOMPARE(layout.sheetCount(), 2);
+    std::vector<int> images;
+    for (const Sheet &sheet : layout.sheets) {
+        for (const Placement &placement : sheet.placements)
+            images.push_back(placement.image);
+    }
+    QCOMPARE(images, std::vector<int>({0, 0, 0, 1, 1, 1}));
+    QCOMPARE(layout.sheets[1].placements[1].trim, plan.cells[1]);
+    // One copy is the plain grid.
+    QCOMPARE(gridLayout(plan, photos(2), {}, 1).sheets[0].placements.size(), size_t(2));
+
+    QCOMPARE(gridLayout(plan, photos(2), {}, -1).error,
+             QStringLiteral("The number of copies cannot be negative."));
+}
+
+void TestGrid::fillSheetGivesASheetOfEach()
+{
+    // Business cards: 2 x 5 cells of 85 x 55 mm on A4.
+    const GridPlan plan = planGrid(sizeSpec(85.0, 55.0));
+    QCOMPARE(plan.cellsPerSheet(), 10);
+    QCOMPARE(copiesPerImage(plan, kFillSheet), 10);
+    const Layout layout = gridLayout(plan, photos(3), {}, kFillSheet);
+    QCOMPARE(layout.sheetCount(), 3);
+    for (int index = 0; index < 3; ++index) {
+        const Sheet &sheet = layout.sheets[size_t(index)];
+        QCOMPARE(sheet.placements.size(), size_t(10));
+        QVERIFY(std::all_of(sheet.placements.begin(), sheet.placements.end(),
+                            [index](const Placement &placement) {
+                                return placement.image == index;
+                            }));
+    }
+    // The block is full, so its marks are those of a whole grid. The 10 mm margins leave
+    // 1 mm above and below it, too little for a mark: the six cuts down are marked on both
+    // sides, the three across not at all.
+    QCOMPARE(layout.sheets[0].cropMarks.size(), size_t(2 * 6));
+}
+
+void TestGrid::copiesOfAnImageWithoutSizeStayEmpty()
+{
+    // Two copies each in 2 x 2 cells: the unreadable second photo leaves the bottom row
+    // empty, so the top row bleeds into it.
+    GridSpec spec = countSpec(2, 2);
+    spec.bleed = mmToPt(3.0);
+    std::vector<GridImage> images = photos(2);
+    images[1].size = QSizeF();
+    const Layout layout = gridLayout(planGrid(spec), images, {}, 2);
+    QCOMPARE(layout.sheetCount(), 1);
+    const auto &placements = layout.sheets[0].placements;
+    QCOMPARE(placements.size(), size_t(2));
+    QCOMPARE(placements[0].image, 0);
+    QCOMPARE(placements[1].image, 0);
+    QVERIFY(nearMm(placements[0].bleed, 3, 3, 0, 3));
+    QVERIFY(nearMm(placements[1].bleed, 0, 3, 3, 3));
+}
+
+void TestGrid::rowGapDiffersFromColumnGap()
+{
+    // A label sheet: 63.5 x 38.1 mm labels, 2.54 mm between columns and none between
+    // rows, centred on A4 with 7 mm margins, lands where the labels are (Avery L7160).
+    GridSpec spec = sizeSpec(63.5, 38.1);
+    const double margin = mmToPt(7.0);
+    spec.margins = QMarginsF(margin, margin, margin, margin);
+    spec.columnGap = mmToPt(2.54);
+    spec.rowGap = 0.0;
+    const GridPlan plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.columns, 3);
+    QCOMPARE(plan.rows, 7);
+    const auto near = [](double pt, double mm) { return qAbs(ptToMm(pt) - mm) < 1e-3; };
+    QVERIFY(near(plan.cells[0].left(), 7.21));
+    QVERIFY(near(plan.cells[0].top(), 15.15));
+    QVERIFY(near(plan.cells[1].left(), 7.21 + 66.04));
+    QVERIFY(near(plan.cells[3].top(), 15.15 + 38.1));
 }
 
 void TestGrid::bleedRunsWhereNoPhotoFollows()

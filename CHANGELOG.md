@@ -22,6 +22,12 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   with the project's own certificate, `BleedBuddy-code-signing.cer`, which comes with the
   release. Added to the computer's trusted root certificates, as the website explains, it
   makes Windows name Miloslav Brada as the verified publisher.
+- **Step and repeat.** A grid can print each image several times, or a whole sheet of it,
+  for business cards, ID photos and labels (*Copies* on the Grid tab, `"copies"` in presets,
+  `--copies`). The gap between rows can differ from the one between columns, as on most
+  label sheets (`"rowGap"`, `--row-gap`). New built-in presets: business cards 85 × 55 mm,
+  ID photos 35 × 45 mm on 10 × 15 cm, and label sheets Avery L7160, L7163, 3474 and 5160
+  with their Herma twins.
 
 ## 0.1.0 — 2026-12-12
 

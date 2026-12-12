@@ -11,6 +11,9 @@ using namespace bb;
 
 namespace {
 
+// The presets BleedBuddy comes with.
+constexpr int kBuiltIn = 9;
+
 QStringList names(const std::vector<batch::StoredPreset> &presets)
 {
     QStringList list;
@@ -36,6 +39,10 @@ private slots:
     void keys_data();
     void keys();
     void builtInPresetsLayOut();
+    void repeatsFillSheets_data();
+    void repeatsFillSheets();
+    void labelPresetsHitTheLabels_data();
+    void labelPresetsHitTheLabels();
     void savesListsAndRemoves();
     void refusesBadNames();
     void reportsBrokenFiles();
@@ -64,7 +71,7 @@ void TestPresetStore::keys()
 void TestPresetStore::builtInPresetsLayOut()
 {
     const std::vector<core::LayoutPreset> presets = batch::builtInPresets();
-    QCOMPARE(presets.size(), size_t(3));
+    QCOMPARE(presets.size(), size_t(kBuiltIn));
     const std::vector<core::GridImage> images(7, core::GridImage{QSizeF(3000, 2000), {}, {}});
     for (const core::LayoutPreset &preset : presets) {
         const core::Layout layout = core::presetLayout(preset, images);
@@ -81,13 +88,93 @@ void TestPresetStore::builtInPresetsLayOut()
     QCOMPARE(presets[2].mode, core::LayoutMode::Contact);
 }
 
+void TestPresetStore::repeatsFillSheets_data()
+{
+    QTest::addColumn<int>("preset");
+    QTest::addColumn<int>("perSheet");
+    QTest::addColumn<bool>("cropMarks");
+    QTest::addColumn<bool>("cutLines");
+    QTest::newRow("business cards") << 3 << 10 << true << false;
+    QTest::newRow("ID photos") << 4 << 8 << false << true;
+}
+
+void TestPresetStore::repeatsFillSheets()
+{
+    QFETCH(int, preset);
+    QFETCH(int, perSheet);
+    QFETCH(bool, cropMarks);
+    QFETCH(bool, cutLines);
+    const core::LayoutPreset repeated = batch::builtInPresets().at(static_cast<size_t>(preset));
+    const std::vector<core::GridImage> images(2, core::GridImage{QSizeF(1000, 1300), {}, {}});
+    const core::Layout layout = core::presetLayout(repeated, images);
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    // A sheet of each.
+    QCOMPARE(layout.sheetCount(), 2);
+    for (int index = 0; index < 2; ++index) {
+        const core::Sheet &sheet = layout.sheets[static_cast<size_t>(index)];
+        QCOMPARE(static_cast<int>(sheet.placements.size()), perSheet);
+        for (const core::Placement &placement : sheet.placements)
+            QCOMPARE(placement.image, index);
+        // Marks on every side of the block, as far as the preset asks for them.
+        QCOMPARE(sheet.cropMarks.size(), cropMarks ? size_t(2 * (3 + 6)) : size_t(0));
+        QCOMPARE(!sheet.cutLines.empty(), cutLines);
+    }
+}
+
+void TestPresetStore::labelPresetsHitTheLabels_data()
+{
+    // The first label's top-left corner and the distance to the next label across and
+    // down, in mm, from the makers' templates; the label sheets come after the ID photos.
+    QTest::addColumn<int>("preset");
+    QTest::addColumn<int>("columns");
+    QTest::addColumn<int>("rows");
+    QTest::addColumn<QPointF>("first");
+    QTest::addColumn<QSizeF>("pitch");
+    QTest::newRow("L7160") << 5 << 3 << 7 << QPointF(7.21, 15.15) << QSizeF(66.04, 38.1);
+    QTest::newRow("L7163") << 6 << 2 << 7 << QPointF(4.65, 15.15) << QSizeF(101.6, 38.1);
+    QTest::newRow("3474") << 7 << 3 << 8 << QPointF(0.0, 0.0) << QSizeF(70.0, 37.125);
+    QTest::newRow("5160") << 8 << 3 << 10 << QPointF(0.1875 * 25.4, 0.5 * 25.4)
+                          << QSizeF(2.75 * 25.4, 25.4);
+}
+
+void TestPresetStore::labelPresetsHitTheLabels()
+{
+    QFETCH(int, preset);
+    QFETCH(int, columns);
+    QFETCH(int, rows);
+    QFETCH(QPointF, first);
+    QFETCH(QSizeF, pitch);
+    const core::LayoutPreset sheet = batch::builtInPresets().at(static_cast<size_t>(preset));
+    QVERIFY(sheet.name.startsWith(QStringLiteral("Labels ")));
+    // Pictures of either shape, so that turning cells would show.
+    for (const QSizeF picture : {QSizeF(3000, 2000), QSizeF(2000, 3000)}) {
+        const core::Layout layout =
+            core::presetLayout(sheet, {core::GridImage{picture, {}, {}}});
+        QVERIFY2(layout.isValid(), qPrintable(layout.error));
+        QCOMPARE(layout.sheetCount(), 1);
+        const core::Sheet &page = layout.sheets[0];
+        QVERIFY(page.size.width() < page.size.height());
+        QCOMPARE(static_cast<int>(page.placements.size()), columns * rows);
+        const double tolerance = core::mmToPt(0.01);
+        const QRectF &a = page.placements[0].trim;
+        const QRectF &b = page.placements[1].trim;
+        QVERIFY(qAbs(a.left() - core::mmToPt(first.x())) < tolerance);
+        QVERIFY(qAbs(a.top() - core::mmToPt(first.y())) < tolerance);
+        QVERIFY(qAbs(b.left() - a.left() - core::mmToPt(pitch.width())) < tolerance);
+        const QRectF &below = page.placements[static_cast<size_t>(columns)].trim;
+        QVERIFY(qAbs(below.top() - a.top() - core::mmToPt(pitch.height())) < tolerance);
+        QVERIFY(page.cropMarks.empty() && page.cutLines.empty());
+    }
+}
+
 void TestPresetStore::savesListsAndRemoves()
 {
     QTemporaryDir dir;
     const batch::PresetStore store(dir.filePath(QStringLiteral("presets")));
-    QCOMPARE(names(store.presets()),
+    QCOMPARE(names(store.presets()).mid(0, 3),
              QStringList({QStringLiteral("A4 poster 3×3"), QStringLiteral("10×15 cm borderless"),
                           QStringLiteral("A4 contact sheet")}));
+    QCOMPARE(names(store.presets()).size(), kBuiltIn);
 
     core::LayoutPreset grid;
     grid.mode = core::LayoutMode::Grid;
@@ -101,10 +188,10 @@ void TestPresetStore::savesListsAndRemoves()
     QVERIFY(QFile::exists(dir.filePath(QStringLiteral("presets/passport-10.json"))));
 
     const std::vector<batch::StoredPreset> presets = store.presets();
-    QCOMPARE(names(presets).mid(3),
+    QCOMPARE(names(presets).mid(kBuiltIn),
              QStringList({QStringLiteral("Passport 9"), QStringLiteral("Passport 10")}));
-    QVERIFY(presets[0].isBuiltIn());
-    QVERIFY(!presets[3].isBuiltIn());
+    QVERIFY(presets[kBuiltIn - 1].isBuiltIn());
+    QVERIFY(!presets[kBuiltIn].isBuiltIn());
 
     const std::optional<batch::StoredPreset> found = store.find(u"PASSPORT-10");
     QVERIFY(found);
@@ -117,11 +204,11 @@ void TestPresetStore::savesListsAndRemoves()
     grid.name = QStringLiteral("passport 9");
     grid.grid.autoRotate = false;
     QVERIFY(store.save(grid));
-    QCOMPARE(store.presets().size(), size_t(5));
+    QCOMPARE(store.presets().size(), size_t(kBuiltIn + 2));
     QVERIFY(!store.find(u"Passport 9")->preset.grid.autoRotate);
 
     QVERIFY(store.remove(u"passport 9"));
-    QCOMPARE(names(store.presets()).mid(3), QStringList(QStringLiteral("Passport 10")));
+    QCOMPARE(names(store.presets()).mid(kBuiltIn), QStringList(QStringLiteral("Passport 10")));
     QVERIFY(!store.remove(u"passport 9", &error));
     QCOMPARE(error, QStringLiteral("There is no preset “passport 9”."));
     QVERIFY(!store.remove(u"A4 contact sheet", &error));
@@ -152,7 +239,7 @@ void TestPresetStore::reportsBrokenFiles()
     const batch::PresetStore store(dir.path());
     QStringList problems;
     const std::vector<batch::StoredPreset> presets = store.presets(&problems);
-    QCOMPARE(names(presets).mid(3), QStringList(QStringLiteral("unnamed")));
+    QCOMPARE(names(presets).mid(kBuiltIn), QStringList(QStringLiteral("unnamed")));
     QCOMPARE(problems.size(), 2);
     QVERIFY2(problems[0].contains(u"broken.json: This is not JSON"), qPrintable(problems[0]));
     QVERIFY2(problems[1].endsWith(u"other.json: This is not a BleedBuddy preset."),

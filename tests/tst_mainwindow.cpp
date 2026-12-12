@@ -32,6 +32,8 @@
 #include <QTest>
 #include <QToolBar>
 
+#include <algorithm>
+
 namespace {
 
 // A 4:3 photo stand-in: 1600 x 1200 px.
@@ -146,6 +148,7 @@ private slots:
     void choosesSheetsToPrint();
     void posterAssemblySheet();
     void gridPrintsEveryImage();
+    void gridRepeatsImages();
     void contactSheetOfTheImages();
     void appliesBuiltInPresets();
     void savesAndDeletesPresets();
@@ -862,6 +865,57 @@ void TestMainWindow::gridPrintsEveryImage()
     view->item(0)->setSelected(true);
     w.window.imageList()->removeSelected();
     QCOMPARE(w.window.layout().sheetCount(), 1);
+}
+
+void TestMainWindow::gridRepeatsImages()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(2);
+
+    // Four copies of the one photo fill the two by two cells.
+    auto *copies = child<QSpinBox>(w.window, "gridCopies");
+    copies->setValue(4);
+    QCOMPARE(w.window.layout().sheetCount(), 1);
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(4));
+    QCOMPARE(w.window.layout().sheets[0].placements[3].image, 0);
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("1 photo, 4 copies each, on 1 sheet")),
+             qPrintable(summaryText(w.window)));
+    QCOMPARE(w.window.currentPreset().grid.copies, 4);
+    QVERIFY(addPhotos(w.window, w.dir, 1));
+    QCOMPARE(w.window.layout().sheetCount(), 2);
+    QCOMPARE(w.window.layout().sheets[1].placements[0].image, 1);
+
+    // A sheet of each, whatever the number of cells.
+    auto *fill = child<QCheckBox>(w.window, "gridFillSheets");
+    fill->setChecked(true);
+    QVERIFY(!copies->isEnabled());
+    QCOMPARE(w.window.currentPreset().grid.copies, bb::core::kFillSheet);
+    child<QSpinBox>(w.window, "gridColumns")->setValue(3);
+    QCOMPARE(w.window.layout().sheetCount(), 2);
+    QCOMPARE(w.window.layout().sheets[1].placements.size(), size_t(6));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("2 photos, 6 copies each, on 2 sheets")),
+             qPrintable(summaryText(w.window)));
+
+    // A label sheet: the gaps between columns and between rows differ.
+    const std::vector<bb::core::LayoutPreset> presets = bb::batch::builtInPresets();
+    const auto labels = std::find_if(presets.begin(), presets.end(), [](const auto &preset) {
+        return preset.name.contains(QStringLiteral("L7160"));
+    });
+    QVERIFY(labels != presets.end());
+    fill->setChecked(false);
+    w.window.applyPreset(*labels);
+    QVERIFY(fill->isChecked());
+    QCOMPARE(child<bb::app::LengthSpinBox>(w.window, "gridGap")->points(),
+             bb::core::mmToPt(2.54));
+    QCOMPARE(child<bb::app::LengthSpinBox>(w.window, "gridRowGap")->points(), 0.0);
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(21));
+    saveScreenshot(w.window, QStringLiteral("mainwindow-labels.png"));
+
+    // One copy again: the grid goes back to one cell per photo.
+    fill->setChecked(false);
+    copies->setValue(1);
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(2));
 }
 
 void TestMainWindow::contactSheetOfTheImages()

@@ -36,7 +36,7 @@ bool sameMarks(const MarkOptions &a, const MarkOptions &b)
 
 bool sameCells(const CellSettings &a, const CellSettings &b)
 {
-    if (a.cells != b.cells || !near(a.gap, b.gap))
+    if (a.cells != b.cells || !near(a.columnGap, b.columnGap) || !near(a.rowGap, b.rowGap))
         return false;
     return a.cells == GridCells::Count ? a.columns == b.columns && a.rows == b.rows
                                        : near(a.cellSize, b.cellSize);
@@ -69,7 +69,7 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
                    || near(a.photo.exactSize, b.photo.exactSize));
     case LayoutMode::Grid:
         return sameCells(a.grid.cells, b.grid.cells) && a.grid.sizing == b.grid.sizing
-               && a.grid.autoRotate == b.grid.autoRotate;
+               && a.grid.autoRotate == b.grid.autoRotate && a.grid.copies == b.grid.copies;
     case LayoutMode::Contact:
         return sameCells(a.contact.cells, b.contact.cells)
                && a.contact.captions == b.contact.captions && a.contact.title == b.contact.title;
@@ -198,11 +198,26 @@ void TestPreset::roundTrips_data()
     grid.mode = LayoutMode::Grid;
     grid.grid.cells.cells = GridCells::Size;
     grid.grid.cells.cellSize = QSizeF(mmToPt(35.0), mmToPt(45.0));
-    grid.grid.cells.gap = mmToPt(6.0);
+    grid.grid.cells.columnGap = mmToPt(6.0);
+    grid.grid.cells.rowGap = mmToPt(6.0);
     grid.grid.sizing = CellSizing::Fit;
     grid.grid.autoRotate = false;
     grid.marks.registrationMarks = true;
     QTest::newRow("grid size") << grid;
+
+    LayoutPreset labels;
+    labels.mode = LayoutMode::Grid;
+    labels.grid.cells.cells = GridCells::Size;
+    labels.grid.cells.cellSize = QSizeF(mmToPt(63.5), mmToPt(38.1));
+    labels.grid.cells.columnGap = mmToPt(2.5);
+    labels.grid.cells.rowGap = 0.0;
+    labels.grid.copies = kFillSheet;
+    QTest::newRow("label sheet") << labels;
+
+    LayoutPreset cards;
+    cards.mode = LayoutMode::Grid;
+    cards.grid.copies = 10;
+    QTest::newRow("grid copies") << cards;
 
     LayoutPreset contact;
     contact.mode = LayoutMode::Contact;
@@ -259,6 +274,24 @@ void TestPreset::writesReadableJson()
     preset.colour.profile.clear();
     QVERIFY(!presetToJson(preset).value(u"colour").toObject().contains(u"profile"));
 
+    // A grid writes copies and a row gap only when they change something.
+    LayoutPreset repeated;
+    repeated.mode = LayoutMode::Grid;
+    repeated.grid.cells.columnGap = mmToPt(2.5);
+    repeated.grid.cells.rowGap = mmToPt(2.5);
+    QJsonObject cells = presetToJson(repeated).value(u"grid").toObject();
+    QCOMPARE(cells.value(u"gap"), QJsonValue(QStringLiteral("2.5 mm")));
+    QVERIFY(!cells.contains(u"rowGap"));
+    QVERIFY(!cells.contains(u"copies"));
+    repeated.grid.cells.rowGap = 0.0;
+    repeated.grid.copies = 10;
+    cells = presetToJson(repeated).value(u"grid").toObject();
+    QCOMPARE(cells.value(u"rowGap"), QJsonValue(QStringLiteral("0 mm")));
+    QCOMPARE(cells.value(u"copies"), QJsonValue(10));
+    repeated.grid.copies = kFillSheet;
+    QCOMPARE(presetToJson(repeated).value(u"grid").toObject().value(u"copies"),
+             QJsonValue(QStringLiteral("fill")));
+
     LayoutPreset grid;
     grid.mode = LayoutMode::Grid;
     grid.paperSize = QSizeF(inToPt(4.0), inToPt(6.0));
@@ -288,7 +321,17 @@ void TestPreset::readsShortPresets()
     QVERIFY(near(grid->bleed, 9.0));
     QCOMPARE(grid->grid.cells.cells, GridCells::Size);
     QVERIFY(near(grid->grid.cells.cellSize, QSizeF(mmToPt(90.0), mmToPt(130.0))));
-    QVERIFY(near(grid->grid.cells.gap, mmToPt(10.0)));
+    QVERIFY(near(grid->grid.cells.columnGap, mmToPt(10.0)));
+    QVERIFY(near(grid->grid.cells.rowGap, mmToPt(10.0)));
+    QCOMPARE(grid->grid.copies, 1);
+    // "rowGap" sets the rows apart from "gap"; "fill" asks for a sheet of each.
+    const std::optional<LayoutPreset> labels = presetFromJson(
+        json(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "grid",
+                 "grid": {"gap": "2.54 mm", "rowGap": 0, "copies": "fill"}})"));
+    QVERIFY(labels);
+    QVERIFY(near(labels->grid.cells.columnGap, mmToPt(2.54)));
+    QCOMPARE(labels->grid.cells.rowGap, 0.0);
+    QCOMPARE(labels->grid.copies, kFillSheet);
     // Everything else keeps the defaults of a fresh window.
     QCOMPARE(grid->orientation, OrientationMode::Auto);
     QVERIFY(grid->marks.cropMarks);
@@ -373,6 +416,16 @@ void TestPreset::rejectsBadPresets_data()
                           "grid": {"columns": 0}})")
         << QStringLiteral("Invalid preset: \"grid.columns\" must be a whole number, 1 or "
                           "more.");
+    QTest::newRow("no copies")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "grid",
+                          "grid": {"copies": 0}})")
+        << QStringLiteral("Invalid preset: \"grid.copies\" must be a whole number from 1 to "
+                          "10000, or \"fill\".");
+    QTest::newRow("copies as words")
+        << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "grid",
+                          "grid": {"copies": "sheet"}})")
+        << QStringLiteral("Invalid preset: \"grid.copies\" must be a whole number from 1 to "
+                          "10000, or \"fill\".");
     QTest::newRow("fraction")
         << QByteArray(R"({"format": "bleedbuddy-preset", "version": 1, "mode": "poster",
                           "poster": {"rows": 1.5}})")
@@ -450,12 +503,13 @@ void TestPreset::plansLikeTheSpecs()
     grid.mode = LayoutMode::Grid;
     grid.grid.cells.columns = 3;
     grid.grid.cells.rows = 4;
-    grid.grid.cells.gap = mmToPt(4.0);
+    grid.grid.cells.columnGap = mmToPt(4.0);
+    grid.grid.cells.rowGap = mmToPt(1.0);
     const GridPlan gridPlan = planGrid(grid, 1.0);
     QCOMPARE(gridPlan.columns, 3);
     QCOMPARE(gridPlan.rows, 4);
     QVERIFY(near(gridPlan.columnGap, mmToPt(4.0)));
-    QVERIFY(near(gridPlan.rowGap, mmToPt(4.0)));
+    QVERIFY(near(gridPlan.rowGap, mmToPt(1.0)));
 
     LayoutPreset contact;
     contact.mode = LayoutMode::Contact;

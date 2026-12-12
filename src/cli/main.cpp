@@ -36,6 +36,9 @@ using namespace bb;
 
 namespace {
 
+// The most copies of each image --copies takes, as in a preset file.
+constexpr int kMaxCopies = 10000;
+
 QTextStream &out()
 {
     static QTextStream stream(stdout);
@@ -209,6 +212,16 @@ struct Options
                        "between photos; with a bleed, a gap needs at least twice the bleed "
                        "(contact default 5mm)."),
         QStringLiteral("length"));
+    QCommandLineOption rowGap = makeOption(
+        QStringLiteral("row-gap"),
+        QStringLiteral("grid, contact: paper between rows when it differs from --gap, as on "
+                       "many label sheets."),
+        QStringLiteral("length"));
+    QCommandLineOption copies = makeOption(
+        QStringLiteral("copies"),
+        QStringLiteral("grid: cells for each image, e.g. 10 for business cards, or fill for "
+                       "a sheet of each (default 1)."),
+        QStringLiteral("number"));
     QCommandLineOption fit = makeOption(
         QStringLiteral("fit"),
         QStringLiteral("grid: show each whole photo in its cell instead of filling the "
@@ -252,7 +265,8 @@ struct Options
         return {output, paper,  margin, orientation, rotate, crop,  noMarks, bleed, dpi,
                 minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
-                registrationMarks, cutLines, cell, gap, fit, noRotate, title, noCaptions,
+                registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, title,
+                noCaptions,
                 preset, job, names};
     }
 
@@ -282,6 +296,8 @@ struct Options
             {cutLines, {photo, grid}},
             {cell, {grid, contact}},
             {gap, {grid, contact}},
+            {rowGap, {grid, contact}},
+            {copies, {grid}},
             {fit, {grid}},
             {noRotate, {grid}},
             {title, {contact}},
@@ -752,9 +768,36 @@ bool readCells(const QCommandLineParser &parser, const Options &options, core::C
         const std::optional<double> gap = lengthValue(parser, options.gap);
         if (!gap)
             return false;
-        cells.gap = *gap;
+        cells.columnGap = *gap;
+        cells.rowGap = *gap;
+    }
+    if (parser.isSet(options.rowGap)) {
+        const std::optional<double> gap = lengthValue(parser, options.rowGap);
+        if (!gap)
+            return false;
+        cells.rowGap = *gap;
     }
     return true;
+}
+
+// Reads --copies: a number of cells for each image, or "fill" for core::kFillSheet;
+// reports the error and returns nullopt if it is neither.
+std::optional<int> copiesValue(const QCommandLineParser &parser, const Options &options)
+{
+    if (!parser.isSet(options.copies))
+        return 1;
+    const QString text = parser.value(options.copies);
+    if (text.compare(u"fill", Qt::CaseInsensitive) == 0)
+        return core::kFillSheet;
+    bool ok = false;
+    const int value = text.toInt(&ok);
+    if (!ok || value < 1 || value > kMaxCopies) {
+        fail(QStringLiteral("--copies needs a whole number from 1 to %1, or fill: %2")
+                 .arg(kMaxCopies)
+                 .arg(text));
+        return std::nullopt;
+    }
+    return value;
 }
 
 // The photos of a grid, sized from their files; a file that cannot be read leaves its
@@ -784,6 +827,15 @@ std::vector<core::GridImage> readGridImages(const Job &job, bool captions)
     return images;
 }
 
+// "3 photos", or "3 photos, 10 copies each" for a grid that repeats them.
+QString photosText(int photos, int copies)
+{
+    QString text = counted(photos, "photo", "photos");
+    if (copies > 1)
+        text += QStringLiteral(", %1 copies each,").arg(copies);
+    return text;
+}
+
 // Warns about each photo of a grid that prints at a soft resolution.
 void warnAboutSoftImages(const Job &job, const std::vector<double> &dpi)
 {
@@ -802,6 +854,10 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
         return 1;
     grid.sizing = parser.isSet(options.fit) ? core::CellSizing::Fit : core::CellSizing::Fill;
     grid.autoRotate = !parser.isSet(options.noRotate);
+    const std::optional<int> copies = copiesValue(parser, options);
+    if (!copies)
+        return 1;
+    grid.copies = *copies;
     const std::vector<core::GridImage> images = readGridImages(job, false);
     if (images.empty())
         return 1;
@@ -809,7 +865,7 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     const core::GridPlan plan = core::planGrid(job.preset, core::typicalAspectRatio(images));
     if (!plan.isValid())
         return fail(plan.error);
-    const core::Layout layout = core::gridLayout(plan, images, job.preset.marks);
+    const core::Layout layout = core::gridLayout(plan, images, job.preset.marks, grid.copies);
     if (!write(job, layout))
         return 1;
 
@@ -828,7 +884,8 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
                  .arg(plan.rows)
                  .arg(mm(plan.cellSize.width()), mm(plan.cellSize.height()),
                       paperName(job.preset.paperSize), orientationName(plan.orientation),
-                      counted(static_cast<int>(images.size()), "photo", "photos"),
+                      photosText(static_cast<int>(images.size()),
+                                 core::copiesPerImage(plan, grid.copies)),
                       counted(layout.sheetCount(), "sheet", "sheets"))
                  .arg(lowest, 0, 'f', 0)
                  .arg(native(job.output))
@@ -893,10 +950,15 @@ int listPresets()
 {
     const batch::PresetStore store;
     QStringList problems;
-    for (const batch::StoredPreset &stored : store.presets(&problems)) {
+    const std::vector<batch::StoredPreset> presets = store.presets(&problems);
+    // Keys in a column as wide as the longest.
+    qsizetype width = 0;
+    for (const batch::StoredPreset &stored : presets)
+        width = std::max(width, batch::presetKey(stored.preset.name).size());
+    for (const batch::StoredPreset &stored : presets) {
         const core::LayoutPreset &preset = stored.preset;
         out() << QStringLiteral("%1  %2 (%3%4)")
-                     .arg(batch::presetKey(preset.name).leftJustified(22), preset.name,
+                     .arg(batch::presetKey(preset.name).leftJustified(width), preset.name,
                           core::modeKey(preset.mode),
                           stored.isBuiltIn() ? QStringLiteral(", built in") : QString())
               << Qt::endl;

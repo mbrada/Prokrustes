@@ -94,18 +94,20 @@ void ContactPanel::writePreset(core::LayoutPreset &preset) const
     contact.cells.cells = core::GridCells::Count;
     contact.cells.columns = m_columns->value();
     contact.cells.rows = m_rows->value();
-    contact.cells.gap = m_gap->points();
+    contact.cells.columnGap = m_gap->points();
+    contact.cells.rowGap = m_gap->points();
     contact.captions = m_captions->isChecked();
     contact.title = m_title->text().trimmed();
 }
 
 void ContactPanel::readPreset(const core::LayoutPreset &preset)
 {
-    // Cells of a given size come from the command line only; the tab counts them.
+    // Cells of a given size and different gaps come from the command line or a file only;
+    // the tab counts cells and has one gap.
     const core::ContactSettings &contact = preset.contact;
     m_columns->setValue(contact.cells.columns);
     m_rows->setValue(contact.cells.rows);
-    m_gap->setPoints(contact.cells.gap);
+    m_gap->setPoints(contact.cells.columnGap);
     m_captions->setChecked(contact.captions);
     m_title->setText(contact.title);
 }
