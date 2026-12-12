@@ -2212,5 +2212,9 @@ nebo 100 % místo přizpůsobení stránce.</translation>
         <source>%1, page %2</source>
         <translation>%1, strana %2</translation>
     </message>
+    <message>
+        <source>The part asked for lies outside the picture.</source>
+        <translation>Požadovaná část leží mimo obrázek.</translation>
+    </message>
 </context>
 </TS>

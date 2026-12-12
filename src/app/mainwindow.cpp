@@ -1397,8 +1397,8 @@ QImage MainWindow::proofed(const QImage &image) const
     return proof;
 }
 
-render::ImageSource MainWindow::printImages(const core::Layout &layout,
-                                            const render::ImageConversion &convert) const
+render::PartSource MainWindow::printImages(const core::Layout &layout,
+                                           const render::ImageConversion &convert) const
 {
     const int dpi = printDpi();
     if (currentPanel()->usesAllImages())
@@ -1576,7 +1576,7 @@ bool MainWindow::askForPrinter(QPrinter &printer, const QString &title, QSizeF p
 }
 
 void MainWindow::sendToPrinter(QPrinter &printer, const core::Layout &layout,
-                               const render::ImageSource &images, const QString &title)
+                               const render::PartSource &images, const QString &title)
 {
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QString error;

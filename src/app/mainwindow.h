@@ -163,7 +163,7 @@ private:
     bool askForPrinter(QPrinter &printer, const QString &title, QSizeF paperSize,
                        std::optional<core::DuplexFlip> duplex = {});
     void sendToPrinter(QPrinter &printer, const core::Layout &layout,
-                       const render::ImageSource &images, const QString &title);
+                       const render::PartSource &images, const QString &title);
     void openBatchDialog();
     void openJobDialog();
     void saveJobDialog();
@@ -213,8 +213,8 @@ private:
     QImage proofed(const QImage &image) const;
     // Image files for export and printing, loaded as large as `layout` needs and passed
     // through `convert`.
-    render::ImageSource printImages(const core::Layout &layout,
-                                    const render::ImageConversion &convert = {}) const;
+    render::PartSource printImages(const core::Layout &layout,
+                                   const render::ImageConversion &convert = {}) const;
     // Whether the current mode has what it needs from the image list.
     bool hasImages() const;
 

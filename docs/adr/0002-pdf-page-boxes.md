@@ -22,8 +22,9 @@ After `QPdfWriter` has written a PDF, `render/pdf_boxes` rewrites it with the qp
   `core::Sheet`, in the coordinates Qt used. The sheet lies between `top - height` and
   `top`, where `top` is Qt's rounded height; a `MediaBox` need not start at zero, so the
   content stays where it is (A4: `[0 0.110236 595.275591 842]`).
-- The file is read into memory, rewritten there and replaced with `QSaveFile`, which also
-  works on Windows, where an open file cannot be replaced.
+- qpdf reads the file from the disk and writes the finished one beside it; once both are
+  closed, the finished file replaces the first, which also works on Windows, where an open
+  file cannot be replaced. (Until ADR 0004 the file was read and rewritten in memory.)
 - The CMake option `PK_WITH_QPDF` is on by default; without qpdf the PDFs keep Qt's boxes.
   Linux uses the distribution's package (`libqpdf-dev`, qpdf 11 or newer). Windows uses
   vcpkg through `vcpkg.json`, with the static triplet `x64-windows-static-md`, so no DLL
@@ -42,8 +43,8 @@ After `QPdfWriter` has written a PDF, `render/pdf_boxes` rewrites it with the qp
 
 ## Consequences
 
-- Exporting reads the finished PDF back once, which costs time and memory roughly equal to
-  its size. That is fine for sheets, but noticeable for posters from very large images.
+- Exporting reads the finished PDF back once and writes it again, which costs time and disk
+  space roughly equal to its size, but little memory.
 - qpdf renumbers objects and writes a new `/ID`. Content streams stay as Qt wrote them.
 - Page boxes no longer start at zero. `pdfinfo`, `pdftoppm` and qpdf's own check handle
   that, as the PDF specification allows.

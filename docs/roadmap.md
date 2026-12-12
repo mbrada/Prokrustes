@@ -229,8 +229,16 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       `Q_DECLARE_TR_FUNCTIONS` structs, as lupdate gave their strings the wrong context.
       The desktop entry, AppStream summary, job file type and the NSIS installer speak the
       same languages; the AppImage and the installer carry Qt's translations.
-- [ ] Very large sources: tiled loading with libvips (LGPL-2.1+) only if `QImage` memory use
+- [x] Very large sources: tiled loading with libvips (LGPL-2.1+) only if `QImage` memory use
       becomes a real problem (20 000 × 15 000 px is about 1.2 GB).
+      Done without libvips (ADR 0004): `render/imageregion` reads a part of a picture at a
+      given size, JPEG through Qt's clip and scaled reading, PNG with libpng row by row and
+      TIFF with libtiff strip by strip or tile by tile, shrinking as it reads; other formats
+      are decoded whole as before. Previews and small prints use it, and `printImages()`
+      hands the renderer bands of a picture larger than 256 MB at the size the layout needs
+      (`PicturePart`, `PartSource`), so a 2 m poster from a 20 000 × 15 000 px picture takes
+      about 300 MB instead of 1.25 GB, and one from 40 000 × 30 000 px, refused before,
+      about 350 MB. Writing the page boxes goes through files instead of memory.
 - [x] **Release `v0.1.0`**: the packages are ready, but nothing has been released yet, so the
       website has nothing to link to. Tag it, check both packages on the release page, and
       point the website's download links at it. `CHANGELOG.md` describes each release; the

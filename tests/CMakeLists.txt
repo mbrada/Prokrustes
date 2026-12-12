@@ -29,6 +29,11 @@ pk_add_test(tst_sheetrange LIBS Prokrustes::Core)
 pk_add_test(tst_preset LIBS Prokrustes::Core)
 pk_add_test(tst_render LIBS Prokrustes::Render Qt6::PrintSupport)
 pk_add_test(tst_imageio LIBS Prokrustes::Render)
+# Writes the PNG and TIFF files it reads back with libpng and libtiff, as Qt cannot write
+# all of them.
+find_package(PNG REQUIRED)
+find_package(TIFF REQUIRED)
+pk_add_test(tst_imageregion LIBS Prokrustes::Render PNG::PNG TIFF::TIFF)
 pk_add_test(tst_exif LIBS Prokrustes::Render)
 pk_add_test(tst_colour LIBS Prokrustes::Render)
 pk_add_test(tst_presetstore LIBS Prokrustes::Batch)

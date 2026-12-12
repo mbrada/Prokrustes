@@ -18,6 +18,19 @@
 
 using namespace pk::render;
 
+namespace {
+
+// The whole picture `index` of `parts`, as a placement of all of it gets it.
+QImage wholeImage(const PartSource &parts, int index)
+{
+    pk::core::Placement placement;
+    placement.image = index;
+    placement.source = QRectF(0, 0, 1, 1);
+    return parts(placement).image;
+}
+
+} // namespace
+
 class TestImageIo : public QObject
 {
     Q_OBJECT
@@ -37,6 +50,8 @@ private slots:
     void printImagesLoadWhatThePrintNeeds();
     void printImagesKeepRecentOnes();
     void printImagesGetTheirTones();
+    void printImagesReadBandsOfLargePictures();
+    void printImagesReadOtherLargePicturesWhole();
     void sortsNamesNaturally();
     void sourcePathsNamePages();
     void svgPrintsSharpAtAnySize();
@@ -187,12 +202,12 @@ void TestImageIo::printImagesGetTheirTones()
         converted.setText(QStringLiteral("converted"), QStringLiteral("yes"));
         return converted;
     };
-    const pk::render::ImageSource images = pk::render::printImages(
+    const pk::render::PartSource images = pk::render::printImages(
         {first, second}, layout, 300.0, 0, convert, {pk::core::ImageTones{100, 0, 1.0}});
-    const QImage lighter = images(0);
+    const QImage lighter = wholeImage(images, 0);
     QCOMPARE(lighter.pixel(5, 5), qRgb(255, 255, 255));
     QCOMPARE(lighter.text(QStringLiteral("converted")), QStringLiteral("yes"));
-    QCOMPARE(images(1).pixel(5, 5), qRgb(0x1d, 0x4e, 0x89));
+    QCOMPARE(wholeImage(images, 1).pixel(5, 5), qRgb(0x1d, 0x4e, 0x89));
 }
 
 void TestImageIo::printImagesLoadWhatThePrintNeeds()
@@ -207,17 +222,18 @@ void TestImageIo::printImagesLoadWhatThePrintNeeds()
     layout.sheets[1].placements.push_back({0, QRectF(0, 0, 0.5, 1), QRectF(0, 0, 144, 144), {}, 0});
     layout.sheets[1].placements.push_back({1, QRectF(0, 0, 1, 1), QRectF(0, 0, 72, 36), {}, 0});
 
-    const ImageSource images = printImages({large, small}, layout, 300.0);
+    const PartSource images = printImages({large, small}, layout, 300.0);
     // 2 in from half the width needs 1200 px across the whole; 2 in down needs 600.
-    QCOMPARE(images(0).size(), QSize(1200, 600));
-    QCOMPARE(images(1).size(), QSize(300, 150));
-    QVERIFY(images(2).isNull());
-    QVERIFY(images(-1).isNull());
+    QCOMPARE(wholeImage(images, 0).size(), QSize(1200, 600));
+    QCOMPARE(wholeImage(images, 1).size(), QSize(300, 150));
+    QVERIFY(wholeImage(images, 2).isNull());
+    QVERIFY(wholeImage(images, -1).isNull());
     // At half the resolution half as many pixels; at more, never more than the file has.
-    QCOMPARE(printImages({large, small}, layout, 150.0)(0).size(), QSize(600, 300));
-    QCOMPARE(printImages({large, small}, layout, 2400.0)(1).size(), QSize(400, 200));
-    QVERIFY(printImages({m_dir.filePath(QStringLiteral("missing.png"))}, layout, 300.0)(0)
-                .isNull());
+    QCOMPARE(wholeImage(printImages({large, small}, layout, 150.0), 0).size(), QSize(600, 300));
+    QCOMPARE(wholeImage(printImages({large, small}, layout, 2400.0), 1).size(), QSize(400, 200));
+    QVERIFY(
+        wholeImage(printImages({m_dir.filePath(QStringLiteral("missing.png"))}, layout, 300.0), 0)
+            .isNull());
 }
 
 void TestImageIo::printImagesKeepRecentOnes()
@@ -226,16 +242,105 @@ void TestImageIo::printImagesKeepRecentOnes()
     const QString b = writeImage(QStringLiteral("d.png"), QSize(40, 20), "png");
     const pk::core::Layout empty;
 
-    const ImageSource images = printImages({a, b}, empty, 300.0, 1);
-    const qint64 first = images(0).cacheKey();
-    QCOMPARE(images(0).cacheKey(), first); // kept
-    const ImageSource copy = images;
-    QCOMPARE(copy(0).cacheKey(), first); // copies share the cache
-    images(1);
-    QVERIFY(images(0).cacheKey() != first); // pushed out by the other image
+    const PartSource images = printImages({a, b}, empty, 300.0, 1);
+    const qint64 first = wholeImage(images, 0).cacheKey();
+    QCOMPARE(wholeImage(images, 0).cacheKey(), first); // kept
+    const PartSource copy = images;
+    QCOMPARE(wholeImage(copy, 0).cacheKey(), first); // copies share the cache
+    wholeImage(images, 1);
+    QVERIFY(wholeImage(images, 0).cacheKey() != first); // pushed out by the other image
 
-    const ImageSource uncached = printImages({a}, empty, 300.0, 0);
-    QVERIFY(uncached(0).cacheKey() != uncached(0).cacheKey());
+    const PartSource uncached = printImages({a}, empty, 300.0, 0);
+    QVERIFY(wholeImage(uncached, 0).cacheKey() != wholeImage(uncached, 0).cacheKey());
+}
+
+// Placements of a 2 × 2 poster of a 400 × 300 px picture, each a quarter of it, needing all
+// its pixels at 300 dpi.
+pk::core::Layout quarters(double straighten = 0.0)
+{
+    pk::core::Layout layout;
+    for (int row = 0; row < 2; ++row) {
+        for (int column = 0; column < 2; ++column) {
+            pk::core::Sheet sheet;
+            pk::core::Placement placement;
+            placement.image = 0;
+            placement.source = QRectF(column * 0.5, row * 0.5, 0.5, 0.5);
+            placement.trim = QRectF(0, 0, 48, 36);
+            placement.straighten = straighten;
+            sheet.placements.push_back(placement);
+            layout.sheets.push_back(sheet);
+        }
+    }
+    return layout;
+}
+
+void TestImageIo::printImagesReadBandsOfLargePictures()
+{
+    QImage picture(400, 300, QImage::Format_RGB32);
+    for (int y = 0; y < picture.height(); ++y) {
+        for (int x = 0; x < picture.width(); ++x)
+            picture.setPixel(x, y, qRgb(x * 255 / 399, y * 255 / 299, 0x40));
+    }
+    const QString path = m_dir.filePath(QStringLiteral("large-poster.png"));
+    QVERIFY(QImageWriter(path, "png").write(picture));
+    const pk::core::Layout layout = quarters();
+    const auto placement = [&](int sheet) { return layout.sheets[size_t(sheet)].placements[0]; };
+    const auto rows = [](int top, int bottom) {
+        return QRectF(0, top / 300.0, 1, (bottom - top) / 300.0);
+    };
+
+    // The whole picture takes 480 000 bytes: with room for 300 000, each placement gets the
+    // rows it shows, and 8 more around them, right across the picture.
+    const PartSource bands = printImages({path}, layout, 300.0, 2, {}, {}, 300000);
+    const PicturePart top = bands(placement(0));
+    QCOMPARE(top.image.size(), QSize(400, 158));
+    QCOMPARE(top.share, rows(0, 158));
+    QCOMPARE(top.image.pixel(123, 45), picture.pixel(123, 45));
+    // The placement beside it finds its rows in the same band.
+    QCOMPARE(bands(placement(1)).image.cacheKey(), top.image.cacheKey());
+    const PicturePart bottom = bands(placement(2));
+    QCOMPARE(bottom.share, rows(142, 300));
+    QCOMPARE(bottom.image.pixel(321, 12), picture.pixel(321, 154));
+    QCOMPARE(bands(placement(3)).image.cacheKey(), bottom.image.cacheKey());
+    // Two bands do not fit in the room together: the first one is gone.
+    QVERIFY(bands(placement(0)).image.cacheKey() != top.image.cacheKey());
+
+    // With room for 100 000 bytes, only as many columns as fit, from the placement's left
+    // edge on, or the placement's own ones, if more.
+    const PartSource narrow = printImages({path}, layout, 300.0, 2, {}, {}, 100000);
+    QCOMPARE(narrow(placement(0)).share, QRectF(0, 0, 208 / 400.0, 158 / 300.0));
+    const PicturePart right = narrow(placement(3));
+    QCOMPARE(right.share, QRectF(192 / 400.0, 142 / 300.0, 208 / 400.0, 158 / 300.0));
+    QCOMPARE(right.image.pixel(0, 0), picture.pixel(192, 142));
+
+    // At 150 dpi the picture needs half its pixels, and the band is half as large.
+    const PartSource half = printImages({path}, layout, 150.0, 2, {}, {}, 100000);
+    const PicturePart smaller = half(placement(0));
+    QCOMPARE(smaller.image.size(), QSize(200, 79));
+    QCOMPARE(smaller.share, rows(0, 158));
+
+    // A straightened placement turns the whole picture.
+    const pk::core::Layout straightened = quarters(2.0);
+    const PicturePart whole = printImages({path}, straightened, 300.0, 2, {}, {}, 100000)(
+        straightened.sheets[0].placements[0]);
+    QCOMPARE(whole.image.size(), QSize(400, 300));
+    QCOMPARE(whole.share, QRectF(0, 0, 1, 1));
+
+    // With room enough, the whole picture.
+    const PicturePart all = printImages({path}, layout, 300.0)(placement(3));
+    QCOMPARE(all.image.size(), QSize(400, 300));
+    QCOMPARE(all.share, QRectF(0, 0, 1, 1));
+}
+
+void TestImageIo::printImagesReadOtherLargePicturesWhole()
+{
+    // Qt decodes a BMP at once anyway.
+    const QString path = writeImage(QStringLiteral("large-poster.bmp"), QSize(400, 300), "bmp");
+    const pk::core::Layout layout = quarters();
+    const PicturePart part =
+        printImages({path}, layout, 300.0, 2, {}, {}, 100000)(layout.sheets[3].placements[0]);
+    QCOMPARE(part.image.size(), QSize(400, 300));
+    QCOMPARE(part.share, QRectF(0, 0, 1, 1));
 }
 
 void TestImageIo::sortsNamesNaturally()

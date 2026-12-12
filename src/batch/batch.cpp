@@ -296,17 +296,20 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
 
         // Images that turn out unreadable now leave a blank where they go.
         std::set<int> missing;
-        const render::ImageSource load = render::printImages(
+        const render::PartSource load = render::printImages(
             paths, layout, spec.preset.printDpi, 1, render::cmykConversion(cmyk), tones);
-        const render::ImageSource images = [&](int index) {
-            QImage image = load(index);
-            if (image.isNull()) {
-                if (missing.insert(index).second)
-                    report.problems.push_back({paths[index], Tr::tr("The image cannot be read.")});
-                image = QImage(1, 1, QImage::Format_RGB32);
-                image.fill(Qt::white);
+        const render::PartSource images = [&](const core::Placement &placement) {
+            render::PicturePart part = load(placement);
+            if (part.image.isNull()) {
+                if (missing.insert(placement.image).second) {
+                    report.problems.push_back(
+                        {paths[placement.image], Tr::tr("The image cannot be read.")});
+                }
+                part.image = QImage(1, 1, QImage::Format_RGB32);
+                part.image.fill(Qt::white);
+                part.share = QRectF(0.0, 0.0, 1.0, 1.0);
             }
-            return image;
+            return part;
         };
         const render::SheetProgress sheetProgress = [&](int sheet) {
             if (cancelled())

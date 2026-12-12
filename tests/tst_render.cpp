@@ -14,6 +14,8 @@
 #include <QPainter>
 #include <QPrinter>
 #include <QRegularExpression>
+#include <QDir>
+#include <QFileInfo>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -154,6 +156,7 @@ private slots:
     void fitsLabelsIntoTheirBoxes();
     void putsPaperBehindLabelsOnPictures();
     void drawsTextOverPictures();
+    void drawsPartsOfPictures();
     void drawsRegistrationMarks();
     void exportsOnePagePerSheet();
     void pageSizeFollowsEachSheet();
@@ -438,6 +441,59 @@ QRectF inkBounds(const QImage &page, int paper = 255)
 
 // What the text looks like depends on the fonts at hand, so this checks what holds for
 // any of them.
+void TestRender::drawsPartsOfPictures()
+{
+    QImage picture(400, 300, QImage::Format_RGB32);
+    for (int y = 0; y < picture.height(); ++y) {
+        for (int x = 0; x < picture.width(); ++x)
+            picture.setPixel(x, y, qRgb(x * 255 / 399, y * 255 / 299, (x + y) * 255 / 698));
+    }
+    core::Sheet sheet;
+    sheet.size = QSizeF(300, 300);
+    sheet.placements.push_back({0, QRectF(0.25, 0.3, 0.5, 0.4), QRectF(20, 20, 120, 72), {}, 0});
+    sheet.placements.push_back({0, QRectF(0.3, 0.35, 0.4, 0.3), QRectF(160, 20, 72, 120), {}, 1});
+    const auto render = [&](const render::PartSource &parts) {
+        QImage page((sheet.size * kPixelsPerPoint).toSize(), QImage::Format_RGB32);
+        page.fill(Qt::white);
+        QPainter painter(&page);
+        painter.scale(kPixelsPerPoint, kPixelsPerPoint);
+        const bool complete = render::paintSheet(painter, sheet, parts);
+        return complete ? page : QImage();
+    };
+    const QImage fromWhole = render(render::wholePictures(render::singleImage(picture)));
+    QVERIFY(!fromWhole.isNull());
+
+    // A part with a few pixels around what the placements show: the same sheet.
+    const QRect region(92, 82, 216, 136);
+    const QRectF share(0.23, 82 / 300.0, 0.54, 136 / 300.0);
+    const QImage fromPart = render([&](const core::Placement &) {
+        return render::PicturePart{picture.copy(region), share};
+    });
+    QVERIFY(!fromPart.isNull());
+    int largest = 0;
+    for (int y = 0; y < fromWhole.height(); ++y) {
+        for (int x = 0; x < fromWhole.width(); ++x) {
+            const QRgb one = fromWhole.pixel(x, y);
+            const QRgb other = fromPart.pixel(x, y);
+            largest = std::max({largest, std::abs(qRed(one) - qRed(other)),
+                                std::abs(qGreen(one) - qGreen(other)),
+                                std::abs(qBlue(one) - qBlue(other))});
+        }
+    }
+    QVERIFY2(largest <= 2, qPrintable(QString::number(largest)));
+    // At any resolution of its own.
+    const QImage fromSmallerPart = render([&](const core::Placement &) {
+        return render::PicturePart{picture.copy(region).scaled(108, 68), share};
+    });
+    const QPoint centre = toPixel(sheet.placements[0].trim.center());
+    QVERIFY(std::abs(qRed(fromSmallerPart.pixel(centre)) - qRed(fromWhole.pixel(centre))) <= 4);
+
+    // A part that shows nothing leaves the placement empty.
+    QVERIFY(render([](const core::Placement &) {
+                return render::PicturePart{QImage(10, 10, QImage::Format_RGB32), QRectF()};
+            }).isNull());
+}
+
 void TestRender::drawsTextOverPictures()
 {
     // As large as its box, but never past the picture.
@@ -634,6 +690,17 @@ void TestRender::writesExactPageBoxes()
     // The bleed box is 3 mm larger on every side.
     QVERIFY(qAbs(bleed[0].width() - trim[0].width() - 2.0 * mmToPt(3.0)) < kPrecision);
     QVERIFY(qAbs(trim[0].left() - bleed[0].left() - mmToPt(3.0)) < kPrecision);
+
+    // qpdf writes the finished file beside the first one, by its name, in any script, and
+    // leaves nothing else behind.
+    QTemporaryDir folder(m_dir.filePath(QStringLiteral("Plakáty ž-XXXXXX")));
+    QVERIFY(folder.isValid());
+    const QString named = folder.filePath(QStringLiteral("Šumava – fotka.pdf"));
+    QVERIFY2(render::exportPdf(named, core::photoLayout(plan),
+                               render::singleImage(solidImage(Qt::blue)), {}, &error),
+             qPrintable(error));
+    QCOMPARE(pdfBoxes(readFile(named), QStringLiteral("TrimBox")).size(), 1);
+    QCOMPARE(QDir(folder.path()).entryList(QDir::Files), QStringList{QFileInfo(named).fileName()});
 }
 
 void TestRender::drawsMarksInTheirColours()

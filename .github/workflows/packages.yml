@@ -46,8 +46,8 @@ jobs:
       - name: Libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libqpdf-dev liblcms2-dev poppler-utils \
-            libwayland-client0 libwayland-cursor0 libwayland-egl1 nasm
+          sudo apt-get install -y --no-install-recommends libqpdf-dev liblcms2-dev libpng-dev \
+            libtiff-dev poppler-utils libwayland-client0 libwayland-cursor0 libwayland-egl1 nasm
 
       # vcpkg builds libheif and libavif for the HEIC and AVIF plugins of KImageFormats
       # (packaging/kimageformats); the packages CI built are kept between runs.

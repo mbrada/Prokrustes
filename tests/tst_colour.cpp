@@ -367,16 +367,18 @@ void TestColour::printImagesConvert()
 
     const ColourConverter converter{CmykSettings{}};
     int conversions = 0;
-    const render::ImageSource images = render::printImages(
+    const render::PartSource images = render::printImages(
         {sample}, layout, 300, 2, [&](const QImage &image) {
             ++conversions;
             return converter.toCmyk(image);
         });
-    QCOMPARE(images(0).format(), QImage::Format_CMYK8888);
-    QCOMPARE(images(0).format(), QImage::Format_CMYK8888);
+    QCOMPARE(images(placement).image.format(), QImage::Format_CMYK8888);
+    QCOMPARE(images(placement).image.format(), QImage::Format_CMYK8888);
     // The cache keeps the converted image.
     QCOMPARE(conversions, 1);
-    QVERIFY(images(1).isNull());
+    core::Placement other = placement;
+    other.image = 1;
+    QVERIFY(images(other).image.isNull());
 }
 
 QTEST_GUILESS_MAIN(TestColour)

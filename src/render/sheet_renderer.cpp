@@ -218,11 +218,16 @@ void drawStraightened(QPainter &painter, const QRectF &frame, const QImage &imag
     painter.restore();
 }
 
-void drawPlacement(QPainter &painter, const core::Placement &placement, const QImage &image)
+void drawPlacement(QPainter &painter, const core::Placement &placement, const PicturePart &part)
 {
+    const QImage &image = part.image;
     const QRectF &share = placement.source;
-    const QSizeF whole = core::straightenedSize(QSizeF(image.size()), placement.straighten);
-    const QRectF pixels(share.x() * whole.width(), share.y() * whole.height(),
+    // The whole picture at the resolution of the part; a straightened placement gets the
+    // whole picture.
+    const QSizeF scaled(image.width() / part.share.width(), image.height() / part.share.height());
+    const QSizeF whole = core::straightenedSize(scaled, placement.straighten);
+    const QRectF pixels((share.x() - part.share.x()) * whole.width(),
+                        (share.y() - part.share.y()) * whole.height(),
                         share.width() * whole.width(), share.height() * whole.height());
     const QRectF target = placement.drawn();
     const int turns = core::normalizedTurns(placement.quarterTurns);
@@ -246,6 +251,13 @@ ImageSource singleImage(const QImage &image)
     return [image](int index) { return index == 0 ? image : QImage(); };
 }
 
+PartSource wholePictures(const ImageSource &images)
+{
+    return [images](const core::Placement &placement) {
+        return PicturePart{images ? images(placement.image) : QImage()};
+    };
+}
+
 QImage straightenedImage(const QImage &image, double degrees)
 {
     if (image.isNull() || degrees == 0.0)
@@ -261,11 +273,11 @@ QImage straightenedImage(const QImage &image, double degrees)
     placement.straighten = degrees;
     QPainter painter(&result);
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    drawPlacement(painter, placement, image);
+    drawPlacement(painter, placement, PicturePart{image});
     return result;
 }
 
-bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images,
+bool paintSheet(QPainter &painter, const core::Sheet &sheet, const PartSource &parts,
                 const SheetColours &colours)
 {
     bool complete = true;
@@ -274,12 +286,12 @@ bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
 
     for (const core::Placement &placement : sheet.placements) {
-        const QImage image = images ? images(placement.image) : QImage();
-        if (image.isNull()) {
+        const PicturePart part = parts ? parts(placement) : PicturePart{};
+        if (part.image.isNull() || part.share.isEmpty()) {
             complete = false;
             continue;
         }
-        drawPlacement(painter, placement, image);
+        drawPlacement(painter, placement, part);
     }
     drawPictureTexts(painter, sheet.texts, colours);
     drawHairlines(painter, sheet.cutLines, colours.marks);
@@ -290,6 +302,12 @@ bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &
 
     painter.restore();
     return complete;
+}
+
+bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images,
+                const SheetColours &colours)
+{
+    return paintSheet(painter, sheet, wholePictures(images), colours);
 }
 
 QPageLayout pageLayoutFor(const core::Sheet &sheet)
@@ -309,6 +327,13 @@ QPageLayout pageLayoutFor(const core::Sheet &sheet)
 
 bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
                   const ImageSource &images, QString *error, const SheetProgress &progress,
+                  const SheetColours &colours)
+{
+    return renderLayout(device, layout, wholePictures(images), error, progress, colours);
+}
+
+bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
+                  const PartSource &parts, QString *error, const SheetProgress &progress,
                   const SheetColours &colours)
 {
     const auto fail = [error](const QString &message) {
@@ -353,7 +378,7 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
         }
         painter.resetTransform();
         painter.scale(scaleX, scaleY);
-        if (!paintSheet(painter, sheet, images, colours))
+        if (!paintSheet(painter, sheet, parts, colours))
             return abort(Tr::tr("An image for sheet %1 is missing.").arg(i + 1));
     }
     if (!painter.end())
@@ -364,13 +389,21 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
 bool exportPdf(const QString &path, const core::Layout &layout, const ImageSource &images,
                const ColourConverter &cmyk, QString *error, const SheetProgress &progress)
 {
+    return exportPdf(path, layout, wholePictures(images), cmyk, error, progress);
+}
+
+bool exportPdf(const QString &path, const core::Layout &layout, const PartSource &parts,
+               const ColourConverter &cmyk, QString *error, const SheetProgress &progress)
+{
     const bool isCmyk = cmyk.isValid();
     // Pictures already in the output profile come back from toCmyk() as they are.
-    const ImageSource pictures =
-        isCmyk ? ImageSource([images, cmyk](int index) {
-            return cmyk.toCmyk(images ? images(index) : QImage());
+    const PartSource pictures =
+        isCmyk ? PartSource([parts, cmyk](const core::Placement &placement) {
+            PicturePart part = parts ? parts(placement) : PicturePart{};
+            part.image = cmyk.toCmyk(part.image);
+            return part;
         })
-               : images;
+               : parts;
     bool rendered = false;
     {
         // The writer finishes the file when it goes out of scope.

@@ -9,6 +9,7 @@
 #include <QColor>
 #include <QImage>
 #include <QPageLayout>
+#include <QRectF>
 #include <QString>
 
 #include <functional>
@@ -25,6 +26,23 @@ using ImageSource = std::function<QImage(int index)>;
 
 // The image for index 0 and nothing else: posters and single photos.
 ImageSource singleImage(const QImage &image);
+
+// Part of a picture for drawing: `image` shows the share `share` (0..1) of the whole
+// picture as stored, at any resolution. A source of whole pictures leaves the share whole.
+struct PicturePart
+{
+    QImage image;
+    QRectF share = QRectF(0.0, 0.0, 1.0, 1.0);
+};
+
+// Hands out what a placement shows: its whole picture, or a part of it that holds at
+// least Placement::source, with a pixel or two around it for smoothing; the whole picture
+// for a straightened placement. Printing reads only such a part of a large picture
+// (printImages()). A null image leaves the placement empty.
+using PartSource = std::function<PicturePart(const core::Placement &placement)>;
+
+// Each placement's whole picture from `images`.
+PartSource wholePictures(const ImageSource &images);
 
 // `image` straightened by `degrees` the way placements draw it, at the size
 // core::straightenedSize() gives, for showing it whole; printing turns the image as it
@@ -52,6 +70,8 @@ struct SheetColours
 
 // Paints one sheet. Contract: the painter works in points with the origin in the
 // top-left corner of the sheet. Returns false when an image was missing.
+bool paintSheet(QPainter &painter, const core::Sheet &sheet, const PartSource &parts,
+                const SheetColours &colours = {});
 bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images,
                 const SheetColours &colours = {});
 
@@ -66,6 +86,9 @@ QPageLayout pageLayoutFor(const core::Sheet &sheet);
 // setting the device's page layout to each sheet. Fails when an image is missing or
 // `progress` stops it.
 bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
+                  const PartSource &parts, QString *error = nullptr,
+                  const SheetProgress &progress = {}, const SheetColours &colours = {});
+bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
                   const ImageSource &images, QString *error = nullptr,
                   const SheetProgress &progress = {}, const SheetColours &colours = {});
 
@@ -75,6 +98,9 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
 // colour. Pictures the image source hands out in RGB are converted sheet by sheet;
 // printImages() with cmykConversion() converts each only once. Without, it is an RGB PDF.
 // A file left unfinished is removed.
+bool exportPdf(const QString &path, const core::Layout &layout, const PartSource &parts,
+               const ColourConverter &cmyk = {}, QString *error = nullptr,
+               const SheetProgress &progress = {});
 bool exportPdf(const QString &path, const core::Layout &layout, const ImageSource &images,
                const ColourConverter &cmyk = {}, QString *error = nullptr,
                const SheetProgress &progress = {});

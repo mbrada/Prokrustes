@@ -4,6 +4,12 @@
   "description": "Libraries Prokrustes needs beyond Qt, for builds that use vcpkg (Windows).",
   "dependencies": [
     "lcms",
-    "qpdf"
+    "libpng",
+    "qpdf",
+    {
+      "name": "tiff",
+      "default-features": false,
+      "features": ["jpeg", "zip"]
+    }
   ]
 }

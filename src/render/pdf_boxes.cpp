@@ -5,10 +5,12 @@
 
 #ifdef PK_WITH_QPDF
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
-#include <QSaveFile>
+#include <QFileInfo>
+#include <QScopeGuard>
+#include <QTemporaryFile>
 
-#include <qpdf/Buffer.hh>
 #include <qpdf/QPDF.hh>
 #include <qpdf/QPDFObjectHandle.hh>
 #include <qpdf/QPDFPageDocumentHelper.hh>
@@ -32,6 +34,17 @@ struct Tr
 };
 
 using Rectangle = QPDFObjectHandle::Rectangle;
+
+// A file name as qpdf opens it: on Windows in UTF-8, which it turns into the wide name,
+// elsewhere in the bytes of the local encoding.
+QByteArray qpdfFileName(const QString &path)
+{
+#ifdef Q_OS_WIN
+    return QDir::toNativeSeparators(path).toUtf8();
+#else
+    return QFile::encodeName(path);
+#endif
+}
 
 // Sheet coordinates (points, y down from the top-left corner) in the PDF's user space.
 // QPdfWriter flips y against the height of the MediaBox it wrote, which is rounded to
@@ -201,19 +214,26 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
         return false;
     };
 
-    // Read it all first: the file is replaced below, which an open file would block on
-    // Windows.
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return fail(file.errorString());
-    const QByteArray data = file.readAll();
-    file.close();
-
+    // qpdf reads the file from the disk and writes the finished one beside it, so that
+    // neither has to fit in memory, however large the pictures in it; the finished file
+    // then takes the place of the first.
+    QString finished;
+    {
+        QTemporaryFile file(QFileInfo(path).absoluteDir().filePath(QStringLiteral("XXXXXX.pdf")));
+        file.setAutoRemove(false);
+        if (!file.open())
+            return fail(file.errorString());
+        finished = file.fileName();
+    }
+    auto removeFinished = qScopeGuard([&finished] { QFile::remove(finished); });
+    // qpdf keeps the names as they are given, to the end.
+    const QByteArray from = qpdfFileName(path);
+    const QByteArray to = qpdfFileName(finished);
     try {
+        // Both files are closed when the QPDF object goes.
         QPDF pdf;
         pdf.setSuppressWarnings(true);
-        pdf.processMemoryFile(path.toUtf8().constData(), data.constData(),
-                              static_cast<size_t>(data.size()));
+        pdf.processFile(from.constData());
         std::vector<QPDFPageObjectHelper> pages = QPDFPageDocumentHelper(pdf).getAllPages();
         if (pages.size() != layout.sheets.size())
             return fail(Tr::tr("The PDF has %1 pages instead of %2.")
@@ -225,25 +245,21 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
                 useCmykForRgb(pages[i]);
         }
 
-        QPDFWriter writer(pdf);
+        QPDFWriter writer(pdf, to.constData());
         // PDF/X-4 predates the preference, and a press prints both sides its own way.
         if (layout.duplex && !cmyk)
             setDuplex(pdf, writer, *layout.duplex);
-        writer.setOutputMemory();
         writer.write();
-        // A std::shared_ptr, or a PointerHolder before qpdf 11.
-        const auto buffer = writer.getBufferSharedPointer();
-
-        QSaveFile out(path);
-        if (!out.open(QIODevice::WriteOnly))
-            return fail(out.errorString());
-        out.write(reinterpret_cast<const char *>(buffer->getBuffer()),
-                  static_cast<qint64>(buffer->getSize()));
-        if (!out.commit())
-            return fail(out.errorString());
     } catch (const std::exception &e) {
         return fail(Tr::tr("Cannot set the page boxes: %1").arg(QString::fromUtf8(e.what())));
     }
+    QFile replaced(path);
+    if (!replaced.remove())
+        return fail(replaced.errorString());
+    QFile file(finished);
+    if (!file.rename(path))
+        return fail(file.errorString());
+    removeFinished.dismiss();
     return true;
 }
 

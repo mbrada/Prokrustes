@@ -110,7 +110,8 @@ Requirements: a C++20 compiler, CMake 3.25+, Ninja, Qt 6.8 or newer
 (Core, Gui, Widgets, PrintSupport, Concurrent, Svg, Test), lcms2 2.8 or newer, which converts
 pictures to CMYK ([ADR 0003](docs/adr/0003-colour-management.md)), and qpdf 10.6 or newer, which
 writes exact trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md);
-configure with `-DPK_WITH_QPDF=OFF` to build without it). Qt PDF renders PDF pages used as
+configure with `-DPK_WITH_QPDF=OFF` to build without it). libpng and libtiff read parts of
+large PNG and TIFF pictures without decoding them whole. Qt PDF renders PDF pages used as
 pictures (configure with `-DPK_WITH_QTPDF=OFF` to build without; SVG drawings still work).
 The translations need Qt Linguist (LinguistTools); without it the build warns and the
 program speaks English only.
@@ -119,7 +120,8 @@ On Debian or Ubuntu:
 
 ```sh
 sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-svg-dev qt6-pdf-dev \
-    liblcms2-dev libqpdf-dev qt6-tools-dev qt6-l10n-tools qt6-translations-l10n
+    liblcms2-dev libqpdf-dev libpng-dev libtiff-dev qt6-tools-dev qt6-l10n-tools \
+    qt6-translations-l10n
 # optional: HEIC, AVIF, JPEG XL and RAW pictures
 sudo apt install kimageformat6-plugins
 ```
@@ -150,7 +152,8 @@ in `I18N_TRANSLATED_LANGUAGES` (top `CMakeLists.txt`), its name in `languages()`
 (`src/app/application.cpp`), and its texts in the installers in `packaging`.
 
 Windows builds use the same presets from a Visual Studio developer prompt, with Qt installed
-by the Qt Online Installer or `aqtinstall` (with the `qtpdf` module), and lcms2 and qpdf from [vcpkg](https://vcpkg.io): set
+by the Qt Online Installer or `aqtinstall` (with the `qtpdf` module), and lcms2, qpdf, libpng
+and libtiff from [vcpkg](https://vcpkg.io): set
 `CMAKE_TOOLCHAIN_FILE` to vcpkg's `scripts/buildsystems/vcpkg.cmake` and it installs what
 `vcpkg.json` lists while CMake configures. `scripts/windows-installer.ps1` builds the
 installer there, with windeployqt, the HEIC and AVIF plugins and
@@ -252,5 +255,5 @@ The built-in CMYK profiles in `src/render/profiles` are by basICColor GmbH, unde
 licence; see the [README there](src/render/profiles/README.md).
 
 The packages bring libraries under their own licences: Qt (LGPL-3.0), lcms2 (MIT), qpdf
-(Apache-2.0) and, for HEIC and AVIF pictures, KImageFormats (LGPL-2.1-or-later), libheif and
+(Apache-2.0), libpng (libpng licence), libtiff (libtiff licence) and, for HEIC and AVIF pictures, KImageFormats (LGPL-2.1-or-later), libheif and
 libde265 (LGPL-3.0), libavif, libyuv and dav1d (BSD-style licences).

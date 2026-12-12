@@ -4,6 +4,15 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
+## Unreleased
+
+- **Very large pictures.** Scans, panoramas and other pictures of hundreds of megapixels
+  print without being held in memory whole. Previews, thumbnails and small prints read a
+  large JPEG, PNG or TIFF at the size they need, and posters read a large picture a band at a
+  time: a 2 m poster from a 20 000 × 15 000 px picture now takes about 300 MB of memory
+  instead of 1.25 GB, and one from a 40 000 × 30 000 px picture, which could not be printed
+  before, about 350 MB. Building Prokrustes now needs libpng and libtiff.
+
 ## 0.4.0 — 2026-12-12
 
 Both sides of the paper and text on the photos: business cards and postcards with a back that

@@ -7,6 +7,7 @@ add_library(prokrustes_render STATIC
     drawing.cpp drawing.h
     exif.cpp exif.h
     imageio.cpp imageio.h
+    imageregion.cpp imageregion.h
     pdf_boxes.cpp pdf_boxes.h
     printimages.cpp printimages.h
     sheet_renderer.cpp sheet_renderer.h
@@ -17,6 +18,17 @@ add_library(Prokrustes::Render ALIAS prokrustes_render)
 target_link_libraries(prokrustes_render
     PUBLIC Prokrustes::Core Qt6::Gui
     PRIVATE Qt6::Svg pk_project_options)
+
+# libpng and libtiff read parts of large PNG and TIFF pictures row by row (imageregion.cpp),
+# where Qt decodes the whole picture at once.
+find_package(PNG QUIET)
+find_package(TIFF QUIET)
+if(NOT PNG_FOUND OR NOT TIFF_FOUND)
+    message(FATAL_ERROR "libpng or libtiff was not found. Install them (Debian, Ubuntu: "
+                        "libpng-dev and libtiff-dev; Windows: vcpkg with this project's "
+                        "vcpkg.json).")
+endif()
+target_link_libraries(prokrustes_render PRIVATE PNG::PNG TIFF::TIFF)
 
 if(PK_WITH_QTPDF)
     target_link_libraries(prokrustes_render PRIVATE Qt6::Pdf)

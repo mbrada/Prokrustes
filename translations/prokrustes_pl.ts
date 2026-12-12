@@ -2212,5 +2212,9 @@ lub 100 % zamiast dopasowania do strony.</translation>
         <source>%1, page %2</source>
         <translation>%1, strona %2</translation>
     </message>
+    <message>
+        <source>The part asked for lies outside the picture.</source>
+        <translation>Żądana część leży poza obrazem.</translation>
+    </message>
 </context>
 </TS>

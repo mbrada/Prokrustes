@@ -14,7 +14,8 @@ Run it from a Visual Studio x64 developer prompt. Qt comes from $env:QT_ROOT_DIR
 install-qt-action sets it) or the qmake on PATH; give it a Qt with qtimageformats, for
 TIFF and WebP pictures, and qtpdf, for PDF pages as pictures. makensis comes from PATH or
 the folder NSIS installs into.
-lcms2 and qpdf come from vcpkg: set CMAKE_TOOLCHAIN_FILE to vcpkg's toolchain file.
+lcms2, qpdf, libpng and libtiff come from vcpkg: set CMAKE_TOOLCHAIN_FILE to vcpkg's
+toolchain file.
 vcpkg also builds libheif and libavif for the plugins of KImageFormats that read HEIC
 and AVIF pictures (packaging/kimageformats).
 The translations need Qt's qttools and qttranslations parts.

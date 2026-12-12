@@ -5,6 +5,7 @@
 
 #include "render/drawing.h"
 #include "render/exif.h"
+#include "render/imageregion.h"
 #include "render/pdf_boxes.h"
 
 #include <QCoreApplication>
@@ -16,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace pk::render {
 namespace {
@@ -65,6 +67,36 @@ QStringView numberAt(QStringView text, qsizetype start, qsizetype *end)
     while (start < stop - 1 && text[start] == u'0')
         ++start;
     return text.sliced(start, stop - start);
+}
+
+
+// The picture at `path` as shown (with its EXIF orientation), its size in `whole`, read at
+// the size `sizeFor` gives for that, no larger than the picture: decoded at that size, and
+// only as much of it at once as that needs, where the format allows (readImageRegion()).
+QImage readScaled(const QString &path, const std::function<QSize(QSize)> &sizeFor, QSize &whole,
+                  QString *error)
+{
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    reader.setAllocationLimit(kAllocationLimitMiB);
+    const QSize stored = reader.size();
+    if (!stored.isValid()) {
+        // A format without the size in its header is decoded whole first.
+        QImage image = reader.read();
+        if (image.isNull()) {
+            if (error)
+                *error = reader.errorString();
+            return {};
+        }
+        whole = image.size();
+        const QSize size = sizeFor(whole).boundedTo(whole);
+        if (size != whole)
+            image = image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        return image;
+    }
+    const bool quarterTurn = reader.transformation() & QImageIOHandler::TransformationRotate90;
+    whole = quarterTurn ? stored.transposed() : stored;
+    return readImageRegion(path, QRect(QPoint(), whole), sizeFor(whole), error);
 }
 
 } // namespace
@@ -185,26 +217,20 @@ QImage loadImageForPrint(const QString &path, QSizeF minimum, QString *error)
                                               }),
                             error);
     }
-    QImageReader reader(path);
-    reader.setAutoTransform(true);
-    reader.setAllocationLimit(kAllocationLimitMiB);
-
-    // Like the header's size, the scaled size is before the EXIF rotation.
-    const QSize stored = reader.size();
-    if (stored.isValid() && !minimum.isEmpty()) {
-        const bool quarterTurn = reader.transformation() & QImageIOHandler::TransformationRotate90;
-        const QSizeF wanted = quarterTurn ? minimum.transposed() : minimum;
-        const double scale = std::max(wanted.width() / stored.width(),
-                                      wanted.height() / stored.height());
-        if (scale < 1.0) {
-            reader.setScaledSize(QSize(static_cast<int>(std::ceil(stored.width() * scale)),
-                                       static_cast<int>(std::ceil(stored.height() * scale))));
-        }
-    }
-    QImage image = reader.read();
-    if (image.isNull() && error)
-        *error = reader.errorString();
-    return image;
+    QSize whole;
+    return readScaled(
+        path,
+        [minimum](QSize size) {
+            if (minimum.isEmpty())
+                return size;
+            const double scale =
+                std::max(minimum.width() / size.width(), minimum.height() / size.height());
+            if (scale >= 1.0)
+                return size;
+            return QSize(static_cast<int>(std::ceil(size.width() * scale)),
+                         static_cast<int>(std::ceil(size.height() * scale)));
+        },
+        whole, error);
 }
 
 ImagePreview loadImagePreview(const QString &path, int maxSide)
@@ -229,26 +255,17 @@ ImagePreview loadImagePreview(const QString &path, int maxSide)
         preview.trim = sourceTrim(path).value_or(QRectF());
         return preview;
     }
-    QImageReader reader(path);
-    reader.setAutoTransform(true);
-    reader.setAllocationLimit(kAllocationLimitMiB);
-
-    // The size from the header is before the EXIF rotation, and so is the scaled size;
-    // the reader rotates after scaling.
-    const QSize stored = reader.size();
-    if (stored.isValid() && std::max(stored.width(), stored.height()) > maxSide)
-        reader.setScaledSize(stored.scaled(maxSide, maxSide, Qt::KeepAspectRatio));
-
-    QImage image = reader.read();
+    const QImage image = readScaled(
+        path,
+        [maxSide](QSize size) {
+            if (std::max(size.width(), size.height()) <= maxSide)
+                return size;
+            return size.scaled(maxSide, maxSide, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+        },
+        preview.pixelSize, &preview.error);
     if (image.isNull()) {
-        preview.error = reader.errorString();
+        preview.pixelSize = QSize();
         return preview;
-    }
-    if (stored.isValid()) {
-        const bool quarterTurn = reader.transformation() & QImageIOHandler::TransformationRotate90;
-        preview.pixelSize = quarterTurn ? stored.transposed() : stored;
-    } else {
-        preview.pixelSize = image.size();
     }
     preview.thumbnail = makePreviewImage(image, maxSide);
     preview.taken = photoTakenOn(path);

@@ -866,7 +866,7 @@ bool write(const Job &job, const core::Layout &whole)
         return false;
     }
     // Every picture gets the tones of the command line.
-    const render::ImageSource images = render::printImages(
+    const render::PartSource images = render::printImages(
         job.imagePaths, layout, job.preset.printDpi, 2, render::cmykConversion(*cmyk),
         std::vector<core::ImageTones>(static_cast<size_t>(job.imagePaths.size()),
                                       job.adjust.tones));
@@ -1385,7 +1385,7 @@ int runCalibration(const QCommandLineParser &parser, const Options &options)
     const QString output = parser.isSet(options.output) ? parser.value(options.output)
                                                          : QStringLiteral("calibration.pdf");
     QString error;
-    if (!render::exportPdf(output, layout, {}, {}, &error))
+    if (!render::exportPdf(output, layout, render::ImageSource(), {}, &error))
         return fail(QStringLiteral("cannot write %1: %2").arg(native(output), error));
     out() << QStringLiteral("%1 × %1 mm square on %2 -> %3: print it at actual size (100 %) "
                             "and measure the square")
