@@ -116,8 +116,10 @@ struct GridImage
 inline constexpr int kFillSheet = 0;
 
 // `copies` cells per image (kFillSheet: a sheet of each), in the order of the images, on
-// as many sheets as they need; Placement::image is the index into `images`. The cells of
-// an image without a size stay empty. A photo bleeds on every edge with a gap, or with
+// as many sheets as they need; Placement::image is the index into `images`. In a plan that
+// mixes orientations, the photos of a sheet take cells lying their way where they can, so
+// that as few as possible turn; a photo leaves its place in the order only for that. The
+// cells of an image without a size stay empty. A photo bleeds on every edge with a gap, or with
 // no photo, beyond it. Marks show each cut once, around the cells in use, as far as the
 // margins leave room. An invalid plan, no images or a negative number of copies give a
 // layout with an error.

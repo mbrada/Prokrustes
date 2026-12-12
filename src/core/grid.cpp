@@ -519,6 +519,64 @@ QMarginsF photoBleed(const QMarginsF &cellBleed, const QRectF &trim, const QRect
                      at(trim.bottom(), cell.bottom()) ? cellBleed.bottom() : 0.0);
 }
 
+// Which way a photo or a cell lies; a square photo, or one without a size, either way.
+enum class Lie {
+    Either,
+    Upright,
+    Across,
+};
+
+Lie lieOf(QSizeF size)
+{
+    if (size.isEmpty() || !std::isfinite(size.width() / size.height())
+        || size.width() == size.height())
+        return Lie::Either;
+    return size.width() < size.height() ? Lie::Upright : Lie::Across;
+}
+
+// The photo in each cell of a sheet, by its place among the sheet's photos (which lie as
+// `photos` says), or -1 for none. The photos take the first cells in their order, except
+// in a plan that mixes orientations: there a photo lying the other way than its cell
+// trades places with the first cell lying its way that holds no photo lying right there
+// (one lying wrong too, a square one, or none), so that as few photos turn as can be.
+std::vector<int> photosInCells(const GridPlan &plan, const std::vector<Lie> &photos)
+{
+    const auto cellCount = static_cast<size_t>(plan.cellsPerSheet());
+    std::vector<int> photoIn(cellCount, -1);
+    std::vector<size_t> cellOf(photos.size());
+    for (size_t photo = 0; photo < photos.size(); ++photo) {
+        photoIn[photo] = static_cast<int>(photo);
+        cellOf[photo] = photo;
+    }
+    if (!plan.mixesOrientations())
+        return photoIn;
+
+    std::vector<Lie> cellLies;
+    for (const QRectF &cell : plan.cells)
+        cellLies.push_back(lieOf(cell.size()));
+    const auto liesRight = [&](int photo, size_t cell) {
+        return photo >= 0 && photos[static_cast<size_t>(photo)] == cellLies[cell];
+    };
+    for (size_t photo = 0; photo < photos.size(); ++photo) {
+        const Lie lie = photos[photo];
+        if (lie == Lie::Either || lie == cellLies[cellOf[photo]])
+            continue;
+        for (size_t cell = 0; cell < cellCount; ++cell) {
+            if (cellLies[cell] != lie || liesRight(photoIn[cell], cell))
+                continue;
+            const int other = photoIn[cell];
+            const size_t from = cellOf[photo];
+            photoIn[cell] = static_cast<int>(photo);
+            cellOf[photo] = cell;
+            photoIn[from] = other;
+            if (other >= 0)
+                cellOf[static_cast<size_t>(other)] = from;
+            break;
+        }
+    }
+    return photoIn;
+}
+
 } // namespace
 
 GridPlan planGrid(const GridSpec &spec, double aspectRatio)
@@ -580,7 +638,7 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
         return layout;
     }
 
-    // Cell n of the job holds image n / each.
+    // Photo n of the job is image n / each; photosInCells() gives it a cell of its sheet.
     const int each = copiesPerImage(plan, copies);
     const int perSheet = plan.cellsPerSheet();
     const qint64 total = static_cast<qint64>(images.size()) * each;
@@ -589,8 +647,8 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
         return layout;
     }
     const int count = static_cast<int>(total);
-    const auto imageOf = [&images, each](int cell) -> const GridImage & {
-        return images[static_cast<size_t>(cell / each)];
+    const auto imageOf = [&images, each](int photo) -> const GridImage & {
+        return images[static_cast<size_t>(photo / each)];
     };
     const auto hasSize = [](const GridImage &image) {
         const QSizeF size = adjustedSize(image.size, image.adjust);
@@ -598,19 +656,27 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
     };
     for (int first = 0; first < count; first += perSheet) {
         const int onSheet = std::min(perSheet, count - first);
+        std::vector<Lie> lies;
+        for (int photo = first; photo < first + onSheet; ++photo) {
+            const GridImage &image = imageOf(photo);
+            lies.push_back(lieOf(adjustedSize(image.size, image.adjust)));
+        }
+        const std::vector<int> photoIn = photosInCells(plan, lies);
         Occupancy occupied(plan);
-        for (int index = 0; index < onSheet; ++index) {
-            if (hasSize(imageOf(first + index)))
+        for (int index = 0; index < perSheet; ++index) {
+            const int photo = photoIn[static_cast<size_t>(index)];
+            if (photo >= 0 && hasSize(imageOf(first + photo)))
                 occupied.fill(index);
         }
 
         Sheet sheet;
         sheet.size = plan.sheetSize;
-        for (int index = 0; index < onSheet; ++index) {
+        for (int index = 0; index < perSheet; ++index) {
             const CellPosition at = positionOf(plan, index);
             if (!occupied.at(at.block, at.column, at.row))
                 continue;
-            const GridImage &image = imageOf(first + index);
+            const int photo = first + photoIn[static_cast<size_t>(index)];
+            const GridImage &image = imageOf(photo);
             ImageAdjust adjust = image.adjust;
             QSizeF size = adjustedSize(image.size, adjust);
             const QRectF &cell = plan.cells[static_cast<size_t>(index)];
@@ -623,7 +689,7 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
             const QMarginsF bleed = photoBleed(cellBleed(plan, occupied, at), fill.trim, cell);
             const QRectF share = bleedShare(fill.share, fill.trim.size(), bleed,
                                             uncroppedArea(adjust));
-            sheet.placements.push_back({(first + index) / each, storedShare(share, adjust),
+            sheet.placements.push_back({photo / each, storedShare(share, adjust),
                                         fill.trim, bleed, adjust.quarterTurns,
                                         adjust.straighten});
         }

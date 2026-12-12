@@ -138,6 +138,7 @@ private slots:
     void mixedLayoutTurnsPhotosToTheirCells();
     void mixedOrientationBleedsBetweenTheBlocks();
     void mixedMarksStayOnTheirSide();
+    void mixedPhotosTakeCellsOfTheirWay();
 };
 
 void TestGrid::countSharesTheSheet()
@@ -880,7 +881,9 @@ void TestGrid::mixedMarksStayOnTheirSide()
     MarkOptions marks;
     marks.registrationMarks = true;
     marks.cutLines = true;
-    const Layout layout = gridLayout(plan, photos(4), marks);
+    std::vector<GridImage> images = photos(4);
+    images[3].size = QSizeF(200, 300);
+    const Layout layout = gridLayout(plan, images, marks);
     const Sheet &sheet = layout.sheets[0];
     // The cut between the blocks comes first. The upper block fills the width, so it
     // has marks above it only, one for each cut down; the lower block, 25 mm from the
@@ -913,8 +916,61 @@ void TestGrid::mixedMarksStayOnTheirSide()
     // Registration marks fit above and below the two blocks only.
     QCOMPARE(sheet.registrationMarks.size(), size_t(2));
 
-    // On the second sheet the lower block is empty, so the one photo has marks below it.
+    // On the second sheet the lower block is empty, so the one photo, upright in the
+    // first cell, has marks below it.
+    QCOMPARE(layout.sheets[1].placements[0].trim, plan.cells[0]);
     QCOMPARE(layout.sheets[1].cropMarks.size(), size_t(6));
+}
+
+void TestGrid::mixedPhotosTakeCellsOfTheirWay()
+{
+    // Upright, across, upright in two upright cells and one across: the photo across
+    // trades places with the second upright one, so none turns.
+    const GridPlan plan = planGrid(postcardSpec());
+    std::vector<GridImage> images = photos(4);
+    images[0].size = QSizeF(200, 300);
+    images[2].size = QSizeF(200, 300);
+    const Layout layout = gridLayout(plan, images);
+    QCOMPARE(layout.sheetCount(), 2);
+    const auto &placements = layout.sheets[0].placements;
+    QCOMPARE(placements.size(), size_t(3));
+    const int expected[] = {0, 2, 1};
+    for (size_t i = 0; i < placements.size(); ++i) {
+        QCOMPARE(placements[i].image, expected[i]);
+        QCOMPARE(placements[i].trim, plan.cells[i]);
+        QCOMPARE(placements[i].quarterTurns, 0);
+    }
+
+    // The last photo, across and alone on its sheet, takes the cell across; the upright
+    // block stays empty and gets no marks.
+    const Sheet &last = layout.sheets[1];
+    QCOMPARE(last.placements.size(), size_t(1));
+    QCOMPARE(last.placements[0].image, 3);
+    QCOMPARE(last.placements[0].trim, plan.cells[2]);
+    QCOMPARE(last.placements[0].quarterTurns, 0);
+    QCOMPARE(last.cropMarks.size(), size_t(8));
+    for (const QLineF &mark : last.cropMarks)
+        QVERIFY(!comesNear(mark, plan.cells[2], kCropMarkOffset));
+
+    // A turn of its own counts: turned a quarter, the first photo lies across and goes
+    // to the cell across, and the third, upright, takes its place.
+    images[0].adjust.quarterTurns = 1;
+    const Layout turnedFirst = gridLayout(plan, images);
+    const auto &turned = turnedFirst.sheets[0].placements;
+    QCOMPARE(turned[0].image, 2);
+    QCOMPARE(turned[1].image, 1);
+    QCOMPARE(turned[2].image, 0);
+    // Two photos across for one cell across: the second turns, as it would anyway.
+    QCOMPARE(turned[1].quarterTurns, 1);
+    QCOMPARE(turned[2].quarterTurns, 1);
+
+    // A grid of one block keeps the order whichever way the photos lie.
+    GridSpec plain = postcardSpec();
+    plain.mixedOrientation = false;
+    const Layout kept = gridLayout(planGrid(plain), images);
+    QCOMPARE(kept.sheets[0].placements[0].image, 0);
+    QCOMPARE(kept.sheets[0].placements[1].image, 1);
+    QCOMPARE(kept.sheets[0].placements[1].quarterTurns, 1);
 }
 
 QTEST_GUILESS_MAIN(TestGrid)

@@ -400,7 +400,11 @@ features.
       `cellSize` are the first block's. With a bleed but no gap, the blocks lie twice the
       bleed apart, as their cells do not line up and must bleed in full. Each block has its
       own crop marks and cut lines: none in the space between the blocks, which goes with
-      the first cut, and none along the other block. Off by default, as label sheets need
+      the first cut, and none along the other block. On each sheet the photos take the
+      cells lying their way where they can (`gridLayout()`): a photo lying the other way
+      than its cell trades places with the first cell lying its way that holds no photo
+      lying right there, so as few as possible turn and the rest keep their order; in
+      a plan of one block the order stays as it was. Off by default, as label sheets need
       their cells where the labels are: *Mix portrait and landscape cells* on the Grid tab,
       `"mixedOrientation"` in presets (written only when on), `--mixed` on the command line.
       Three 10 × 15 cm on A4 with 5 mm margins instead of two, six on A3 instead of four.
