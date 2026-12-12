@@ -21,10 +21,11 @@
 namespace bb::batch {
 namespace {
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::batch::PresetStore", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::batch::PresetStore)
+};
 
 const QString kSuffix = QStringLiteral(".json");
 
@@ -43,7 +44,7 @@ std::optional<core::LayoutPreset> readPresetFile(const QString &path, QString *e
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
     if (parseError.error != QJsonParseError::NoError) {
-        return failed(tr("This is not JSON: %1 at character %2.")
+        return failed(Tr::tr("This is not JSON: %1 at character %2.")
                           .arg(parseError.errorString())
                           .arg(parseError.offset));
     }
@@ -92,7 +93,7 @@ std::vector<core::LayoutPreset> builtInPresets()
     std::vector<core::LayoutPreset> presets;
 
     core::LayoutPreset poster;
-    poster.name = tr("A4 poster 3×3");
+    poster.name = Tr::tr("A4 poster 3×3");
     poster.mode = core::LayoutMode::Poster;
     poster.poster.sizing = core::PosterSizing::Sheets;
     poster.poster.columns = 3;
@@ -100,7 +101,7 @@ std::vector<core::LayoutPreset> builtInPresets()
     presets.push_back(poster);
 
     core::LayoutPreset borderless;
-    borderless.name = tr("10×15 cm borderless");
+    borderless.name = Tr::tr("10×15 cm borderless");
     borderless.mode = core::LayoutMode::Photo;
     borderless.paperSize = QSizeF(mmToPt(100.0), mmToPt(150.0));
     borderless.margins = QMarginsF();
@@ -109,7 +110,7 @@ std::vector<core::LayoutPreset> builtInPresets()
     presets.push_back(borderless);
 
     core::LayoutPreset contact;
-    contact.name = tr("A4 contact sheet");
+    contact.name = Tr::tr("A4 contact sheet");
     contact.mode = core::LayoutMode::Contact;
     presets.push_back(contact);
     return presets;
@@ -186,15 +187,15 @@ bool PresetStore::save(const core::LayoutPreset &preset, QString *error) const
     };
     const QString key = presetKey(preset.name);
     if (key.isEmpty())
-        return failed(tr("A preset needs a name with a letter or a digit."));
+        return failed(Tr::tr("A preset needs a name with a letter or a digit."));
     for (const core::LayoutPreset &builtIn : builtInPresets()) {
         if (presetKey(builtIn.name) == key) {
-            return failed(tr("“%1” is the name of a built-in preset: choose another one.")
+            return failed(Tr::tr("“%1” is the name of a built-in preset: choose another one.")
                               .arg(builtIn.name));
         }
     }
     if (!QDir().mkpath(m_folder))
-        return failed(tr("Cannot create the folder %1.").arg(QDir::toNativeSeparators(m_folder)));
+        return failed(Tr::tr("Cannot create the folder %1.").arg(QDir::toNativeSeparators(m_folder)));
     core::LayoutPreset named = preset;
     named.name = preset.name.trimmed();
     return writePresetFile(pathFor(key), named, error);
@@ -209,9 +210,9 @@ bool PresetStore::remove(QStringView name, QString *error) const
     };
     const std::optional<StoredPreset> preset = find(name);
     if (!preset)
-        return failed(tr("There is no preset “%1”.").arg(name));
+        return failed(Tr::tr("There is no preset “%1”.").arg(name));
     if (preset->isBuiltIn())
-        return failed(tr("“%1” is built in and cannot be deleted.").arg(preset->preset.name));
+        return failed(Tr::tr("“%1” is built in and cannot be deleted.").arg(preset->preset.name));
     QFile file(preset->path);
     if (!file.remove())
         return failed(file.errorString());

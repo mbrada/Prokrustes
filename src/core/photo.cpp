@@ -16,10 +16,11 @@ namespace {
 // Tolerance for lengths coming out of unit conversions (0.001 pt is ~0.35 µm).
 constexpr double kEpsilon = 1e-3;
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::core::PhotoPlan", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::core::PhotoPlan)
+};
 
 PhotoPlan failedPlan(QString error)
 {
@@ -49,8 +50,8 @@ PhotoPlan planFor(const PhotoSpec &spec, double aspectRatio, Orientation orienta
     const double b = spec.bleed;
     const QRectF area = printableArea(plan.sheetSize, spec.margins).marginsRemoved({b, b, b, b});
     if (area.width() <= kEpsilon || area.height() <= kEpsilon) {
-        plan.error = b > 0.0 ? tr("The margins and the bleed leave no room for the photo.")
-                             : tr("The margins leave no room for the photo on the sheet.");
+        plan.error = b > 0.0 ? Tr::tr("The margins and the bleed leave no room for the photo.")
+                             : Tr::tr("The margins leave no room for the photo on the sheet.");
         return plan;
     }
 
@@ -66,9 +67,9 @@ PhotoPlan planFor(const PhotoSpec &spec, double aspectRatio, Orientation orienta
     case PhotoSizing::Exact: {
         const QSizeF size = frameFor(spec.exactSize, aspectRatio);
         if (size.width() > area.width() + kEpsilon || size.height() > area.height() + kEpsilon) {
-            plan.error = tr("The photo is larger than the sheet inside its margins.");
+            plan.error = Tr::tr("The photo is larger than the sheet inside its margins.");
             if (b > 0.0)
-                plan.error = tr("The photo and its bleed are larger than the sheet inside "
+                plan.error = Tr::tr("The photo and its bleed are larger than the sheet inside "
                                 "its margins.");
             return plan;
         }
@@ -93,12 +94,12 @@ PhotoPlan planPhoto(const PhotoSpec &spec, double aspectRatio)
 {
     QString error = checkSheet(spec.paperSize, spec.margins);
     if (error.isEmpty() && !(aspectRatio > 0.0 && std::isfinite(aspectRatio)))
-        error = tr("The image aspect ratio must be positive.");
+        error = Tr::tr("The image aspect ratio must be positive.");
     if (error.isEmpty() && spec.bleed < 0.0)
-        error = tr("The bleed cannot be negative.");
+        error = Tr::tr("The bleed cannot be negative.");
     if (error.isEmpty() && spec.sizing == PhotoSizing::Exact
         && !(spec.exactSize.width() > 0.0 && spec.exactSize.height() > 0.0))
-        error = tr("The photo size must be positive.");
+        error = Tr::tr("The photo size must be positive.");
     if (!error.isEmpty())
         return failedPlan(std::move(error));
 

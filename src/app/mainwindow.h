@@ -122,6 +122,8 @@ private:
     void openJobDialog();
     void saveJobDialog();
     void about();
+    // Keeps `code` ("" for the system's) as the language for the next start, and says so.
+    void chooseLanguage(const QString &code);
 
     void saveSettings() const;
     void restoreSettings();

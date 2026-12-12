@@ -1,0 +1,1608 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="pl" sourcelanguage="en">
+<context>
+    <name>bb::app::BatchDialog</name>
+    <message>
+        <source>poster</source>
+        <translation>plakat</translation>
+    </message>
+    <message>
+        <source>photo</source>
+        <translation>zdjęcie</translation>
+    </message>
+    <message>
+        <source>grid</source>
+        <translation>siatka</translation>
+    </message>
+    <message>
+        <source>contact sheet</source>
+        <translation>stykówka</translation>
+    </message>
+    <message>
+        <source>Batch</source>
+        <translation>Przetwarzanie wsadowe</translation>
+    </message>
+    <message>
+        <source>Current settings (%1)</source>
+        <translation>Bieżące ustawienia (%1)</translation>
+    </message>
+    <message>
+        <source>PDF files in a folder</source>
+        <translation>Pliki PDF w folderze</translation>
+    </message>
+    <message>
+        <source>One PDF</source>
+        <translation>Jeden plik PDF</translation>
+    </message>
+    <message>
+        <source>Printer</source>
+        <translation>Drukarka</translation>
+    </message>
+    <message>
+        <source>Posters and photos make a PDF for each image; a grid or a contact sheet makes one for all of them.</source>
+        <translation>Plakaty i zdjęcia tworzą osobny plik PDF dla każdego obrazu; siatka lub stykówka tworzy jeden wspólny plik dla wszystkich.</translation>
+    </message>
+    <message>
+        <source>{name}: the image&apos;s file name; {folder}: its folder; {mode}: poster, photo, grid or contact; {preset}: the preset; {n}: the image&apos;s number.</source>
+        <translation>{name}: nazwa pliku obrazu; {folder}: nazwa jego folderu; {mode}: tryb (poster, photo, grid lub contact); {preset}: ustawienie predefiniowane; {n}: numer obrazu.</translation>
+    </message>
+    <message>
+        <source>Images:</source>
+        <translation>Obrazy:</translation>
+    </message>
+    <message>
+        <source>1 image from the list</source>
+        <translation>1 z listy</translation>
+    </message>
+    <message>
+        <source>%1 images from the list</source>
+        <translation>%1 z listy</translation>
+    </message>
+    <message>
+        <source>Preset:</source>
+        <translation>Ustawienie predefiniowane:</translation>
+    </message>
+    <message>
+        <source>Output:</source>
+        <translation>Wyjście:</translation>
+    </message>
+    <message>
+        <source>Folder:</source>
+        <translation>Folder:</translation>
+    </message>
+    <message>
+        <source>File names:</source>
+        <translation>Nazwy plików:</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>Plik:</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Rozpocznij</translation>
+    </message>
+    <message>
+        <source>BleedBuddy batch</source>
+        <translation>BleedBuddy – przetwarzanie wsadowe</translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation>Rozpoczynanie…</translation>
+    </message>
+    <message>
+        <source>Stopping after this sheet…</source>
+        <translation>Zatrzymywanie po bieżącym arkuszu…</translation>
+    </message>
+    <message>
+        <source>Image %1 of %2: %3</source>
+        <translation>Obraz %1 z %2: %3</translation>
+    </message>
+    <message>
+        <source>Stopped.</source>
+        <translation>Zatrzymano.</translation>
+    </message>
+    <message>
+        <source>Done, but 1 problem needs a look.</source>
+        <translation>Gotowe, ale 1 problem wymaga uwagi.</translation>
+    </message>
+    <message>
+        <source>Done, but %1 problems need a look.</source>
+        <translation>Gotowe, ale są problemy wymagające uwagi (%1).</translation>
+    </message>
+    <message>
+        <source>Done.</source>
+        <translation>Gotowe.</translation>
+    </message>
+    <message>
+        <source>1 sheet</source>
+        <translation>1 arkuszu</translation>
+    </message>
+    <message>
+        <source>%1 sheets</source>
+        <translation>%1 arkuszach</translation>
+    </message>
+    <message>
+        <source>1 image</source>
+        <translation>1 obrazu</translation>
+    </message>
+    <message>
+        <source>%1 images</source>
+        <translation>%1 obrazów</translation>
+    </message>
+    <message>
+        <source>Sent %1 of %2 to the printer.</source>
+        <translation>Wysłano do drukarki wydruk z %2 na %1.</translation>
+    </message>
+    <message>
+        <source>Wrote 1 PDF</source>
+        <translation>Zapisano 1 plik PDF</translation>
+    </message>
+    <message>
+        <source>Wrote %1 PDFs</source>
+        <translation>Zapisano pliki PDF (%1)</translation>
+    </message>
+    <message>
+        <source> with %1 of %2:</source>
+        <translation> z %2 na %1:</translation>
+    </message>
+    <message>
+        <source>Stopped before the end.</source>
+        <translation>Zatrzymano przed końcem.</translation>
+    </message>
+    <message>
+        <source>Not printed:</source>
+        <translation>Nie wydrukowano:</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Zatrzymaj</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zamknij</translation>
+    </message>
+    <message>
+        <source>Folder for the PDF Files</source>
+        <translation>Folder na pliki PDF</translation>
+    </message>
+    <message>
+        <source>PDF for All Sheets</source>
+        <translation>Plik PDF ze wszystkimi arkuszami</translation>
+    </message>
+    <message>
+        <source>PDF documents (*.pdf)</source>
+        <translation>Dokumenty PDF (*.pdf)</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::ContactPanel</name>
+    <message>
+        <source>File names under the photos</source>
+        <translation>Nazwy plików pod zdjęciami</translation>
+    </message>
+    <message>
+        <source>The folder&apos;s name</source>
+        <translation>Nazwa folderu</translation>
+    </message>
+    <message>
+        <source>Columns:</source>
+        <translation>Kolumny:</translation>
+    </message>
+    <message>
+        <source>Rows:</source>
+        <translation>Wiersze:</translation>
+    </message>
+    <message>
+        <source>Gap:</source>
+        <translation>Odstęp:</translation>
+    </message>
+    <message>
+        <source>Title:</source>
+        <translation>Tytuł:</translation>
+    </message>
+    <message>
+        <source>Contact Sheet</source>
+        <translation>Stykówka</translation>
+    </message>
+    <message>
+        <source>Automatic (largest photos)</source>
+        <translation>Automatyczna (największe zdjęcia)</translation>
+    </message>
+    <message>
+        <source>%1 × %2 photos per %3 sheet
+</source>
+        <translation>Układ %1 × %2 zdjęć na arkuszu %3
+</translation>
+    </message>
+    <message>
+        <source>portrait</source>
+        <translation>pionowym</translation>
+    </message>
+    <message>
+        <source>landscape</source>
+        <translation>poziomym</translation>
+    </message>
+    <message>
+        <source>1 photo</source>
+        <translation>1 zdjęcie</translation>
+    </message>
+    <message>
+        <source>%1 photos</source>
+        <translation>Zdjęcia: %1</translation>
+    </message>
+    <message>
+        <source> on 1 sheet</source>
+        <translation> na 1 arkuszu</translation>
+    </message>
+    <message>
+        <source> on %1 sheets</source>
+        <translation> na %1 arkuszach</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::CropDialog</name>
+    <message>
+        <source>Crop and Rotate</source>
+        <translation>Kadrowanie i obrót</translation>
+    </message>
+    <message>
+        <source>Rotate &amp;Left</source>
+        <translation>Obróć w &amp;lewo</translation>
+    </message>
+    <message>
+        <source>Rotate &amp;Right</source>
+        <translation>Obróć w &amp;prawo</translation>
+    </message>
+    <message>
+        <source>&amp;Keep the shape of the print</source>
+        <translation>&amp;Zachowaj proporcje wydruku</translation>
+    </message>
+    <message>
+        <source>The layout cuts the picture to the shape of the print; cropping to that shape here decides what is cut.</source>
+        <translation>Układ przycina obraz do proporcji wydruku; kadrowanie tutaj w tych samych proporcjach pozwala zdecydować, co zostanie obcięte.</translation>
+    </message>
+    <message>
+        <source>&amp;Turn Frame</source>
+        <translation>Obróć ra&amp;mkę</translation>
+    </message>
+    <message>
+        <source>Switch the print between portrait and landscape.</source>
+        <translation>Przełącza wydruk między orientacją pionową a poziomą.</translation>
+    </message>
+    <message>
+        <source>Re&amp;set</source>
+        <translation>&amp;Resetuj</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::GridPanel</name>
+    <message>
+        <source>Columns and rows</source>
+        <translation>Kolumny i wiersze</translation>
+    </message>
+    <message>
+        <source>Custom size</source>
+        <translation>Rozmiar niestandardowy</translation>
+    </message>
+    <message>
+        <source>Columns and rows share the sheet; a print size fits on it as often as it can.</source>
+        <translation>Kolumny i wiersze dzielą arkusz na równe części; rozmiar wydruku mieści się na arkuszu tyle razy, ile to możliwe.</translation>
+    </message>
+    <message>
+        <source>Paper between photos. With none, one cut separates two photos; with a bleed, a gap needs at least twice the bleed.</source>
+        <translation>Papier między zdjęciami. Bez odstępu dwa zdjęcia rozdziela jedno cięcie; przy spadzie odstęp musi mieć co najmniej dwukrotność spadu.</translation>
+    </message>
+    <message>
+        <source>Fill the cell</source>
+        <translation>Wypełnij komórkę</translation>
+    </message>
+    <message>
+        <source>Whole photo</source>
+        <translation>Całe zdjęcie</translation>
+    </message>
+    <message>
+        <source>Filling cuts each photo to the shape of its cell; the whole photo leaves paper beside it.</source>
+        <translation>Wypełnienie przycina każde zdjęcie do proporcji jego komórki; całe zdjęcie zostawia obok wolny papier.</translation>
+    </message>
+    <message>
+        <source>Turn photos to fit</source>
+        <translation>Obracaj zdjęcia, aby pasowały</translation>
+    </message>
+    <message>
+        <source>Turns a photo that lies the other way than its cell, and lets cells of a print size lie either way to fit more.</source>
+        <translation>Obraca zdjęcie ułożone inaczej niż jego komórka i pozwala układać komórki o rozmiarze wydruku w obu orientacjach, aby zmieściło się ich więcej.</translation>
+    </message>
+    <message>
+        <source>Cells:</source>
+        <translation>Komórki:</translation>
+    </message>
+    <message>
+        <source>Columns:</source>
+        <translation>Kolumny:</translation>
+    </message>
+    <message>
+        <source>Rows:</source>
+        <translation>Wiersze:</translation>
+    </message>
+    <message>
+        <source>Width:</source>
+        <translation>Szerokość:</translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation>Wysokość:</translation>
+    </message>
+    <message>
+        <source>Gap:</source>
+        <translation>Odstęp:</translation>
+    </message>
+    <message>
+        <source>Photo:</source>
+        <translation>Zdjęcie:</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Siatka</translation>
+    </message>
+    <message>
+        <source>Automatic (most photos)</source>
+        <translation>Automatyczna (najwięcej zdjęć)</translation>
+    </message>
+    <message>
+        <source>Cells %1, %2 × %3 on a %4 sheet
+</source>
+        <translation>Komórki %1, %2 × %3 na arkuszu %4
+</translation>
+    </message>
+    <message>
+        <source>portrait</source>
+        <translation>pionowym</translation>
+    </message>
+    <message>
+        <source>landscape</source>
+        <translation>poziomym</translation>
+    </message>
+    <message>
+        <source>1 photo</source>
+        <translation>1 zdjęcie</translation>
+    </message>
+    <message>
+        <source>%1 photos</source>
+        <translation>Zdjęcia: %1</translation>
+    </message>
+    <message>
+        <source> on 1 sheet</source>
+        <translation> na 1 arkuszu</translation>
+    </message>
+    <message>
+        <source> on %1 sheets</source>
+        <translation> na %1 arkuszach</translation>
+    </message>
+    <message>
+        <source>, %1 dpi or finer</source>
+        <translation>, co najmniej %1 dpi</translation>
+    </message>
+    <message>
+        <source>
+The grid leaves no room for crop marks in the margins: try cut lines.</source>
+        <translation>
+Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii cięcia.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::ImageFileDialog</name>
+    <message>
+        <source>Open Image</source>
+        <translation>Otwórz obraz</translation>
+    </message>
+    <message>
+        <source>All files (*)</source>
+        <translation>Wszystkie pliki (*)</translation>
+    </message>
+    <message>
+        <source>Images (%1)</source>
+        <translation>Obrazy (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::ImageList</name>
+    <message>
+        <source>Drag images to change their order, or drop files here to add them.</source>
+        <translation>Przeciągnij obrazy, aby zmienić ich kolejność, lub upuść tu pliki, aby je dodać.</translation>
+    </message>
+    <message>
+        <source>Add…</source>
+        <translation>Dodaj…</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Usuń</translation>
+    </message>
+    <message>
+        <source>Reading…</source>
+        <translation>Wczytywanie…</translation>
+    </message>
+    <message>
+        <source>Cannot read this file</source>
+        <translation>Nie można odczytać tego pliku</translation>
+    </message>
+    <message>
+        <source>%1 × %2 px</source>
+        <translation>%1 × %2 px</translation>
+    </message>
+    <message>
+        <source>1 image</source>
+        <translation>1 obraz</translation>
+    </message>
+    <message>
+        <source>%1 images</source>
+        <translation>Obrazy: %1</translation>
+    </message>
+    <message>
+        <source>, reading %1…</source>
+        <translation>, wczytywanie: %1…</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::ImagePreviewPanel</name>
+    <message>
+        <source>%1 × %2 mm</source>
+        <translation>%1 × %2 mm</translation>
+    </message>
+    <message>
+        <source>Select an image to see a preview.</source>
+        <translation>Wybierz obraz, aby zobaczyć podgląd.</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Wczytywanie…</translation>
+    </message>
+    <message>
+        <source>No preview: not an image Qt can read.</source>
+        <translation>Brak podglądu: Qt nie potrafi odczytać tego pliku jako obrazu.</translation>
+    </message>
+    <message>
+        <source>%1 × %2 px · %3
+Prints at 300 dpi: %4
+at 150 dpi: %5</source>
+        <translation>%1 × %2 px · %3
+Wydruk przy 300 dpi: %4
+przy 150 dpi: %5</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::MainWindow</name>
+    <message>
+        <source>&amp;File</source>
+        <translation>&amp;Plik</translation>
+    </message>
+    <message>
+        <source>Main</source>
+        <translation>Główny</translation>
+    </message>
+    <message>
+        <source>&amp;Open Images…</source>
+        <translation>&amp;Otwórz obrazy…</translation>
+    </message>
+    <message>
+        <source>Open images in place of those in the list</source>
+        <translation>Otwiera obrazy w miejsce tych, które są na liście</translation>
+    </message>
+    <message>
+        <source>&amp;Add Images…</source>
+        <translation>Dod&amp;aj obrazy…</translation>
+    </message>
+    <message>
+        <source>Open &amp;Job…</source>
+        <translation>Otwórz &amp;zadanie…</translation>
+    </message>
+    <message>
+        <source>Sa&amp;ve Job…</source>
+        <translation>Zapi&amp;sz zadanie…</translation>
+    </message>
+    <message>
+        <source>Keep the images, their crops and the settings in a file</source>
+        <translation>Zapisuje w pliku obrazy, ich kadrowanie i ustawienia</translation>
+    </message>
+    <message>
+        <source>&amp;Export PDF…</source>
+        <translation>&amp;Eksportuj PDF…</translation>
+    </message>
+    <message>
+        <source>&amp;Print…</source>
+        <translation>&amp;Drukuj…</translation>
+    </message>
+    <message>
+        <source>Print &amp;Calibration Page…</source>
+        <translation>Drukuj stronę ka&amp;libracyjną…</translation>
+    </message>
+    <message>
+        <source>Print a 100 mm square to check that the printer prints at actual size.</source>
+        <translation>Drukuje kwadrat 100 mm, aby sprawdzić, czy drukarka drukuje w rzeczywistym rozmiarze.</translation>
+    </message>
+    <message>
+        <source>&amp;Batch…</source>
+        <translation>Przetwarzanie &amp;wsadowe…</translation>
+    </message>
+    <message>
+        <source>Apply one preset to every image of the list</source>
+        <translation>Stosuje jedno ustawienie predefiniowane do wszystkich obrazów z listy</translation>
+    </message>
+    <message>
+        <source>&amp;Quit</source>
+        <translation>Za&amp;kończ</translation>
+    </message>
+    <message>
+        <source>&amp;Image</source>
+        <translation>&amp;Obraz</translation>
+    </message>
+    <message>
+        <source>Rotate &amp;Left</source>
+        <translation>Obróć w &amp;lewo</translation>
+    </message>
+    <message>
+        <source>Rotate &amp;Right</source>
+        <translation>Obróć w &amp;prawo</translation>
+    </message>
+    <message>
+        <source>&amp;Crop…</source>
+        <translation>&amp;Kadruj…</translation>
+    </message>
+    <message>
+        <source>Re&amp;set Crop and Rotation</source>
+        <translation>&amp;Resetuj kadrowanie i obrót</translation>
+    </message>
+    <message>
+        <source>&amp;Presets</source>
+        <translation>&amp;Ustawienia predefiniowane</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>&amp;Widok</translation>
+    </message>
+    <message>
+        <source>&amp;Units</source>
+        <translation>&amp;Jednostki</translation>
+    </message>
+    <message>
+        <source>&amp;Millimetres</source>
+        <translation>&amp;Milimetry</translation>
+    </message>
+    <message>
+        <source>&amp;Centimetres</source>
+        <translation>&amp;Centymetry</translation>
+    </message>
+    <message>
+        <source>&amp;Inches</source>
+        <translation>Ca&amp;le</translation>
+    </message>
+    <message>
+        <source>&amp;Language</source>
+        <translation>Ję&amp;zyk</translation>
+    </message>
+    <message>
+        <source>&amp;System Language</source>
+        <translation>&amp;Język systemu</translation>
+    </message>
+    <message>
+        <source>Soft &amp;Proof</source>
+        <translation>Próba &amp;ekranowa</translation>
+    </message>
+    <message>
+        <source>Show the pictures as the CMYK profile prints them.</source>
+        <translation>Pokazuje obrazy tak, jak będą wyglądać w druku według profilu CMYK.</translation>
+    </message>
+    <message>
+        <source>&amp;Gamut Warning</source>
+        <translation>&amp;Ostrzeżenie o gamucie</translation>
+    </message>
+    <message>
+        <source>Show colours the press cannot print in magenta, in the soft proof.</source>
+        <translation>W próbie ekranowej oznacza magentą kolory, których maszyna drukarska nie może wydrukować.</translation>
+    </message>
+    <message>
+        <source>&amp;Help</source>
+        <translation>Pomo&amp;c</translation>
+    </message>
+    <message>
+        <source>&amp;About BleedBuddy</source>
+        <translation>&amp;O programie BleedBuddy</translation>
+    </message>
+    <message>
+        <source>Custom size</source>
+        <translation>Rozmiar niestandardowy</translation>
+    </message>
+    <message>
+        <source>Portrait</source>
+        <translation>Pionowa</translation>
+    </message>
+    <message>
+        <source>Landscape</source>
+        <translation>Pozioma</translation>
+    </message>
+    <message>
+        <source>Border of each sheet kept free for crop marks and the printer.</source>
+        <translation>Wolny pas przy krawędziach każdego arkusza, zostawiony na znaczniki cięcia i dla drukarki.</translation>
+    </message>
+    <message>
+        <source>100 dpi (large posters)</source>
+        <translation>100 dpi (duże plakaty)</translation>
+    </message>
+    <message>
+        <source>150 dpi (posters)</source>
+        <translation>150 dpi (plakaty)</translation>
+    </message>
+    <message>
+        <source>200 dpi</source>
+        <translation>200 dpi</translation>
+    </message>
+    <message>
+        <source>300 dpi (photos)</source>
+        <translation>300 dpi (zdjęcia)</translation>
+    </message>
+    <message>
+        <source>360 dpi</source>
+        <translation>360 dpi</translation>
+    </message>
+    <message>
+        <source>600 dpi (fine detail)</source>
+        <translation>600 dpi (drobne szczegóły)</translation>
+    </message>
+    <message>
+        <source>720 dpi</source>
+        <translation>720 dpi</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Niestandardowa</translation>
+    </message>
+    <message>
+        <source>Resolution images are printed and exported at: a larger image is reduced to it, a smaller one is used as it is. 300 dpi suits photo paper; posters seen from afar need less, and inkjet printers that work in steps of 360 dpi make use of 360 or 720. Custom takes any value from %1 to %2 dpi.</source>
+        <translation>Rozdzielczość, w jakiej obrazy są drukowane i eksportowane: większy obraz jest do niej zmniejszany, mniejszy jest używany bez zmian. 300 dpi pasuje do papieru fotograficznego; plakaty oglądane z daleka wymagają mniej, a drukarki atramentowe pracujące w krokach co 360 dpi najlepiej wykorzystają 360 lub 720. Opcja „Niestandardowa” przyjmuje dowolną wartość od %1 do %2 dpi.</translation>
+    </message>
+    <message>
+        <source>Custom resolution</source>
+        <translation>Rozdzielczość niestandardowa</translation>
+    </message>
+    <message>
+        <source> dpi</source>
+        <translation> dpi</translation>
+    </message>
+    <message>
+        <source>Paper</source>
+        <translation>Papier</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation>Format:</translation>
+    </message>
+    <message>
+        <source>Width:</source>
+        <translation>Szerokość:</translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation>Wysokość:</translation>
+    </message>
+    <message>
+        <source>Orientation:</source>
+        <translation>Orientacja:</translation>
+    </message>
+    <message>
+        <source>Margin:</source>
+        <translation>Margines:</translation>
+    </message>
+    <message>
+        <source>Resolution:</source>
+        <translation>Rozdzielczość:</translation>
+    </message>
+    <message>
+        <source>How far the picture runs past the cut, so a slightly uneven cut leaves no white edge. Print shops usually ask for 3 mm.</source>
+        <translation>O ile obraz wychodzi poza linię cięcia, aby lekko nierówne cięcie nie zostawiło białej krawędzi. Drukarnie zwykle wymagają 3 mm.</translation>
+    </message>
+    <message>
+        <source>Crop marks</source>
+        <translation>Znaczniki cięcia</translation>
+    </message>
+    <message>
+        <source>Registration marks</source>
+        <translation>Znaczniki pasowania</translation>
+    </message>
+    <message>
+        <source>Targets for lining up colours on a printing press. Posters have none: their guides do that job.</source>
+        <translation>Znaczniki do pasowania kolorów na maszynie drukarskiej. Plakaty ich nie mają: tę rolę pełnią linie pomocnicze zakładki.</translation>
+    </message>
+    <message>
+        <source>Cut lines</source>
+        <translation>Linie cięcia</translation>
+    </message>
+    <message>
+        <source>Thin lines along every cut, for scissors or a trimmer: they work where the margins leave no room for crop marks.</source>
+        <translation>Cienkie linie wzdłuż wszystkich krawędzi do odcięcia, dla nożyczek lub trymera: przydają się, gdy marginesy nie zostawiają miejsca na znaczniki cięcia.</translation>
+    </message>
+    <message>
+        <source>Marks</source>
+        <translation>Znaczniki</translation>
+    </message>
+    <message>
+        <source>Bleed:</source>
+        <translation>Spad:</translation>
+    </message>
+    <message>
+        <source>RGB (home and office printers)</source>
+        <translation>RGB (drukarki domowe i biurowe)</translation>
+    </message>
+    <message>
+        <source>CMYK: %1</source>
+        <translation>CMYK: %1</translation>
+    </message>
+    <message>
+        <source>CMYK: profile file…</source>
+        <translation>CMYK: plik profilu…</translation>
+    </message>
+    <message>
+        <source>RGB suits printers at home and in offices, which convert colours themselves. CMYK writes a PDF/X-4 for a print shop: pictures converted to the colours of the press, marks in registration colour. Ask the print shop for its profile; ISO Coated v2 suits coated paper, PSO Uncoated plain paper. Printing on a printer always sends RGB.</source>
+        <translation>RGB nadaje się do drukarek domowych i biurowych, które same przeliczają kolory. CMYK zapisuje plik PDF/X-4 dla drukarni: obrazy są przeliczane na kolory maszyny drukarskiej, a znaczniki drukowane kolorem rejestracyjnym. Poproś drukarnię o jej profil; ISO Coated v2 pasuje do papieru powlekanego, PSO Uncoated do zwykłego papieru niepowlekanego. Drukowanie na drukarce zawsze wysyła dane RGB.</translation>
+    </message>
+    <message>
+        <source>How colours the press cannot print are brought into its range. Relative colorimetric keeps every colour it can print as it is; perceptual shifts all colours a little to keep their differences, which can suit very saturated photos.</source>
+        <translation>Określa, jak kolory, których maszyna drukarska nie może wydrukować, są sprowadzane do jej zakresu. Metoda względna kolorymetryczna zachowuje bez zmian każdy kolor, który da się wydrukować; percepcyjna lekko przesuwa wszystkie kolory, aby zachować różnice między nimi, co może się sprawdzić przy bardzo nasyconych zdjęciach.</translation>
+    </message>
+    <message>
+        <source>Black point compensation</source>
+        <translation>Kompensacja punktu czerni</translation>
+    </message>
+    <message>
+        <source>Keeps detail in the shadows when the deepest black of the press is lighter than the picture&apos;s.</source>
+        <translation>Zachowuje szczegóły w cieniach, gdy najgłębsza czerń maszyny drukarskiej jest jaśniejsza niż czerń obrazu.</translation>
+    </message>
+    <message>
+        <source>PDF colour</source>
+        <translation>Kolory w PDF</translation>
+    </message>
+    <message>
+        <source>Colour:</source>
+        <translation>Kolory:</translation>
+    </message>
+    <message>
+        <source>Intent:</source>
+        <translation>Metoda konwersji:</translation>
+    </message>
+    <message>
+        <source>CMYK Profile</source>
+        <translation>Profil CMYK</translation>
+    </message>
+    <message>
+        <source>Colour profiles (*.icc *.icm);;All files (*)</source>
+        <translation>Profile kolorów (*.icc *.icm);;Wszystkie pliki (*)</translation>
+    </message>
+    <message>
+        <source>%1 cannot be used: %2</source>
+        <translation>Nie można użyć pliku %1: %2</translation>
+    </message>
+    <message>
+        <source>No soft proof: %1</source>
+        <translation>Brak próby ekranowej: %1</translation>
+    </message>
+    <message>
+        <source>Soft proof: %1</source>
+        <translation>Próba ekranowa: %1</translation>
+    </message>
+    <message>
+        <source>&amp;Previous Sheet</source>
+        <translation>&amp;Poprzedni arkusz</translation>
+    </message>
+    <message>
+        <source>&amp;Next Sheet</source>
+        <translation>&amp;Następny arkusz</translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation>Arkusz</translation>
+    </message>
+    <message>
+        <source>of %1</source>
+        <translation>z %1</translation>
+    </message>
+    <message>
+        <source>Preset “%1”</source>
+        <translation>Ustawienie predefiniowane „%1”</translation>
+    </message>
+    <message>
+        <source>&amp;Save Current Settings as Preset…</source>
+        <translation>&amp;Zapisz bieżące ustawienia jako predefiniowane…</translation>
+    </message>
+    <message>
+        <source>&amp;Delete Preset</source>
+        <translation>&amp;Usuń ustawienie predefiniowane</translation>
+    </message>
+    <message>
+        <source>1 preset file cannot be read</source>
+        <translation>Nie można odczytać 1 pliku ustawienia predefiniowanego</translation>
+    </message>
+    <message>
+        <source>%1 preset files cannot be read</source>
+        <translation>Nie można odczytać %1 plików ustawień predefiniowanych</translation>
+    </message>
+    <message>
+        <source>Save Preset</source>
+        <translation>Zapisz ustawienie predefiniowane</translation>
+    </message>
+    <message>
+        <source>Name of the preset:</source>
+        <translation>Nazwa ustawienia predefiniowanego:</translation>
+    </message>
+    <message>
+        <source>%1 on %2</source>
+        <translation>%1 na %2</translation>
+    </message>
+    <message>
+        <source>Replace the preset “%1”?</source>
+        <translation>Zastąpić ustawienie predefiniowane „%1”?</translation>
+    </message>
+    <message>
+        <source>Saved the preset “%1”</source>
+        <translation>Zapisano ustawienie predefiniowane „%1”</translation>
+    </message>
+    <message>
+        <source>Delete Preset</source>
+        <translation>Usuń ustawienie predefiniowane</translation>
+    </message>
+    <message>
+        <source>Delete the preset “%1”?</source>
+        <translation>Usunąć ustawienie predefiniowane „%1”?</translation>
+    </message>
+    <message>
+        <source>%1 — BleedBuddy</source>
+        <translation>%1 — BleedBuddy</translation>
+    </message>
+    <message>
+        <source>Open Images</source>
+        <translation>Otwórz obrazy</translation>
+    </message>
+    <message>
+        <source>Cannot open %1:
+%2</source>
+        <translation>Nie można otworzyć %1:
+%2</translation>
+    </message>
+    <message>
+        <source>Add Images</source>
+        <translation>Dodaj obrazy</translation>
+    </message>
+    <message>
+        <source>Export PDF</source>
+        <translation>Eksportuj PDF</translation>
+    </message>
+    <message>
+        <source>PDF documents (*.pdf)</source>
+        <translation>Dokumenty PDF (*.pdf)</translation>
+    </message>
+    <message>
+        <source>Saved %1 as CMYK for %2</source>
+        <translation>Zapisano %1 w CMYK dla profilu %2</translation>
+    </message>
+    <message>
+        <source>Saved %1</source>
+        <translation>Zapisano %1</translation>
+    </message>
+    <message>
+        <source>Sent 1 sheet to the printer.</source>
+        <translation>Wysłano do drukarki 1 arkusz.</translation>
+    </message>
+    <message>
+        <source>Sent %1 sheets to the printer.</source>
+        <translation>Liczba arkuszy wysłanych do drukarki: %1.</translation>
+    </message>
+    <message>
+        <source>Print</source>
+        <translation>Drukuj</translation>
+    </message>
+    <message>
+        <source>Calibration page</source>
+        <translation>Strona kalibracyjna</translation>
+    </message>
+    <message>
+        <source>Print Calibration Page</source>
+        <translation>Drukuj stronę kalibracyjną</translation>
+    </message>
+    <message>
+        <source>Open Job</source>
+        <translation>Otwórz zadanie</translation>
+    </message>
+    <message>
+        <source>BleedBuddy jobs (*.%1)</source>
+        <translation>Zadania BleedBuddy (*.%1)</translation>
+    </message>
+    <message>
+        <source>Opened %1</source>
+        <translation>Otwarto %1</translation>
+    </message>
+    <message>
+        <source>Save Job</source>
+        <translation>Zapisz zadanie</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Język</translation>
+    </message>
+    <message>
+        <source>BleedBuddy switches to this language when it starts again.</source>
+        <translation>BleedBuddy przełączy się na ten język po ponownym uruchomieniu.</translation>
+    </message>
+    <message>
+        <source>About BleedBuddy</source>
+        <translation>O programie BleedBuddy</translation>
+    </message>
+    <message>
+        <source>&lt;h3&gt;BleedBuddy %1&lt;/h3&gt;&lt;p&gt;Print layout studio for posters, photos, bleeds and contact sheets.&lt;/p&gt;&lt;p&gt;Copyright © 2026 Miloslav Brada&lt;/p&gt;&lt;p&gt;This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.&lt;/p&gt;&lt;p&gt;It comes with ABSOLUTELY NO WARRANTY. See the &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;GNU General Public License&lt;/a&gt; for details.&lt;/p&gt;</source>
+        <translation>&lt;h3&gt;BleedBuddy %1&lt;/h3&gt;&lt;p&gt;Studio układów do druku: plakaty, zdjęcia, spady i stykówki.&lt;/p&gt;&lt;p&gt;Copyright © 2026 Miloslav Brada&lt;/p&gt;&lt;p&gt;Ten program jest wolnym oprogramowaniem: możesz go rozpowszechniać dalej i/lub modyfikować na warunkach Powszechnej Licencji Publicznej GNU, wydanej przez Free Software Foundation – według wersji 3 tej Licencji lub (według twojego wyboru) którejś z późniejszych wersji.&lt;/p&gt;&lt;p&gt;Program jest rozpowszechniany BEZ JAKIEJKOLWIEK GWARANCJI. Szczegóły można znaleźć w &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;Powszechnej Licencji Publicznej GNU&lt;/a&gt;.&lt;/p&gt;</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::ModePanel</name>
+    <message>
+        <source>Image %1 × %2 px, %3 dpi, printed at %4 dpi</source>
+        <translation>Obraz %1 × %2 px, %3 dpi, drukowany w %4 dpi</translation>
+    </message>
+    <message>
+        <source>Image %1 × %2 px, %3 dpi</source>
+        <translation>Obraz %1 × %2 px, %3 dpi</translation>
+    </message>
+    <message>
+        <source>
+Low resolution: the print will look soft.</source>
+        <translation>
+Niska rozdzielczość: wydruk będzie nieostry.</translation>
+    </message>
+    <message>
+        <source>
+Still reading %1 of the images.</source>
+        <translation>
+Nadal trwa wczytywanie obrazów (pozostało: %1).</translation>
+    </message>
+    <message>
+        <source>
+1 file cannot be read; its place stays empty.</source>
+        <translation>
+Nie można odczytać 1 pliku; jego miejsce pozostaje puste.</translation>
+    </message>
+    <message>
+        <source>
+%1 files cannot be read; their places stay empty.</source>
+        <translation>
+Nie można odczytać %1 plików; ich miejsca pozostają puste.</translation>
+    </message>
+    <message>
+        <source>
+Some crop marks are left out: the margins are too narrow.</source>
+        <translation>
+Pominięto część znaczników cięcia: marginesy są zbyt wąskie.</translation>
+    </message>
+    <message>
+        <source>
+Some registration marks are left out: the margins are too narrow.</source>
+        <translation>
+Pominięto część znaczników pasowania: marginesy są zbyt wąskie.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::PagePreview</name>
+    <message>
+        <source>Open an image to start (Ctrl+O).</source>
+        <translation>Otwórz obraz, aby rozpocząć (Ctrl+O).</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::PhotoPanel</name>
+    <message>
+        <source>As large as fits</source>
+        <translation>Największy możliwy</translation>
+    </message>
+    <message>
+        <source>Fill the sheet</source>
+        <translation>Na cały arkusz</translation>
+    </message>
+    <message>
+        <source>Custom size</source>
+        <translation>Rozmiar niestandardowy</translation>
+    </message>
+    <message>
+        <source>A print size turns to match the photo; the photo is cut to the shape of the print.</source>
+        <translation>Rozmiar wydruku obraca się zgodnie z orientacją zdjęcia; zdjęcie jest przycinane do proporcji wydruku.</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Środek</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>Lewy górny róg</translation>
+    </message>
+    <message>
+        <source>Top left keeps the rest of the sheet in one piece.</source>
+        <translation>Lewy górny róg pozostawia resztę arkusza w jednym kawałku.</translation>
+    </message>
+    <message>
+        <source>Print size:</source>
+        <translation>Rozmiar wydruku:</translation>
+    </message>
+    <message>
+        <source>Width:</source>
+        <translation>Szerokość:</translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation>Wysokość:</translation>
+    </message>
+    <message>
+        <source>Position:</source>
+        <translation>Położenie:</translation>
+    </message>
+    <message>
+        <source>Photo</source>
+        <translation>Zdjęcie</translation>
+    </message>
+    <message>
+        <source>Automatic (largest print)</source>
+        <translation>Automatyczna (największy wydruk)</translation>
+    </message>
+    <message>
+        <source>Photo %1 on a %2 sheet
+</source>
+        <translation>Zdjęcie %1 na arkuszu %2
+</translation>
+    </message>
+    <message>
+        <source>portrait</source>
+        <translation>pionowym</translation>
+    </message>
+    <message>
+        <source>landscape</source>
+        <translation>poziomym</translation>
+    </message>
+    <message>
+        <source>
+%1 % of the image is cut off to fill the print.</source>
+        <translation>
+Aby wypełnić wydruk, obcięto %1 % obrazu.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::PosterPanel</name>
+    <message>
+        <source>any</source>
+        <translation>dowolnie</translation>
+    </message>
+    <message>
+        <source>Poster width</source>
+        <translation>Szerokość plakatu</translation>
+    </message>
+    <message>
+        <source>Poster height</source>
+        <translation>Wysokość plakatu</translation>
+    </message>
+    <message>
+        <source>Fit to sheets</source>
+        <translation>Dopasuj do arkuszy</translation>
+    </message>
+    <message>
+        <source>“Fit to sheets” makes the poster as large as fits on the given number of sheets, without a half-empty last row.</source>
+        <translation>„Dopasuj do arkuszy” tworzy możliwie największy plakat mieszczący się na podanej liczbie arkuszy, bez na wpół pustego ostatniego rzędu.</translation>
+    </message>
+    <message>
+        <source>How far neighbouring sheets overlap, for gluing.</source>
+        <translation>O ile sąsiednie arkusze zachodzą na siebie, aby można je było skleić.</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>Rozmiar:</translation>
+    </message>
+    <message>
+        <source>Poster width:</source>
+        <translation>Szerokość plakatu:</translation>
+    </message>
+    <message>
+        <source>Sheets across:</source>
+        <translation>Arkusze w poziomie:</translation>
+    </message>
+    <message>
+        <source>Sheets down:</source>
+        <translation>Arkusze w pionie:</translation>
+    </message>
+    <message>
+        <source>Overlap:</source>
+        <translation>Zakładka:</translation>
+    </message>
+    <message>
+        <source>Poster</source>
+        <translation>Plakat</translation>
+    </message>
+    <message>
+        <source>Automatic (largest poster)</source>
+        <translation>Automatyczna (największy plakat)</translation>
+    </message>
+    <message>
+        <source>Automatic (fewest sheets)</source>
+        <translation>Automatyczna (najmniej arkuszy)</translation>
+    </message>
+    <message>
+        <source>Poster height:</source>
+        <translation>Wysokość plakatu:</translation>
+    </message>
+    <message>
+        <source>Poster %1
+%2 × %3 = %4 sheets, %5
+</source>
+        <translation>Plakat %1
+Arkusze: %2 × %3 = %4, %5
+</translation>
+    </message>
+    <message>
+        <source>portrait</source>
+        <translation>pionowe</translation>
+    </message>
+    <message>
+        <source>landscape</source>
+        <translation>poziome</translation>
+    </message>
+    <message>
+        <source> “Fit to sheets” avoids that.</source>
+        <translation> Opcja „Dopasuj do arkuszy” pozwala tego uniknąć.</translation>
+    </message>
+    <message>
+        <source>
+The last column is only %1 wide.%2</source>
+        <translation>
+Ostatnia kolumna ma tylko %1 szerokości.%2</translation>
+    </message>
+    <message>
+        <source>
+The last row is only %1 tall.%2</source>
+        <translation>
+Ostatni rząd ma tylko %1 wysokości.%2</translation>
+    </message>
+</context>
+<context>
+    <name>bb::batch::Batch</name>
+    <message>
+        <source>There are no images to print.</source>
+        <translation>Brak obrazów do wydrukowania.</translation>
+    </message>
+    <message>
+        <source>There is no printer to print on.</source>
+        <translation>Brak drukarki do wydruku.</translation>
+    </message>
+    <message>
+        <source>There is no file to write.</source>
+        <translation>Nie podano pliku do zapisu.</translation>
+    </message>
+    <message>
+        <source>The folder cannot be created.</source>
+        <translation>Nie można utworzyć folderu.</translation>
+    </message>
+    <message>
+        <source>The image cannot be read.</source>
+        <translation>Nie można odczytać obrazu.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::batch::Job</name>
+    <message>
+        <source>This is not a BleedBuddy job.</source>
+        <translation>To nie jest zadanie BleedBuddy.</translation>
+    </message>
+    <message>
+        <source>The job has no valid version.</source>
+        <translation>Zadanie nie ma prawidłowego numeru wersji.</translation>
+    </message>
+    <message>
+        <source>The job needs a newer BleedBuddy (format version %1).</source>
+        <translation>To zadanie wymaga nowszej wersji BleedBuddy (wersja formatu %1).</translation>
+    </message>
+    <message>
+        <source>The job has no preset.</source>
+        <translation>Zadanie nie zawiera ustawienia predefiniowanego.</translation>
+    </message>
+    <message>
+        <source>The job lists no images.</source>
+        <translation>Zadanie nie zawiera listy obrazów.</translation>
+    </message>
+    <message>
+        <source>Image %1 of the job has no path.</source>
+        <translation>Obraz nr %1 w zadaniu nie ma ścieżki.</translation>
+    </message>
+    <message>
+        <source>Image %1 of the job turns by 90, 180 or 270 degrees only.</source>
+        <translation>Obraz nr %1 w zadaniu można obracać tylko o 90, 180 lub 270 stopni.</translation>
+    </message>
+    <message>
+        <source>The crop of image %1 of the job leaves the image.</source>
+        <translation>Kadr obrazu nr %1 w zadaniu wychodzi poza obraz.</translation>
+    </message>
+    <message>
+        <source>This is not JSON: %1 at character %2.</source>
+        <translation>To nie jest poprawny JSON: %1 (znak %2).</translation>
+    </message>
+</context>
+<context>
+    <name>bb::batch::PresetStore</name>
+    <message>
+        <source>This is not JSON: %1 at character %2.</source>
+        <translation>To nie jest poprawny JSON: %1 (znak %2).</translation>
+    </message>
+    <message>
+        <source>A4 poster 3×3</source>
+        <translation>Plakat A4 3×3</translation>
+    </message>
+    <message>
+        <source>10×15 cm borderless</source>
+        <translation>10×15 cm bez marginesów</translation>
+    </message>
+    <message>
+        <source>A4 contact sheet</source>
+        <translation>Stykówka A4</translation>
+    </message>
+    <message>
+        <source>A preset needs a name with a letter or a digit.</source>
+        <translation>Nazwa ustawienia predefiniowanego musi zawierać literę lub cyfrę.</translation>
+    </message>
+    <message>
+        <source>“%1” is the name of a built-in preset: choose another one.</source>
+        <translation>„%1” to nazwa wbudowanego ustawienia predefiniowanego: wybierz inną.</translation>
+    </message>
+    <message>
+        <source>Cannot create the folder %1.</source>
+        <translation>Nie można utworzyć folderu %1.</translation>
+    </message>
+    <message>
+        <source>There is no preset “%1”.</source>
+        <translation>Nie ma ustawienia predefiniowanego „%1”.</translation>
+    </message>
+    <message>
+        <source>“%1” is built in and cannot be deleted.</source>
+        <translation>„%1” jest wbudowane i nie można go usunąć.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core</name>
+    <message>
+        <source>The paper size must be positive.</source>
+        <translation>Rozmiar papieru musi być większy od zera.</translation>
+    </message>
+    <message>
+        <source>Margins cannot be negative.</source>
+        <translation>Marginesy nie mogą być ujemne.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::Calibration</name>
+    <message>
+        <source>The paper is too small for a calibration page.</source>
+        <translation>Papier jest za mały na stronę kalibracyjną.</translation>
+    </message>
+    <message>
+        <source>Calibration page: %1 × %1 mm</source>
+        <translation>Strona kalibracyjna: %1 × %1 mm</translation>
+    </message>
+    <message>
+        <source>Measure the square with a ruler:
+each side must be exactly %1 mm.
+If it is smaller, the printer scales pages:
+choose actual size or 100 % in the print
+dialog instead of fit to page.</source>
+        <translation>Zmierz kwadrat linijką:
+każdy bok musi mieć dokładnie %1 mm.
+Jeśli jest mniejszy, drukarka skaluje strony:
+w oknie drukowania wybierz rozmiar rzeczywisty
+lub 100 % zamiast dopasowania do strony.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::ContactPlan</name>
+    <message>
+        <source>The cells are too small for captions: use fewer rows or leave the captions out.</source>
+        <translation>Komórki są za małe na podpisy: zmniejsz liczbę wierszy lub wyłącz podpisy.</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Strona %1 z %2</translation>
+    </message>
+    <message>
+        <source>%1 × %2 px</source>
+        <translation>%1 × %2 px</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::GridPlan</name>
+    <message>
+        <source>The margins and the bleed leave no room for the grid.</source>
+        <translation>Marginesy i spad nie zostawiają miejsca na siatkę.</translation>
+    </message>
+    <message>
+        <source>The margins leave no room for the grid on the sheet.</source>
+        <translation>Marginesy nie zostawiają na arkuszu miejsca na siatkę.</translation>
+    </message>
+    <message>
+        <source>The cells do not fit on the sheet: use fewer of them or smaller gaps.</source>
+        <translation>Komórki nie mieszczą się na arkuszu: zmniejsz ich liczbę lub odstępy.</translation>
+    </message>
+    <message>
+        <source>A cell and its bleed are larger than the sheet inside its margins.</source>
+        <translation>Komórka ze spadem jest większa niż obszar arkusza wewnątrz marginesów.</translation>
+    </message>
+    <message>
+        <source>A cell is larger than the sheet inside its margins.</source>
+        <translation>Komórka jest większa niż obszar arkusza wewnątrz marginesów.</translation>
+    </message>
+    <message>
+        <source>The image aspect ratio must be positive.</source>
+        <translation>Współczynnik proporcji obrazu musi być większy od zera.</translation>
+    </message>
+    <message>
+        <source>A grid needs at least one column and one row.</source>
+        <translation>Siatka wymaga co najmniej jednej kolumny i jednego wiersza.</translation>
+    </message>
+    <message>
+        <source>The cell size must be positive.</source>
+        <translation>Rozmiar komórki musi być większy od zera.</translation>
+    </message>
+    <message>
+        <source>The gaps between cells cannot be negative.</source>
+        <translation>Odstępy między komórkami nie mogą być ujemne.</translation>
+    </message>
+    <message>
+        <source>The bleed cannot be negative.</source>
+        <translation>Spad nie może być ujemny.</translation>
+    </message>
+    <message>
+        <source>The gap between columns must be 0, for one cut, or at least twice the bleed, for two cuts.</source>
+        <translation>Odstęp między kolumnami musi wynosić 0 (jedno cięcie) lub co najmniej dwukrotność spadu (dwa cięcia).</translation>
+    </message>
+    <message>
+        <source>The gap between rows must be 0, for one cut, or at least twice the bleed, for two cuts.</source>
+        <translation>Odstęp między wierszami musi wynosić 0 (jedno cięcie) lub co najmniej dwukrotność spadu (dwa cięcia).</translation>
+    </message>
+    <message>
+        <source>There are no photos to place.</source>
+        <translation>Brak zdjęć do rozmieszczenia.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::LayoutPreset</name>
+    <message>
+        <source>must be an object</source>
+        <translation>musi być obiektem</translation>
+    </message>
+    <message>
+        <source>must be a length such as &quot;10 mm&quot;</source>
+        <translation>musi być długością, np. &quot;10 mm&quot;</translation>
+    </message>
+    <message>
+        <source>must be a size such as &quot;100 x 150 mm&quot;</source>
+        <translation>musi być rozmiarem, np. &quot;100 x 150 mm&quot;</translation>
+    </message>
+    <message>
+        <source>must be a whole number, %1 or more</source>
+        <translation>musi być liczbą całkowitą nie mniejszą niż %1</translation>
+    </message>
+    <message>
+        <source>must be a whole number from %1 to %2</source>
+        <translation>musi być liczbą całkowitą od %1 do %2</translation>
+    </message>
+    <message>
+        <source>must be true or false</source>
+        <translation>musi mieć wartość true lub false</translation>
+    </message>
+    <message>
+        <source>must be text</source>
+        <translation>musi być tekstem</translation>
+    </message>
+    <message>
+        <source>must be one of %1</source>
+        <translation>musi mieć jedną z wartości: %1</translation>
+    </message>
+    <message>
+        <source>Perceptual</source>
+        <translation>Percepcyjna</translation>
+    </message>
+    <message>
+        <source>Relative colorimetric</source>
+        <translation>Względna kolorymetryczna</translation>
+    </message>
+    <message>
+        <source>Saturation</source>
+        <translation>Nasycenie</translation>
+    </message>
+    <message>
+        <source>Absolute colorimetric</source>
+        <translation>Absolutna kolorymetryczna</translation>
+    </message>
+    <message>
+        <source>This is not a BleedBuddy preset.</source>
+        <translation>To nie jest ustawienie predefiniowane BleedBuddy.</translation>
+    </message>
+    <message>
+        <source>The preset has no valid version.</source>
+        <translation>Ustawienie predefiniowane nie ma prawidłowego numeru wersji.</translation>
+    </message>
+    <message>
+        <source>The preset needs a newer BleedBuddy (format version %1).</source>
+        <translation>To ustawienie predefiniowane wymaga nowszej wersji BleedBuddy (wersja formatu %1).</translation>
+    </message>
+    <message>
+        <source>The preset has no mode.</source>
+        <translation>Ustawienie predefiniowane nie określa trybu.</translation>
+    </message>
+    <message>
+        <source>Invalid preset: %1.</source>
+        <translation>Nieprawidłowe ustawienie predefiniowane: %1.</translation>
+    </message>
+    <message>
+        <source>There is no image to place.</source>
+        <translation>Brak obrazu do rozmieszczenia.</translation>
+    </message>
+    <message>
+        <source>The image has no size.</source>
+        <translation>Obraz ma zerowy rozmiar.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::PhotoPlan</name>
+    <message>
+        <source>The margins and the bleed leave no room for the photo.</source>
+        <translation>Marginesy i spad nie zostawiają miejsca na zdjęcie.</translation>
+    </message>
+    <message>
+        <source>The margins leave no room for the photo on the sheet.</source>
+        <translation>Marginesy nie zostawiają na arkuszu miejsca na zdjęcie.</translation>
+    </message>
+    <message>
+        <source>The photo is larger than the sheet inside its margins.</source>
+        <translation>Zdjęcie jest większe niż obszar arkusza wewnątrz marginesów.</translation>
+    </message>
+    <message>
+        <source>The photo and its bleed are larger than the sheet inside its margins.</source>
+        <translation>Zdjęcie ze spadem jest większe niż obszar arkusza wewnątrz marginesów.</translation>
+    </message>
+    <message>
+        <source>The image aspect ratio must be positive.</source>
+        <translation>Współczynnik proporcji obrazu musi być większy od zera.</translation>
+    </message>
+    <message>
+        <source>The bleed cannot be negative.</source>
+        <translation>Spad nie może być ujemny.</translation>
+    </message>
+    <message>
+        <source>The photo size must be positive.</source>
+        <translation>Rozmiar zdjęcia musi być większy od zera.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::PosterPlan</name>
+    <message>
+        <source>The margins leave no room for the image on the sheet.</source>
+        <translation>Marginesy nie zostawiają na arkuszu miejsca na obraz.</translation>
+    </message>
+    <message>
+        <source>The overlap must be smaller than the printable area of a sheet.</source>
+        <translation>Zakładka musi być mniejsza niż obszar zadruku arkusza.</translation>
+    </message>
+    <message>
+        <source>The poster would need more than %1 sheets.</source>
+        <translation>Plakat wymagałby ponad %1 arkuszy.</translation>
+    </message>
+    <message>
+        <source>The overlap cannot be negative.</source>
+        <translation>Zakładka nie może być ujemna.</translation>
+    </message>
+    <message>
+        <source>The bleed cannot be negative.</source>
+        <translation>Spad nie może być ujemny.</translation>
+    </message>
+    <message>
+        <source>The bleed of the poster&apos;s outer edges must fit in the margins.</source>
+        <translation>Spad na zewnętrznych krawędziach plakatu musi mieścić się w marginesach.</translation>
+    </message>
+    <message>
+        <source>The poster size must be positive.</source>
+        <translation>Rozmiar plakatu musi być większy od zera.</translation>
+    </message>
+    <message>
+        <source>The image aspect ratio must be positive.</source>
+        <translation>Współczynnik proporcji obrazu musi być większy od zera.</translation>
+    </message>
+    <message>
+        <source>Give the number of sheets across, down, or both.</source>
+        <translation>Podaj liczbę arkuszy w poziomie, w pionie lub w obu kierunkach.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::render</name>
+    <message>
+        <source>ISO Coated v2 (FOGRA39)</source>
+        <translation>ISO Coated v2 (FOGRA39)</translation>
+    </message>
+    <message>
+        <source>PSO Uncoated (FOGRA47)</source>
+        <translation>PSO Uncoated (FOGRA47)</translation>
+    </message>
+    <message>
+        <source>This is not a colour profile.</source>
+        <translation>To nie jest profil kolorów.</translation>
+    </message>
+    <message>
+        <source>This is not a CMYK printer profile.</source>
+        <translation>To nie jest profil drukarki CMYK.</translation>
+    </message>
+    <message>
+        <source>This profile cannot be used for a PDF: Qt does not read it.</source>
+        <translation>Tego profilu nie można użyć w pliku PDF: Qt nie potrafi go odczytać.</translation>
+    </message>
+    <message>
+        <source>The profile cannot be read: %1</source>
+        <translation>Nie można odczytać profilu: %1</translation>
+    </message>
+    <message>
+        <source>There is no profile “%1”: give %2 or a profile file.</source>
+        <translation>Nie ma profilu „%1”: podaj %2 lub plik profilu.</translation>
+    </message>
+    <message>
+        <source>There is no output profile.</source>
+        <translation>Brak profilu wyjściowego.</translation>
+    </message>
+    <message>
+        <source>The PDF has %1 pages instead of %2.</source>
+        <translation>Plik PDF ma niewłaściwą liczbę stron: %1 zamiast %2.</translation>
+    </message>
+    <message>
+        <source>Cannot set the page boxes: %1</source>
+        <translation>Nie można ustawić pól strony: %1</translation>
+    </message>
+    <message>
+        <source>There is nothing to render.</source>
+        <translation>Nie ma nic do wyrenderowania.</translation>
+    </message>
+    <message>
+        <source>The output device does not accept the page size.</source>
+        <translation>Urządzenie wyjściowe nie akceptuje tego rozmiaru strony.</translation>
+    </message>
+    <message>
+        <source>Cannot start writing to the output device.</source>
+        <translation>Nie można rozpocząć zapisu na urządzenie wyjściowe.</translation>
+    </message>
+    <message>
+        <source>Stopped before sheet %1.</source>
+        <translation>Zatrzymano przed arkuszem nr %1.</translation>
+    </message>
+    <message>
+        <source>The output device cannot change the page size between pages.</source>
+        <translation>Urządzenie wyjściowe nie może zmieniać rozmiaru strony między stronami.</translation>
+    </message>
+    <message>
+        <source>Cannot start a new page.</source>
+        <translation>Nie można rozpocząć nowej strony.</translation>
+    </message>
+    <message>
+        <source>An image for sheet %1 is missing.</source>
+        <translation>Brak obrazu dla arkusza nr %1.</translation>
+    </message>
+    <message>
+        <source>Writing to the output device failed.</source>
+        <translation>Zapis na urządzenie wyjściowe nie powiódł się.</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Print layout studio for posters, photos, grids and contact sheets.</source>
+        <translation>Studio układów do druku: plakaty, zdjęcia, siatki i stykówki.</translation>
+    </message>
+    <message>
+        <source>Images to open, or a job file (.bbjob).</source>
+        <translation>Obrazy do otwarcia lub plik zadania (.bbjob).</translation>
+    </message>
+</context>
+</TS>

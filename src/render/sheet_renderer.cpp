@@ -31,10 +31,11 @@ constexpr double kMarkWidthPt = 0.25;
 constexpr double kGuideWidthPt = 0.6;
 constexpr int kPdfResolution = 1200;
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::render", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::render)
+};
 
 // QFont sizes are applied at the device resolution, but the painter is already
 // scaled to points; compensate so the text really is `points` tall.
@@ -204,15 +205,15 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
     if (!layout.isValid())
         return fail(layout.error);
     if (layout.sheets.empty())
-        return fail(tr("There is nothing to render."));
+        return fail(Tr::tr("There is nothing to render."));
 
     QPageLayout pageLayout = pageLayoutFor(layout.sheets.front());
     if (!device.setPageLayout(pageLayout))
-        return fail(tr("The output device does not accept the page size."));
+        return fail(Tr::tr("The output device does not accept the page size."));
 
     QPainter painter;
     if (!painter.begin(&device))
-        return fail(tr("Cannot start writing to the output device."));
+        return fail(Tr::tr("Cannot start writing to the output device."));
     const auto abort = [&](const QString &message) {
         painter.end();
         return fail(message);
@@ -223,26 +224,26 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
     for (int i = 0; i < layout.sheetCount(); ++i) {
         const core::Sheet &sheet = layout.sheets[static_cast<size_t>(i)];
         if (progress && !progress(i))
-            return abort(tr("Stopped before sheet %1.").arg(i + 1));
+            return abort(Tr::tr("Stopped before sheet %1.").arg(i + 1));
         if (i > 0) {
             // A new page size applies from the next page on.
             const QPageLayout next = pageLayoutFor(sheet);
             if (!next.isEquivalentTo(pageLayout)) {
                 if (!device.setPageLayout(next))
-                    return abort(tr("The output device cannot change the page size "
+                    return abort(Tr::tr("The output device cannot change the page size "
                                     "between pages."));
                 pageLayout = next;
             }
             if (!device.newPage())
-                return abort(tr("Cannot start a new page."));
+                return abort(Tr::tr("Cannot start a new page."));
         }
         painter.resetTransform();
         painter.scale(scaleX, scaleY);
         if (!paintSheet(painter, sheet, images, colours))
-            return abort(tr("An image for sheet %1 is missing.").arg(i + 1));
+            return abort(Tr::tr("An image for sheet %1 is missing.").arg(i + 1));
     }
     if (!painter.end())
-        return fail(tr("Writing to the output device failed."));
+        return fail(Tr::tr("Writing to the output device failed."));
     return true;
 }
 

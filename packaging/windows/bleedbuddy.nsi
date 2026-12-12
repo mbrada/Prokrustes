@@ -4,10 +4,11 @@
 ; The Windows installer, built by scripts/windows-installer.ps1, which calls
 ;   makensis /DVERSION=<shown version> /DPRODUCT_VERSION=<x.y.z> /DSTAGE=<programs and Qt>
 ;            /DUNINSTALL_LIST=<Delete and RMDir lines> /DOUTFILE=<setup.exe> bleedbuddy.nsi
+; It speaks the languages BleedBuddy does: English, Czech, Polish and Slovak.
 ; It installs for all users into Program Files, with a Start menu entry, an optional desktop
 ; shortcut and the .bbjob job file type, and adds BleedBuddy to "Open with" for pictures.
 ; The uninstaller removes only what the installer put there: UNINSTALL_LIST names the files.
-; Saved as UTF-8 with a byte order mark, which NSIS needs for the Czech texts.
+; Saved as UTF-8 with a byte order mark, which NSIS needs for the texts with diacritics.
 
 Unicode true
 ManifestDPIAware true
@@ -72,17 +73,29 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}, GPL-3
 ; The first is the fallback for systems in other languages.
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Czech"
+!insertmacro MUI_LANGUAGE "Polish"
+!insertmacro MUI_LANGUAGE "Slovak"
 
 LangString LicenseNote ${LANG_ENGLISH} "BleedBuddy is free software: you may use it for any purpose, and share and change it under these terms."
 LangString LicenseNote ${LANG_CZECH} "BleedBuddy je svobodný software: smíte ho používat k čemukoli a za těchto podmínek šířit a upravovat."
+LangString LicenseNote ${LANG_POLISH} "BleedBuddy jest wolnym oprogramowaniem: możesz go używać w dowolnym celu oraz rozpowszechniać i zmieniać na tych warunkach."
+LangString LicenseNote ${LANG_SLOVAK} "BleedBuddy je slobodný softvér: môžete ho používať na akýkoľvek účel a za týchto podmienok šíriť a upravovať."
 LangString DesktopSection ${LANG_ENGLISH} "Desktop shortcut"
 LangString DesktopSection ${LANG_CZECH} "Zástupce na ploše"
+LangString DesktopSection ${LANG_POLISH} "Skrót na pulpicie"
+LangString DesktopSection ${LANG_SLOVAK} "Odkaz na pracovnej ploche"
 LangString JobsSection ${LANG_ENGLISH} "Open job files (.bbjob)"
 LangString JobsSection ${LANG_CZECH} "Otevírat soubory úloh (.bbjob)"
+LangString JobsSection ${LANG_POLISH} "Otwieraj pliki zadań (.bbjob)"
+LangString JobsSection ${LANG_SLOVAK} "Otvárať súbory úloh (.bbjob)"
 LangString JobType ${LANG_ENGLISH} "BleedBuddy job"
 LangString JobType ${LANG_CZECH} "Úloha BleedBuddy"
+LangString JobType ${LANG_POLISH} "Zadanie BleedBuddy"
+LangString JobType ${LANG_SLOVAK} "Úloha BleedBuddy"
 LangString NeedsWindows10 ${LANG_ENGLISH} "BleedBuddy needs 64-bit Windows 10 or newer."
 LangString NeedsWindows10 ${LANG_CZECH} "BleedBuddy potřebuje 64bitové Windows 10 nebo novější."
+LangString NeedsWindows10 ${LANG_POLISH} "BleedBuddy wymaga 64-bitowego systemu Windows 10 lub nowszego."
+LangString NeedsWindows10 ${LANG_SLOVAK} "BleedBuddy potrebuje 64-bitový systém Windows 10 alebo novší."
 
 ; Lists a file type for BleedBuddy under "Open with".
 !macro OpensType extension

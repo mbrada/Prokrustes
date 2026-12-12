@@ -17,10 +17,11 @@ namespace {
 // Tolerance for lengths coming out of unit conversions (0.001 pt is ~0.35 µm).
 constexpr double kEpsilon = 1e-3;
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::core::GridPlan", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::core::GridPlan)
+};
 
 GridPlan failedPlan(QString error)
 {
@@ -62,8 +63,8 @@ GridPlan planFor(const GridSpec &spec, Orientation orientation, QSizeF portraitP
     const double b = spec.bleed;
     const QRectF area = printableArea(plan.sheetSize, spec.margins).marginsRemoved({b, b, b, b});
     if (area.width() <= kEpsilon || area.height() <= kEpsilon) {
-        plan.error = b > 0.0 ? tr("The margins and the bleed leave no room for the grid.")
-                             : tr("The margins leave no room for the grid on the sheet.");
+        plan.error = b > 0.0 ? Tr::tr("The margins and the bleed leave no room for the grid.")
+                             : Tr::tr("The margins leave no room for the grid on the sheet.");
         return plan;
     }
 
@@ -73,7 +74,7 @@ GridPlan planFor(const GridSpec &spec, Orientation orientation, QSizeF portraitP
         plan.cellSize = QSizeF((area.width() - (plan.columns - 1) * spec.columnGap) / plan.columns,
                                (area.height() - (plan.rows - 1) * spec.rowGap) / plan.rows);
         if (plan.cellSize.width() <= kEpsilon || plan.cellSize.height() <= kEpsilon) {
-            plan.error = tr("The cells do not fit on the sheet: use fewer of them or smaller "
+            plan.error = Tr::tr("The cells do not fit on the sheet: use fewer of them or smaller "
                             "gaps.");
             return plan;
         }
@@ -82,9 +83,9 @@ GridPlan planFor(const GridSpec &spec, Orientation orientation, QSizeF portraitP
         plan.columns = cellsThatFit(area.width(), spec.cellSize.width(), spec.columnGap);
         plan.rows = cellsThatFit(area.height(), spec.cellSize.height(), spec.rowGap);
         if (plan.columns < 1 || plan.rows < 1) {
-            plan.error = b > 0.0 ? tr("A cell and its bleed are larger than the sheet inside "
+            plan.error = b > 0.0 ? Tr::tr("A cell and its bleed are larger than the sheet inside "
                                       "its margins.")
-                                 : tr("A cell is larger than the sheet inside its margins.");
+                                 : Tr::tr("A cell is larger than the sheet inside its margins.");
             return plan;
         }
     }
@@ -273,23 +274,23 @@ GridPlan planGrid(const GridSpec &spec, double aspectRatio)
     const bool counted = spec.cells == GridCells::Count;
     QString error = checkSheet(spec.paperSize, spec.margins);
     if (error.isEmpty() && !(aspectRatio > 0.0 && std::isfinite(aspectRatio)))
-        error = tr("The image aspect ratio must be positive.");
+        error = Tr::tr("The image aspect ratio must be positive.");
     if (error.isEmpty() && counted && (spec.columns < 1 || spec.rows < 1))
-        error = tr("A grid needs at least one column and one row.");
+        error = Tr::tr("A grid needs at least one column and one row.");
     if (error.isEmpty() && !counted
         && !(spec.cellSize.width() > 0.0 && spec.cellSize.height() > 0.0))
-        error = tr("The cell size must be positive.");
+        error = Tr::tr("The cell size must be positive.");
     if (error.isEmpty() && (spec.columnGap < 0.0 || spec.rowGap < 0.0))
-        error = tr("The gaps between cells cannot be negative.");
+        error = Tr::tr("The gaps between cells cannot be negative.");
     if (error.isEmpty() && spec.bleed < 0.0)
-        error = tr("The bleed cannot be negative.");
+        error = Tr::tr("The bleed cannot be negative.");
     // A gap matters only between two cells; a counted grid may have just one.
     if (error.isEmpty() && (!counted || spec.columns > 1)
         && !gapFitsBleed(spec.columnGap, spec.bleed))
-        error = tr("The gap between columns must be 0, for one cut, or at least twice the "
+        error = Tr::tr("The gap between columns must be 0, for one cut, or at least twice the "
                    "bleed, for two cuts.");
     if (error.isEmpty() && (!counted || spec.rows > 1) && !gapFitsBleed(spec.rowGap, spec.bleed))
-        error = tr("The gap between rows must be 0, for one cut, or at least twice the "
+        error = Tr::tr("The gap between rows must be 0, for one cut, or at least twice the "
                    "bleed, for two cuts.");
     if (!error.isEmpty())
         return failedPlan(std::move(error));
@@ -314,7 +315,7 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
         return layout;
     }
     if (images.empty()) {
-        layout.error = tr("There are no photos to place.");
+        layout.error = Tr::tr("There are no photos to place.");
         return layout;
     }
 

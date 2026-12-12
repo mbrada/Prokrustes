@@ -53,7 +53,12 @@ with `gh run watch` and fix a red build before moving on.
   `main.cpp` stays thin. `src/cli`: `bleedbuddy-cli` on top of batch, core and render.
 - Keep code portable: MSVC builds with `/W4 /utf-8`, no POSIX or Win32 calls outside guarded,
   dedicated files.
-- Repository texts (code, comments, docs, UI strings) are in English; UI strings go through `tr()`.
+- Repository texts (code, comments, docs, UI strings) are in English; UI strings go through `tr()`
+  (outside QObject classes through a `Q_DECLARE_TR_FUNCTIONS` struct, so lupdate sees the
+  context). After adding or changing UI strings, run the `update_translations` target and
+  translate the new entries in `translations/bleedbuddy_{cs,pl,sk}.ts` in the same commit
+  (Czech uses the terms of the website's Czech page). It needs Qt Linguist: the system Qt
+  here lacks it, `~/Qt/6.12.1` has it (`-DCMAKE_PREFIX_PATH=$HOME/Qt/6.12.1/gcc_64`).
 - License GPL-3.0-or-later, copyright Miloslav Brada. Every new source and CMake file starts
   with the two SPDX lines (`SPDX-FileCopyrightText`, `SPDX-License-Identifier`) as the
   existing files do. Third-party code must be GPL-3.0 compatible (no GPL-2.0-only).

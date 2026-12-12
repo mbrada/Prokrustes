@@ -5,6 +5,9 @@
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-bleedbuddy-job">
     <comment>BleedBuddy job</comment>
+    <comment xml:lang="cs">Úloha BleedBuddy</comment>
+    <comment xml:lang="pl">Zadanie BleedBuddy</comment>
+    <comment xml:lang="sk">Úloha BleedBuddy</comment>
     <sub-class-of type="application/json"/>
     <icon name="cz.miloslavbrada.BleedBuddy"/>
     <glob pattern="*.bbjob"/>

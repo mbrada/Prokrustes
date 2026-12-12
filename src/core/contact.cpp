@@ -17,10 +17,11 @@ constexpr double kHeaderTextHeight = mmToPt(6.0);
 // What the page number keeps for itself at the right of the header.
 constexpr double kPageNumberWidth = mmToPt(30.0);
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::core::ContactPlan", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::core::ContactPlan)
+};
 
 ContactPlan planFor(const ContactSpec &spec, Orientation orientation, double aspectRatio)
 {
@@ -44,7 +45,7 @@ ContactPlan planFor(const ContactSpec &spec, Orientation orientation, double asp
         return plan;
 
     if (plan.grid.cellSize.height() <= kCaptionHeight + mmToPt(5.0)) {
-        plan.grid.error = tr("The cells are too small for captions: use fewer rows or leave "
+        plan.grid.error = Tr::tr("The cells are too small for captions: use fewer rows or leave "
                              "the captions out.");
         return plan;
     }
@@ -96,7 +97,7 @@ Layout contactLayout(const ContactPlan &plan, const std::vector<GridImage> &imag
         auto &labels = layout.sheets[static_cast<size_t>(page)].labels;
         if (!title.isEmpty())
             labels.push_back({titleBox, title, Qt::AlignLeft | Qt::AlignVCenter, kHeaderFontSize});
-        labels.push_back({header, tr("Page %1 of %2").arg(page + 1).arg(pages),
+        labels.push_back({header, Tr::tr("Page %1 of %2").arg(page + 1).arg(pages),
                           Qt::AlignRight | Qt::AlignVCenter, kHeaderFontSize});
     }
 
@@ -118,7 +119,7 @@ QString contactCaption(const QString &fileName, QSize pixels)
 {
     if (pixels.isEmpty())
         return fileName;
-    return fileName + u'\n' + tr("%1 × %2 px").arg(pixels.width()).arg(pixels.height());
+    return fileName + u'\n' + Tr::tr("%1 × %2 px").arg(pixels.width()).arg(pixels.height());
 }
 
 } // namespace bb::core

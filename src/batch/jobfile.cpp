@@ -19,10 +19,11 @@ namespace {
 
 const QString kFormat = QStringLiteral("bleedbuddy-job");
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::batch::Job", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::batch::Job)
+};
 
 const QRectF kWholeImage(0.0, 0.0, 1.0, 1.0);
 
@@ -82,17 +83,17 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder, Q
         return std::nullopt;
     };
     if (json.value(u"format").toString() != kFormat)
-        return failed(tr("This is not a BleedBuddy job."));
+        return failed(Tr::tr("This is not a BleedBuddy job."));
     const QJsonValue version = json.value(u"version");
     if (!version.isDouble() || version.toDouble() < 1.0)
-        return failed(tr("The job has no valid version."));
+        return failed(Tr::tr("The job has no valid version."));
     if (version.toDouble() > kJobVersion)
-        return failed(tr("The job needs a newer BleedBuddy (format version %1).")
+        return failed(Tr::tr("The job needs a newer BleedBuddy (format version %1).")
                           .arg(version.toDouble()));
 
     Job job;
     if (!json.value(u"preset").isObject())
-        return failed(tr("The job has no preset."));
+        return failed(Tr::tr("The job has no preset."));
     QString problem;
     const std::optional<core::LayoutPreset> preset =
         core::presetFromJson(json.value(u"preset").toObject(), &problem);
@@ -102,7 +103,7 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder, Q
 
     const QJsonValue images = json.value(u"images");
     if (!images.isArray())
-        return failed(tr("The job lists no images."));
+        return failed(Tr::tr("The job lists no images."));
     const QDir dir(folder);
     int number = 0;
     for (const QJsonValue &value : images.toArray()) {
@@ -110,20 +111,20 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder, Q
         const QJsonObject entry = value.toObject();
         const QString path = entry.value(u"path").toString();
         if (!value.isObject() || path.isEmpty())
-            return failed(tr("Image %1 of the job has no path.").arg(number));
+            return failed(Tr::tr("Image %1 of the job has no path.").arg(number));
         BatchImage image;
         image.path = QDir::cleanPath(dir.absoluteFilePath(path));
         if (entry.contains(u"rotate")) {
             const double degrees = entry.value(u"rotate").toDouble(0.5);
             if (degrees != std::floor(degrees) || static_cast<int>(degrees) % 90 != 0)
-                return failed(tr("Image %1 of the job turns by 90, 180 or 270 degrees only.")
+                return failed(Tr::tr("Image %1 of the job turns by 90, 180 or 270 degrees only.")
                                   .arg(number));
             image.adjust.quarterTurns = core::normalizedTurns(static_cast<int>(degrees) / 90);
         }
         if (entry.contains(u"crop")) {
             const std::optional<QRectF> crop = cropFromJson(entry.value(u"crop"));
             if (!crop)
-                return failed(tr("The crop of image %1 of the job leaves the image.").arg(number));
+                return failed(Tr::tr("The crop of image %1 of the job leaves the image.").arg(number));
             image.adjust.crop = *crop;
         }
         job.images.push_back(image);
@@ -157,7 +158,7 @@ std::optional<Job> readJobFile(const QString &path, QString *error)
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
     if (parseError.error != QJsonParseError::NoError) {
-        return failed(tr("This is not JSON: %1 at character %2.")
+        return failed(Tr::tr("This is not JSON: %1 at character %2.")
                           .arg(parseError.errorString())
                           .arg(parseError.offset));
     }

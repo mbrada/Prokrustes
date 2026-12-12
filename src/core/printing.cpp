@@ -14,10 +14,11 @@
 namespace bb::core {
 namespace {
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::core::Calibration", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::core::Calibration)
+};
 
 // Paper kept free around the page, and room for the scale, the title and the text.
 constexpr double kPageMarginMm = 10.0;
@@ -71,7 +72,7 @@ Layout calibrationLayout(QSizeF paperSize)
     Layout layout;
     const double side = calibrationSquareSide(paperSize);
     if (side <= 0.0) {
-        layout.error = tr("The paper is too small for a calibration page.");
+        layout.error = Tr::tr("The paper is too small for a calibration page.");
         return layout;
     }
     Sheet sheet;
@@ -114,10 +115,10 @@ Layout calibrationLayout(QSizeF paperSize)
     const double textWidth = width - 2.0 * textLeft;
     sheet.labels.push_back(
         {QRectF(textLeft, top - mmToPt(kScaleRoomMm + kTitleMm), textWidth, mmToPt(kTitleMm)),
-         tr("Calibration page: %1 × %1 mm").arg(sideMm), Qt::AlignCenter, kTitleFontSize});
+         Tr::tr("Calibration page: %1 × %1 mm").arg(sideMm), Qt::AlignCenter, kTitleFontSize});
     sheet.labels.push_back(
         {QRectF(textLeft, square.bottom() + mmToPt(6.0), textWidth, mmToPt(kTextMm - 6.0)),
-         tr("Measure the square with a ruler:\n"
+         Tr::tr("Measure the square with a ruler:\n"
             "each side must be exactly %1 mm.\n"
             "If it is smaller, the printer scales pages:\n"
             "choose actual size or 100 % in the print\n"

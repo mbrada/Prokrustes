@@ -17,6 +17,7 @@ int main(int argc, char *argv[])
     QApplication::setApplicationVersion(QStringLiteral(BLEEDBUDDY_VERSION));
     QApplication::setDesktopFileName(bb::app::applicationId());
     QApplication::setWindowIcon(bb::app::applicationIcon());
+    bb::app::installTranslations(bb::app::uiLanguage(bb::app::languageSetting()));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(

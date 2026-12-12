@@ -21,19 +21,20 @@ constexpr double kEpsilon = 1e-3;
 // A narrower bottom margin has no room for the assembly label.
 constexpr double kMinLabelMargin = mmToPt(4.0);
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::core::PosterPlan", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::core::PosterPlan)
+};
 
 QString marginsError()
 {
-    return tr("The margins leave no room for the image on the sheet.");
+    return Tr::tr("The margins leave no room for the image on the sheet.");
 }
 
 QString overlapError()
 {
-    return tr("The overlap must be smaller than the printable area of a sheet.");
+    return Tr::tr("The overlap must be smaller than the printable area of a sheet.");
 }
 
 PosterPlan failedPlan(QString error)
@@ -92,7 +93,7 @@ PosterPlan planFor(const PosterSpec &spec, Orientation orientation, QSizeF portr
     const double columns = sheetsAlong(poster.width(), content.width(), spec.overlap);
     const double rows = sheetsAlong(poster.height(), content.height(), spec.overlap);
     if (columns * rows > kMaxPosterSheets) {
-        plan.error = tr("The poster would need more than %1 sheets.").arg(kMaxPosterSheets);
+        plan.error = Tr::tr("The poster would need more than %1 sheets.").arg(kMaxPosterSheets);
         return plan;
     }
     plan.columns = static_cast<int>(columns);
@@ -142,12 +143,12 @@ QString validateSheet(const PosterSpec &spec)
     if (QString error = checkSheet(spec.paperSize, spec.margins); !error.isEmpty())
         return error;
     if (spec.overlap < 0.0)
-        return tr("The overlap cannot be negative.");
+        return Tr::tr("The overlap cannot be negative.");
     if (spec.bleed < 0.0)
-        return tr("The bleed cannot be negative.");
+        return Tr::tr("The bleed cannot be negative.");
     const QMarginsF &m = spec.margins;
     if (spec.bleed > std::min({m.left(), m.top(), m.right(), m.bottom()}))
-        return tr("The bleed of the poster's outer edges must fit in the margins.");
+        return Tr::tr("The bleed of the poster's outer edges must fit in the margins.");
     return {};
 }
 
@@ -213,7 +214,7 @@ PosterPlan planPoster(const PosterSpec &spec)
 {
     QString error = validateSheet(spec);
     if (error.isEmpty() && !(spec.posterSize.width() > 0.0 && spec.posterSize.height() > 0.0))
-        error = tr("The poster size must be positive.");
+        error = Tr::tr("The poster size must be positive.");
     if (!error.isEmpty())
         return failedPlan(std::move(error));
 
@@ -228,9 +229,9 @@ PosterPlan planPosterToFit(const PosterSpec &spec, double aspectRatio, int colum
 {
     QString error = validateSheet(spec);
     if (error.isEmpty() && !(aspectRatio > 0.0 && std::isfinite(aspectRatio)))
-        error = tr("The image aspect ratio must be positive.");
+        error = Tr::tr("The image aspect ratio must be positive.");
     if (error.isEmpty() && (columns < 0 || rows < 0 || (columns == 0 && rows == 0)))
-        error = tr("Give the number of sheets across, down, or both.");
+        error = Tr::tr("Give the number of sheets across, down, or both.");
     if (!error.isEmpty())
         return failedPlan(std::move(error));
 

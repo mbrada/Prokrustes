@@ -26,10 +26,11 @@
 namespace bb::batch {
 namespace {
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::batch::Batch", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::batch::Batch)
+};
 
 QString folderName(const QString &path)
 {
@@ -224,13 +225,13 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
     };
 
     if (total == 0)
-        return failed(QString(), tr("There are no images to print."));
+        return failed(QString(), Tr::tr("There are no images to print."));
     if (spec.output == BatchOutput::Printer && !printer)
-        return failed(QString(), tr("There is no printer to print on."));
+        return failed(QString(), Tr::tr("There is no printer to print on."));
     if (spec.output == BatchOutput::CombinedPdf && spec.target.isEmpty())
-        return failed(QString(), tr("There is no file to write."));
+        return failed(QString(), Tr::tr("There is no file to write."));
     if (spec.output == BatchOutput::PdfFiles && !QDir().mkpath(spec.target))
-        return failed(spec.target, tr("The folder cannot be created."));
+        return failed(spec.target, Tr::tr("The folder cannot be created."));
 
     // CMYK PDFs; the printer always gets RGB.
     render::ColourConverter cmyk;
@@ -265,7 +266,7 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
             QImage image = load(index);
             if (image.isNull()) {
                 if (missing.insert(index).second)
-                    report.problems.push_back({paths[index], tr("The image cannot be read.")});
+                    report.problems.push_back({paths[index], Tr::tr("The image cannot be read.")});
                 image = QImage(1, 1, QImage::Format_RGB32);
                 image.fill(Qt::white);
             }

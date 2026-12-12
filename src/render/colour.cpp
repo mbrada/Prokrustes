@@ -19,10 +19,11 @@
 namespace bb::render {
 namespace {
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::render", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::render)
+};
 
 struct BuiltInProfile
 {
@@ -86,14 +87,14 @@ std::optional<OutputProfile> outputProfileFrom(const QByteArray &icc, QString *e
 {
     const Profile profile = openProfile(icc);
     if (!profile)
-        return fail(error, tr("This is not a colour profile."));
+        return fail(error, Tr::tr("This is not a colour profile."));
     if (cmsGetDeviceClass(profile.get()) != cmsSigOutputClass
         || cmsGetColorSpace(profile.get()) != cmsSigCmykData)
-        return fail(error, tr("This is not a CMYK printer profile."));
+        return fail(error, Tr::tr("This is not a CMYK printer profile."));
     // The PDF output intent is written by Qt, which has to read the profile as well.
     const QColorSpace space = QColorSpace::fromIccProfile(icc);
     if (!space.isValid() || space.colorModel() != QColorSpace::ColorModel::Cmyk)
-        return fail(error, tr("This profile cannot be used for a PDF: Qt does not read it."));
+        return fail(error, Tr::tr("This profile cannot be used for a PDF: Qt does not read it."));
     OutputProfile result;
     result.icc = icc;
     result.description = profileDescription(profile.get());
@@ -208,7 +209,7 @@ QString OutputProfile::displayName() const
 {
     for (const BuiltInProfile &builtIn : kBuiltInProfiles) {
         if (key == QLatin1StringView(builtIn.key))
-            return tr(builtIn.name);
+            return Tr::tr(builtIn.name);
     }
     if (!description.isEmpty())
         return description;
@@ -248,9 +249,9 @@ std::optional<OutputProfile> readOutputProfile(const QString &path, QString *err
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return fail(error, tr("The profile cannot be read: %1").arg(file.errorString()));
+        return fail(error, Tr::tr("The profile cannot be read: %1").arg(file.errorString()));
     if (file.size() > kMaxProfileBytes)
-        return fail(error, tr("This is not a colour profile."));
+        return fail(error, Tr::tr("This is not a colour profile."));
     std::optional<OutputProfile> profile = outputProfileFrom(file.readAll(), error);
     if (!profile)
         return std::nullopt;
@@ -272,7 +273,7 @@ std::optional<OutputProfile> findOutputProfile(const QString &keyOrPath, QString
         QStringList keys;
         for (const OutputProfile &profile : builtInProfiles())
             keys << profile.key;
-        return fail(error, tr("There is no profile “%1”: give %2 or a profile file.")
+        return fail(error, Tr::tr("There is no profile “%1”: give %2 or a profile file.")
                                .arg(keyOrPath, keys.join(QStringLiteral(", "))));
     }
     return readOutputProfile(keyOrPath, error);
@@ -348,7 +349,7 @@ ColourConverter::ColourConverter(const CmykSettings &settings, QString *error)
 {
     if (!settings.profile.isValid()) {
         if (error)
-            *error = tr("There is no output profile.");
+            *error = Tr::tr("There is no output profile.");
         return;
     }
     auto engine = std::make_shared<Engine>();
@@ -356,7 +357,7 @@ ColourConverter::ColourConverter(const CmykSettings &settings, QString *error)
     engine->output = openProfile(settings.profile.icc);
     if (!engine->output || cmsGetColorSpace(engine->output.get()) != cmsSigCmykData) {
         if (error)
-            *error = tr("This is not a CMYK printer profile.");
+            *error = Tr::tr("This is not a CMYK printer profile.");
         return;
     }
     // lcms2 keeps the alarm colour for every proofing transform made afterwards.

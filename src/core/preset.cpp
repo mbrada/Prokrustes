@@ -21,10 +21,11 @@ const QString kFormat = QStringLiteral("bleedbuddy-preset");
 // The largest number of columns, rows or sheets a preset may ask for.
 constexpr int kMaxCount = 10000;
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::core::LayoutPreset", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::core::LayoutPreset)
+};
 
 template <typename T>
 struct Choice
@@ -222,7 +223,7 @@ public:
     {
         const QJsonValue value = m_json.value(QLatin1StringView(key));
         if (!value.isUndefined() && !value.isObject())
-            fail(key, tr("must be an object"));
+            fail(key, Tr::tr("must be an object"));
         return Reader(value.toObject(), m_path + QLatin1StringView(key) + u'.', m_error);
     }
 
@@ -241,7 +242,7 @@ public:
         if (length && std::isfinite(*length))
             target = *length;
         else
-            fail(key, tr("must be a length such as \"10 mm\""));
+            fail(key, Tr::tr("must be a length such as \"10 mm\""));
     }
 
     void size(const char *key, QSizeF &target) const
@@ -253,19 +254,19 @@ public:
         if (value.isString() && size)
             target = *size;
         else
-            fail(key, tr("must be a size such as \"100 x 150 mm\""));
+            fail(key, Tr::tr("must be a size such as \"100 x 150 mm\""));
     }
 
     void count(const char *key, int &target, int minimum) const
     {
         if (!whole(key, target, minimum, kMaxCount))
-            fail(key, tr("must be a whole number, %1 or more").arg(minimum));
+            fail(key, Tr::tr("must be a whole number, %1 or more").arg(minimum));
     }
 
     void count(const char *key, int &target, int minimum, int maximum) const
     {
         if (!whole(key, target, minimum, maximum))
-            fail(key, tr("must be a whole number from %1 to %2").arg(minimum).arg(maximum));
+            fail(key, Tr::tr("must be a whole number from %1 to %2").arg(minimum).arg(maximum));
     }
 
     void flag(const char *key, bool &target) const
@@ -276,7 +277,7 @@ public:
         if (value.isBool())
             target = value.toBool();
         else
-            fail(key, tr("must be true or false"));
+            fail(key, Tr::tr("must be true or false"));
     }
 
     void text(const char *key, QString &target) const
@@ -287,7 +288,7 @@ public:
         if (value.isString())
             target = value.toString();
         else
-            fail(key, tr("must be text"));
+            fail(key, Tr::tr("must be text"));
     }
 
     template <typename T>
@@ -304,7 +305,7 @@ public:
         QStringList keys;
         for (const Choice<T> &entry : choices)
             keys << QString::fromLatin1(entry.key);
-        fail(key, tr("must be one of %1").arg(keys.join(QStringLiteral(", "))));
+        fail(key, Tr::tr("must be one of %1").arg(keys.join(QStringLiteral(", "))));
     }
 
     // False when the value is there but no whole number from minimum to maximum.
@@ -435,13 +436,13 @@ QString intentName(RenderingIntent intent)
 {
     switch (intent) {
     case RenderingIntent::Perceptual:
-        return tr("Perceptual");
+        return Tr::tr("Perceptual");
     case RenderingIntent::RelativeColorimetric:
-        return tr("Relative colorimetric");
+        return Tr::tr("Relative colorimetric");
     case RenderingIntent::Saturation:
-        return tr("Saturation");
+        return Tr::tr("Saturation");
     case RenderingIntent::AbsoluteColorimetric:
-        return tr("Absolute colorimetric");
+        return Tr::tr("Absolute colorimetric");
     }
     return {};
 }
@@ -515,18 +516,18 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
         return std::nullopt;
     };
     if (json.value(u"format").toString() != kFormat)
-        return failed(tr("This is not a BleedBuddy preset."));
+        return failed(Tr::tr("This is not a BleedBuddy preset."));
     const QJsonValue version = json.value(u"version");
     if (!version.isDouble() || version.toDouble() < 1.0)
-        return failed(tr("The preset has no valid version."));
+        return failed(Tr::tr("The preset has no valid version."));
     if (version.toDouble() > kPresetVersion)
-        return failed(tr("The preset needs a newer BleedBuddy (format version %1).")
+        return failed(Tr::tr("The preset needs a newer BleedBuddy (format version %1).")
                           .arg(version.toDouble()));
 
     LayoutPreset preset;
     const Reader reader(json, QString(), &problem);
     if (!reader.has("mode"))
-        return failed(tr("The preset has no mode."));
+        return failed(Tr::tr("The preset has no mode."));
     reader.choice<LayoutMode>("mode", kModes, preset.mode);
     reader.text("name", preset.name);
     reader.size("paper", preset.paperSize);
@@ -559,7 +560,7 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
     if (problem.isEmpty())
         readMode(reader, preset);
     if (!problem.isEmpty())
-        return failed(tr("Invalid preset: %1.").arg(problem));
+        return failed(Tr::tr("Invalid preset: %1.").arg(problem));
     return preset;
 }
 
@@ -621,8 +622,8 @@ Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &im
         const double aspectRatio = firstAspectRatio(images);
         if (aspectRatio <= 0.0) {
             Layout layout;
-            layout.error = images.empty() ? tr("There is no image to place.")
-                                          : tr("The image has no size.");
+            layout.error = images.empty() ? Tr::tr("There is no image to place.")
+                                          : Tr::tr("The image has no size.");
             return layout;
         }
         const ImageAdjust &adjust = images.front().adjust;

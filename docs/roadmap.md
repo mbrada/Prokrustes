@@ -219,6 +219,14 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       and many Linux desktops have no icon theme: SVG in `src/app/icons/actions` in the colours
       of the application icon, drawn through Qt SVG by `app::actionIcon()`, whose lines take the
       text colour of the palette (light or dark) and which greys them the way the style does.
-- [ ] Translations with `qt_add_translations`, Czech first; UI strings already go through `tr()`.
+- [x] Translations with `qt_add_translations`, Czech first; UI strings already go through `tr()`.
+      Czech, Polish and Slovak (the user's choice, 2026-12-12) in `translations/*.ts`, built
+      into the UI library when Qt Linguist is there (optional, a warning without it). The
+      window speaks the system's language or the one chosen in View › Language (kept in the
+      settings, used from the next start), with Qt's own translations for its dialogs; the
+      command line stays English. The local `tr()` helpers in core, batch and render became
+      `Q_DECLARE_TR_FUNCTIONS` structs, as lupdate gave their strings the wrong context.
+      The desktop entry, AppStream summary, job file type and the NSIS installer speak the
+      same languages; the AppImage and the installer carry Qt's translations.
 - [ ] Very large sources: tiled loading with libvips (LGPL-2.1+) only if `QImage` memory use
       becomes a real problem (20 000 × 15 000 px is about 1.2 GB).

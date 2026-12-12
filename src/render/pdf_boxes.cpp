@@ -24,10 +24,11 @@ namespace bb::render {
 
 namespace {
 
-QString tr(const char *text)
+// Gives this file tr(), with a context lupdate can see.
+struct Tr
 {
-    return QCoreApplication::translate("bb::render", text);
-}
+    Q_DECLARE_TR_FUNCTIONS(bb::render)
+};
 
 using Rectangle = QPDFObjectHandle::Rectangle;
 
@@ -120,7 +121,7 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
                               static_cast<size_t>(data.size()));
         std::vector<QPDFPageObjectHelper> pages = QPDFPageDocumentHelper(pdf).getAllPages();
         if (pages.size() != layout.sheets.size())
-            return fail(tr("The PDF has %1 pages instead of %2.")
+            return fail(Tr::tr("The PDF has %1 pages instead of %2.")
                             .arg(pages.size())
                             .arg(layout.sheets.size()));
         for (size_t i = 0; i < pages.size(); ++i) {
@@ -143,7 +144,7 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
         if (!out.commit())
             return fail(out.errorString());
     } catch (const std::exception &e) {
-        return fail(tr("Cannot set the page boxes: %1").arg(QString::fromUtf8(e.what())));
+        return fail(Tr::tr("Cannot set the page boxes: %1").arg(QString::fromUtf8(e.what())));
     }
     return true;
 }

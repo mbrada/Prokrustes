@@ -41,9 +41,10 @@ configure_build_test() {
 }
 
 ensure_qt68() {
-    [[ -f "$qt68_dir/lib/cmake/Qt6Svg/Qt6SvgConfig.cmake" ]] && return
+    [[ -f "$qt68_dir/lib/cmake/Qt6Svg/Qt6SvgConfig.cmake" &&
+       -f "$qt68_dir/lib/cmake/Qt6LinguistTools/Qt6LinguistToolsConfig.cmake" ]] && return
     if [[ -n "${BB_QT68_DIR:-}" ]]; then
-        echo "error: no Qt with Qt SVG in BB_QT68_DIR=$BB_QT68_DIR" >&2
+        echo "error: no Qt with Qt SVG and Qt Linguist in BB_QT68_DIR=$BB_QT68_DIR" >&2
         exit 1
     fi
     if ! command -v uvx > /dev/null; then
@@ -53,11 +54,13 @@ ensure_qt68() {
     fi
     echo "==> installing Qt $qt68_version into $HOME/Qt"
     # qtbase holds every module BleedBuddy uses but Qt SVG, which draws the icons of the
-    # actions; the rest of Qt would add over 1 GB.
+    # actions; qttools has lrelease for the translations, which needs qtdeclarative, and
+    # qttranslations Qt's own. The rest of Qt would add over 1 GB.
     # aqt writes aqtinstall.log where it runs: next to Qt, not into the source tree.
     mkdir -p "$HOME/Qt"
     (cd "$HOME/Qt" && uvx --from aqtinstall aqt install-qt linux desktop "$qt68_version" \
-        linux_gcc_64 --archives qtbase icu qtsvg --outputdir "$HOME/Qt")
+        linux_gcc_64 --archives qtbase icu qtsvg qttools qtdeclarative qttranslations \
+        --outputdir "$HOME/Qt")
 }
 
 check_qt68() {

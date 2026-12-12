@@ -1,0 +1,1608 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="cs" sourcelanguage="en">
+<context>
+    <name>bb::app::BatchDialog</name>
+    <message>
+        <source>poster</source>
+        <translation>plakát</translation>
+    </message>
+    <message>
+        <source>photo</source>
+        <translation>fotka</translation>
+    </message>
+    <message>
+        <source>grid</source>
+        <translation>mřížka</translation>
+    </message>
+    <message>
+        <source>contact sheet</source>
+        <translation>kontaktní arch</translation>
+    </message>
+    <message>
+        <source>Batch</source>
+        <translation>Dávkové zpracování</translation>
+    </message>
+    <message>
+        <source>Current settings (%1)</source>
+        <translation>Aktuální nastavení (%1)</translation>
+    </message>
+    <message>
+        <source>PDF files in a folder</source>
+        <translation>Soubory PDF do složky</translation>
+    </message>
+    <message>
+        <source>One PDF</source>
+        <translation>Jeden soubor PDF</translation>
+    </message>
+    <message>
+        <source>Printer</source>
+        <translation>Tiskárna</translation>
+    </message>
+    <message>
+        <source>Posters and photos make a PDF for each image; a grid or a contact sheet makes one for all of them.</source>
+        <translation>Plakáty a fotky vytvoří PDF pro každý obrázek zvlášť; mřížka nebo kontaktní arch vytvoří jedno PDF pro všechny.</translation>
+    </message>
+    <message>
+        <source>{name}: the image&apos;s file name; {folder}: its folder; {mode}: poster, photo, grid or contact; {preset}: the preset; {n}: the image&apos;s number.</source>
+        <translation>{name}: název souboru obrázku; {folder}: jeho složka; {mode}: režim (poster, photo, grid nebo contact); {preset}: název předvolby; {n}: číslo obrázku.</translation>
+    </message>
+    <message>
+        <source>Images:</source>
+        <translation>Obrázky:</translation>
+    </message>
+    <message>
+        <source>1 image from the list</source>
+        <translation>1 obrázek ze seznamu</translation>
+    </message>
+    <message>
+        <source>%1 images from the list</source>
+        <translation>všechny ze seznamu (%1)</translation>
+    </message>
+    <message>
+        <source>Preset:</source>
+        <translation>Předvolba:</translation>
+    </message>
+    <message>
+        <source>Output:</source>
+        <translation>Výstup:</translation>
+    </message>
+    <message>
+        <source>Folder:</source>
+        <translation>Složka:</translation>
+    </message>
+    <message>
+        <source>File names:</source>
+        <translation>Názvy souborů:</translation>
+    </message>
+    <message>
+        <source>File:</source>
+        <translation>Soubor:</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Spustit</translation>
+    </message>
+    <message>
+        <source>BleedBuddy batch</source>
+        <translation>Dávka BleedBuddy</translation>
+    </message>
+    <message>
+        <source>Starting…</source>
+        <translation>Spouštění…</translation>
+    </message>
+    <message>
+        <source>Stopping after this sheet…</source>
+        <translation>Zastaví se po dokončení tohoto listu…</translation>
+    </message>
+    <message>
+        <source>Image %1 of %2: %3</source>
+        <translation>Obrázek %1 z %2: %3</translation>
+    </message>
+    <message>
+        <source>Stopped.</source>
+        <translation>Zastaveno.</translation>
+    </message>
+    <message>
+        <source>Done, but 1 problem needs a look.</source>
+        <translation>Hotovo, ale 1 problém vyžaduje pozornost.</translation>
+    </message>
+    <message>
+        <source>Done, but %1 problems need a look.</source>
+        <translation>Hotovo, ale některé problémy vyžadují pozornost (%1).</translation>
+    </message>
+    <message>
+        <source>Done.</source>
+        <translation>Hotovo.</translation>
+    </message>
+    <message>
+        <source>1 sheet</source>
+        <translation>1 listem</translation>
+    </message>
+    <message>
+        <source>%1 sheets</source>
+        <translation>%1 listy</translation>
+    </message>
+    <message>
+        <source>1 image</source>
+        <translation>1 obrázku</translation>
+    </message>
+    <message>
+        <source>%1 images</source>
+        <translation>%1 obrázků</translation>
+    </message>
+    <message>
+        <source>Sent %1 of %2 to the printer.</source>
+        <translation>Na tiskárnu byl odeslán dokument s %1 z %2.</translation>
+    </message>
+    <message>
+        <source>Wrote 1 PDF</source>
+        <translation>Vytvořen 1 soubor PDF</translation>
+    </message>
+    <message>
+        <source>Wrote %1 PDFs</source>
+        <translation>Vytvořené soubory PDF (%1)</translation>
+    </message>
+    <message>
+        <source> with %1 of %2:</source>
+        <translation> s %1 z %2:</translation>
+    </message>
+    <message>
+        <source>Stopped before the end.</source>
+        <translation>Zastaveno před dokončením.</translation>
+    </message>
+    <message>
+        <source>Not printed:</source>
+        <translation>Vynecháno:</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Zastavit</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Zavřít</translation>
+    </message>
+    <message>
+        <source>Folder for the PDF Files</source>
+        <translation>Složka pro soubory PDF</translation>
+    </message>
+    <message>
+        <source>PDF for All Sheets</source>
+        <translation>PDF se všemi listy</translation>
+    </message>
+    <message>
+        <source>PDF documents (*.pdf)</source>
+        <translation>Dokumenty PDF (*.pdf)</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::ContactPanel</name>
+    <message>
+        <source>File names under the photos</source>
+        <translation>Názvy souborů pod fotkami</translation>
+    </message>
+    <message>
+        <source>The folder&apos;s name</source>
+        <translation>Název složky</translation>
+    </message>
+    <message>
+        <source>Columns:</source>
+        <translation>Sloupce:</translation>
+    </message>
+    <message>
+        <source>Rows:</source>
+        <translation>Řádky:</translation>
+    </message>
+    <message>
+        <source>Gap:</source>
+        <translation>Mezera:</translation>
+    </message>
+    <message>
+        <source>Title:</source>
+        <translation>Nadpis:</translation>
+    </message>
+    <message>
+        <source>Contact Sheet</source>
+        <translation>Kontaktní arch</translation>
+    </message>
+    <message>
+        <source>Automatic (largest photos)</source>
+        <translation>Automaticky (největší fotky)</translation>
+    </message>
+    <message>
+        <source>%1 × %2 photos per %3 sheet
+</source>
+        <translation>Fotky: %1 × %2 na list %3
+</translation>
+    </message>
+    <message>
+        <source>portrait</source>
+        <translation>na výšku</translation>
+    </message>
+    <message>
+        <source>landscape</source>
+        <translation>na šířku</translation>
+    </message>
+    <message>
+        <source>1 photo</source>
+        <translation>1 fotka</translation>
+    </message>
+    <message>
+        <source>%1 photos</source>
+        <translation>Fotky: %1</translation>
+    </message>
+    <message>
+        <source> on 1 sheet</source>
+        <translation> na 1 listu</translation>
+    </message>
+    <message>
+        <source> on %1 sheets</source>
+        <translation> na %1 listech</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::CropDialog</name>
+    <message>
+        <source>Crop and Rotate</source>
+        <translation>Oříznout a otočit</translation>
+    </message>
+    <message>
+        <source>Rotate &amp;Left</source>
+        <translation>Otočit &amp;doleva</translation>
+    </message>
+    <message>
+        <source>Rotate &amp;Right</source>
+        <translation>Otočit do&amp;prava</translation>
+    </message>
+    <message>
+        <source>&amp;Keep the shape of the print</source>
+        <translation>Zachovat &amp;tvar výtisku</translation>
+    </message>
+    <message>
+        <source>The layout cuts the picture to the shape of the print; cropping to that shape here decides what is cut.</source>
+        <translation>Rozvržení ořízne obrázek do tvaru výtisku; když ho tady do stejného tvaru oříznete sami, určíte, co se odřízne.</translation>
+    </message>
+    <message>
+        <source>&amp;Turn Frame</source>
+        <translation>Otočit &amp;rámeček</translation>
+    </message>
+    <message>
+        <source>Switch the print between portrait and landscape.</source>
+        <translation>Přepne výtisk mezi orientací na výšku a na šířku.</translation>
+    </message>
+    <message>
+        <source>Re&amp;set</source>
+        <translation>Obno&amp;vit</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::GridPanel</name>
+    <message>
+        <source>Columns and rows</source>
+        <translation>Sloupce a řádky</translation>
+    </message>
+    <message>
+        <source>Custom size</source>
+        <translation>Vlastní velikost</translation>
+    </message>
+    <message>
+        <source>Columns and rows share the sheet; a print size fits on it as often as it can.</source>
+        <translation>Sloupce a řádky si list rozdělí rovnoměrně; formát výtisku se na list umístí tolikrát, kolikrát se vejde.</translation>
+    </message>
+    <message>
+        <source>Paper between photos. With none, one cut separates two photos; with a bleed, a gap needs at least twice the bleed.</source>
+        <translation>Papír mezi fotkami. Bez mezery oddělí dvě fotky jediný řez; se spadávkou musí být mezera alespoň dvojnásobkem spadávky.</translation>
+    </message>
+    <message>
+        <source>Fill the cell</source>
+        <translation>Vyplnit políčko</translation>
+    </message>
+    <message>
+        <source>Whole photo</source>
+        <translation>Celá fotka</translation>
+    </message>
+    <message>
+        <source>Filling cuts each photo to the shape of its cell; the whole photo leaves paper beside it.</source>
+        <translation>Vyplnění ořízne každou fotku do tvaru jejího políčka; celá fotka nechá vedle sebe volný papír.</translation>
+    </message>
+    <message>
+        <source>Turn photos to fit</source>
+        <translation>Automaticky otáčet fotky</translation>
+    </message>
+    <message>
+        <source>Turns a photo that lies the other way than its cell, and lets cells of a print size lie either way to fit more.</source>
+        <translation>Otočí fotku, která je orientovaná jinak než její políčko, a dovolí políčkům pevného formátu ležet na výšku i na šířku, aby se jich vešlo víc.</translation>
+    </message>
+    <message>
+        <source>Cells:</source>
+        <translation>Políčka:</translation>
+    </message>
+    <message>
+        <source>Columns:</source>
+        <translation>Sloupce:</translation>
+    </message>
+    <message>
+        <source>Rows:</source>
+        <translation>Řádky:</translation>
+    </message>
+    <message>
+        <source>Width:</source>
+        <translation>Šířka:</translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation>Výška:</translation>
+    </message>
+    <message>
+        <source>Gap:</source>
+        <translation>Mezera:</translation>
+    </message>
+    <message>
+        <source>Photo:</source>
+        <translation>Fotka:</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Mřížka</translation>
+    </message>
+    <message>
+        <source>Automatic (most photos)</source>
+        <translation>Automaticky (nejvíc fotek)</translation>
+    </message>
+    <message>
+        <source>Cells %1, %2 × %3 on a %4 sheet
+</source>
+        <translation>Políčka %1, %2 × %3 na listu %4
+</translation>
+    </message>
+    <message>
+        <source>portrait</source>
+        <translation>na výšku</translation>
+    </message>
+    <message>
+        <source>landscape</source>
+        <translation>na šířku</translation>
+    </message>
+    <message>
+        <source>1 photo</source>
+        <translation>1 fotka</translation>
+    </message>
+    <message>
+        <source>%1 photos</source>
+        <translation>Fotky: %1</translation>
+    </message>
+    <message>
+        <source> on 1 sheet</source>
+        <translation> na 1 listu</translation>
+    </message>
+    <message>
+        <source> on %1 sheets</source>
+        <translation> na %1 listech</translation>
+    </message>
+    <message>
+        <source>, %1 dpi or finer</source>
+        <translation>, alespoň %1 dpi</translation>
+    </message>
+    <message>
+        <source>
+The grid leaves no room for crop marks in the margins: try cut lines.</source>
+        <translation>
+Mřížka nenechává v okrajích místo pro ořezové značky: zkuste řezné čáry.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::ImageFileDialog</name>
+    <message>
+        <source>Open Image</source>
+        <translation>Otevřít obrázek</translation>
+    </message>
+    <message>
+        <source>All files (*)</source>
+        <translation>Všechny soubory (*)</translation>
+    </message>
+    <message>
+        <source>Images (%1)</source>
+        <translation>Obrázky (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::ImageList</name>
+    <message>
+        <source>Drag images to change their order, or drop files here to add them.</source>
+        <translation>Přetažením obrázků změníte jejich pořadí; soubory přetažené sem se přidají.</translation>
+    </message>
+    <message>
+        <source>Add…</source>
+        <translation>Přidat…</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Odebrat</translation>
+    </message>
+    <message>
+        <source>Reading…</source>
+        <translation>Načítání…</translation>
+    </message>
+    <message>
+        <source>Cannot read this file</source>
+        <translation>Soubor nelze přečíst</translation>
+    </message>
+    <message>
+        <source>%1 × %2 px</source>
+        <translation>%1 × %2 px</translation>
+    </message>
+    <message>
+        <source>1 image</source>
+        <translation>1 obrázek</translation>
+    </message>
+    <message>
+        <source>%1 images</source>
+        <translation>Obrázky: %1</translation>
+    </message>
+    <message>
+        <source>, reading %1…</source>
+        <translation>, zbývá načíst %1…</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::ImagePreviewPanel</name>
+    <message>
+        <source>%1 × %2 mm</source>
+        <translation>%1 × %2 mm</translation>
+    </message>
+    <message>
+        <source>Select an image to see a preview.</source>
+        <translation>Vyberte obrázek a zobrazí se jeho náhled.</translation>
+    </message>
+    <message>
+        <source>Loading…</source>
+        <translation>Načítání…</translation>
+    </message>
+    <message>
+        <source>No preview: not an image Qt can read.</source>
+        <translation>Bez náhledu: Qt tento soubor nedokáže přečíst jako obrázek.</translation>
+    </message>
+    <message>
+        <source>%1 × %2 px · %3
+Prints at 300 dpi: %4
+at 150 dpi: %5</source>
+        <translation>%1 × %2 px · %3
+Výtisk při 300 dpi: %4
+při 150 dpi: %5</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::MainWindow</name>
+    <message>
+        <source>&amp;File</source>
+        <translation>&amp;Soubor</translation>
+    </message>
+    <message>
+        <source>Main</source>
+        <translation>Hlavní lišta</translation>
+    </message>
+    <message>
+        <source>&amp;Open Images…</source>
+        <translation>&amp;Otevřít obrázky…</translation>
+    </message>
+    <message>
+        <source>Open images in place of those in the list</source>
+        <translation>Otevře obrázky místo těch, které jsou v seznamu</translation>
+    </message>
+    <message>
+        <source>&amp;Add Images…</source>
+        <translation>&amp;Přidat obrázky…</translation>
+    </message>
+    <message>
+        <source>Open &amp;Job…</source>
+        <translation>Otevřít ú&amp;lohu…</translation>
+    </message>
+    <message>
+        <source>Sa&amp;ve Job…</source>
+        <translation>&amp;Uložit úlohu…</translation>
+    </message>
+    <message>
+        <source>Keep the images, their crops and the settings in a file</source>
+        <translation>Uloží obrázky, jejich ořezy a nastavení do souboru</translation>
+    </message>
+    <message>
+        <source>&amp;Export PDF…</source>
+        <translation>&amp;Exportovat PDF…</translation>
+    </message>
+    <message>
+        <source>&amp;Print…</source>
+        <translation>&amp;Tisknout…</translation>
+    </message>
+    <message>
+        <source>Print &amp;Calibration Page…</source>
+        <translation>Vytisknout kalibrační &amp;stránku…</translation>
+    </message>
+    <message>
+        <source>Print a 100 mm square to check that the printer prints at actual size.</source>
+        <translation>Vytiskne čtverec 100 mm, podle kterého ověříte, že tiskárna tiskne ve skutečné velikosti.</translation>
+    </message>
+    <message>
+        <source>&amp;Batch…</source>
+        <translation>&amp;Dávkové zpracování…</translation>
+    </message>
+    <message>
+        <source>Apply one preset to every image of the list</source>
+        <translation>Použije jednu předvolbu na všechny obrázky v seznamu</translation>
+    </message>
+    <message>
+        <source>&amp;Quit</source>
+        <translation>&amp;Konec</translation>
+    </message>
+    <message>
+        <source>&amp;Image</source>
+        <translation>&amp;Obrázek</translation>
+    </message>
+    <message>
+        <source>Rotate &amp;Left</source>
+        <translation>Otočit &amp;doleva</translation>
+    </message>
+    <message>
+        <source>Rotate &amp;Right</source>
+        <translation>Otočit do&amp;prava</translation>
+    </message>
+    <message>
+        <source>&amp;Crop…</source>
+        <translation>&amp;Oříznout…</translation>
+    </message>
+    <message>
+        <source>Re&amp;set Crop and Rotation</source>
+        <translation>&amp;Vrátit ořez a otočení</translation>
+    </message>
+    <message>
+        <source>&amp;Presets</source>
+        <translation>&amp;Předvolby</translation>
+    </message>
+    <message>
+        <source>&amp;View</source>
+        <translation>&amp;Zobrazení</translation>
+    </message>
+    <message>
+        <source>&amp;Units</source>
+        <translation>&amp;Jednotky</translation>
+    </message>
+    <message>
+        <source>&amp;Millimetres</source>
+        <translation>&amp;Milimetry</translation>
+    </message>
+    <message>
+        <source>&amp;Centimetres</source>
+        <translation>&amp;Centimetry</translation>
+    </message>
+    <message>
+        <source>&amp;Inches</source>
+        <translation>&amp;Palce</translation>
+    </message>
+    <message>
+        <source>&amp;Language</source>
+        <translation>Ja&amp;zyk</translation>
+    </message>
+    <message>
+        <source>&amp;System Language</source>
+        <translation>&amp;Jazyk systému</translation>
+    </message>
+    <message>
+        <source>Soft &amp;Proof</source>
+        <translation>&amp;Náhled tisku</translation>
+    </message>
+    <message>
+        <source>Show the pictures as the CMYK profile prints them.</source>
+        <translation>Zobrazí obrázky tak, jak budou vypadat při tisku s profilem CMYK.</translation>
+    </message>
+    <message>
+        <source>&amp;Gamut Warning</source>
+        <translation>&amp;Varování před gamutem</translation>
+    </message>
+    <message>
+        <source>Show colours the press cannot print in magenta, in the soft proof.</source>
+        <translation>V náhledu tisku zvýrazní purpurovou barvou ty barvy, které tiskový stroj nedokáže vytisknout.</translation>
+    </message>
+    <message>
+        <source>&amp;Help</source>
+        <translation>&amp;Nápověda</translation>
+    </message>
+    <message>
+        <source>&amp;About BleedBuddy</source>
+        <translation>&amp;O aplikaci BleedBuddy</translation>
+    </message>
+    <message>
+        <source>Custom size</source>
+        <translation>Vlastní velikost</translation>
+    </message>
+    <message>
+        <source>Portrait</source>
+        <translation>Na výšku</translation>
+    </message>
+    <message>
+        <source>Landscape</source>
+        <translation>Na šířku</translation>
+    </message>
+    <message>
+        <source>Border of each sheet kept free for crop marks and the printer.</source>
+        <translation>Okraj každého listu, který zůstane volný pro ořezové značky a tiskárnu.</translation>
+    </message>
+    <message>
+        <source>100 dpi (large posters)</source>
+        <translation>100 dpi (velké plakáty)</translation>
+    </message>
+    <message>
+        <source>150 dpi (posters)</source>
+        <translation>150 dpi (plakáty)</translation>
+    </message>
+    <message>
+        <source>200 dpi</source>
+        <translation>200 dpi</translation>
+    </message>
+    <message>
+        <source>300 dpi (photos)</source>
+        <translation>300 dpi (fotky)</translation>
+    </message>
+    <message>
+        <source>360 dpi</source>
+        <translation>360 dpi</translation>
+    </message>
+    <message>
+        <source>600 dpi (fine detail)</source>
+        <translation>600 dpi (jemné detaily)</translation>
+    </message>
+    <message>
+        <source>720 dpi</source>
+        <translation>720 dpi</translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation>Vlastní</translation>
+    </message>
+    <message>
+        <source>Resolution images are printed and exported at: a larger image is reduced to it, a smaller one is used as it is. 300 dpi suits photo paper; posters seen from afar need less, and inkjet printers that work in steps of 360 dpi make use of 360 or 720. Custom takes any value from %1 to %2 dpi.</source>
+        <translation>Rozlišení, ve kterém se obrázky tisknou a exportují: větší obrázek se na ně zmenší, menší se použije tak, jak je. Pro fotopapír se hodí 300 dpi; plakátům, na které se díváte z dálky, stačí méně, a inkoustové tiskárny, které pracují v krocích po 360 dpi, využijí 360 nebo 720. Vlastní rozlišení může být od %1 do %2 dpi.</translation>
+    </message>
+    <message>
+        <source>Custom resolution</source>
+        <translation>Vlastní rozlišení</translation>
+    </message>
+    <message>
+        <source> dpi</source>
+        <translation> dpi</translation>
+    </message>
+    <message>
+        <source>Paper</source>
+        <translation>Papír</translation>
+    </message>
+    <message>
+        <source>Format:</source>
+        <translation>Formát:</translation>
+    </message>
+    <message>
+        <source>Width:</source>
+        <translation>Šířka:</translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation>Výška:</translation>
+    </message>
+    <message>
+        <source>Orientation:</source>
+        <translation>Orientace:</translation>
+    </message>
+    <message>
+        <source>Margin:</source>
+        <translation>Okraj:</translation>
+    </message>
+    <message>
+        <source>Resolution:</source>
+        <translation>Rozlišení:</translation>
+    </message>
+    <message>
+        <source>How far the picture runs past the cut, so a slightly uneven cut leaves no white edge. Print shops usually ask for 3 mm.</source>
+        <translation>Jak daleko obrázek přesahuje za řez, aby mírně nepřesný řez nenechal bílý okraj. Profesionální tiskárny obvykle chtějí 3 mm.</translation>
+    </message>
+    <message>
+        <source>Crop marks</source>
+        <translation>Ořezové značky</translation>
+    </message>
+    <message>
+        <source>Registration marks</source>
+        <translation>Soutiskové značky</translation>
+    </message>
+    <message>
+        <source>Targets for lining up colours on a printing press. Posters have none: their guides do that job.</source>
+        <translation>Terčíky pro soutisk barev na tiskovém stroji. Plakáty je nemají: tuto práci za ně odvedou vodicí čáry.</translation>
+    </message>
+    <message>
+        <source>Cut lines</source>
+        <translation>Řezné čáry</translation>
+    </message>
+    <message>
+        <source>Thin lines along every cut, for scissors or a trimmer: they work where the margins leave no room for crop marks.</source>
+        <translation>Tenké čáry podél každého řezu pro nůžky nebo řezačku: hodí se tam, kde okraje nenechávají místo pro ořezové značky.</translation>
+    </message>
+    <message>
+        <source>Marks</source>
+        <translation>Značky</translation>
+    </message>
+    <message>
+        <source>Bleed:</source>
+        <translation>Spadávka:</translation>
+    </message>
+    <message>
+        <source>RGB (home and office printers)</source>
+        <translation>RGB (domácí a kancelářské tiskárny)</translation>
+    </message>
+    <message>
+        <source>CMYK: %1</source>
+        <translation>CMYK: %1</translation>
+    </message>
+    <message>
+        <source>CMYK: profile file…</source>
+        <translation>CMYK: soubor profilu…</translation>
+    </message>
+    <message>
+        <source>RGB suits printers at home and in offices, which convert colours themselves. CMYK writes a PDF/X-4 for a print shop: pictures converted to the colours of the press, marks in registration colour. Ask the print shop for its profile; ISO Coated v2 suits coated paper, PSO Uncoated plain paper. Printing on a printer always sends RGB.</source>
+        <translation>RGB se hodí pro tiskárny doma a v kanceláři, které si barvy převádějí samy. CMYK zapíše PDF/X-4 pro profesionální tisk: obrázky převedené do barev tiskového stroje a značky v registrační barvě. Profil si vyžádejte od tiskárny, která bude tisknout; ISO Coated v2 se hodí pro křídový papír, PSO Uncoated pro nenatíraný. Tisk přímo na tiskárnu vždy posílá RGB.</translation>
+    </message>
+    <message>
+        <source>How colours the press cannot print are brought into its range. Relative colorimetric keeps every colour it can print as it is; perceptual shifts all colours a little to keep their differences, which can suit very saturated photos.</source>
+        <translation>Jak se barvy, které tiskový stroj nedokáže vytisknout, převedou do jeho rozsahu. Relativně kolorimetrický převod ponechá beze změny každou barvu, kterou lze vytisknout; percepční mírně posune všechny barvy, aby zachoval rozdíly mezi nimi, což se může hodit u velmi sytých fotek.</translation>
+    </message>
+    <message>
+        <source>Black point compensation</source>
+        <translation>Kompenzace černého bodu</translation>
+    </message>
+    <message>
+        <source>Keeps detail in the shadows when the deepest black of the press is lighter than the picture&apos;s.</source>
+        <translation>Zachová kresbu ve stínech, když je nejhlubší černá tiskového stroje světlejší než černá v obrázku.</translation>
+    </message>
+    <message>
+        <source>PDF colour</source>
+        <translation>Barvy PDF</translation>
+    </message>
+    <message>
+        <source>Colour:</source>
+        <translation>Barvy:</translation>
+    </message>
+    <message>
+        <source>Intent:</source>
+        <translation>Způsob převodu:</translation>
+    </message>
+    <message>
+        <source>CMYK Profile</source>
+        <translation>Profil CMYK</translation>
+    </message>
+    <message>
+        <source>Colour profiles (*.icc *.icm);;All files (*)</source>
+        <translation>Barevné profily (*.icc *.icm);;Všechny soubory (*)</translation>
+    </message>
+    <message>
+        <source>%1 cannot be used: %2</source>
+        <translation>%1 nelze použít: %2</translation>
+    </message>
+    <message>
+        <source>No soft proof: %1</source>
+        <translation>Náhled tisku není k dispozici: %1</translation>
+    </message>
+    <message>
+        <source>Soft proof: %1</source>
+        <translation>Náhled tisku: %1</translation>
+    </message>
+    <message>
+        <source>&amp;Previous Sheet</source>
+        <translation>&amp;Předchozí list</translation>
+    </message>
+    <message>
+        <source>&amp;Next Sheet</source>
+        <translation>&amp;Další list</translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation>List</translation>
+    </message>
+    <message>
+        <source>of %1</source>
+        <translation>z %1</translation>
+    </message>
+    <message>
+        <source>Preset “%1”</source>
+        <translation>Předvolba „%1“</translation>
+    </message>
+    <message>
+        <source>&amp;Save Current Settings as Preset…</source>
+        <translation>&amp;Uložit aktuální nastavení jako předvolbu…</translation>
+    </message>
+    <message>
+        <source>&amp;Delete Preset</source>
+        <translation>&amp;Smazat předvolbu</translation>
+    </message>
+    <message>
+        <source>1 preset file cannot be read</source>
+        <translation>1 soubor předvolby nelze přečíst</translation>
+    </message>
+    <message>
+        <source>%1 preset files cannot be read</source>
+        <translation>Nečitelné soubory předvoleb: %1</translation>
+    </message>
+    <message>
+        <source>Save Preset</source>
+        <translation>Uložit předvolbu</translation>
+    </message>
+    <message>
+        <source>Name of the preset:</source>
+        <translation>Název předvolby:</translation>
+    </message>
+    <message>
+        <source>%1 on %2</source>
+        <translation>%1 na %2</translation>
+    </message>
+    <message>
+        <source>Replace the preset “%1”?</source>
+        <translation>Nahradit předvolbu „%1“?</translation>
+    </message>
+    <message>
+        <source>Saved the preset “%1”</source>
+        <translation>Předvolba „%1“ byla uložena</translation>
+    </message>
+    <message>
+        <source>Delete Preset</source>
+        <translation>Smazat předvolbu</translation>
+    </message>
+    <message>
+        <source>Delete the preset “%1”?</source>
+        <translation>Smazat předvolbu „%1“?</translation>
+    </message>
+    <message>
+        <source>%1 — BleedBuddy</source>
+        <translation>%1 — BleedBuddy</translation>
+    </message>
+    <message>
+        <source>Open Images</source>
+        <translation>Otevřít obrázky</translation>
+    </message>
+    <message>
+        <source>Cannot open %1:
+%2</source>
+        <translation>%1 nelze otevřít:
+%2</translation>
+    </message>
+    <message>
+        <source>Add Images</source>
+        <translation>Přidat obrázky</translation>
+    </message>
+    <message>
+        <source>Export PDF</source>
+        <translation>Exportovat PDF</translation>
+    </message>
+    <message>
+        <source>PDF documents (*.pdf)</source>
+        <translation>Dokumenty PDF (*.pdf)</translation>
+    </message>
+    <message>
+        <source>Saved %1 as CMYK for %2</source>
+        <translation>Uloženo: %1 (CMYK pro %2)</translation>
+    </message>
+    <message>
+        <source>Saved %1</source>
+        <translation>Uloženo: %1</translation>
+    </message>
+    <message>
+        <source>Sent 1 sheet to the printer.</source>
+        <translation>Na tiskárnu byl odeslán 1 list.</translation>
+    </message>
+    <message>
+        <source>Sent %1 sheets to the printer.</source>
+        <translation>Na tiskárnu odesláno listů: %1.</translation>
+    </message>
+    <message>
+        <source>Print</source>
+        <translation>Tisk</translation>
+    </message>
+    <message>
+        <source>Calibration page</source>
+        <translation>Kalibrační stránka</translation>
+    </message>
+    <message>
+        <source>Print Calibration Page</source>
+        <translation>Tisk kalibrační stránky</translation>
+    </message>
+    <message>
+        <source>Open Job</source>
+        <translation>Otevřít úlohu</translation>
+    </message>
+    <message>
+        <source>BleedBuddy jobs (*.%1)</source>
+        <translation>Úlohy BleedBuddy (*.%1)</translation>
+    </message>
+    <message>
+        <source>Opened %1</source>
+        <translation>Otevřeno: %1</translation>
+    </message>
+    <message>
+        <source>Save Job</source>
+        <translation>Uložit úlohu</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Jazyk</translation>
+    </message>
+    <message>
+        <source>BleedBuddy switches to this language when it starts again.</source>
+        <translation>BleedBuddy se do tohoto jazyka přepne při příštím spuštění.</translation>
+    </message>
+    <message>
+        <source>About BleedBuddy</source>
+        <translation>O aplikaci BleedBuddy</translation>
+    </message>
+    <message>
+        <source>&lt;h3&gt;BleedBuddy %1&lt;/h3&gt;&lt;p&gt;Print layout studio for posters, photos, bleeds and contact sheets.&lt;/p&gt;&lt;p&gt;Copyright © 2026 Miloslav Brada&lt;/p&gt;&lt;p&gt;This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.&lt;/p&gt;&lt;p&gt;It comes with ABSOLUTELY NO WARRANTY. See the &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;GNU General Public License&lt;/a&gt; for details.&lt;/p&gt;</source>
+        <translation>&lt;h3&gt;BleedBuddy %1&lt;/h3&gt;&lt;p&gt;Příprava tisku: plakáty, fotky, spadávky a kontaktní archy.&lt;/p&gt;&lt;p&gt;Copyright © 2026 Miloslav Brada&lt;/p&gt;&lt;p&gt;Tento program je svobodný software: můžete jej šířit a/nebo upravovat za podmínek GNU General Public License, jak ji zveřejnila Free Software Foundation, a to buď podle verze 3 této licence, nebo (podle vaší volby) podle kterékoli pozdější verze.&lt;/p&gt;&lt;p&gt;Program je poskytován BEZ JAKÉKOLI ZÁRUKY. Podrobnosti najdete v licenci &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;GNU General Public License&lt;/a&gt;.&lt;/p&gt;</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::ModePanel</name>
+    <message>
+        <source>Image %1 × %2 px, %3 dpi, printed at %4 dpi</source>
+        <translation>Obrázek %1 × %2 px, %3 dpi, tisk při %4 dpi</translation>
+    </message>
+    <message>
+        <source>Image %1 × %2 px, %3 dpi</source>
+        <translation>Obrázek %1 × %2 px, %3 dpi</translation>
+    </message>
+    <message>
+        <source>
+Low resolution: the print will look soft.</source>
+        <translation>
+Nízké rozlišení: výtisk bude neostrý.</translation>
+    </message>
+    <message>
+        <source>
+Still reading %1 of the images.</source>
+        <translation>
+Zbývá načíst obrázků: %1.</translation>
+    </message>
+    <message>
+        <source>
+1 file cannot be read; its place stays empty.</source>
+        <translation>
+1 soubor nelze přečíst, jeho místo zůstane prázdné.</translation>
+    </message>
+    <message>
+        <source>
+%1 files cannot be read; their places stay empty.</source>
+        <translation>
+Soubory, které nelze přečíst: %1; jejich místa zůstanou prázdná.</translation>
+    </message>
+    <message>
+        <source>
+Some crop marks are left out: the margins are too narrow.</source>
+        <translation>
+Některé ořezové značky chybí: okraje jsou příliš úzké.</translation>
+    </message>
+    <message>
+        <source>
+Some registration marks are left out: the margins are too narrow.</source>
+        <translation>
+Některé soutiskové značky chybí: okraje jsou příliš úzké.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::PagePreview</name>
+    <message>
+        <source>Open an image to start (Ctrl+O).</source>
+        <translation>Začněte otevřením obrázku (Ctrl+O).</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::PhotoPanel</name>
+    <message>
+        <source>As large as fits</source>
+        <translation>Co největší</translation>
+    </message>
+    <message>
+        <source>Fill the sheet</source>
+        <translation>Vyplnit list</translation>
+    </message>
+    <message>
+        <source>Custom size</source>
+        <translation>Vlastní velikost</translation>
+    </message>
+    <message>
+        <source>A print size turns to match the photo; the photo is cut to the shape of the print.</source>
+        <translation>Formát výtisku se natočí podle fotky; fotka se ořízne do tvaru výtisku.</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Na střed</translation>
+    </message>
+    <message>
+        <source>Top left</source>
+        <translation>Vlevo nahoře</translation>
+    </message>
+    <message>
+        <source>Top left keeps the rest of the sheet in one piece.</source>
+        <translation>Umístění vlevo nahoře ponechá zbytek listu v jednom kuse.</translation>
+    </message>
+    <message>
+        <source>Print size:</source>
+        <translation>Velikost výtisku:</translation>
+    </message>
+    <message>
+        <source>Width:</source>
+        <translation>Šířka:</translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation>Výška:</translation>
+    </message>
+    <message>
+        <source>Position:</source>
+        <translation>Umístění:</translation>
+    </message>
+    <message>
+        <source>Photo</source>
+        <translation>Fotka</translation>
+    </message>
+    <message>
+        <source>Automatic (largest print)</source>
+        <translation>Automaticky (největší výtisk)</translation>
+    </message>
+    <message>
+        <source>Photo %1 on a %2 sheet
+</source>
+        <translation>Fotka %1 na listu %2
+</translation>
+    </message>
+    <message>
+        <source>portrait</source>
+        <translation>na výšku</translation>
+    </message>
+    <message>
+        <source>landscape</source>
+        <translation>na šířku</translation>
+    </message>
+    <message>
+        <source>
+%1 % of the image is cut off to fill the print.</source>
+        <translation>
+Aby fotka vyplnila výtisk, odřízne se %1 % obrázku.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::app::PosterPanel</name>
+    <message>
+        <source>any</source>
+        <translation>libovolně</translation>
+    </message>
+    <message>
+        <source>Poster width</source>
+        <translation>Šířka plakátu</translation>
+    </message>
+    <message>
+        <source>Poster height</source>
+        <translation>Výška plakátu</translation>
+    </message>
+    <message>
+        <source>Fit to sheets</source>
+        <translation>Přizpůsobit počtu listů</translation>
+    </message>
+    <message>
+        <source>“Fit to sheets” makes the poster as large as fits on the given number of sheets, without a half-empty last row.</source>
+        <translation>Volba „Přizpůsobit počtu listů“ udělá plakát tak velký, jak se vejde na zadaný počet listů, a to bez poloprázdné poslední řady.</translation>
+    </message>
+    <message>
+        <source>How far neighbouring sheets overlap, for gluing.</source>
+        <translation>O kolik se sousední listy překrývají kvůli lepení.</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>Velikost:</translation>
+    </message>
+    <message>
+        <source>Poster width:</source>
+        <translation>Šířka plakátu:</translation>
+    </message>
+    <message>
+        <source>Sheets across:</source>
+        <translation>Listů vodorovně:</translation>
+    </message>
+    <message>
+        <source>Sheets down:</source>
+        <translation>Listů svisle:</translation>
+    </message>
+    <message>
+        <source>Overlap:</source>
+        <translation>Přesah:</translation>
+    </message>
+    <message>
+        <source>Poster</source>
+        <translation>Plakát</translation>
+    </message>
+    <message>
+        <source>Automatic (largest poster)</source>
+        <translation>Automaticky (největší plakát)</translation>
+    </message>
+    <message>
+        <source>Automatic (fewest sheets)</source>
+        <translation>Automaticky (nejméně listů)</translation>
+    </message>
+    <message>
+        <source>Poster height:</source>
+        <translation>Výška plakátu:</translation>
+    </message>
+    <message>
+        <source>Poster %1
+%2 × %3 = %4 sheets, %5
+</source>
+        <translation>Plakát %1
+Listy: %2 × %3 = %4, %5
+</translation>
+    </message>
+    <message>
+        <source>portrait</source>
+        <translation>na výšku</translation>
+    </message>
+    <message>
+        <source>landscape</source>
+        <translation>na šířku</translation>
+    </message>
+    <message>
+        <source> “Fit to sheets” avoids that.</source>
+        <translation> Tomu zabrání volba „Přizpůsobit počtu listů“.</translation>
+    </message>
+    <message>
+        <source>
+The last column is only %1 wide.%2</source>
+        <translation>
+Poslední sloupec je široký jen %1.%2</translation>
+    </message>
+    <message>
+        <source>
+The last row is only %1 tall.%2</source>
+        <translation>
+Poslední řada je vysoká jen %1.%2</translation>
+    </message>
+</context>
+<context>
+    <name>bb::batch::Batch</name>
+    <message>
+        <source>There are no images to print.</source>
+        <translation>Nejsou žádné obrázky k tisku.</translation>
+    </message>
+    <message>
+        <source>There is no printer to print on.</source>
+        <translation>Není k dispozici žádná tiskárna.</translation>
+    </message>
+    <message>
+        <source>There is no file to write.</source>
+        <translation>Není zadán soubor, do kterého se má zapisovat.</translation>
+    </message>
+    <message>
+        <source>The folder cannot be created.</source>
+        <translation>Složku nelze vytvořit.</translation>
+    </message>
+    <message>
+        <source>The image cannot be read.</source>
+        <translation>Obrázek nelze přečíst.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::batch::Job</name>
+    <message>
+        <source>This is not a BleedBuddy job.</source>
+        <translation>Toto není úloha BleedBuddy.</translation>
+    </message>
+    <message>
+        <source>The job has no valid version.</source>
+        <translation>Úloha nemá platnou verzi.</translation>
+    </message>
+    <message>
+        <source>The job needs a newer BleedBuddy (format version %1).</source>
+        <translation>Úloha vyžaduje novější BleedBuddy (verze formátu %1).</translation>
+    </message>
+    <message>
+        <source>The job has no preset.</source>
+        <translation>Úloha nemá předvolbu.</translation>
+    </message>
+    <message>
+        <source>The job lists no images.</source>
+        <translation>Úloha neobsahuje seznam obrázků.</translation>
+    </message>
+    <message>
+        <source>Image %1 of the job has no path.</source>
+        <translation>Obrázek %1 v úloze nemá cestu.</translation>
+    </message>
+    <message>
+        <source>Image %1 of the job turns by 90, 180 or 270 degrees only.</source>
+        <translation>Obrázek %1 v úloze lze otočit jen o 90, 180 nebo 270 stupňů.</translation>
+    </message>
+    <message>
+        <source>The crop of image %1 of the job leaves the image.</source>
+        <translation>Ořez obrázku %1 v úloze sahá mimo obrázek.</translation>
+    </message>
+    <message>
+        <source>This is not JSON: %1 at character %2.</source>
+        <translation>Toto není platný JSON: %1 na znaku %2.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::batch::PresetStore</name>
+    <message>
+        <source>This is not JSON: %1 at character %2.</source>
+        <translation>Toto není platný JSON: %1 na znaku %2.</translation>
+    </message>
+    <message>
+        <source>A4 poster 3×3</source>
+        <translation>Plakát A4 3×3</translation>
+    </message>
+    <message>
+        <source>10×15 cm borderless</source>
+        <translation>10×15 cm bez okrajů</translation>
+    </message>
+    <message>
+        <source>A4 contact sheet</source>
+        <translation>Kontaktní arch A4</translation>
+    </message>
+    <message>
+        <source>A preset needs a name with a letter or a digit.</source>
+        <translation>Název předvolby musí obsahovat písmeno nebo číslici.</translation>
+    </message>
+    <message>
+        <source>“%1” is the name of a built-in preset: choose another one.</source>
+        <translation>„%1“ je název vestavěné předvolby: zvolte jiný.</translation>
+    </message>
+    <message>
+        <source>Cannot create the folder %1.</source>
+        <translation>Složku %1 nelze vytvořit.</translation>
+    </message>
+    <message>
+        <source>There is no preset “%1”.</source>
+        <translation>Předvolba „%1“ neexistuje.</translation>
+    </message>
+    <message>
+        <source>“%1” is built in and cannot be deleted.</source>
+        <translation>„%1“ je vestavěná předvolba a nelze ji smazat.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core</name>
+    <message>
+        <source>The paper size must be positive.</source>
+        <translation>Velikost papíru musí být kladná.</translation>
+    </message>
+    <message>
+        <source>Margins cannot be negative.</source>
+        <translation>Okraje nemohou být záporné.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::Calibration</name>
+    <message>
+        <source>The paper is too small for a calibration page.</source>
+        <translation>Papír je pro kalibrační stránku příliš malý.</translation>
+    </message>
+    <message>
+        <source>Calibration page: %1 × %1 mm</source>
+        <translation>Kalibrační stránka: %1 × %1 mm</translation>
+    </message>
+    <message>
+        <source>Measure the square with a ruler:
+each side must be exactly %1 mm.
+If it is smaller, the printer scales pages:
+choose actual size or 100 % in the print
+dialog instead of fit to page.</source>
+        <translation>Změřte čtverec pravítkem:
+každá strana musí mít přesně %1 mm.
+Je-li menší, tiskárna stránky zmenšuje:
+v dialogu tisku zvolte skutečnou velikost
+nebo 100 % místo přizpůsobení stránce.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::ContactPlan</name>
+    <message>
+        <source>The cells are too small for captions: use fewer rows or leave the captions out.</source>
+        <translation>Políčka jsou na popisky příliš malá: použijte méně řádků, nebo popisky vypněte.</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Strana %1 z %2</translation>
+    </message>
+    <message>
+        <source>%1 × %2 px</source>
+        <translation>%1 × %2 px</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::GridPlan</name>
+    <message>
+        <source>The margins and the bleed leave no room for the grid.</source>
+        <translation>Okraje a spadávka nenechávají pro mřížku žádné místo.</translation>
+    </message>
+    <message>
+        <source>The margins leave no room for the grid on the sheet.</source>
+        <translation>Okraje nenechávají na listu pro mřížku žádné místo.</translation>
+    </message>
+    <message>
+        <source>The cells do not fit on the sheet: use fewer of them or smaller gaps.</source>
+        <translation>Políčka se na list nevejdou: použijte jich méně nebo menší mezery.</translation>
+    </message>
+    <message>
+        <source>A cell and its bleed are larger than the sheet inside its margins.</source>
+        <translation>Políčko se spadávkou je větší než plocha listu uvnitř okrajů.</translation>
+    </message>
+    <message>
+        <source>A cell is larger than the sheet inside its margins.</source>
+        <translation>Políčko je větší než plocha listu uvnitř okrajů.</translation>
+    </message>
+    <message>
+        <source>The image aspect ratio must be positive.</source>
+        <translation>Poměr stran obrázku musí být kladný.</translation>
+    </message>
+    <message>
+        <source>A grid needs at least one column and one row.</source>
+        <translation>Mřížka potřebuje alespoň jeden sloupec a jeden řádek.</translation>
+    </message>
+    <message>
+        <source>The cell size must be positive.</source>
+        <translation>Velikost políčka musí být kladná.</translation>
+    </message>
+    <message>
+        <source>The gaps between cells cannot be negative.</source>
+        <translation>Mezery mezi políčky nemohou být záporné.</translation>
+    </message>
+    <message>
+        <source>The bleed cannot be negative.</source>
+        <translation>Spadávka nemůže být záporná.</translation>
+    </message>
+    <message>
+        <source>The gap between columns must be 0, for one cut, or at least twice the bleed, for two cuts.</source>
+        <translation>Mezera mezi sloupci musí být 0 (jeden řez), nebo alespoň dvojnásobek spadávky (dva řezy).</translation>
+    </message>
+    <message>
+        <source>The gap between rows must be 0, for one cut, or at least twice the bleed, for two cuts.</source>
+        <translation>Mezera mezi řádky musí být 0 (jeden řez), nebo alespoň dvojnásobek spadávky (dva řezy).</translation>
+    </message>
+    <message>
+        <source>There are no photos to place.</source>
+        <translation>Nejsou žádné fotky k umístění.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::LayoutPreset</name>
+    <message>
+        <source>must be an object</source>
+        <translation>musí být objekt</translation>
+    </message>
+    <message>
+        <source>must be a length such as &quot;10 mm&quot;</source>
+        <translation>musí být délka, například &quot;10 mm&quot;</translation>
+    </message>
+    <message>
+        <source>must be a size such as &quot;100 x 150 mm&quot;</source>
+        <translation>musí být rozměr, například &quot;100 x 150 mm&quot;</translation>
+    </message>
+    <message>
+        <source>must be a whole number, %1 or more</source>
+        <translation>musí být celé číslo, nejméně %1</translation>
+    </message>
+    <message>
+        <source>must be a whole number from %1 to %2</source>
+        <translation>musí být celé číslo od %1 do %2</translation>
+    </message>
+    <message>
+        <source>must be true or false</source>
+        <translation>musí být true nebo false</translation>
+    </message>
+    <message>
+        <source>must be text</source>
+        <translation>musí být text</translation>
+    </message>
+    <message>
+        <source>must be one of %1</source>
+        <translation>musí být jedna z hodnot %1</translation>
+    </message>
+    <message>
+        <source>Perceptual</source>
+        <translation>Percepční</translation>
+    </message>
+    <message>
+        <source>Relative colorimetric</source>
+        <translation>Relativně kolorimetrický</translation>
+    </message>
+    <message>
+        <source>Saturation</source>
+        <translation>Sytost</translation>
+    </message>
+    <message>
+        <source>Absolute colorimetric</source>
+        <translation>Absolutně kolorimetrický</translation>
+    </message>
+    <message>
+        <source>This is not a BleedBuddy preset.</source>
+        <translation>Toto není předvolba BleedBuddy.</translation>
+    </message>
+    <message>
+        <source>The preset has no valid version.</source>
+        <translation>Předvolba nemá platnou verzi.</translation>
+    </message>
+    <message>
+        <source>The preset needs a newer BleedBuddy (format version %1).</source>
+        <translation>Předvolba vyžaduje novější BleedBuddy (verze formátu %1).</translation>
+    </message>
+    <message>
+        <source>The preset has no mode.</source>
+        <translation>Předvolba nemá režim.</translation>
+    </message>
+    <message>
+        <source>Invalid preset: %1.</source>
+        <translation>Neplatná předvolba: %1.</translation>
+    </message>
+    <message>
+        <source>There is no image to place.</source>
+        <translation>Není žádný obrázek k umístění.</translation>
+    </message>
+    <message>
+        <source>The image has no size.</source>
+        <translation>Obrázek má nulovou velikost.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::PhotoPlan</name>
+    <message>
+        <source>The margins and the bleed leave no room for the photo.</source>
+        <translation>Okraje a spadávka nenechávají pro fotku žádné místo.</translation>
+    </message>
+    <message>
+        <source>The margins leave no room for the photo on the sheet.</source>
+        <translation>Okraje nenechávají na listu pro fotku žádné místo.</translation>
+    </message>
+    <message>
+        <source>The photo is larger than the sheet inside its margins.</source>
+        <translation>Fotka je větší než plocha listu uvnitř okrajů.</translation>
+    </message>
+    <message>
+        <source>The photo and its bleed are larger than the sheet inside its margins.</source>
+        <translation>Fotka se spadávkou je větší než plocha listu uvnitř okrajů.</translation>
+    </message>
+    <message>
+        <source>The image aspect ratio must be positive.</source>
+        <translation>Poměr stran obrázku musí být kladný.</translation>
+    </message>
+    <message>
+        <source>The bleed cannot be negative.</source>
+        <translation>Spadávka nemůže být záporná.</translation>
+    </message>
+    <message>
+        <source>The photo size must be positive.</source>
+        <translation>Velikost fotky musí být kladná.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::core::PosterPlan</name>
+    <message>
+        <source>The margins leave no room for the image on the sheet.</source>
+        <translation>Okraje nenechávají na listu pro obrázek žádné místo.</translation>
+    </message>
+    <message>
+        <source>The overlap must be smaller than the printable area of a sheet.</source>
+        <translation>Přesah musí být menší než tisknutelná plocha listu.</translation>
+    </message>
+    <message>
+        <source>The poster would need more than %1 sheets.</source>
+        <translation>Plakát by potřeboval více než %1 listů.</translation>
+    </message>
+    <message>
+        <source>The overlap cannot be negative.</source>
+        <translation>Přesah nemůže být záporný.</translation>
+    </message>
+    <message>
+        <source>The bleed cannot be negative.</source>
+        <translation>Spadávka nemůže být záporná.</translation>
+    </message>
+    <message>
+        <source>The bleed of the poster&apos;s outer edges must fit in the margins.</source>
+        <translation>Spadávka vnějších okrajů plakátu se musí vejít do okrajů listu.</translation>
+    </message>
+    <message>
+        <source>The poster size must be positive.</source>
+        <translation>Velikost plakátu musí být kladná.</translation>
+    </message>
+    <message>
+        <source>The image aspect ratio must be positive.</source>
+        <translation>Poměr stran obrázku musí být kladný.</translation>
+    </message>
+    <message>
+        <source>Give the number of sheets across, down, or both.</source>
+        <translation>Zadejte počet listů vodorovně, svisle, nebo obojí.</translation>
+    </message>
+</context>
+<context>
+    <name>bb::render</name>
+    <message>
+        <source>ISO Coated v2 (FOGRA39)</source>
+        <translation>ISO Coated v2 (FOGRA39)</translation>
+    </message>
+    <message>
+        <source>PSO Uncoated (FOGRA47)</source>
+        <translation>PSO Uncoated (FOGRA47)</translation>
+    </message>
+    <message>
+        <source>This is not a colour profile.</source>
+        <translation>Toto není barevný profil.</translation>
+    </message>
+    <message>
+        <source>This is not a CMYK printer profile.</source>
+        <translation>Toto není tiskový profil CMYK.</translation>
+    </message>
+    <message>
+        <source>This profile cannot be used for a PDF: Qt does not read it.</source>
+        <translation>Tento profil nelze pro PDF použít: Qt ho nedokáže načíst.</translation>
+    </message>
+    <message>
+        <source>The profile cannot be read: %1</source>
+        <translation>Profil nelze přečíst: %1</translation>
+    </message>
+    <message>
+        <source>There is no profile “%1”: give %2 or a profile file.</source>
+        <translation>Profil „%1“ neexistuje: zadejte %2 nebo soubor profilu.</translation>
+    </message>
+    <message>
+        <source>There is no output profile.</source>
+        <translation>Není zadán výstupní profil.</translation>
+    </message>
+    <message>
+        <source>The PDF has %1 pages instead of %2.</source>
+        <translation>Počet stran PDF je %1 místo %2.</translation>
+    </message>
+    <message>
+        <source>Cannot set the page boxes: %1</source>
+        <translation>Nelze nastavit rámce stránek: %1</translation>
+    </message>
+    <message>
+        <source>There is nothing to render.</source>
+        <translation>Není co vykreslit.</translation>
+    </message>
+    <message>
+        <source>The output device does not accept the page size.</source>
+        <translation>Výstupní zařízení nepřijímá tuto velikost stránky.</translation>
+    </message>
+    <message>
+        <source>Cannot start writing to the output device.</source>
+        <translation>Zápis na výstupní zařízení nelze zahájit.</translation>
+    </message>
+    <message>
+        <source>Stopped before sheet %1.</source>
+        <translation>Zastaveno před listem %1.</translation>
+    </message>
+    <message>
+        <source>The output device cannot change the page size between pages.</source>
+        <translation>Výstupní zařízení neumí mezi stránkami měnit velikost stránky.</translation>
+    </message>
+    <message>
+        <source>Cannot start a new page.</source>
+        <translation>Nelze založit novou stránku.</translation>
+    </message>
+    <message>
+        <source>An image for sheet %1 is missing.</source>
+        <translation>Chybí obrázek pro list %1.</translation>
+    </message>
+    <message>
+        <source>Writing to the output device failed.</source>
+        <translation>Zápis na výstupní zařízení selhal.</translation>
+    </message>
+</context>
+<context>
+    <name>main</name>
+    <message>
+        <source>Print layout studio for posters, photos, grids and contact sheets.</source>
+        <translation>Příprava tisku: plakáty, fotky, mřížky a kontaktní archy.</translation>
+    </message>
+    <message>
+        <source>Images to open, or a job file (.bbjob).</source>
+        <translation>Obrázky k otevření nebo soubor úlohy (.bbjob).</translation>
+    </message>
+</context>
+</TS>

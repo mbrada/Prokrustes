@@ -16,7 +16,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # 6.8 brings PDF/X-4, PDF output intents and CMYK images in QtGui. Svg draws the icons
 # of the actions.
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets PrintSupport Concurrent Svg)
-qt_standard_project_setup(REQUIRES 6.8)
+# English in the sources; translations/ has the other languages of the user interface.
+qt_standard_project_setup(REQUIRES 6.8
+    I18N_SOURCE_LANGUAGE en
+    I18N_TRANSLATED_LANGUAGES cs pl sk)
 
 include(CTest)
 
@@ -58,6 +61,25 @@ add_subdirectory(src/render)
 add_subdirectory(src/batch)
 add_subdirectory(src/app)
 add_subdirectory(src/cli)
+
+# Translations of the user interface, when Qt Linguist is there: the update_translations
+# target runs lupdate over the sources into translations/*.ts, the build runs lrelease into
+# resources of the UI library. Without Linguist the program speaks English only. The
+# command line stays English, so that scripts can read what it prints.
+find_package(Qt6 QUIET COMPONENTS LinguistTools)
+if(Qt6LinguistTools_FOUND)
+    qt_add_translations(TARGETS bleedbuddy_ui
+        SOURCE_TARGETS bleedbuddy bleedbuddy_ui bleedbuddy_batch bleedbuddy_render bleedbuddy_core
+        TS_FILE_DIR ${PROJECT_SOURCE_DIR}/translations
+        TS_FILE_BASE bleedbuddy
+        RESOURCE_PREFIX /bleedbuddy/i18n
+        NO_GENERATE_PLURALS_TS_FILE
+        LUPDATE_OPTIONS -no-obsolete -locations none)
+else()
+    message(WARNING "Qt Linguist was not found, so BleedBuddy is built in English only. "
+                    "Install it for the translations (Debian, Ubuntu: qt6-l10n-tools and "
+                    "qt6-tools-dev; aqtinstall: the qttools archive).")
+endif()
 if(UNIX AND NOT APPLE)
     add_subdirectory(packaging/linux)
 endif()

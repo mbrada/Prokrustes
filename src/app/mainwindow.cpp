@@ -53,6 +53,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QTranslator>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QSplitter>
@@ -361,6 +362,25 @@ void MainWindow::createActions()
         action->setData(static_cast<int>(unit));
         m_unitActions->addAction(action);
         connect(action, &QAction::triggered, this, [this, unit] { setUnit(unit); });
+    }
+    const QList<Language> spoken = languages();
+    if (spoken.size() > 1) {
+        QMenu *languageMenu = viewMenu->addMenu(tr("&Language"));
+        languageMenu->setObjectName(QStringLiteral("languageMenu"));
+        auto *languageActions = new QActionGroup(this);
+        const QString chosen = languageSetting();
+        const auto addLanguage = [&](const QString &code, const QString &name) {
+            QAction *action = languageMenu->addAction(name);
+            action->setCheckable(true);
+            action->setChecked(code == chosen);
+            action->setData(code);
+            languageActions->addAction(action);
+            connect(action, &QAction::triggered, this, [this, code] { chooseLanguage(code); });
+        };
+        addLanguage(QString(), tr("&System Language"));
+        languageMenu->addSeparator();
+        for (const Language &language : spoken) // each named in itself
+            addLanguage(language.code, language.name);
     }
     viewMenu->addSeparator();
     m_softProofAction =
@@ -1399,6 +1419,32 @@ void MainWindow::openBatchDialog()
 {
     BatchDialog dialog(batchImages(), currentPreset(), m_presetStore, this);
     dialog.exec();
+}
+
+void MainWindow::chooseLanguage(const QString &code)
+{
+    if (code == languageSetting())
+        return;
+    setLanguageSetting(code);
+
+    // The window keeps its texts until the next start; the message is in the new language.
+    static const char *const title = QT_TR_NOOP("Language");
+    static const char *const text =
+        QT_TR_NOOP("BleedBuddy switches to this language when it starts again.");
+    const QString language = uiLanguage(code);
+    QTranslator translator;
+    const bool translated = language != u"en"
+        && translator.load(QStringLiteral(":/bleedbuddy/i18n/bleedbuddy_%1.qm").arg(language));
+    const auto inLanguage = [&](const char *source) {
+        const QString translation =
+            translated ? translator.translate("bb::app::MainWindow", source) : QString();
+        return translation.isEmpty() ? QString::fromUtf8(source) : translation;
+    };
+    auto *box = new QMessageBox(QMessageBox::Information, inLanguage(title), inLanguage(text),
+                                QMessageBox::Ok, this);
+    box->setObjectName(QStringLiteral("languageMessage"));
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->open();
 }
 
 void MainWindow::about()

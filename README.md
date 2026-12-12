@@ -41,6 +41,8 @@ Screenshots and an overview are on the website,
   *(working: PDF export and printing at a print resolution of your choice, 300 dpi by
   default: larger photos are reduced to it, so a PDF stays as small as the print allows)*
 - **Cross-platform** — native on Linux and Windows.
+- **In your language** — English, Czech, Polish and Slovak: the system's language, or the one
+  chosen in *View › Language*. The command line stays English, so that scripts can read it.
 
 ## Installing
 
@@ -74,13 +76,14 @@ Requirements: a C++20 compiler, CMake 3.25+, Ninja, Qt 6.8 or newer
 (Core, Gui, Widgets, PrintSupport, Concurrent, Svg, Test), lcms2 2.8 or newer, which converts
 pictures to CMYK ([ADR 0003](docs/adr/0003-colour-management.md)), and qpdf 10.6 or newer, which
 writes exact trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md);
-configure with `-DBB_WITH_QPDF=OFF` to build without it).
+configure with `-DBB_WITH_QPDF=OFF` to build without it). The translations need Qt Linguist
+(LinguistTools); without it the build warns and the program speaks English only.
 
 On Debian or Ubuntu:
 
 ```sh
 sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-svg-dev liblcms2-dev \
-    libqpdf-dev
+    libqpdf-dev qt6-tools-dev qt6-l10n-tools qt6-translations-l10n
 # optional: HEIF, AVIF, JPEG XL and RAW support
 sudo apt install kimageformat6-plugins
 ```
@@ -101,6 +104,12 @@ the AppImage from a Qt given by `QMAKE`; see the comment at its top.
 Before sending a change, `scripts/check.sh` (Linux) builds and tests it as CI does: with
 Qt 6.8, which it installs into `~/Qt` through [uv](https://docs.astral.sh/uv/) and
 aqtinstall when missing, and under AddressSanitizer and UBSan, with warnings as errors.
+
+Texts of the user interface go through `tr()`. After adding or changing one,
+`cmake --build --preset debug --target update_translations` updates `translations/*.ts`;
+translate the new entries there, for example with Qt Linguist. A new language needs its code
+in `I18N_TRANSLATED_LANGUAGES` (top `CMakeLists.txt`), its name in `languages()`
+(`src/app/application.cpp`), and its texts in the installers in `packaging`.
 
 Windows builds use the same presets from a Visual Studio developer prompt, with Qt installed
 by the Qt Online Installer or `aqtinstall`, and lcms2 and qpdf from [vcpkg](https://vcpkg.io): set
@@ -153,6 +162,7 @@ See `bleedbuddy-cli --help`.
 | `src/app` | Qt Widgets application (`bleedbuddy`). |
 | `src/cli` | Command-line tool (`bleedbuddy-cli`). |
 | `tests` | Qt Test unit and smoke tests. |
+| `translations` | The user interface in Czech, Polish and Slovak (Qt Linguist `.ts` files). |
 | `packaging` | Linux desktop entry, AppStream metadata, job file type and the AppImage's entry point; the Windows installer (NSIS) and program resources. |
 | `scripts` | `check.sh`: the checks to run before a push; `appimage.sh` and `windows-installer.ps1` build the packages; `make-icons.sh` renders the icon. |
 | `docs` | Roadmap; architecture decisions in `docs/adr`. |

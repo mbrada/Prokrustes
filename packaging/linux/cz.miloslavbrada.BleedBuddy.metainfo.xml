@@ -10,6 +10,9 @@
 
   <name>BleedBuddy</name>
   <summary>Lay out posters, photos and contact sheets for print</summary>
+  <summary xml:lang="cs">Plakáty, fotky a kontaktní archy připravené k tisku</summary>
+  <summary xml:lang="pl">Plakaty, zdjęcia i stykówki przygotowane do druku</summary>
+  <summary xml:lang="sk">Plagáty, fotky a kontaktné hárky pripravené na tlač</summary>
   <developer id="cz.miloslavbrada">
     <name>Miloslav Brada</name>
   </developer>

@@ -14,6 +14,7 @@ Run it from a Visual Studio x64 developer prompt. Qt comes from $env:QT_ROOT_DIR
 install-qt-action sets it) or the qmake on PATH; give it a Qt with qtimageformats, for
 TIFF and WebP pictures. makensis comes from PATH or the folder NSIS installs into.
 lcms2 and qpdf come from vcpkg: set CMAKE_TOOLCHAIN_FILE to vcpkg's toolchain file.
+The translations need Qt's qttools and qttranslations parts.
 
 The version is the tag on HEAD without its "v", else <project version>-<commit>;
 $env:BB_VERSION overrides it.
@@ -92,11 +93,11 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 Invoke-Checked cmake --install $build --prefix $stage
 $bin = Join-Path $stage 'bin'
 
-# Qt next to the programs. Left out: Qt's own translations, as BleedBuddy speaks English
-# only so far, the software OpenGL it never draws with, the shader compilers Windows
-# has, and the Visual C++ Redistributable, as CMake installs its DLLs.
-$options = @('--release', '--no-translations', '--no-opengl-sw', '--no-system-d3d-compiler',
-             '--no-compiler-runtime')
+# Qt next to the programs, with its own translations in the languages BleedBuddy speaks.
+# Left out: the software OpenGL it never draws with, the shader compilers Windows has, and
+# the Visual C++ Redistributable, as CMake installs its DLLs.
+$options = @('--release', '--translations', 'cs,pl,sk', '--no-opengl-sw',
+             '--no-system-d3d-compiler', '--no-compiler-runtime')
 if ((Get-Output $windeployqt --help) -match '--no-system-dxc-compiler') {
     $options += '--no-system-dxc-compiler'
 }

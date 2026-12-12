@@ -29,13 +29,14 @@ jobs:
 
       - uses: lukka/get-cmake@v4.5.1
 
-      # qtwayland for Wayland sessions, whose window decorations need qtsvg;
+      # qtwayland for Wayland sessions; qtsvg for their window decorations and the icons;
+      # qttools (with qtdeclarative) and qttranslations for the translations;
       # qtimageformats for TIFF and WebP pictures.
       - uses: jurplel/install-qt-action@v4
         with:
           version: "6.12.*"
           arch: linux_gcc_64
-          archives: qtbase icu qtwayland qtsvg
+          archives: qtbase icu qtwayland qtsvg qttools qtdeclarative qttranslations
           modules: qtimageformats
           cache: true
 
@@ -59,7 +60,8 @@ jobs:
           app=$(echo build/appimage/BleedBuddy-*-x86_64.AppImage)
           plugins=build/appimage/AppDir/usr/plugins
           ls "$plugins/platforms/libqxcb.so" "$plugins/platforms/libqwayland.so" \
-             "$plugins/imageformats/libqtiff.so" "$plugins/imageformats/libqwebp.so"
+             "$plugins/imageformats/libqtiff.so" "$plugins/imageformats/libqwebp.so" \
+             build/appimage/AppDir/usr/translations/qtbase_{cs,pl,sk}.qm
           QT_QPA_PLATFORM=offscreen "$app" --version
           "$app" cli --version
           "$app" cli calibration -o calibration.pdf
@@ -148,7 +150,8 @@ jobs:
           Get-ItemProperty $key | Format-List DisplayName, DisplayVersion, InstallLocation, EstimatedSize
           foreach ($file in 'platforms\qwindows.dll', 'platforms\qoffscreen.dll',
                             'imageformats\qtiff.dll', 'imageformats\qwebp.dll',
-                            'vcruntime140.dll', 'LICENSE.txt') {
+                            'translations\qt_cs.qm', 'translations\qt_pl.qm',
+                            'translations\qt_sk.qm', 'vcruntime140.dll', 'LICENSE.txt') {
             if (-not (Test-Path (Join-Path $dir $file))) { throw "not installed: $file" }
           }
           foreach ($binary in 'bleedbuddy.exe', 'bleedbuddy-cli.exe', 'platforms\qwindows.dll',
