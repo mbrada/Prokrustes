@@ -409,6 +409,11 @@ features.
       their cells where the labels are: *Mix portrait and landscape cells* on the Grid tab,
       `"mixedOrientation"` in presets (written only when on), `--mixed` on the command line.
       Three 10 × 15 cm on A4 with 5 mm margins instead of two, six on A3 instead of four.
+- [x] **Release `v0.3.0`** (the user's request, 2026-12-12): the first as Prokrustes, after the
+      rename from BleedBuddy, with HEIC and AVIF and the mixed orientation. Version 0.3.0 in
+      CMake, its section in `CHANGELOG.md` and its release in the AppStream metadata, whose
+      older releases lost their links with the old repository; the website moved to
+      prokrustes.miloslavbrada.cz with download links for it.
 - [ ] **Backs for duplex printing**: business cards with a back, laid out mirrored so that each
       back lands behind its front on a long-edge or short-edge flip, with an optional offset
       to make up for a printer that shifts the back side.

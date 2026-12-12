@@ -4,7 +4,10 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
-## Unreleased
+## 0.3.0 — 2026-12-12
+
+The first release as Prokrustes, the new name of BleedBuddy: photos straight from a phone in
+HEIC and AVIF, and grids that lay cells both ways on one sheet when that fits more.
 
 - **BleedBuddy is now Prokrustes.** Another product, a paid web service that adds bleeds to
   PDFs, had the name BleedBuddy first, so the project took a name of its own. The programs

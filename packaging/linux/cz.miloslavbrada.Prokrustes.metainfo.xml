@@ -60,8 +60,18 @@
 
   <!-- Newest first, in step with CHANGELOG.md. -->
   <releases>
+    <release version="0.3.0" date="2026-12-12">
+      <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.3.0</url>
+      <description>
+        <p>
+          The first release as Prokrustes, the new name of BleedBuddy: photos straight from a
+          phone in HEIC and AVIF, and grids that lay cells both ways on one sheet when that
+          fits more.
+        </p>
+      </description>
+    </release>
+    <!-- 0.2.0 and 0.1.0 came out as BleedBuddy; their repository is gone. -->
     <release version="0.2.0" date="2026-12-12">
-      <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.2.0</url>
       <description>
         <p>
           Fewer wasted sheets and more to print from: images that would print soft are named
@@ -73,7 +83,6 @@
       </description>
     </release>
     <release version="0.1.0" date="2026-12-12">
-      <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.1.0</url>
       <description>
         <p>
           The first release: posters, photos, photo grids and contact sheets laid out for
