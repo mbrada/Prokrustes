@@ -246,6 +246,11 @@ struct Options
         QStringLiteral("no-rotate"),
         QStringLiteral("grid: keep photos and cells as they are instead of turning them to "
                        "fit."));
+    QCommandLineOption mixed = makeOption(
+        QStringLiteral("mixed"),
+        QStringLiteral("grid: lay some --cell cells the other way, in a second grid beside the "
+                       "first, when that fits more on a sheet; a cut across the sheet parts "
+                       "the two."));
     QCommandLineOption title = makeOption(
         QStringLiteral("title"),
         QStringLiteral("contact: text in the header (default: the folder's name)."),
@@ -282,8 +287,8 @@ struct Options
                 noMarks, bleed, dpi,
                 minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
-                registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, title,
-                noCaptions,
+                registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, mixed,
+                title, noCaptions,
                 preset, job, names};
     }
 
@@ -317,6 +322,7 @@ struct Options
             {copies, {grid}},
             {fit, {grid}},
             {noRotate, {grid}},
+            {mixed, {grid}},
             {title, {contact}},
             {noCaptions, {contact}},
             {preset, {batch}},
@@ -937,6 +943,12 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
         return 1;
     grid.sizing = parser.isSet(options.fit) ? core::CellSizing::Fit : core::CellSizing::Fill;
     grid.autoRotate = !parser.isSet(options.noRotate);
+    grid.mixedOrientation = parser.isSet(options.mixed);
+    if (grid.mixedOrientation && grid.cells.cells != core::GridCells::Size)
+        return fail(QStringLiteral("--mixed needs --cell: columns and rows share the sheet "
+                                   "evenly"));
+    if (grid.mixedOrientation && !grid.autoRotate)
+        return fail(QStringLiteral("--mixed turns cells and photos: leave out --no-rotate"));
     const std::optional<int> copies = copiesValue(parser, options);
     if (!copies)
         return 1;
@@ -965,15 +977,22 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     const QString sharpness = std::isfinite(lowest)
                                   ? QStringLiteral("%1 dpi or finer").arg(lowest, 0, 'f', 0)
                                   : QStringLiteral("vector");
-    out() << QStringLiteral("%1 × %2 cells of %3 × %4 mm on %5 %6: %7 on %8, %9 -> %10")
-                 .arg(plan.columns)
-                 .arg(plan.rows)
-                 .arg(mm(plan.cellSize.width()), mm(plan.cellSize.height()),
-                      paperName(job.preset.paperSize), orientationName(plan.orientation),
+    // "2 × 1 cells of 100 × 150 mm", and " and 1 × 1 turned" for the second block.
+    QString cells = QStringLiteral("%1 × %2 cells of %3 × %4 mm")
+                        .arg(plan.columns)
+                        .arg(plan.rows)
+                        .arg(mm(plan.cellSize.width()), mm(plan.cellSize.height()));
+    if (plan.mixesOrientations()) {
+        cells += QStringLiteral(" and %1 × %2 turned")
+                     .arg(plan.blocks[1].columns)
+                     .arg(plan.blocks[1].rows);
+    }
+    out() << QStringLiteral("%1 on %2 %3: %4 on %5, %6 -> %7")
+                 .arg(cells, paperName(job.preset.paperSize), orientationName(plan.orientation),
                       photosText(static_cast<int>(images.size()),
                                  core::copiesPerImage(plan, grid.copies)),
-                      counted(layout.sheetCount(), "sheet", "sheets"), sharpness)
-                 .arg(native(job.output))
+                      counted(layout.sheetCount(), "sheet", "sheets"), sharpness,
+                      native(job.output))
           << Qt::endl;
     noteSheets(job, layout);
     warnAboutSoftImages(job, dpi);

@@ -6,6 +6,12 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
 
 ## Unreleased
 
+- **Cells both ways on one sheet.** *Mix portrait and landscape cells* on the Grid tab, or
+  `--mixed` on the command line, lays some cells of a print size the other way, in a second
+  grid beside the first, when that fits more on a sheet: three 10 × 15 cm photos on A4
+  instead of two, six on A3 instead of four. One cut right across the sheet parts the two
+  grids, so a guillotine still cuts every photo, and each grid has its own crop marks and
+  cut lines. Presets and job files keep the setting as `mixedOrientation`.
 - **HEIC and AVIF pictures.** Photos straight from a phone, HEIC from an iPhone or AVIF, open
   like JPEG files, turned the way they were taken and in their own colours. The AppImage and
   the Windows installer bring the HEIF and AVIF plugins of KDE's KImageFormats, with libheif

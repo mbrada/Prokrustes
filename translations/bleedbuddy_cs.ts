@@ -379,6 +379,14 @@
         <translation>Otočí fotku, která je orientovaná jinak než její políčko, a dovolí políčkům pevného formátu ležet na výšku i na šířku, aby se jich vešlo víc.</translation>
     </message>
     <message>
+        <source>Mix portrait and landscape cells</source>
+        <translation>Míchat políčka na výšku a na šířku</translation>
+    </message>
+    <message>
+        <source>Lays some cells the other way, in a second grid beside the first, when that fits more on a sheet. A cut across the sheet parts the two grids. For cells of a print size, with photos turning to fit.</source>
+        <translation>Část políček položí opačně, do druhé mřížky vedle první, když se tak na list vejde víc. Obě mřížky odděluje řez přes celý list. Pro políčka pevného formátu s automatickým otáčením fotek.</translation>
+    </message>
+    <message>
         <source>Cells:</source>
         <translation>Políčka:</translation>
     </message>
@@ -421,6 +429,12 @@
     <message>
         <source>Automatic (most photos)</source>
         <translation>Automaticky (nejvíc fotek)</translation>
+    </message>
+    <message>
+        <source>Cells %1, %2 × %3 and %4 × %5 turned on a %6 sheet
+</source>
+        <translation>Políčka %1, %2 × %3 a %4 × %5 otočená na listu %6
+</translation>
     </message>
     <message>
         <source>Cells %1, %2 × %3 on a %4 sheet

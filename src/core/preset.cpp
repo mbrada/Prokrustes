@@ -202,6 +202,9 @@ QJsonObject modeToJson(const LayoutPreset &preset)
         json = cellsToJson(preset.grid.cells);
         json[u"sizing"] = keyOf<CellSizing>(kCellSizings, preset.grid.sizing);
         json[u"autoRotate"] = preset.grid.autoRotate;
+        // Left out when off, so files stay as versions before it wrote them.
+        if (preset.grid.mixedOrientation)
+            json[u"mixedOrientation"] = true;
         if (preset.grid.copies == kFillSheet)
             json[u"copies"] = QStringLiteral("fill");
         else if (preset.grid.copies != 1)
@@ -397,6 +400,7 @@ void readMode(const Reader &json, LayoutPreset &preset)
         readCells(reader, preset.grid.cells, 1);
         reader.choice<CellSizing>("sizing", kCellSizings, preset.grid.sizing);
         reader.flag("autoRotate", preset.grid.autoRotate);
+        reader.flag("mixedOrientation", preset.grid.mixedOrientation);
         reader.copies("copies", preset.grid.copies);
         break;
     }
@@ -632,6 +636,7 @@ GridPlan planGrid(const LayoutPreset &preset, double aspectRatio)
     GridSpec spec = gridSpec(preset, preset.grid.cells);
     spec.sizing = preset.grid.sizing;
     spec.autoRotate = preset.grid.autoRotate;
+    spec.mixedOrientation = preset.grid.mixedOrientation;
     return planGrid(spec, aspectRatio);
 }
 

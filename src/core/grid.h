@@ -49,6 +49,23 @@ struct GridSpec
     // Turns a photo a quarter clockwise when it lies differently from its cell, and
     // lets cells of a given size lie either way, whichever fits more.
     bool autoRotate = true;
+    // For cells of a given size that turn: a second grid of cells lying the other way
+    // beside the first, when the two fit more cells on a sheet than one grid does. A cut
+    // right across the sheet parts them, so a guillotine still cuts every cell; with a
+    // bleed but no gap, they lie twice the bleed apart, so each picture bleeds there.
+    bool mixedOrientation = false;
+};
+
+// Cells of one size and orientation in columns and rows: a whole grid, or one of the
+// two of a plan that mixes orientations.
+struct GridBlock
+{
+    int columns = 0;
+    int rows = 0;
+    QSizeF cellSize;
+    int firstCell = 0; // where its cells start in GridPlan::cells, row by row
+
+    int cellCount() const { return columns * rows; }
 };
 
 struct GridPlan
@@ -57,6 +74,7 @@ struct GridPlan
     Orientation orientation = Orientation::Portrait;
     QSizeF sheetSize; // paper size in the chosen orientation
     QMarginsF margins;
+    // Those of the first block, which is the whole grid unless the plan mixes orientations.
     int columns = 0;
     int rows = 0;
     QSizeF cellSize;
@@ -65,18 +83,25 @@ struct GridPlan
     CellSizing sizing = CellSizing::Fill;
     double bleed = 0.0;
     bool autoRotate = true;
-    // The cells of every sheet, row by row from the top-left corner: where the cuts go.
+    // One block, or two with cells lying different ways: the first above the second or
+    // to its left, each centred on the other.
+    std::vector<GridBlock> blocks;
+    // The cells of every sheet, block by block, each row by row from its top-left
+    // corner: where the cuts go.
     std::vector<QRectF> cells;
 
     bool isValid() const { return error.isEmpty(); }
-    int cellsPerSheet() const { return columns * rows; }
+    int cellsPerSheet() const { return static_cast<int>(cells.size()); }
+    bool mixesOrientations() const { return blocks.size() > 1; }
 };
 
 // Places the grid of cells on a sheet, centred inside the margins with the bleed kept
 // inside them too. With OrientationMode::Auto the orientation with more cells wins,
 // then the one that prints a photo with `aspectRatio` (width / height) larger; the
 // same decides which way cells of a given size lie with GridSpec::autoRotate.
-// Portrait, and cells as given, win a tie.
+// Portrait, and cells as given, win a tie. GridSpec::mixedOrientation adds a second
+// block only when that fits more cells; of such plans, the first with the most cells
+// wins: one block above the other before side by side, the cells as given first.
 GridPlan planGrid(const GridSpec &spec, double aspectRatio = 1.5);
 
 // A photo for a grid: its size as stored (in pixels, or any unit) and the adjustment.

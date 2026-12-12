@@ -388,9 +388,22 @@ features.
       Display P3 as a phone held upright saves it, and `photo.avif`; `tst_imageio` checks
       their size, turn and colours where Qt has the plugins (here the system Qt with
       `kimageformat6-plugins`) and skips elsewhere.
-- [ ] **Mixed orientation on one sheet**: portrait and landscape cells side by side (bin packing),
+- [x] **Mixed orientation on one sheet**: portrait and landscape cells side by side (bin packing),
       the extension Phase 3 left for later. A packing algorithm in core with unit tests; the
       cut lines must still work for a guillotine, or the layout says it needs crop marks only.
+      Done as two blocks, so every layout is a guillotine's: `GridSpec::mixedOrientation`
+      (cells of a given size that turn) lets `planGrid()` add a second block of turned
+      cells above, below or beside the first, parted by one cut right across the sheet, when
+      that holds more cells than one block either way; it tries every height of the first
+      block, one above the other before side by side and the cells as given first.
+      `GridPlan::blocks` holds them, `cells` stays a flat list, and `columns`, `rows` and
+      `cellSize` are the first block's. With a bleed but no gap, the blocks lie twice the
+      bleed apart, as their cells do not line up and must bleed in full. Each block has its
+      own crop marks and cut lines: none in the space between the blocks, which goes with
+      the first cut, and none along the other block. Off by default, as label sheets need
+      their cells where the labels are: *Mix portrait and landscape cells* on the Grid tab,
+      `"mixedOrientation"` in presets (written only when on), `--mixed` on the command line.
+      Three 10 × 15 cm on A4 with 5 mm margins instead of two, six on A3 instead of four.
 - [ ] **Backs for duplex printing**: business cards with a back, laid out mirrored so that each
       back lands behind its front on a long-edge or short-edge flip, with an optional offset
       to make up for a printer that shifts the back side.

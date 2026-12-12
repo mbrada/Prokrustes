@@ -3,6 +3,7 @@
 
 #include "core/fit.h"
 #include "core/grid.h"
+#include "core/marks.h"
 #include "core/paper.h"
 #include "core/units.h"
 
@@ -68,6 +69,27 @@ void setGaps(GridSpec &spec, double mm)
     spec.rowGap = mmToPt(mm);
 }
 
+// 10 x 15 cm cells mixing orientations on A4 with 5 mm margins (200 x 287 mm inside
+// them): two upright fill the width, and one across fits below them.
+GridSpec postcardSpec()
+{
+    GridSpec spec = sizeSpec(100.0, 150.0);
+    const double margin = mmToPt(5.0);
+    spec.margins = QMarginsF(margin, margin, margin, margin);
+    spec.mixedOrientation = true;
+    return spec;
+}
+
+// Whether `line` comes nearer to `rect` than `distance`.
+bool comesNear(const QLineF &line, const QRectF &rect, double distance)
+{
+    const QRectF zone = rect.marginsAdded({distance, distance, distance, distance});
+    return std::min(line.x1(), line.x2()) < zone.right() - kTolerance
+        && std::max(line.x1(), line.x2()) > zone.left() + kTolerance
+        && std::min(line.y1(), line.y2()) < zone.bottom() - kTolerance
+        && std::max(line.y1(), line.y2()) > zone.top() + kTolerance;
+}
+
 // `count` photos of 300 x 200 px (3:2 landscape).
 std::vector<GridImage> photos(int count)
 {
@@ -110,6 +132,12 @@ private slots:
     void cropMarksForTwoCuts();
     void marksSurroundTheCellsInUse();
     void registrationMarksAndCutLines();
+    void mixedOrientationFitsMore();
+    void mixedOrientationSideBySide();
+    void mixedOrientationOnlyWhenItFitsMore();
+    void mixedLayoutTurnsPhotosToTheirCells();
+    void mixedOrientationBleedsBetweenTheBlocks();
+    void mixedMarksStayOnTheirSide();
 };
 
 void TestGrid::countSharesTheSheet()
@@ -695,6 +723,198 @@ void TestGrid::registrationMarksAndCutLines()
     QVERIFY(nearMm(block.top() - down.y1(), 1.0));
     QVERIFY(nearMm(down.y2() - block.bottom(), 1.0));
     QVERIFY(gridLayout(plan, photos(4)).sheets[0].cutLines.empty());
+}
+
+void TestGrid::mixedOrientationFitsMore()
+{
+    GridSpec spec = postcardSpec();
+    spec.mixedOrientation = false;
+    QCOMPARE(planGrid(spec).cellsPerSheet(), 2);
+
+    spec.mixedOrientation = true;
+    const GridPlan plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QVERIFY(plan.mixesOrientations());
+    QCOMPARE(plan.cellsPerSheet(), 3);
+    QCOMPARE(plan.blocks.size(), size_t(2));
+    QCOMPARE(plan.blocks[0].columns, 2);
+    QCOMPARE(plan.blocks[0].rows, 1);
+    QCOMPARE(plan.blocks[0].firstCell, 0);
+    QCOMPARE(plan.blocks[1].columns, 1);
+    QCOMPARE(plan.blocks[1].rows, 1);
+    QCOMPARE(plan.blocks[1].firstCell, 2);
+    QVERIFY(nearMm(plan.blocks[1].cellSize.width(), 150.0));
+    QCOMPARE(plan.columns, 2);
+    QCOMPARE(plan.rows, 1);
+    QVERIFY(nearMm(plan.cellSize.width(), 100.0));
+    // Both blocks, 250 mm tall, centred inside the margins, and on each other.
+    QVERIFY(nearMm(plan.cells[0], 5, 23.5, 100, 150));
+    QVERIFY(nearMm(plan.cells[1], 105, 23.5, 100, 150));
+    QVERIFY(nearMm(plan.cells[2], 30, 173.5, 150, 100));
+
+    // Landscape fits three too, the cell across beside two upright; portrait wins.
+    spec.orientation = OrientationMode::Auto;
+    QCOMPARE(planGrid(spec).orientation, Orientation::Portrait);
+    spec.orientation = OrientationMode::Landscape;
+    const GridPlan across = planGrid(spec);
+    QCOMPARE(across.cellsPerSheet(), 3);
+    QCOMPARE(across.blocks.size(), size_t(2));
+    QCOMPARE(across.blocks[0].columns, 1);
+    QCOMPARE(across.blocks[0].rows, 1);
+    QCOMPARE(across.blocks[1].columns, 1);
+    QCOMPARE(across.blocks[1].rows, 2);
+    QVERIFY(qAbs(across.cells[0].right() - across.cells[1].left()) < kTolerance);
+}
+
+void TestGrid::mixedOrientationSideBySide()
+{
+    // On A3 with 5 mm margins (287 x 410 mm inside them) 10 x 15 cm cells fit four either
+    // way, but an upright column of two beside a column of four across fits six.
+    GridSpec spec = postcardSpec();
+    spec.paperSize = findPaperFormat(u"A3")->sizePt();
+    const GridPlan plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.cellsPerSheet(), 6);
+    QCOMPARE(plan.blocks.size(), size_t(2));
+    QCOMPARE(plan.blocks[0].columns, 1);
+    QCOMPARE(plan.blocks[0].rows, 2);
+    QCOMPARE(plan.blocks[1].columns, 1);
+    QCOMPARE(plan.blocks[1].rows, 4);
+    QCOMPARE(plan.blocks[1].firstCell, 2);
+    // 250 x 400 mm in all, centred; the upright column is centred beside the other.
+    QVERIFY(nearMm(plan.cells[0], 23.5, 60, 100, 150));
+    QVERIFY(nearMm(plan.cells[1], 23.5, 210, 100, 150));
+    QVERIFY(nearMm(plan.cells[2], 123.5, 10, 150, 100));
+    QVERIFY(nearMm(plan.cells[5], 123.5, 310, 150, 100));
+
+    spec.mixedOrientation = false;
+    QCOMPARE(planGrid(spec).cellsPerSheet(), 4);
+}
+
+void TestGrid::mixedOrientationOnlyWhenItFitsMore()
+{
+    // 9 x 13 cm cells fill A4 two by two; two blocks would fit three.
+    GridSpec spec = sizeSpec(90.0, 130.0);
+    spec.mixedOrientation = true;
+    GridPlan plan = planGrid(spec);
+    QCOMPARE(plan.cellsPerSheet(), 4);
+    QCOMPARE(plan.blocks.size(), size_t(1));
+    QVERIFY(!plan.mixesOrientations());
+
+    // It needs cells of a given size that may turn, and not square.
+    spec = postcardSpec();
+    spec.autoRotate = false;
+    QCOMPARE(planGrid(spec).blocks.size(), size_t(1));
+    spec = postcardSpec();
+    spec.cellSize = QSizeF(mmToPt(100.0), mmToPt(100.0));
+    QCOMPARE(planGrid(spec).blocks.size(), size_t(1));
+    spec = countSpec(2, 2);
+    spec.mixedOrientation = true;
+    plan = planGrid(spec);
+    QCOMPARE(plan.blocks.size(), size_t(1));
+    QCOMPARE(plan.cellsPerSheet(), 4);
+}
+
+void TestGrid::mixedLayoutTurnsPhotosToTheirCells()
+{
+    const GridPlan plan = planGrid(postcardSpec());
+    const Layout layout = gridLayout(plan, photos(4));
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    QCOMPARE(layout.sheetCount(), 2);
+    const auto &placements = layout.sheets[0].placements;
+    QCOMPARE(placements.size(), size_t(3));
+    for (int i = 0; i < 3; ++i) {
+        QCOMPARE(placements[static_cast<size_t>(i)].image, i);
+        QCOMPARE(placements[static_cast<size_t>(i)].trim, plan.cells[static_cast<size_t>(i)]);
+        QCOMPARE(placements[static_cast<size_t>(i)].source, QRectF(0, 0, 1, 1));
+    }
+    // The landscape photos turn into the upright cells and stay as they are across.
+    QCOMPARE(placements[0].quarterTurns, 1);
+    QCOMPARE(placements[1].quarterTurns, 1);
+    QCOMPARE(placements[2].quarterTurns, 0);
+    QCOMPARE(layout.sheets[1].placements.size(), size_t(1));
+    QCOMPARE(layout.sheets[1].placements[0].image, 3);
+
+    QCOMPARE(copiesPerImage(plan, kFillSheet), 3);
+    QCOMPARE(gridLayout(plan, photos(2), {}, kFillSheet).sheetCount(), 2);
+}
+
+void TestGrid::mixedOrientationBleedsBetweenTheBlocks()
+{
+    // With a 3 mm bleed and no gap, the blocks lie 6 mm apart, so every photo bleeds
+    // there; neighbours in a block still share a cut. 2 mm margins leave 200 mm across.
+    GridSpec spec = postcardSpec();
+    const double margin = mmToPt(2.0);
+    spec.margins = QMarginsF(margin, margin, margin, margin);
+    spec.bleed = mmToPt(3.0);
+    const GridPlan plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QCOMPARE(plan.cellsPerSheet(), 3);
+    QVERIFY(nearMm(plan.cells[2].top() - plan.cells[0].bottom(), 6.0));
+
+    const Layout layout = gridLayout(plan, photos(3));
+    const auto &placements = layout.sheets[0].placements;
+    QCOMPARE(placements.size(), size_t(3));
+    QVERIFY(nearMm(placements[0].bleed, 3, 3, 0, 3));
+    QVERIFY(nearMm(placements[1].bleed, 0, 3, 3, 3));
+    QVERIFY(nearMm(placements[2].bleed, 3, 3, 3, 3));
+    for (size_t i = 0; i < placements.size(); ++i) {
+        for (size_t j = i + 1; j < placements.size(); ++j) {
+            const QRectF overlap = placements[i].drawn().intersected(placements[j].drawn());
+            QVERIFY(overlap.width() * overlap.height() < kTolerance);
+        }
+    }
+
+    // A gap of its own between rows parts them as well.
+    spec.bleed = 0.0;
+    spec.rowGap = mmToPt(4.0);
+    spec.margins = QMarginsF(mmToPt(5.0), mmToPt(5.0), mmToPt(5.0), mmToPt(5.0));
+    const GridPlan apart = planGrid(spec);
+    QCOMPARE(apart.cellsPerSheet(), 3);
+    QVERIFY(nearMm(apart.cells[2].top() - apart.cells[0].bottom(), 4.0));
+}
+
+void TestGrid::mixedMarksStayOnTheirSide()
+{
+    const GridPlan plan = planGrid(postcardSpec());
+    MarkOptions marks;
+    marks.registrationMarks = true;
+    marks.cutLines = true;
+    const Layout layout = gridLayout(plan, photos(4), marks);
+    const Sheet &sheet = layout.sheets[0];
+    // The cut between the blocks comes first. The upper block fills the width, so it
+    // has marks above it only, one for each cut down; the lower block, 25 mm from the
+    // margins, has its two cuts down below it and its bottom on both sides. Its top on
+    // the sides would run along the upper block.
+    QCOMPARE(sheet.cropMarks.size(), size_t(7));
+    const QRectF area = printableArea(plan.sheetSize, plan.margins);
+    int above = 0, below = 0, beside = 0;
+    for (const QLineF &mark : sheet.cropMarks) {
+        QVERIFY(area.contains(mark.p1()) && area.contains(mark.p2()));
+        for (const QRectF &cell : plan.cells)
+            QVERIFY(!comesNear(mark, cell, kCropMarkOffset));
+        if (mark.x1() != mark.x2()) {
+            QVERIFY(qAbs(mark.y1() - plan.cells[2].bottom()) < kTolerance);
+            ++beside;
+        } else if (mark.y2() <= plan.cells[0].top()) {
+            ++above;
+        } else {
+            QVERIFY(mark.y1() >= plan.cells[2].bottom());
+            ++below;
+        }
+    }
+    QCOMPARE(above, 3);
+    QCOMPARE(below, 2);
+    QCOMPARE(beside, 2);
+
+    // Cut lines go across each block: three down and two along the upper one, two of
+    // each on the lower one.
+    QCOMPARE(sheet.cutLines.size(), size_t(9));
+    // Registration marks fit above and below the two blocks only.
+    QCOMPARE(sheet.registrationMarks.size(), size_t(2));
+
+    // On the second sheet the lower block is empty, so the one photo has marks below it.
+    QCOMPARE(layout.sheets[1].cropMarks.size(), size_t(6));
 }
 
 QTEST_GUILESS_MAIN(TestGrid)

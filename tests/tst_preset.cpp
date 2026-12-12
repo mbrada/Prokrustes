@@ -69,7 +69,9 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
                    || near(a.photo.exactSize, b.photo.exactSize));
     case LayoutMode::Grid:
         return sameCells(a.grid.cells, b.grid.cells) && a.grid.sizing == b.grid.sizing
-               && a.grid.autoRotate == b.grid.autoRotate && a.grid.copies == b.grid.copies;
+               && a.grid.autoRotate == b.grid.autoRotate
+               && a.grid.mixedOrientation == b.grid.mixedOrientation
+               && a.grid.copies == b.grid.copies;
     case LayoutMode::Contact:
         return sameCells(a.contact.cells, b.contact.cells)
                && a.contact.captions == b.contact.captions && a.contact.title == b.contact.title;
@@ -219,6 +221,13 @@ void TestPreset::roundTrips_data()
     cards.grid.copies = 10;
     QTest::newRow("grid copies") << cards;
 
+    LayoutPreset postcards;
+    postcards.mode = LayoutMode::Grid;
+    postcards.grid.cells.cells = GridCells::Size;
+    postcards.grid.cells.cellSize = QSizeF(mmToPt(100.0), mmToPt(150.0));
+    postcards.grid.mixedOrientation = true;
+    QTest::newRow("grid mixed") << postcards;
+
     LayoutPreset contact;
     contact.mode = LayoutMode::Contact;
     contact.contact.cells.columns = 6;
@@ -303,6 +312,10 @@ void TestPreset::writesReadableJson()
              json(R"({"cells": "size", "cell": "50.8 x 76.2 mm", "gap": "0 mm",
                       "sizing": "fill", "autoRotate": true})"));
     QVERIFY(!written.contains(u"poster"));
+    // Cells lying both ways appear only when asked for.
+    grid.grid.mixedOrientation = true;
+    QCOMPARE(presetToJson(grid).value(u"grid").toObject().value(u"mixedOrientation"),
+             QJsonValue(true));
 }
 
 void TestPreset::readsShortPresets()
@@ -510,6 +523,16 @@ void TestPreset::plansLikeTheSpecs()
     QCOMPARE(gridPlan.rows, 4);
     QVERIFY(near(gridPlan.columnGap, mmToPt(4.0)));
     QVERIFY(near(gridPlan.rowGap, mmToPt(1.0)));
+
+    // 10 x 15 cm cells on A4 with 5 mm margins: two upright and one across.
+    LayoutPreset postcards;
+    postcards.mode = LayoutMode::Grid;
+    postcards.margins = QMarginsF(mmToPt(5.0), mmToPt(5.0), mmToPt(5.0), mmToPt(5.0));
+    postcards.grid.cells.cells = GridCells::Size;
+    postcards.grid.cells.cellSize = QSizeF(mmToPt(100.0), mmToPt(150.0));
+    QCOMPARE(planGrid(postcards, 1.5).cellsPerSheet(), 2);
+    postcards.grid.mixedOrientation = true;
+    QCOMPARE(planGrid(postcards, 1.5).cellsPerSheet(), 3);
 
     LayoutPreset contact;
     contact.mode = LayoutMode::Contact;

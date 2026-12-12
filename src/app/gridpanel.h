@@ -53,6 +53,7 @@ private:
     QSpinBox *m_copies = nullptr;
     QCheckBox *m_fillSheets = nullptr;
     QCheckBox *m_autoRotate = nullptr;
+    QCheckBox *m_mixed = nullptr;
 };
 
 } // namespace bb::app

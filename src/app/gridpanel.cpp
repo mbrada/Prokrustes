@@ -117,6 +117,11 @@ GridPanel::GridPanel(QWidget *parent)
     m_autoRotate->setChecked(true);
     m_autoRotate->setToolTip(tr("Turns a photo that lies the other way than its cell, and "
                                 "lets cells of a print size lie either way to fit more."));
+    m_mixed = new QCheckBox(tr("Mix portrait and landscape cells"));
+    m_mixed->setObjectName(QStringLiteral("gridMixed"));
+    m_mixed->setToolTip(tr("Lays some cells the other way, in a second grid beside the first, "
+                           "when that fits more on a sheet. A cut across the sheet parts the "
+                           "two grids. For cells of a print size, with photos turning to fit."));
 
     m_form = new QFormLayout(this);
     m_form->addRow(tr("Cells:"), m_cells);
@@ -129,6 +134,7 @@ GridPanel::GridPanel(QWidget *parent)
     m_form->addRow(tr("Photo:"), m_sizing);
     m_form->addRow(tr("Copies:"), copiesRow);
     m_form->addRow(m_autoRotate);
+    m_form->addRow(m_mixed);
     updateCellControls();
 
     connect(m_cells, &QComboBox::currentIndexChanged, this, [this] {
@@ -144,7 +150,11 @@ GridPanel::GridPanel(QWidget *parent)
         m_copies->setEnabled(!fill);
         emit changed();
     });
-    connect(m_autoRotate, &QCheckBox::toggled, this, &ModePanel::changed);
+    connect(m_autoRotate, &QCheckBox::toggled, this, [this] {
+        updateCellControls();
+        emit changed();
+    });
+    connect(m_mixed, &QCheckBox::toggled, this, &ModePanel::changed);
 }
 
 QString GridPanel::key() const
@@ -174,6 +184,7 @@ void GridPanel::updateCellControls()
     m_form->setRowVisible(m_rows, cells == kCount);
     m_form->setRowVisible(m_cellWidth, cells == kCustom);
     m_form->setRowVisible(m_cellHeight, cells == kCustom);
+    m_mixed->setEnabled(cells != kCount && m_autoRotate->isChecked());
 }
 
 int GridPanel::copies() const
@@ -191,6 +202,7 @@ void GridPanel::writePreset(core::LayoutPreset &preset) const
     grid.sizing = m_sizing->currentData().toString() == kFit ? core::CellSizing::Fit
                                                              : core::CellSizing::Fill;
     grid.autoRotate = m_autoRotate->isChecked();
+    grid.mixedOrientation = m_mixed->isChecked();
     grid.cells.columns = m_columns->value();
     grid.cells.rows = m_rows->value();
     const QString cells = m_cells->currentData().toString();
@@ -214,6 +226,7 @@ void GridPanel::readPreset(const core::LayoutPreset &preset)
         m_copies->setValue(grid.copies);
     restoreComboData(m_sizing, grid.sizing == core::CellSizing::Fit ? kFit : kFill);
     m_autoRotate->setChecked(grid.autoRotate);
+    m_mixed->setChecked(grid.mixedOrientation);
     QString cells = kCount;
     if (grid.cells.cells == core::GridCells::Size) {
         // Without auto-rotation a cell lies as given, so it must match that way.
@@ -242,12 +255,26 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
 
     const int photos = static_cast<int>(images.size());
     const int sheets = result.layout.sheetCount();
-    QString text = tr("Cells %1, %2 × %3 on a %4 sheet\n")
-                       .arg(formatSize(plan.cellSize, input.unit))
-                       .arg(plan.columns)
-                       .arg(plan.rows)
-                       .arg(plan.orientation == core::Orientation::Portrait ? tr("portrait")
-                                                                            : tr("landscape"));
+    const QString orientation = plan.orientation == core::Orientation::Portrait
+                                    ? tr("portrait")
+                                    : tr("landscape");
+    QString text;
+    if (plan.mixesOrientations()) {
+        const core::GridBlock &turned = plan.blocks[1];
+        text = tr("Cells %1, %2 × %3 and %4 × %5 turned on a %6 sheet\n")
+                   .arg(formatSize(plan.cellSize, input.unit))
+                   .arg(plan.columns)
+                   .arg(plan.rows)
+                   .arg(turned.columns)
+                   .arg(turned.rows)
+                   .arg(orientation);
+    } else {
+        text = tr("Cells %1, %2 × %3 on a %4 sheet\n")
+                   .arg(formatSize(plan.cellSize, input.unit))
+                   .arg(plan.columns)
+                   .arg(plan.rows)
+                   .arg(orientation);
+    }
     text += photos == 1 ? tr("1 photo") : tr("%1 photos").arg(photos);
     if (const int each = core::copiesPerImage(plan, copies()); each > 1)
         text += tr(", %1 copies each,").arg(each);
@@ -302,6 +329,7 @@ QVariantMap GridPanel::settings() const
         {QStringLiteral("copies"), m_copies->value()},
         {QStringLiteral("fillSheets"), m_fillSheets->isChecked()},
         {QStringLiteral("autoRotate"), m_autoRotate->isChecked()},
+        {QStringLiteral("mixedOrientation"), m_mixed->isChecked()},
     };
 }
 
@@ -328,6 +356,8 @@ void GridPanel::setSettings(const QVariantMap &settings)
         m_fillSheets->setChecked(settings.value(QStringLiteral("fillSheets")).toBool());
     if (settings.contains(QStringLiteral("autoRotate")))
         m_autoRotate->setChecked(settings.value(QStringLiteral("autoRotate")).toBool());
+    if (settings.contains(QStringLiteral("mixedOrientation")))
+        m_mixed->setChecked(settings.value(QStringLiteral("mixedOrientation")).toBool());
 }
 
 std::vector<SettingName> GridPanel::settingNames() const
@@ -344,6 +374,7 @@ std::vector<SettingName> GridPanel::settingNames() const
         {QStringLiteral("copies"), labelText(tr("Copies:"))},
         {QStringLiteral("fillSheets"), labelText(tr("A sheet of each"))},
         {QStringLiteral("autoRotate"), labelText(tr("Turn photos to fit"))},
+        {QStringLiteral("mixedOrientation"), labelText(tr("Mix portrait and landscape cells"))},
     };
 }
 

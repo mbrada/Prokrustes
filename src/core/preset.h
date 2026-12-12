@@ -103,6 +103,9 @@ struct GridSettings
     CellSettings cells;
     CellSizing sizing = CellSizing::Fill;
     bool autoRotate = true;
+    // Cells of a given size lying both ways on a sheet when that fits more
+    // (GridSpec::mixedOrientation).
+    bool mixedOrientation = false;
     // Cells for each image: 1, more to repeat it (business cards, labels), or kFillSheet
     // for a sheet of each.
     int copies = 1;
@@ -152,7 +155,9 @@ inline constexpr int kPresetVersion = 1;
 // "relative", "blackPointCompensation": true}; RGB, the default, leaves it out, so
 // versions that predate it read the preset as they always did.
 // Cells have "gap", between columns and rows, and "rowGap" when the rows differ; a grid
-// has "copies" (a number, or "fill" for a sheet of each) when that is not 1.
+// has "copies" (a number, or "fill" for a sheet of each) when that is not 1, and
+// "mixedOrientation": true when its cells may lie both ways on a sheet; versions that
+// predate it lay them one way.
 QJsonObject presetToJson(const LayoutPreset &preset);
 
 // A preset from JSON as presetToJson() writes it. Missing values keep their defaults, so

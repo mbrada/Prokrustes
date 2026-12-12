@@ -156,6 +156,7 @@ private slots:
     void posterAssemblySheet();
     void gridPrintsEveryImage();
     void gridRepeatsImages();
+    void gridMixesOrientations();
     void contactSheetOfTheImages();
     void appliesBuiltInPresets();
     void savesAndDeletesPresets();
@@ -963,6 +964,45 @@ void TestMainWindow::gridRepeatsImages()
     fill->setChecked(false);
     copies->setValue(1);
     QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(2));
+}
+
+void TestMainWindow::gridMixesOrientations()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QVERIFY(addPhotos(w.window, w.dir, 3));
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(2);
+    child<bb::app::LengthSpinBox>(w.window, "margin")->setPoints(bb::core::mmToPt(5.0));
+    auto *cells = child<QComboBox>(w.window, "gridCells");
+    auto *mixed = child<QCheckBox>(w.window, "gridMixed");
+    // Columns and rows share the sheet evenly: there is nothing to mix.
+    QVERIFY(!mixed->isEnabled());
+
+    // Two 10 x 15 cm cells fit on A4 one way; a third fits across below them.
+    cells->setCurrentIndex(cells->findData(QStringLiteral("10x15cm")));
+    QVERIFY(mixed->isEnabled());
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(2));
+    mixed->setChecked(true);
+    QCOMPARE(w.window.layout().sheetCount(), 2);
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(3));
+    QVERIFY2(summaryText(w.window).contains(
+                 QStringLiteral("Cells 100 × 150 mm, 2 × 1 and 1 × 1 turned on a portrait sheet")),
+             qPrintable(summaryText(w.window)));
+    QVERIFY(w.window.currentPreset().grid.mixedOrientation);
+    saveScreenshot(w.window, QStringLiteral("mainwindow-mixed.png"));
+
+    // Photos that keep their orientation leave nothing to mix either.
+    child<QCheckBox>(w.window, "gridAutoRotate")->setChecked(false);
+    QVERIFY(!mixed->isEnabled());
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(2));
+    child<QCheckBox>(w.window, "gridAutoRotate")->setChecked(true);
+
+    // A preset brings it back.
+    bb::core::LayoutPreset preset = w.window.currentPreset();
+    mixed->setChecked(false);
+    w.window.applyPreset(preset);
+    QVERIFY(mixed->isChecked());
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(3));
 }
 
 void TestMainWindow::contactSheetOfTheImages()

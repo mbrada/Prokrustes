@@ -156,6 +156,13 @@ bb_add_cli_test(cli_grid_copies grid --cell 85x55mm --margin 5mm --copies 7 ${sa
 bb_add_cli_test(cli_grid_labels grid --cell 63.5x38.1mm --margin 7mm --orientation portrait
                 --gap 2.54mm --row-gap 0 --copies fill --no-marks
     EXPECT "3 .+ 7 cells of 63.5 .+ 38.1 mm on A4 portrait: 1 photo, 21 copies each, on 1 sheet")
+# 10 x 15 cm on A4: two upright, and with --mixed a third across below them.
+bb_add_cli_test(cli_grid_mixed grid --cell 10x15cm --margin 5mm --mixed --cut-lines ${sample}
+                ${sample}
+    EXPECT "2 .+ 1 cells of 100 .+ 150 mm and 1 .+ 1 turned on A4 portrait: 3 photos on 1 sheet")
+bb_add_cli_test(cli_rejects_mixed_columns grid --columns 2 --rows 2 --mixed WILL_FAIL)
+bb_add_cli_test(cli_rejects_mixed_without_turning grid --cell 10x15cm --mixed --no-rotate
+    WILL_FAIL)
 bb_add_cli_test(cli_rejects_no_copies grid --copies 0 WILL_FAIL)
 bb_add_cli_test(cli_rejects_copies_for_contact contact --copies 2 WILL_FAIL)
 bb_add_cli_test(cli_grid_skips_unreadable grid --cell 9x13cm ${CMAKE_CURRENT_LIST_FILE}

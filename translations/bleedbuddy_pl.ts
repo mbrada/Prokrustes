@@ -379,6 +379,14 @@
         <translation>Obraca zdjęcie ułożone inaczej niż jego komórka i pozwala układać komórki o rozmiarze wydruku w obu orientacjach, aby zmieściło się ich więcej.</translation>
     </message>
     <message>
+        <source>Mix portrait and landscape cells</source>
+        <translation>Łącz komórki pionowe i poziome</translation>
+    </message>
+    <message>
+        <source>Lays some cells the other way, in a second grid beside the first, when that fits more on a sheet. A cut across the sheet parts the two grids. For cells of a print size, with photos turning to fit.</source>
+        <translation>Układa część komórek w drugą stronę, w drugiej siatce obok pierwszej, gdy dzięki temu na arkuszu zmieści się więcej. Obie siatki rozdziela cięcie przez cały arkusz. Dla komórek o stałym formacie, z obracaniem zdjęć.</translation>
+    </message>
+    <message>
         <source>Cells:</source>
         <translation>Komórki:</translation>
     </message>
@@ -421,6 +429,12 @@
     <message>
         <source>Automatic (most photos)</source>
         <translation>Automatyczna (najwięcej zdjęć)</translation>
+    </message>
+    <message>
+        <source>Cells %1, %2 × %3 and %4 × %5 turned on a %6 sheet
+</source>
+        <translation>Komórki %1, %2 × %3 i %4 × %5 obrócone na arkuszu %6
+</translation>
     </message>
     <message>
         <source>Cells %1, %2 × %3 on a %4 sheet

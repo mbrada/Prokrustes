@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace bb::core {
 namespace {
@@ -48,7 +49,8 @@ bool gapFitsBleed(double gap, double bleed)
     return isOneCut(gap) || gap >= 2.0 * bleed - kEpsilon;
 }
 
-GridPlan planFor(const GridSpec &spec, Orientation orientation, QSizeF portraitPaper)
+// A plan with the settings of `spec` for `orientation`, without cells yet.
+GridPlan emptyPlan(const GridSpec &spec, Orientation orientation, QSizeF portraitPaper)
 {
     GridPlan plan;
     plan.orientation = orientation;
@@ -59,16 +61,52 @@ GridPlan planFor(const GridSpec &spec, Orientation orientation, QSizeF portraitP
     plan.sizing = spec.sizing;
     plan.bleed = spec.bleed;
     plan.autoRotate = spec.autoRotate;
+    return plan;
+}
 
-    // The bleed round the outside of the grid has to print too.
-    const double b = spec.bleed;
-    const QRectF area = printableArea(plan.sheetSize, spec.margins).marginsRemoved({b, b, b, b});
+// Where the cells of `plan` go: inside the margins, less the bleed round the outside of
+// the grid, which has to print too. Empty, with the plan's error set, without room.
+QRectF cellArea(GridPlan &plan)
+{
+    const double b = plan.bleed;
+    const QRectF area = printableArea(plan.sheetSize, plan.margins).marginsRemoved({b, b, b, b});
     if (area.width() <= kEpsilon || area.height() <= kEpsilon) {
         plan.error = b > 0.0 ? Tr::tr("The margins and the bleed leave no room for the grid.")
                              : Tr::tr("The margins leave no room for the grid on the sheet.");
-        return plan;
+        return {};
     }
+    return area;
+}
 
+// The size of `columns` × `rows` cells of `cell` with the gaps between them.
+QSizeF blockSize(const GridPlan &plan, int columns, int rows, QSizeF cell)
+{
+    return QSizeF(columns * cell.width() + (columns - 1) * plan.columnGap,
+                  rows * cell.height() + (rows - 1) * plan.rowGap);
+}
+
+// Adds a block of cells to the plan with its top-left corner at `topLeft`.
+void addBlock(GridPlan &plan, QPointF topLeft, int columns, int rows, QSizeF cell)
+{
+    plan.blocks.push_back({columns, rows, cell, plan.cellsPerSheet()});
+    plan.cells.reserve(static_cast<size_t>(plan.cellsPerSheet() + columns * rows));
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < columns; ++column) {
+            plan.cells.emplace_back(QPointF(topLeft.x() + column * (cell.width() + plan.columnGap),
+                                            topLeft.y() + row * (cell.height() + plan.rowGap)),
+                                    cell);
+        }
+    }
+}
+
+GridPlan planFor(const GridSpec &spec, Orientation orientation, QSizeF portraitPaper)
+{
+    GridPlan plan = emptyPlan(spec, orientation, portraitPaper);
+    const QRectF area = cellArea(plan);
+    if (!plan.isValid())
+        return plan;
+
+    const double b = spec.bleed;
     if (spec.cells == GridCells::Count) {
         plan.columns = spec.columns;
         plan.rows = spec.rows;
@@ -91,18 +129,122 @@ GridPlan planFor(const GridSpec &spec, Orientation orientation, QSizeF portraitP
         }
     }
 
-    const QSizeF cell = plan.cellSize;
-    const QSizeF block(plan.columns * cell.width() + (plan.columns - 1) * spec.columnGap,
-                       plan.rows * cell.height() + (plan.rows - 1) * spec.rowGap);
-    const QPointF origin = alignedRect(block, area).topLeft();
-    plan.cells.reserve(static_cast<size_t>(plan.cellsPerSheet()));
-    for (int row = 0; row < plan.rows; ++row) {
-        for (int column = 0; column < plan.columns; ++column) {
-            const QPointF topLeft(origin.x() + column * (cell.width() + spec.columnGap),
-                                  origin.y() + row * (cell.height() + spec.rowGap));
-            plan.cells.emplace_back(topLeft, cell);
+    const QSizeF block = blockSize(plan, plan.columns, plan.rows, plan.cellSize);
+    addBlock(plan, alignedRect(block, area).topLeft(), plan.columns, plan.rows, plan.cellSize);
+    return plan;
+}
+
+// Two blocks of cells lying different ways, the first above the second or left of it.
+struct Split
+{
+    bool stacked = true; // the first above the second; side by side otherwise
+    QSizeF firstCell;    // the second block's cells are these turned
+    int firstColumns = 0;
+    int firstRows = 0;
+    int secondColumns = 0;
+    int secondRows = 0;
+
+    int cellCount() const { return firstColumns * firstRows + secondColumns * secondRows; }
+};
+
+// Paper between the two blocks of a split across `gap`: the gap, or with none twice the
+// bleed, as the cells on either side of that cut do not line up and bleed in full.
+double splitGap(double gap, double bleed)
+{
+    return isOneCut(gap) ? 2.0 * bleed : gap;
+}
+
+// The split of an area into a block of `first` cells above a block of them turned that
+// holds the most cells, the first block as large as possible; nullopt without room for
+// both.
+std::optional<Split> stackedSplit(QSizeF area, QSizeF first, double columnGap, double rowGap,
+                                  double bleed)
+{
+    const QSizeF second = first.transposed();
+    const int firstColumns = cellsThatFit(area.width(), first.width(), columnGap);
+    const int secondColumns = cellsThatFit(area.width(), second.width(), columnGap);
+    if (firstColumns < 1 || secondColumns < 1)
+        return std::nullopt;
+    std::optional<Split> best;
+    for (int firstRows = cellsThatFit(area.height(), first.height(), rowGap); firstRows >= 1;
+         --firstRows) {
+        const double rest = area.height() - firstRows * first.height()
+                            - (firstRows - 1) * rowGap - splitGap(rowGap, bleed);
+        const int secondRows = cellsThatFit(rest, second.height(), rowGap);
+        if (secondRows < 1)
+            continue;
+        const Split split{true, first, firstColumns, firstRows, secondColumns, secondRows};
+        if (!best || split.cellCount() > best->cellCount())
+            best = split;
+    }
+    return best;
+}
+
+// The split of `area` into two blocks of the spec's cells, lying different ways, that
+// holds the most cells: one block above the other before side by side, and the cells as
+// given before turned for the first block, win a tie.
+std::optional<Split> bestSplit(const GridSpec &spec, QSizeF area)
+{
+    std::optional<Split> best;
+    const auto consider = [&best](const std::optional<Split> &split) {
+        if (split && (!best || split->cellCount() > best->cellCount()))
+            best = split;
+    };
+    const QSizeF cell = spec.cellSize;
+    for (const QSizeF first : {cell, cell.transposed()})
+        consider(stackedSplit(area, first, spec.columnGap, spec.rowGap, spec.bleed));
+    // Side by side is one above the other with width and height swapped.
+    for (const QSizeF first : {cell, cell.transposed()}) {
+        const std::optional<Split> turned = stackedSplit(
+            area.transposed(), first.transposed(), spec.rowGap, spec.columnGap, spec.bleed);
+        if (turned) {
+            consider(Split{false, first, turned->firstRows, turned->firstColumns,
+                           turned->secondRows, turned->secondColumns});
         }
     }
+    return best;
+}
+
+// The plan of `spec` for `orientation` with two blocks of cells lying different ways that
+// holds the most cells; nullopt when no two blocks fit.
+std::optional<GridPlan> mixedPlanFor(const GridSpec &spec, Orientation orientation,
+                                     QSizeF portraitPaper)
+{
+    GridPlan plan = emptyPlan(spec, orientation, portraitPaper);
+    const QRectF area = cellArea(plan);
+    if (!plan.isValid())
+        return std::nullopt;
+    const std::optional<Split> split = bestSplit(spec, area.size());
+    if (!split)
+        return std::nullopt;
+
+    const QSizeF firstCell = split->firstCell;
+    const QSizeF secondCell = firstCell.transposed();
+    const QSizeF first = blockSize(plan, split->firstColumns, split->firstRows, firstCell);
+    const QSizeF second = blockSize(plan, split->secondColumns, split->secondRows, secondCell);
+    QPointF firstAt, secondAt;
+    if (split->stacked) {
+        const double gap = splitGap(spec.rowGap, spec.bleed);
+        const QSizeF whole(std::max(first.width(), second.width()),
+                           first.height() + gap + second.height());
+        const QRectF box = alignedRect(whole, area);
+        firstAt = QPointF(box.left() + (whole.width() - first.width()) / 2.0, box.top());
+        secondAt = QPointF(box.left() + (whole.width() - second.width()) / 2.0,
+                           box.top() + first.height() + gap);
+    } else {
+        const double gap = splitGap(spec.columnGap, spec.bleed);
+        const QSizeF whole(first.width() + gap + second.width(),
+                           std::max(first.height(), second.height()));
+        const QRectF box = alignedRect(whole, area);
+        firstAt = QPointF(box.left(), box.top() + (whole.height() - first.height()) / 2.0);
+        secondAt = QPointF(box.left() + first.width() + gap,
+                           box.top() + (whole.height() - second.height()) / 2.0);
+    }
+    plan.columns = split->firstColumns;
+    plan.rows = split->firstRows;
+    plan.cellSize = firstCell;
+    addBlock(plan, firstAt, split->firstColumns, split->firstRows, firstCell);
+    addBlock(plan, secondAt, split->secondColumns, split->secondRows, secondCell);
     return plan;
 }
 
@@ -144,7 +286,8 @@ bool isBetter(const GridPlan &a, const GridPlan &b, double aspectRatio)
 }
 
 // The plan for one orientation of the sheet, with cells of a given size also turned
-// when the spec allows it and that is better.
+// when the spec allows it and that is better, and in two blocks when the spec mixes
+// orientations and they hold more cells.
 GridPlan bestPlanFor(const GridSpec &spec, Orientation orientation, QSizeF portraitPaper,
                      double aspectRatio)
 {
@@ -155,9 +298,12 @@ GridPlan bestPlanFor(const GridSpec &spec, Orientation orientation, QSizeF portr
     GridSpec turnedSpec = spec;
     turnedSpec.cellSize = cell.transposed();
     GridPlan turned = planFor(turnedSpec, orientation, portraitPaper);
-    if (!turned.isValid())
+    if (turned.isValid() && (!plan.isValid() || isBetter(turned, plan, aspectRatio)))
+        plan = std::move(turned);
+    if (!spec.mixedOrientation || !plan.isValid())
         return plan;
-    return !plan.isValid() || isBetter(turned, plan, aspectRatio) ? turned : plan;
+    std::optional<GridPlan> mixed = mixedPlanFor(spec, orientation, portraitPaper);
+    return mixed && mixed->cellsPerSheet() > plan.cellsPerSheet() ? std::move(*mixed) : plan;
 }
 
 // Which cells of one sheet hold a photo.
@@ -165,36 +311,58 @@ class Occupancy
 {
 public:
     explicit Occupancy(const GridPlan &plan)
-        : m_columns(plan.columns), m_rows(plan.rows),
-          m_cells(static_cast<size_t>(plan.cellsPerSheet()), false)
+        : m_cells(static_cast<size_t>(plan.cellsPerSheet()), false)
     {}
 
     void fill(int index) { m_cells[static_cast<size_t>(index)] = true; }
 
-    // False outside the grid.
-    bool at(int column, int row) const
+    // False outside the block.
+    bool at(const GridBlock &block, int column, int row) const
     {
-        return column >= 0 && column < m_columns && row >= 0 && row < m_rows
-            && m_cells[static_cast<size_t>(row * m_columns + column)];
+        return column >= 0 && column < block.columns && row >= 0 && row < block.rows
+            && m_cells[static_cast<size_t>(block.firstCell + row * block.columns + column)];
     }
 
 private:
-    int m_columns;
-    int m_rows;
     std::vector<bool> m_cells;
 };
 
-// The bleed past each edge of the cell in `column` and `row`: on every edge between two
-// cuts, and where neighbours share one cut, only on edges with no photo beyond them.
-QMarginsF cellBleed(const GridPlan &plan, const Occupancy &occupied, int column, int row)
+// Where cell `index` of a sheet lies.
+struct CellPosition
+{
+    const GridBlock &block;
+    int column;
+    int row;
+};
+
+CellPosition positionOf(const GridPlan &plan, int index)
+{
+    const auto block = std::find_if(plan.blocks.rbegin(), plan.blocks.rend(),
+                                    [index](const GridBlock &b) { return b.firstCell <= index; });
+    const int inBlock = index - block->firstCell;
+    return {*block, inBlock % block->columns, inBlock / block->columns};
+}
+
+const QRectF &cellAt(const GridPlan &plan, const GridBlock &block, int column, int row)
+{
+    return plan.cells[static_cast<size_t>(block.firstCell + row * block.columns + column)];
+}
+
+// The bleed past each edge of the cell at `at`: on every edge between two cuts, and
+// where neighbours share one cut, only on edges with no photo beyond them. The cut
+// between the blocks of a mixed plan is always two, or one without a bleed.
+QMarginsF cellBleed(const GridPlan &plan, const Occupancy &occupied, const CellPosition &at)
 {
     const double b = plan.bleed;
     const bool columnCuts = !isOneCut(plan.columnGap);
     const bool rowCuts = !isOneCut(plan.rowGap);
-    return QMarginsF(columnCuts || !occupied.at(column - 1, row) ? b : 0.0,
-                     rowCuts || !occupied.at(column, row - 1) ? b : 0.0,
-                     columnCuts || !occupied.at(column + 1, row) ? b : 0.0,
-                     rowCuts || !occupied.at(column, row + 1) ? b : 0.0);
+    const GridBlock &block = at.block;
+    const int column = at.column;
+    const int row = at.row;
+    return QMarginsF(columnCuts || !occupied.at(block, column - 1, row) ? b : 0.0,
+                     rowCuts || !occupied.at(block, column, row - 1) ? b : 0.0,
+                     columnCuts || !occupied.at(block, column + 1, row) ? b : 0.0,
+                     rowCuts || !occupied.at(block, column, row + 1) ? b : 0.0);
 }
 
 // Where the cuts go across cells `first` to `last` of a row or column, whose edges
@@ -213,48 +381,131 @@ std::vector<double> cutsAcross(int first, int last, bool oneCut, StartOf startOf
     return cuts;
 }
 
-// Crop marks, registration marks and cut lines around the cells in use.
+// The cells of a block in use, as the trims of its corner cells; empty without any.
+struct UsedCells
+{
+    int firstColumn = 0;
+    int lastColumn = -1;
+    int firstRow = 0;
+    int lastRow = -1;
+    QRectF box;
+
+    bool isEmpty() const { return lastColumn < 0; }
+};
+
+UsedCells usedCells(const GridPlan &plan, const GridBlock &block, const Occupancy &occupied)
+{
+    UsedCells used{block.columns, -1, block.rows, -1, {}};
+    for (int row = 0; row < block.rows; ++row) {
+        for (int column = 0; column < block.columns; ++column) {
+            if (!occupied.at(block, column, row))
+                continue;
+            used.firstColumn = std::min(used.firstColumn, column);
+            used.lastColumn = std::max(used.lastColumn, column);
+            used.firstRow = std::min(used.firstRow, row);
+            used.lastRow = std::max(used.lastRow, row);
+        }
+    }
+    if (!used.isEmpty()) {
+        used.box = cellAt(plan, block, used.firstColumn, used.firstRow)
+                       .united(cellAt(plan, block, used.lastColumn, used.lastRow));
+    }
+    return used;
+}
+
+// The free space from `box` to the edges of `area`.
+QMarginsF roomIn(const QRectF &area, const QRectF &box)
+{
+    return QMarginsF(box.left() - area.left(), box.top() - area.top(), area.right() - box.right(),
+                     area.bottom() - box.bottom());
+}
+
+// Whether a mark comes nearer to the picture of `box` and its bleed than marks come to
+// their own: one in line with the cut between two blocks may run along the other.
+bool crowds(const QLineF &mark, const QRectF &box, double bleed)
+{
+    const double clearance = bleed + kCropMarkOffset;
+    const QRectF zone = box.marginsAdded({clearance, clearance, clearance, clearance});
+    return std::min(mark.x1(), mark.x2()) < zone.right() - kEpsilon
+        && std::max(mark.x1(), mark.x2()) > zone.left() + kEpsilon
+        && std::min(mark.y1(), mark.y2()) < zone.bottom() - kEpsilon
+        && std::max(mark.y1(), mark.y2()) > zone.top() + kEpsilon;
+}
+
+// Appends the lines not there yet; two blocks may give the same mark.
+void appendNew(std::vector<QLineF> &lines, const std::vector<QLineF> &more)
+{
+    const auto near = [](QPointF a, QPointF b) {
+        return qAbs(a.x() - b.x()) <= kEpsilon && qAbs(a.y() - b.y()) <= kEpsilon;
+    };
+    for (const QLineF &line : more) {
+        if (std::none_of(lines.begin(), lines.end(), [&](const QLineF &other) {
+                return near(line.p1(), other.p1()) && near(line.p2(), other.p2());
+            }))
+            lines.push_back(line);
+    }
+}
+
+// Crop marks, registration marks and cut lines around the cells in use, for each block
+// on its own. The cut between two blocks comes first, so each block's marks stay on its
+// side of it: none in the space between them, and none along the other block.
 void addMarks(Sheet &sheet, const GridPlan &plan, const Occupancy &occupied,
               const MarkOptions &marks)
 {
-    int firstColumn = plan.columns, lastColumn = -1, firstRow = plan.rows, lastRow = -1;
-    for (int row = 0; row < plan.rows; ++row) {
-        for (int column = 0; column < plan.columns; ++column) {
-            if (!occupied.at(column, row))
-                continue;
-            firstColumn = std::min(firstColumn, column);
-            lastColumn = std::max(lastColumn, column);
-            firstRow = std::min(firstRow, row);
-            lastRow = std::max(lastRow, row);
-        }
-    }
-    if (lastColumn < 0)
-        return;
+    std::vector<UsedCells> used;
+    for (const GridBlock &block : plan.blocks)
+        used.push_back(usedCells(plan, block, occupied));
 
-    const auto cell = [&plan](int column, int row) -> const QRectF & {
-        return plan.cells[static_cast<size_t>(row * plan.columns + column)];
-    };
-    const std::vector<double> xs = cutsAcross(
-        firstColumn, lastColumn, isOneCut(plan.columnGap),
-        [&](int column) { return cell(column, 0).left(); },
-        [&](int column) { return cell(column, 0).right(); });
-    const std::vector<double> ys = cutsAcross(
-        firstRow, lastRow, isOneCut(plan.rowGap), [&](int row) { return cell(0, row).top(); },
-        [&](int row) { return cell(0, row).bottom(); });
-
-    const QRectF block = cell(firstColumn, firstRow).united(cell(lastColumn, lastRow));
     const double b = plan.bleed;
     const QMarginsF bleed(b, b, b, b);
     // Marks must stay inside the margins, where the printer reaches.
     const QRectF area = printableArea(plan.sheetSize, plan.margins);
-    const QMarginsF room(block.left() - area.left(), block.top() - area.top(),
-                         area.right() - block.right(), area.bottom() - block.bottom());
-    if (marks.cropMarks)
-        sheet.cropMarks = cutMarks(xs, ys, block, room, bleed);
-    if (marks.registrationMarks)
-        sheet.registrationMarks = registrationMarks(block, room, bleed);
-    if (marks.cutLines)
-        sheet.cutLines = cutLines(xs, ys, block.marginsAdded(bleed));
+    QRectF all;
+    for (size_t i = 0; i < plan.blocks.size(); ++i) {
+        const GridBlock &block = plan.blocks[i];
+        const UsedCells &cells = used[i];
+        if (cells.isEmpty())
+            continue;
+        const std::vector<double> xs = cutsAcross(
+            cells.firstColumn, cells.lastColumn, isOneCut(plan.columnGap),
+            [&](int column) { return cellAt(plan, block, column, 0).left(); },
+            [&](int column) { return cellAt(plan, block, column, 0).right(); });
+        const std::vector<double> ys = cutsAcross(
+            cells.firstRow, cells.lastRow, isOneCut(plan.rowGap),
+            [&](int row) { return cellAt(plan, block, 0, row).top(); },
+            [&](int row) { return cellAt(plan, block, 0, row).bottom(); });
+
+        const QRectF &box = cells.box;
+        QMarginsF room = roomIn(area, box);
+        std::vector<QRectF> others;
+        for (size_t j = 0; j < used.size(); ++j) {
+            const QRectF &other = used[j].box;
+            if (j == i || used[j].isEmpty())
+                continue;
+            others.push_back(other);
+            if (other.top() >= box.bottom() - kEpsilon)
+                room.setBottom(0.0);
+            if (other.bottom() <= box.top() + kEpsilon)
+                room.setTop(0.0);
+            if (other.left() >= box.right() - kEpsilon)
+                room.setRight(0.0);
+            if (other.right() <= box.left() + kEpsilon)
+                room.setLeft(0.0);
+        }
+        if (marks.cropMarks) {
+            std::vector<QLineF> lines = cutMarks(xs, ys, box, room, bleed);
+            std::erase_if(lines, [&](const QLineF &mark) {
+                return std::any_of(others.begin(), others.end(),
+                                   [&](const QRectF &other) { return crowds(mark, other, b); });
+            });
+            appendNew(sheet.cropMarks, lines);
+        }
+        if (marks.cutLines)
+            appendNew(sheet.cutLines, cutLines(xs, ys, box.marginsAdded(bleed)));
+        all = all.isNull() ? box : all.united(box);
+    }
+    if (marks.registrationMarks && !all.isNull())
+        sheet.registrationMarks = registrationMarks(all, roomIn(area, all), bleed);
 }
 
 // The bleed of the cell on the edges the photo reaches: a photo fitted inside its cell
@@ -356,9 +607,8 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
         Sheet sheet;
         sheet.size = plan.sheetSize;
         for (int index = 0; index < onSheet; ++index) {
-            const int column = index % plan.columns;
-            const int row = index / plan.columns;
-            if (!occupied.at(column, row))
+            const CellPosition at = positionOf(plan, index);
+            if (!occupied.at(at.block, at.column, at.row))
                 continue;
             const GridImage &image = imageOf(first + index);
             ImageAdjust adjust = image.adjust;
@@ -370,8 +620,7 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
             }
 
             const CellFill fill = fillCell(cell, plan.sizing, size.width() / size.height());
-            const QMarginsF bleed = photoBleed(cellBleed(plan, occupied, column, row),
-                                               fill.trim, cell);
+            const QMarginsF bleed = photoBleed(cellBleed(plan, occupied, at), fill.trim, cell);
             const QRectF share = bleedShare(fill.share, fill.trim.size(), bleed,
                                             uncroppedArea(adjust));
             sheet.placements.push_back({(first + index) / each, storedShare(share, adjust),

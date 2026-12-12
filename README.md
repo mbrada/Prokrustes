@@ -26,8 +26,9 @@ Screenshots and an overview are on the website,
   marks, and exact MediaBox, TrimBox and BleedBox in PDFs.
 - **Photo grids & contact sheets** — grids by rows and columns or by cell size, gutters, one or
   two cuts between photos, shared crop marks and cut lines, and auto-rotation to save paper;
-  contact sheets with captions. Images go into a list by drag and drop, in the order you give
-  them.
+  cells can lie both ways on one sheet when that fits more, such as three 10 × 15 cm photos
+  on A4, still cut with a guillotine; contact sheets with captions. Images go into a list by
+  drag and drop, in the order you give them.
 - **Step and repeat** — each image as many times as you need, or a whole sheet of it: business
   cards, ID photos and labels. Built-in presets fit common label sheets (Avery L7160, L7163,
   3474 and 5160, and the Herma sheets of the same layout) exactly.
@@ -161,6 +162,7 @@ bleedbuddy-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
 bleedbuddy-cli photo photo.jpg --rotate -1.5 --brightness 10 --contrast 15 --gamma 1.2
 bleedbuddy-cli grid holidays/ --cell 9x13cm --bleed 2mm --gap 4mm   # as many as fit per sheet
 bleedbuddy-cli grid a.jpg b.jpg c.jpg --columns 2 --rows 2 --cut-lines
+bleedbuddy-cli grid holidays/ --cell 10x15cm --margin 5mm --mixed  # three on A4, one across
 bleedbuddy-cli grid card.png --cell 85x55mm --margin 5mm --copies fill  # business cards
 bleedbuddy-cli grid cards.pdf --cell 85x55mm --bleed 3mm --copies fill  # each page, its own bleed
 bleedbuddy-cli poster design.pdf#page=2 --width 120cm   # page 2 of a PDF, sharp at any size
