@@ -39,7 +39,9 @@ public:
 
 private:
     void updateCellControls();
+    void updateBackControls();
     int copies() const; // for GridSettings::copies
+    core::BackSettings backs() const;
 
     QFormLayout *m_form = nullptr;
     QComboBox *m_cells = nullptr;
@@ -54,6 +56,11 @@ private:
     QCheckBox *m_fillSheets = nullptr;
     QCheckBox *m_autoRotate = nullptr;
     QCheckBox *m_mixed = nullptr;
+    QComboBox *m_backs = nullptr;
+    QComboBox *m_flip = nullptr;
+    LengthSpinBox *m_backRight = nullptr;
+    LengthSpinBox *m_backDown = nullptr;
+    QWidget *m_backOffset = nullptr; // the row of the two
 };
 
 } // namespace pk::app

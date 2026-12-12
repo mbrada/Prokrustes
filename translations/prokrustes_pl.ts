@@ -398,6 +398,46 @@
         <translation>Układa część komórek w drugą stronę, w drugiej siatce obok pierwszej, gdy dzięki temu na arkuszu zmieści się więcej. Obie siatki rozdziela cięcie przez cały arkusz. Dla komórek o stałym formacie, z obracaniem zdjęć.</translation>
     </message>
     <message>
+        <source>None</source>
+        <translation>Brak</translation>
+    </message>
+    <message>
+        <source>The last image on every back</source>
+        <translation>Ostatni obraz na każdym rewersie</translation>
+    </message>
+    <message>
+        <source>Every second image (front, back, …)</source>
+        <translation>Co drugi obraz (awers, rewers, …)</translation>
+    </message>
+    <message>
+        <source>Prints a back behind every photo, on the other side of the paper: one picture for all of them, such as the back of a business card, or each photo&apos;s next one in the list, such as the pages of a PDF with front and back.</source>
+        <translation>Drukuje rewers za każdym zdjęciem, na drugiej stronie papieru: jeden obraz dla wszystkich, np. tył wizytówki, albo dla każdego zdjęcia następny obraz na liście, np. strony PDF z awersem i rewersem.</translation>
+    </message>
+    <message>
+        <source>Long edge</source>
+        <translation>Dłuższa krawędź</translation>
+    </message>
+    <message>
+        <source>Short edge</source>
+        <translation>Krótsza krawędź</translation>
+    </message>
+    <message>
+        <source>Moves everything on the backs to the right, as you look at the back; a negative length moves it to the left. For a printer that prints the second side off.</source>
+        <translation>Przesuwa wszystko na rewersach w prawo, patrząc na rewers; ujemna długość przesuwa w lewo. Dla drukarki, która drukuje drugą stronę z przesunięciem.</translation>
+    </message>
+    <message>
+        <source>Moves everything on the backs down, as you look at the back; a negative length moves it up. For a printer that prints the second side off.</source>
+        <translation>Przesuwa wszystko na rewersach w dół, patrząc na rewers; ujemna długość przesuwa w górę. Dla drukarki, która drukuje drugą stronę z przesunięciem.</translation>
+    </message>
+    <message>
+        <source>right</source>
+        <translation>w prawo</translation>
+    </message>
+    <message>
+        <source>down</source>
+        <translation>w dół</translation>
+    </message>
+    <message>
         <source>Cells:</source>
         <translation>Komórki:</translation>
     </message>
@@ -434,6 +474,18 @@
         <translation>Kopie:</translation>
     </message>
     <message>
+        <source>Backs:</source>
+        <translation>Rewersy:</translation>
+    </message>
+    <message>
+        <source>Turn over on:</source>
+        <translation>Odwracaj wzdłuż:</translation>
+    </message>
+    <message>
+        <source>Move backs:</source>
+        <translation>Przesuń rewersy:</translation>
+    </message>
+    <message>
         <source>Grid</source>
         <translation>Siatka</translation>
     </message>
@@ -454,8 +506,18 @@
 </translation>
     </message>
     <message>
+        <source>
+The last photo has no back: add its back after it.</source>
+        <translation>
+Ostatnie zdjęcie nie ma rewersu: dodaj jego rewers za nim.</translation>
+    </message>
+    <message>
         <source>portrait</source>
         <translation>pionowym</translation>
+    </message>
+    <message>
+        <source>The edge the printer turns the paper over on for its second side, as its two-sided printing calls it. Each back lies behind its photo and reads upright when the cut piece is turned over sideways, as business cards are.</source>
+        <translation>Krawędź, wzdłuż której drukarka odwraca papier, aby drukować drugą stronę, tak jak nazywa ją jej druk dwustronny. Każdy rewers leży za swoim zdjęciem i po odwróceniu wyciętego elementu na bok, jak wizytówki, nie jest do góry nogami.</translation>
     </message>
     <message>
         <source>landscape</source>
@@ -480,6 +542,10 @@
     <message>
         <source> on %1 sheets</source>
         <translation> na %1 arkuszach</translation>
+    </message>
+    <message>
+        <source>, backs on the other side</source>
+        <translation>, rewersy na drugiej stronie</translation>
     </message>
     <message>
         <source>, %1 dpi or finer</source>
@@ -556,6 +622,10 @@ Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii ci�
     <message>
         <source>%1 × %2 px</source>
         <translation>%1 × %2 px</translation>
+    </message>
+    <message>
+        <source>%1 (back)</source>
+        <translation>%1 (rewers)</translation>
     </message>
     <message>
         <source>Low resolution, below %1 dpi: it will look soft in print.</source>
@@ -1002,6 +1072,10 @@ przy 150 dpi: %5</translation>
         <translation>z %1</translation>
     </message>
     <message>
+        <source>of %1, the back</source>
+        <translation>z %1, rewers</translation>
+    </message>
+    <message>
         <source>Preset “%1”</source>
         <translation>Ustawienie predefiniowane „%1”</translation>
     </message>
@@ -1074,6 +1148,14 @@ przy 150 dpi: %5</translation>
     <message>
         <source>Export and print sheets %1 only, of %2.</source>
         <translation>Eksport i druk tylko arkuszy %1 z %2.</translation>
+    </message>
+    <message>
+        <source>Sheet %1 goes without its other side, so printing both sides puts the wrong sheets back to back.</source>
+        <translation>Arkusz %1 nie ma wybranej drugiej strony, więc druk dwustronny złączyłby niewłaściwe arkusze.</translation>
+    </message>
+    <message>
+        <source>Sheets %1 go without their other side, so printing both sides puts the wrong sheets back to back.</source>
+        <translation>Arkusze %1 nie mają wybranej drugiej strony, więc druk dwustronny złączyłby niewłaściwe arkusze.</translation>
     </message>
     <message>
         <source>Export PDF</source>
@@ -1657,6 +1739,10 @@ lub 100 % zamiast dopasowania do strony.</translation>
         <translation>Liczba kopii nie może być ujemna.</translation>
     </message>
     <message>
+        <source>The last image prints on the backs: add the fronts before it.</source>
+        <translation>Ostatni obraz drukuje się na rewersach: dodaj przed nim awersy.</translation>
+    </message>
+    <message>
         <source>So many copies do not fit in one job.</source>
         <translation>Tyle kopii nie zmieści się w jednym zadaniu.</translation>
     </message>
@@ -1670,6 +1756,10 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>must be a length such as &quot;10 mm&quot;</source>
         <translation>musi być długością, np. &quot;10 mm&quot;</translation>
+    </message>
+    <message>
+        <source>must be a length such as &quot;-0.5 mm&quot;</source>
+        <translation>musi być długością, np. &quot;-0.5 mm&quot;</translation>
     </message>
     <message>
         <source>must be a size such as &quot;100 x 150 mm&quot;</source>

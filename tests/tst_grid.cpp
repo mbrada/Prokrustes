@@ -10,6 +10,7 @@
 #include <QTest>
 
 #include <algorithm>
+#include <optional>
 
 using namespace pk::core;
 
@@ -139,6 +140,15 @@ private slots:
     void mixedOrientationBleedsBetweenTheBlocks();
     void mixedMarksStayOnTheirSide();
     void mixedPhotosTakeCellsOfTheirWay();
+    void backsFollowTheirFronts();
+    void backsOnTheShortEdgeStandOnTheirHeads();
+    void backsInPairs();
+    void backsBleedWhereTheFrontsDo();
+    void backsMoveByTheOffset();
+    void backsOfTurnedFrontsTurnTheOtherWay();
+    void backsTurnToTheirCell();
+    void backsWithoutAPicture();
+    void backsInAMixedPlan();
 };
 
 void TestGrid::countSharesTheSheet()
@@ -971,6 +981,249 @@ void TestGrid::mixedPhotosTakeCellsOfTheirWay()
     QCOMPARE(kept.sheets[0].placements[0].image, 0);
     QCOMPARE(kept.sheets[0].placements[1].image, 1);
     QCOMPARE(kept.sheets[0].placements[1].quarterTurns, 1);
+}
+
+// Business cards on A4: 2 x 5 cells of 85 x 55 mm, the front's picture first and the
+// back's last.
+GridPlan cardPlan()
+{
+    return planGrid(sizeSpec(85.0, 55.0));
+}
+
+BackSettings backsOf(BackImages images, DuplexFlip flip = DuplexFlip::LongEdge)
+{
+    BackSettings backs;
+    backs.images = images;
+    backs.flip = flip;
+    return backs;
+}
+
+void TestGrid::backsFollowTheirFronts()
+{
+    const GridPlan plan = cardPlan();
+    const Layout layout = gridLayout(plan, photos(2), {}, kFillSheet, backsOf(BackImages::Last));
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    QCOMPARE(layout.duplex, std::optional<DuplexFlip>(DuplexFlip::LongEdge));
+    QCOMPARE(layout.sheetCount(), 2);
+    const Sheet &front = layout.sheets[0];
+    const Sheet &back = layout.sheets[1];
+    QVERIFY(!front.back);
+    QVERIFY(back.back);
+    QCOMPARE(back.size, front.size);
+    QCOMPARE(front.placements.size(), size_t(10));
+    QCOMPARE(back.placements.size(), size_t(10));
+    for (size_t i = 0; i < 10; ++i) {
+        QCOMPARE(front.placements[i].image, 0);
+        QCOMPARE(back.placements[i].image, 1);
+        // Upright A4 turns over sideways: each back lies behind its front, upright.
+        QCOMPARE(back.placements[i].trim,
+                 behind(front.placements[i].trim, plan.sheetSize, DuplexFlip::LongEdge));
+        QCOMPARE(back.placements[i].quarterTurns, 0);
+    }
+    // The grid is centred, so the backs fill the same cells, the first behind the second.
+    QCOMPARE(back.placements[0].trim, plan.cells[1]);
+    QCOMPARE(back.cropMarks.size(), front.cropMarks.size());
+
+    // Two fronts of one back: a sheet and a back of each.
+    const Layout two = gridLayout(plan, photos(3), {}, kFillSheet, backsOf(BackImages::Last));
+    QCOMPARE(two.sheetCount(), 4);
+    QCOMPARE(two.sheets[2].placements[0].image, 1);
+    QCOMPARE(two.sheets[3].placements[0].image, 2);
+    QVERIFY(two.sheets[3].back);
+
+    // One side: no backs, no duplex.
+    const Layout single = gridLayout(plan, photos(2), {}, kFillSheet);
+    QCOMPARE(single.sheetCount(), 2);
+    QVERIFY(!single.duplex);
+    QVERIFY(!single.sheets[1].back);
+    QCOMPARE(single.sheets[1].placements[0].image, 1);
+
+    // The last image alone is the back of nothing.
+    QCOMPARE(gridLayout(plan, photos(1), {}, 1, backsOf(BackImages::Last)).error,
+             QStringLiteral("The last image prints on the backs: add the fronts before it."));
+}
+
+void TestGrid::backsOnTheShortEdgeStandOnTheirHeads()
+{
+    const GridPlan plan = cardPlan();
+    const Layout layout = gridLayout(plan, photos(2), {}, kFillSheet,
+                                     backsOf(BackImages::Last, DuplexFlip::ShortEdge));
+    QCOMPARE(layout.duplex, std::optional<DuplexFlip>(DuplexFlip::ShortEdge));
+    const Sheet &front = layout.sheets[0];
+    const Sheet &back = layout.sheets[1];
+    for (size_t i = 0; i < 10; ++i) {
+        QCOMPARE(back.placements[i].trim,
+                 behind(front.placements[i].trim, plan.sheetSize, DuplexFlip::ShortEdge));
+        QCOMPARE(back.placements[i].quarterTurns, 2);
+    }
+    // The first card is top left; its back bottom left, in the last row.
+    QCOMPARE(back.placements[0].trim, plan.cells[8]);
+}
+
+void TestGrid::backsInPairs()
+{
+    // Front, back, front: the second front has no back, so its back stays blank.
+    const GridPlan plan = planGrid(countSpec(2, 2));
+    const Layout layout = gridLayout(plan, photos(3), {}, 1, backsOf(BackImages::Pairs));
+    QCOMPARE(layout.sheetCount(), 2);
+    const Sheet &front = layout.sheets[0];
+    QCOMPARE(front.placements.size(), size_t(2));
+    QCOMPARE(front.placements[0].image, 0);
+    QCOMPARE(front.placements[1].image, 2);
+    const Sheet &back = layout.sheets[1];
+    QCOMPARE(back.placements.size(), size_t(1));
+    QCOMPARE(back.placements[0].image, 1);
+    QCOMPARE(back.placements[0].trim, plan.cells[1]);
+
+    // Copies repeat each pair: a sheet of the first card, its back, a sheet of the second.
+    const Layout cards = gridLayout(cardPlan(), photos(4), {}, kFillSheet,
+                                    backsOf(BackImages::Pairs));
+    QCOMPARE(cards.sheetCount(), 4);
+    const int expected[] = {0, 1, 2, 3};
+    for (size_t sheet = 0; sheet < 4; ++sheet) {
+        QCOMPARE(cards.sheets[sheet].placements.size(), size_t(10));
+        QCOMPARE(cards.sheets[sheet].placements[0].image, expected[sheet]);
+        QCOMPARE(cards.sheets[sheet].back, sheet % 2 == 1);
+    }
+}
+
+void TestGrid::backsBleedWhereTheFrontsDo()
+{
+    // One cut between the cells: the front of the top-left cell bleeds left and up, its
+    // back, top right, right and up.
+    GridSpec spec = countSpec(2, 2);
+    spec.bleed = mmToPt(3.0);
+    const GridPlan plan = planGrid(spec);
+    const Layout layout = gridLayout(plan, photos(8), {}, 1, backsOf(BackImages::Pairs));
+    const Placement &front = layout.sheets[0].placements[0];
+    const Placement &back = layout.sheets[1].placements[0];
+    QVERIFY(nearMm(front.bleed, 3.0, 3.0, 0.0, 0.0));
+    QVERIFY(nearMm(back.bleed, 0.0, 3.0, 3.0, 0.0));
+    QCOMPARE(back.trim, behind(front.trim, plan.sheetSize, DuplexFlip::LongEdge));
+
+    // A front alone on its sheet bleeds all round, and so does its back.
+    const Layout alone = gridLayout(plan, photos(2), {}, 1, backsOf(BackImages::Pairs));
+    QVERIFY(nearMm(alone.sheets[1].placements[0].bleed, 3.0, 3.0, 3.0, 3.0));
+}
+
+void TestGrid::backsMoveByTheOffset()
+{
+    const GridPlan plan = cardPlan();
+    BackSettings backs = backsOf(BackImages::Last);
+    backs.offset = QPointF(mmToPt(0.5), mmToPt(-1.0));
+    MarkOptions marks;
+    marks.registrationMarks = true;
+    marks.cutLines = true;
+    const Layout layout = gridLayout(plan, photos(2), marks, kFillSheet, backs);
+    const Sheet &front = layout.sheets[0];
+    const Sheet &back = layout.sheets[1];
+    for (size_t i = 0; i < 10; ++i) {
+        QCOMPARE(back.placements[i].trim,
+                 behind(front.placements[i].trim, plan.sheetSize, backs.flip)
+                     .translated(backs.offset));
+    }
+    QVERIFY(!back.cropMarks.empty());
+    QCOMPARE(back.cropMarks.front(),
+             behind(front.cropMarks.front(), plan.sheetSize, backs.flip).translated(backs.offset));
+    QCOMPARE(back.registrationMarks.size(), front.registrationMarks.size());
+    QVERIFY(!front.cutLines.empty());
+    QVERIFY(back.cutLines.empty());
+}
+
+void TestGrid::backsOfTurnedFrontsTurnTheOtherWay()
+{
+    // Upright cards in cells across: each front turns a quarter to the right. Turned over
+    // sideways, the back of an upright card turns a quarter to the left, so that its top
+    // lies behind the top of the front; turned over top to bottom, to the right too.
+    const GridPlan plan = cardPlan();
+    std::vector<GridImage> images = photos(2);
+    images[0].size = QSizeF(550, 850);
+    images[1].size = QSizeF(550, 850);
+    const Layout sideways =
+        gridLayout(plan, images, {}, kFillSheet, backsOf(BackImages::Last));
+    QCOMPARE(sideways.sheets[0].placements[0].quarterTurns, 1);
+    QCOMPARE(sideways.sheets[1].placements[0].quarterTurns, 3);
+    const Layout topToBottom = gridLayout(plan, images, {}, kFillSheet,
+                                          backsOf(BackImages::Last, DuplexFlip::ShortEdge));
+    QCOMPARE(topToBottom.sheets[1].placements[0].quarterTurns, 1);
+
+    // Without turning photos to fit, the front stays as it is and so does its back.
+    GridSpec spec = sizeSpec(85.0, 55.0);
+    spec.autoRotate = false;
+    const Layout kept =
+        gridLayout(planGrid(spec), images, {}, kFillSheet, backsOf(BackImages::Last));
+    QCOMPARE(kept.sheets[0].placements[0].quarterTurns, 0);
+    QCOMPARE(kept.sheets[1].placements[0].quarterTurns, 0);
+}
+
+void TestGrid::backsTurnToTheirCell()
+{
+    // A front across with an upright back: the back turns a quarter to fit its cell, and
+    // its own turns count first.
+    const GridPlan plan = cardPlan();
+    std::vector<GridImage> images = photos(2);
+    images[1].size = QSizeF(200, 300);
+    const Layout layout = gridLayout(plan, images, {}, 1, backsOf(BackImages::Last));
+    const Placement &back = layout.sheets[1].placements[0];
+    QCOMPARE(back.quarterTurns, 1);
+    QCOMPARE(back.trim, behind(plan.cells[0], plan.sheetSize, DuplexFlip::LongEdge));
+    // The back fills its cell: turned across, it keeps its whole width there, which is
+    // the height of the picture as stored.
+    QVERIFY(qAbs(back.source.height() - 1.0) < kTolerance);
+    QVERIFY(back.source.width() < 1.0);
+
+    images[1].adjust.quarterTurns = 1;
+    QCOMPARE(gridLayout(plan, images, {}, 1, backsOf(BackImages::Last))
+                 .sheets[1]
+                 .placements[0]
+                 .quarterTurns,
+             1);
+    images[1].adjust.quarterTurns = 2;
+    QCOMPARE(gridLayout(plan, images, {}, 1, backsOf(BackImages::Last, DuplexFlip::ShortEdge))
+                 .sheets[1]
+                 .placements[0]
+                 .quarterTurns,
+             1);
+}
+
+void TestGrid::backsWithoutAPicture()
+{
+    // A back that cannot be read leaves the backs blank; their marks still print.
+    const GridPlan plan = cardPlan();
+    std::vector<GridImage> images = photos(2);
+    images[1].size = QSizeF();
+    const Layout layout = gridLayout(plan, images, {}, kFillSheet, backsOf(BackImages::Last));
+    QCOMPARE(layout.sheetCount(), 2);
+    QVERIFY(layout.sheets[1].placements.empty());
+    QCOMPARE(layout.sheets[1].cropMarks.size(), layout.sheets[0].cropMarks.size());
+    QVERIFY(layout.sheets[1].back);
+
+    // A front that cannot be read leaves its cell and the cell behind it empty.
+    images = photos(4);
+    images[0].size = QSizeF();
+    const Layout pairs = gridLayout(planGrid(countSpec(2, 1)), images, {}, 1,
+                                    backsOf(BackImages::Pairs));
+    QCOMPARE(pairs.sheets[1].placements.size(), size_t(1));
+    QCOMPARE(pairs.sheets[1].placements[0].image, 3);
+}
+
+void TestGrid::backsInAMixedPlan()
+{
+    // Two upright postcards and one across: each back lies behind its own front.
+    const GridPlan plan = planGrid(postcardSpec());
+    QVERIFY(plan.mixesOrientations());
+    const Layout layout = gridLayout(plan, photos(4), {}, 1, backsOf(BackImages::Last));
+    QCOMPARE(layout.sheetCount(), 2);
+    const Sheet &front = layout.sheets[0];
+    const Sheet &back = layout.sheets[1];
+    QCOMPARE(back.placements.size(), front.placements.size());
+    for (size_t i = 0; i < front.placements.size(); ++i) {
+        QCOMPARE(back.placements[i].image, 3);
+        QCOMPARE(back.placements[i].trim,
+                 behind(front.placements[i].trim, plan.sheetSize, DuplexFlip::LongEdge));
+        QCOMPARE(back.placements[i].quarterTurns,
+                 normalizedTurns(-front.placements[i].quarterTurns));
+    }
 }
 
 QTEST_GUILESS_MAIN(TestGrid)

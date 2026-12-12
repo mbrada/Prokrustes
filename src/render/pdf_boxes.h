@@ -22,6 +22,8 @@ bool canWritePageBoxes();
 // With `cmyk` it also turns the DeviceRGB colour space that QPdfWriter selects at the
 // start of every page, and never paints with in its CMYK colour model, into DeviceCMYK,
 // so a PDF/X file for a press holds no RGB at all (docs/adr/0003-colour-management.md).
+// An RGB PDF of a layout printed on both sides (Layout::duplex) asks viewers to print it
+// so, turning the paper over on the layout's edge (/Duplex, PDF 1.7).
 // Without qpdf it leaves the file as it is and succeeds.
 bool writePageBoxes(const QString &path, const core::Layout &layout, QString *error = nullptr,
                     bool cmyk = false);

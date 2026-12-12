@@ -5,6 +5,7 @@
 #include "batch/presetstore.h"
 #include "render/drawing.h"
 #include "render/imageio.h"
+#include "render/pdf_boxes.h"
 
 #include <QDir>
 #include <QFile>
@@ -82,6 +83,7 @@ private slots:
     void writesOnePdfPerImage();
     void combinesEverySheet();
     void gridOfEveryImage();
+    void gridWithBacks();
     void printsOnAPagedDevice();
     void followsThePrintResolution();
     void namesSoftImages();
@@ -244,6 +246,31 @@ void TestBatch::gridOfEveryImage()
     QCOMPARE(report.sheets, 1);
     QCOMPARE(report.problems.size(), size_t(1));
     QCOMPARE(QFileInfo(report.problems[0].path).fileName(), QStringLiteral("x.jpg"));
+}
+
+void TestBatch::gridWithBacks()
+{
+    // Business cards of two people with one back: a sheet of each and its back.
+    QTemporaryDir dir;
+    batch::BatchSpec spec;
+    spec.preset.mode = core::LayoutMode::Grid;
+    spec.preset.grid.cells.cells = core::GridCells::Size;
+    spec.preset.grid.cells.cellSize = QSizeF(core::mmToPt(85.0), core::mmToPt(55.0));
+    spec.preset.grid.copies = core::kFillSheet;
+    spec.preset.grid.backs.images = core::BackImages::Last;
+    for (const char *name : {"anna.png", "petr.png", "logo.png"})
+        spec.images.push_back({writePhoto(dir, QString::fromLatin1(name), 850, 550), {}});
+    spec.output = batch::BatchOutput::CombinedPdf;
+    spec.target = dir.filePath(QStringLiteral("cards.pdf"));
+
+    const batch::BatchReport report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QCOMPARE(report.images, 3);
+    QCOMPARE(report.sheets, 4);
+    QFile pdf(spec.target);
+    QVERIFY(pdf.open(QIODevice::ReadOnly));
+    if (render::canWritePageBoxes())
+        QVERIFY(pdf.readAll().contains("/Duplex /DuplexFlipLongEdge"));
 }
 
 void TestBatch::printsOnAPagedDevice()

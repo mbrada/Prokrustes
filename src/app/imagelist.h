@@ -37,6 +37,7 @@ struct ImageEntry
     bool adjusted = false; // setAdjust() set `adjust`, so reading it changes it no more
     QRectF trim; // the share of a PDF page inside its TrimBox, once read; empty otherwise
     double dpi = 0.0; // what it prints at in the window's layout; 0 when it does not print
+    bool back = false; // the window's layout prints it on backs
 
     bool isReady() const { return !loading && pixels.isValid() && !pixels.isEmpty(); }
 };
@@ -122,6 +123,9 @@ public:
     // print), and the limit below which it prints soft: the list shows the resolution, and
     // a warning on the icons of soft images. changed() does not follow.
     void setResolutions(const std::vector<double> &dpi, int softLimit);
+    // The images, by index, that the window's layout prints on backs: the list says so
+    // after their names. changed() does not follow.
+    void setBackImages(const std::vector<int> &indices);
 
     // Thumbnails are at most this many pixels on their longer side.
     static constexpr int kThumbnailSide = 384;

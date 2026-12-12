@@ -92,6 +92,22 @@ void useCmykForRgb(QPDFPageObjectHelper &page)
         pattern.setArrayItem(1, QPDFObjectHandle::newName("/DeviceCMYK"));
 }
 
+// Asks PDF viewers to print the document on both sides of the paper, turning it over on
+// `flip`: /Duplex in the viewer preferences, from PDF 1.7.
+void setDuplex(QPDF &pdf, QPDFWriter &writer, core::DuplexFlip flip)
+{
+    QPDFObjectHandle root = pdf.getRoot();
+    QPDFObjectHandle preferences = root.getKey("/ViewerPreferences");
+    if (!preferences.isDictionary())
+        preferences = QPDFObjectHandle::newDictionary();
+    preferences.replaceKey("/Duplex", QPDFObjectHandle::newName(
+                                          flip == core::DuplexFlip::LongEdge
+                                              ? "/DuplexFlipLongEdge"
+                                              : "/DuplexFlipShortEdge"));
+    root.replaceKey("/ViewerPreferences", preferences);
+    writer.setMinimumPDFVersion("1.7");
+}
+
 // A box of a page as a rectangle in user space, whichever corners the PDF gives.
 QRectF boxRect(QPDFObjectHandle box)
 {
@@ -210,6 +226,9 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
         }
 
         QPDFWriter writer(pdf);
+        // PDF/X-4 predates the preference, and a press prints both sides its own way.
+        if (layout.duplex && !cmyk)
+            setDuplex(pdf, writer, *layout.duplex);
         writer.setOutputMemory();
         writer.write();
         // A std::shared_ptr, or a PointerHolder before qpdf 11.

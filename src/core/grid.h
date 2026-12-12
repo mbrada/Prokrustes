@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core/adjust.h"
+#include "core/duplex.h"
 #include "core/layout.h"
 #include "core/sheet.h"
 
@@ -123,8 +124,12 @@ inline constexpr int kFillSheet = 0;
 // no photo, beyond it. Marks show each cut once, around the cells in use, as far as the
 // margins leave room. An invalid plan, no images or a negative number of copies give a
 // layout with an error.
+// With `backs` on, the images part into fronts and backs (duplexImages()) and every sheet
+// of fronts is followed by its back (backSheet()): each front's back image fills the cell
+// behind it, by the same rules, turned with backTurns() and then to lie like the cell, and
+// bleeds where the front does. A front without a back image leaves its back blank.
 Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
-                  const MarkOptions &marks = {}, int copies = 1);
+                  const MarkOptions &marks = {}, int copies = 1, const BackSettings &backs = {});
 
 // How many cells each image gets with `copies` in a grid of `plan`: `copies` itself, or
 // the cells of a sheet for kFillSheet.

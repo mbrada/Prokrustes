@@ -4,6 +4,20 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
+## Unreleased
+
+- **Backs for two-sided printing.** *Backs* on the Grid tab, or `--backs` on the command
+  line, prints a back behind every photo of a grid on the other side of the paper: the last
+  image behind all the others, such as the back of a business card, or every second image
+  behind the one before it, such as the two pages of a card's PDF. Each sheet is followed by
+  its back, laid out so that every back lands behind its front whether the printer turns the
+  paper over on its long edge or its short one (*Turn over on*, `--flip`), and reads upright
+  when the cut card is turned over sideways. *Move backs* (`--back-offset`) makes up for a
+  printer that prints the second side off. Printing sets the printer to print both sides,
+  PDFs ask viewers to, the image list marks the backs, and the summary warns when the sheets
+  chosen to print part a front from its back. Presets and job files keep the setting as
+  `backs`.
+
 ## 0.3.0 — 2026-12-12
 
 The first release as Prokrustes, the new name of BleedBuddy: photos straight from a phone in

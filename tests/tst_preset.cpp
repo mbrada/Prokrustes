@@ -71,7 +71,10 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
         return sameCells(a.grid.cells, b.grid.cells) && a.grid.sizing == b.grid.sizing
                && a.grid.autoRotate == b.grid.autoRotate
                && a.grid.mixedOrientation == b.grid.mixedOrientation
-               && a.grid.copies == b.grid.copies;
+               && a.grid.copies == b.grid.copies && a.grid.backs.images == b.grid.backs.images
+               && a.grid.backs.flip == b.grid.backs.flip
+               && near(a.grid.backs.offset.x(), b.grid.backs.offset.x())
+               && near(a.grid.backs.offset.y(), b.grid.backs.offset.y());
     case LayoutMode::Contact:
         return sameCells(a.contact.cells, b.contact.cells)
                && a.contact.captions == b.contact.captions && a.contact.title == b.contact.title;
@@ -228,6 +231,14 @@ void TestPreset::roundTrips_data()
     postcards.grid.mixedOrientation = true;
     QTest::newRow("grid mixed") << postcards;
 
+    LayoutPreset duplex;
+    duplex.mode = LayoutMode::Grid;
+    duplex.grid.copies = kFillSheet;
+    duplex.grid.backs.images = BackImages::Pairs;
+    duplex.grid.backs.flip = DuplexFlip::ShortEdge;
+    duplex.grid.backs.offset = QPointF(mmToPt(-0.5), mmToPt(1.25));
+    QTest::newRow("grid backs") << duplex;
+
     LayoutPreset contact;
     contact.mode = LayoutMode::Contact;
     contact.contact.cells.columns = 6;
@@ -316,6 +327,14 @@ void TestPreset::writesReadableJson()
     grid.grid.mixedOrientation = true;
     QCOMPARE(presetToJson(grid).value(u"grid").toObject().value(u"mixedOrientation"),
              QJsonValue(true));
+    // So do backs, with an offset only when there is one.
+    QVERIFY(!presetToJson(grid).value(u"grid").toObject().contains(u"backs"));
+    grid.grid.backs.images = BackImages::Last;
+    QCOMPARE(presetToJson(grid).value(u"grid").toObject().value(u"backs").toObject(),
+             json(R"({"images": "last", "flip": "long-edge"})"));
+    grid.grid.backs.offset = QPointF(0.0, mmToPt(-0.3));
+    QCOMPARE(presetToJson(grid).value(u"grid").toObject().value(u"backs").toObject(),
+             json(R"({"images": "last", "flip": "long-edge", "down": "-0.3 mm"})"));
 }
 
 void TestPreset::readsShortPresets()
@@ -345,6 +364,16 @@ void TestPreset::readsShortPresets()
     QVERIFY(near(labels->grid.cells.columnGap, mmToPt(2.54)));
     QCOMPARE(labels->grid.cells.rowGap, 0.0);
     QCOMPARE(labels->grid.copies, kFillSheet);
+    QVERIFY(!labels->grid.backs.isOn());
+    // Backs flip on the long edge unless told otherwise; offsets may be plain millimetres.
+    const std::optional<LayoutPreset> cards = presetFromJson(
+        json(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                 "grid": {"backs": {"images": "pairs", "right": -1, "down": "0.5mm"}}})"));
+    QVERIFY(cards);
+    QCOMPARE(cards->grid.backs.images, BackImages::Pairs);
+    QCOMPARE(cards->grid.backs.flip, DuplexFlip::LongEdge);
+    QVERIFY(near(cards->grid.backs.offset.x(), mmToPt(-1.0)));
+    QVERIFY(near(cards->grid.backs.offset.y(), mmToPt(0.5)));
     // Everything else keeps the defaults of a fresh window.
     QCOMPARE(grid->orientation, OrientationMode::Auto);
     QVERIFY(grid->marks.cropMarks);
@@ -434,6 +463,21 @@ void TestPreset::rejectsBadPresets_data()
                           "grid": {"copies": 0}})")
         << QStringLiteral("Invalid preset: \"grid.copies\" must be a whole number from 1 to "
                           "10000, or \"fill\".");
+    QTest::newRow("backs")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "grid": {"backs": {"images": "first"}}})")
+        << QStringLiteral("Invalid preset: \"grid.backs.images\" must be one of none, last, "
+                          "pairs.");
+    QTest::newRow("back flip")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "grid": {"backs": {"images": "last", "flip": "left"}}})")
+        << QStringLiteral("Invalid preset: \"grid.backs.flip\" must be one of long-edge, "
+                          "short-edge.");
+    QTest::newRow("back offset")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "grid": {"backs": {"images": "last", "right": "far"}}})")
+        << QStringLiteral("Invalid preset: \"grid.backs.right\" must be a length such as "
+                          "\"-0.5 mm\".");
     QTest::newRow("copies as words")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
                           "grid": {"copies": "sheet"}})")

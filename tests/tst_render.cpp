@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "core/duplex.h"
 #include "core/paper.h"
 #include "core/photo.h"
 #include "core/poster.h"
@@ -155,6 +156,7 @@ private slots:
     void writesExactPageBoxes();
     void drawsMarksInTheirColours();
     void exportsPdfX4();
+    void asksViewersToPrintBothSides();
     void failsWhenImageIsMissing();
     void rejectsEmptyLayout();
 
@@ -627,6 +629,46 @@ void TestRender::exportsPdfX4()
     const QByteArray rgb = readFile(rgbPath);
     QVERIFY(!rgb.contains("/GTS_PDFX"));
     QVERIFY(!rgb.contains("/ColorSpace /DeviceCMYK"));
+}
+
+void TestRender::asksViewersToPrintBothSides()
+{
+    if (!render::canWritePageBoxes())
+        QSKIP("Built without qpdf (PK_WITH_QPDF=OFF).");
+    // A sheet and its back, turned over on the short edge.
+    core::Layout layout;
+    core::Sheet front;
+    front.size = core::findPaperFormat(u"A4")->sizePt();
+    front.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(100, 100, 200, 100), {}, 0, 0.0});
+    core::Sheet back = core::backSheet(front, core::DuplexFlip::ShortEdge, {});
+    back.placements = front.placements;
+    layout.sheets = {front, back};
+    layout.duplex = core::DuplexFlip::ShortEdge;
+
+    const QString path = m_dir.filePath(QStringLiteral("duplex.pdf"));
+    QString error;
+    const render::ImageSource blue = render::singleImage(solidImage(Qt::blue));
+    QVERIFY2(render::exportPdf(path, layout, blue, {}, &error), qPrintable(error));
+    const QByteArray pdf = readFile(path);
+    QCOMPARE(pdfPageCount(pdf), 2);
+    QVERIFY(pdf.startsWith("%PDF-1.7"));
+    QVERIFY(pdf.contains("/Duplex /DuplexFlipShortEdge"));
+
+    // One side asks for nothing.
+    layout.duplex.reset();
+    QVERIFY(render::exportPdf(path, layout, blue, {}, &error));
+    QVERIFY(!readFile(path).contains("/Duplex"));
+
+    // Nor does PDF/X for a press, which predates the preference.
+    layout.duplex = core::DuplexFlip::LongEdge;
+    core::ColourSettings colour;
+    colour.cmyk = true;
+    const std::optional<render::ColourConverter> cmyk = render::pdfConverter(colour, &error);
+    QVERIFY2(cmyk && cmyk->isValid(), qPrintable(error));
+    QVERIFY(render::exportPdf(path, layout, blue, *cmyk, &error));
+    const QByteArray press = readFile(path);
+    QVERIFY(press.startsWith("%PDF-1.6"));
+    QVERIFY(!press.contains("/Duplex"));
 }
 
 void TestRender::failsWhenImageIsMissing()

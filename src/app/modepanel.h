@@ -84,6 +84,7 @@ struct LayoutResult
     core::Layout layout;
     QString summary;  // plain text shown below the settings
     QSizeF printSize; // the printed picture: the whole poster, the photo frame
+    std::vector<int> backImages; // images of the list that print on backs, by index
 };
 
 // The settings of one layout mode (poster, photo, …) on its tab of the window.

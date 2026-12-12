@@ -11,6 +11,7 @@
 #include <QString>
 #include <Qt>
 
+#include <optional>
 #include <vector>
 
 namespace pk::core {
@@ -46,6 +47,10 @@ struct SheetLabel
     bool onPicture = false; // over a picture: the text gets paper behind it, to stay readable
 };
 
+// The edge a sheet turns over on between its two sides, as printers name their two-sided
+// printing: on its long edge like a book upright, on its short edge like a notepad.
+enum class DuplexFlip { LongEdge, ShortEdge };
+
 // Everything printed on one sheet, in points with the origin in its top-left corner.
 // Core decides where things go; the renderer decides only how they look.
 struct Sheet
@@ -53,6 +58,9 @@ struct Sheet
     QSizeF size; // as printed: wider than tall means landscape
     // What people call the sheet besides its number, such as a poster's "B3"; may be empty.
     QString name;
+    // The other side of the sheet before it, upright as the printer prints it after
+    // turning the paper over on the layout's DuplexFlip.
+    bool back = false;
     std::vector<Placement> placements;
     std::vector<QLineF> cropMarks;          // show where to cut
     std::vector<QLineF> cutLines;           // where to cut, drawn across the pieces
@@ -70,6 +78,9 @@ struct Layout
 {
     QString error; // empty when the layout is usable
     std::vector<Sheet> sheets;
+    // For printing on both sides: how the paper turns over, each front followed by its
+    // back; nullopt for one side.
+    std::optional<DuplexFlip> duplex;
 
     bool isValid() const { return error.isEmpty(); }
     int sheetCount() const { return static_cast<int>(sheets.size()); }

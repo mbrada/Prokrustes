@@ -896,7 +896,10 @@ void MainWindow::showSheet(int index)
 void MainWindow::updateSheetControls()
 {
     const int sheets = std::max(1, m_result.layout.sheetCount());
-    m_sheetCount->setText(tr("of %1").arg(sheets));
+    const int shown = m_sheet->value() - 1;
+    const bool back = shown < m_result.layout.sheetCount()
+                      && m_result.layout.sheets[static_cast<size_t>(shown)].back;
+    m_sheetCount->setText(back ? tr("of %1, the back").arg(sheets) : tr("of %1").arg(sheets));
     m_sheet->setEnabled(sheets > 1);
     m_previousSheet->setEnabled(m_sheet->value() > 1);
     m_nextSheet->setEnabled(m_sheet->value() < sheets);
@@ -1400,6 +1403,7 @@ void MainWindow::updateLayout()
                                                        panel->usesAllImages())
                                      : std::vector<double>(),
                              input.softLimit());
+    m_images->setBackImages(m_result.backImages);
 
     const int sheets = m_result.layout.sheetCount();
     {
@@ -1453,6 +1457,18 @@ void MainWindow::updateSheetRange()
                     + tr("Export and print sheets %1 only, of %2.")
                           .arg(core::sheetRangeText(*chosen))
                           .arg(sheets);
+            const std::vector<int> unpaired = core::unpairedSheets(m_result.layout, *chosen);
+            if (unpaired.size() == 1) {
+                text += u' '
+                        + tr("Sheet %1 goes without its other side, so printing both sides "
+                             "puts the wrong sheets back to back.")
+                              .arg(unpaired.front() + 1);
+            } else if (!unpaired.empty()) {
+                text += u' '
+                        + tr("Sheets %1 go without their other side, so printing both sides "
+                             "puts the wrong sheets back to back.")
+                              .arg(core::sheetRangeText(unpaired));
+            }
         }
     }
     m_summary->setText(text);
@@ -1513,13 +1529,15 @@ void MainWindow::exportPdf()
         kStatusTimeoutMs);
 }
 
-bool MainWindow::askForPrinter(QPrinter &printer, const QString &title, QSizeF paperSize)
+bool MainWindow::askForPrinter(QPrinter &printer, const QString &title, QSizeF paperSize,
+                               std::optional<core::DuplexFlip> duplex)
 {
     // The printer used last, while it is there.
     const QString last = QSettings().value(QStringLiteral("print/printer")).toString();
     if (!last.isEmpty() && QPrinterInfo::availablePrinterNames().contains(last))
         printer.setPrinterName(last);
     printer.setPageSize(QPageSize(paperSize, QPageSize::Point, QString(), QPageSize::FuzzyMatch));
+    printBothSides(printer, duplex);
     QPrintDialog dialog(&printer, this);
     dialog.setWindowTitle(title);
     dialog.setOptions(QAbstractPrintDialog::PrintToFile | QAbstractPrintDialog::PrintShowPageSize);
@@ -1554,7 +1572,7 @@ void MainWindow::print()
     QPrinter printer(QPrinter::HighResolution);
     if (const ImageEntry *current = m_images->currentEntry())
         printer.setDocName(render::sourceBaseName(current->path));
-    if (!askForPrinter(printer, tr("Print"), input.paperSize))
+    if (!askForPrinter(printer, tr("Print"), input.paperSize, m_result.layout.duplex))
         return;
 
     // The dialog may have changed the paper, and the printer cannot print to the edge:

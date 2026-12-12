@@ -43,6 +43,7 @@ private slots:
     void refusesWhatIsNoSheet();
     void selectsSheets();
     void writesRanges();
+    void findsSidesWithoutTheirOtherSide();
 };
 
 void TestSheetRange::readsRanges_data()
@@ -116,6 +117,28 @@ void TestSheetRange::selectsSheets()
     QCOMPARE(selected.sheets[1].placements.front().source,
              layout.sheets[5].placements.front().source);
     QCOMPARE(selectSheets(layout, {9, -1}).sheetCount(), 0); // out of range: left out
+    QVERIFY(!selected.duplex);
+}
+
+void TestSheetRange::findsSidesWithoutTheirOtherSide()
+{
+    // Three sheets with backs; the third front has none after it here.
+    Layout layout = unnamed(5);
+    layout.sheets[1].back = true;
+    layout.sheets[3].back = true;
+    layout.duplex = DuplexFlip::LongEdge;
+    QCOMPARE(unpairedSheets(layout, {0, 1, 2, 3, 4}), std::vector<int>());
+    QCOMPARE(unpairedSheets(layout, {2, 3}), std::vector<int>());
+    QCOMPARE(unpairedSheets(layout, {0, 3, 4}), std::vector<int>({0, 3}));
+    QCOMPARE(unpairedSheets(layout, {1, 2}), std::vector<int>({1, 2}));
+    // The last front has no back to miss.
+    QCOMPARE(unpairedSheets(layout, {4}), std::vector<int>());
+    // A selection keeps the flip.
+    QCOMPARE(selectSheets(layout, {0, 1}).duplex, std::optional<DuplexFlip>(DuplexFlip::LongEdge));
+
+    // One side has no other side to miss.
+    layout.duplex.reset();
+    QCOMPARE(unpairedSheets(layout, {0, 3}), std::vector<int>());
 }
 
 void TestSheetRange::writesRanges()

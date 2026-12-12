@@ -19,6 +19,7 @@ pk_add_test(tst_adjust LIBS Prokrustes::Core)
 pk_add_test(tst_paper LIBS Prokrustes::Core)
 pk_add_test(tst_photo LIBS Prokrustes::Core)
 pk_add_test(tst_grid LIBS Prokrustes::Core)
+pk_add_test(tst_duplex LIBS Prokrustes::Core)
 pk_add_test(tst_contact LIBS Prokrustes::Core)
 pk_add_test(tst_resolution LIBS Prokrustes::Core)
 pk_add_test(tst_sheetrange LIBS Prokrustes::Core)
@@ -164,6 +165,19 @@ pk_add_cli_test(cli_rejects_mixed_columns grid --columns 2 --rows 2 --mixed WILL
 pk_add_cli_test(cli_rejects_mixed_without_turning grid --cell 10x15cm --mixed --no-rotate
     WILL_FAIL)
 pk_add_cli_test(cli_rejects_no_copies grid --copies 0 WILL_FAIL)
+# Business cards with the last image on every back, the paper turned over on its short edge.
+pk_add_cli_test(cli_grid_backs grid --cell 85x55mm --margin 5mm --copies fill --backs last
+                --flip short-edge --back-offset 0.5mm,-0.3mm ${sample}
+    EXPECT "2 .+ 5 cells of 85 .+ 55 mm on A4 portrait: 1 photo, 10 copies each, on 1 sheet with backs \\(short edge\\)")
+pk_add_cli_test(cli_grid_pairs_warns grid --columns 2 --rows 1 --backs pairs ${sample} ${sample}
+    EXPECT "warning: the last image has no back")
+pk_add_cli_test(cli_rejects_backs_alone grid --backs last WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_backs grid --backs first ${sample} WILL_FAIL)
+pk_add_cli_test(cli_rejects_flip_without_backs grid --flip short-edge ${sample} WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_flip grid --backs last --flip left ${sample} WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_back_offset grid --backs last --back-offset 1mm ${sample}
+    WILL_FAIL)
+pk_add_cli_test(cli_rejects_backs_for_photo photo --backs last WILL_FAIL)
 pk_add_cli_test(cli_rejects_copies_for_contact contact --copies 2 WILL_FAIL)
 pk_add_cli_test(cli_grid_skips_unreadable grid --cell 9x13cm ${CMAKE_CURRENT_LIST_FILE}
     EXPECT "cannot open .+ its cell stays empty")
@@ -209,6 +223,10 @@ if(PK_WITH_QTPDF)
     pk_add_vector_test(cli_grid_pdf grid ${vector}/cards.pdf --cell 85x55mm --margin 5mm
                        --copies fill
         EXPECT "2 .+ 5 cells of 85 .+ 55 mm on A4 portrait: 2 photos, 10 copies each, on 2 sheets, vector -> ")
+    # The card's two pages as its front and its back.
+    pk_add_vector_test(cli_grid_pdf_backs grid ${vector}/cards.pdf --cell 85x55mm --margin 5mm
+                       --copies fill --backs pairs
+        EXPECT "1 photo, 10 copies each, on 1 sheet with backs \\(long edge\\), vector -> ")
     pk_add_vector_test(cli_photo_pdf_page photo "${vector}/cards.pdf#page=2"
         EXPECT "on A4 portrait, vector, printed at 300 dpi")
     pk_add_vector_test(cli_poster_pdf_first_page poster ${vector}/cards.pdf --columns 2
@@ -272,8 +290,8 @@ set_tests_properties(cli_presets PROPERTIES
 # The qpdf tool checks the structure of PDFs the CLI tests wrote, page boxes included.
 find_program(QPDF_EXECUTABLE qpdf)
 if(QPDF_EXECUTABLE)
-    foreach(source cli_photo_bleed cli_poster_bleed cli_grid_cell cli_contact_folder
-                   cli_batch_builtin cli_batch_job cli_calibration)
+    foreach(source cli_photo_bleed cli_poster_bleed cli_grid_cell cli_grid_backs
+                   cli_contact_folder cli_batch_builtin cli_batch_job cli_calibration)
         set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdf)
         add_test(NAME pdf_check_${source}
             COMMAND ${QPDF_EXECUTABLE} --check ${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf)
@@ -297,6 +315,12 @@ if(QPDF_EXECUTABLE)
             FIXTURES_REQUIRED cli_grid_pdf_pdf
             PASS_REGULAR_EXPRESSION "^2[\r\n]")
     endif()
+    # A sheet of cards and its back; the fixture is the one of the check above.
+    add_test(NAME pdf_pages_cli_grid_backs
+        COMMAND ${QPDF_EXECUTABLE} --show-npages ${CMAKE_CURRENT_BINARY_DIR}/cli_grid_backs.pdf)
+    set_tests_properties(pdf_pages_cli_grid_backs PROPERTIES
+        FIXTURES_REQUIRED cli_grid_backs_pdf
+        PASS_REGULAR_EXPRESSION "^2[\r\n]")
     # --sheets writes those sheets alone.
     set_tests_properties(cli_poster_sheets PROPERTIES FIXTURES_SETUP cli_poster_sheets_pdf)
     add_test(NAME pdf_pages_cli_poster_sheets

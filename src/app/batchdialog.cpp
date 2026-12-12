@@ -3,6 +3,7 @@
 
 #include "app/batchdialog.h"
 
+#include "app/printing.h"
 #include "render/imageio.h"
 
 #include <QComboBox>
@@ -201,6 +202,9 @@ void BatchDialog::start()
         m_printer->setDocName(tr("Prokrustes batch"));
         m_printer->setPageSize(QPageSize(m_running.preset.paperSize, QPageSize::Point, QString(),
                                          QPageSize::FuzzyMatch));
+        const core::GridSettings &grid = m_running.preset.grid;
+        if (m_running.preset.mode == core::LayoutMode::Grid && grid.backs.isOn())
+            printBothSides(*m_printer, grid.backs.flip);
         QPrintDialog dialog(m_printer.get(), this);
         dialog.setOptions(QAbstractPrintDialog::PrintToFile
                           | QAbstractPrintDialog::PrintShowPageSize);

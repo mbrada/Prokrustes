@@ -82,6 +82,17 @@ constexpr Choice<CellSizing> kCellSizings[] = {
     {"fit", CellSizing::Fit},
 };
 
+constexpr Choice<BackImages> kBackImages[] = {
+    {"none", BackImages::None},
+    {"last", BackImages::Last},
+    {"pairs", BackImages::Pairs},
+};
+
+constexpr Choice<DuplexFlip> kDuplexFlips[] = {
+    {"long-edge", DuplexFlip::LongEdge},
+    {"short-edge", DuplexFlip::ShortEdge},
+};
+
 constexpr Choice<RenderingIntent> kIntents[] = {
     {"perceptual", RenderingIntent::Perceptual},
     {"relative", RenderingIntent::RelativeColorimetric},
@@ -209,6 +220,17 @@ QJsonObject modeToJson(const LayoutPreset &preset)
             json[u"copies"] = QStringLiteral("fill");
         else if (preset.grid.copies != 1)
             json[u"copies"] = preset.grid.copies;
+        if (const BackSettings &backs = preset.grid.backs; backs.isOn()) {
+            QJsonObject object{
+                {QStringLiteral("images"), keyOf<BackImages>(kBackImages, backs.images)},
+                {QStringLiteral("flip"), keyOf<DuplexFlip>(kDuplexFlips, backs.flip)},
+            };
+            if (backs.offset.x() != 0.0)
+                object[u"right"] = lengthText(backs.offset.x());
+            if (backs.offset.y() != 0.0)
+                object[u"down"] = lengthText(backs.offset.y());
+            json[u"backs"] = object;
+        }
         break;
     case LayoutMode::Contact:
         json = cellsToJson(preset.contact.cells);
@@ -256,6 +278,23 @@ public:
             target = *length;
         else
             fail(key, Tr::tr("must be a length such as \"10 mm\""));
+    }
+
+    // A length that may be negative, such as "-0.5 mm".
+    void signedLength(const char *key, double &target) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return;
+        std::optional<double> length;
+        if (value.isString())
+            length = parseSignedLength(value.toString());
+        else if (value.isDouble())
+            length = mmToPt(value.toDouble());
+        if (length && std::isfinite(*length))
+            target = *length;
+        else
+            fail(key, Tr::tr("must be a length such as \"-0.5 mm\""));
     }
 
     void size(const char *key, QSizeF &target) const
@@ -402,6 +441,12 @@ void readMode(const Reader &json, LayoutPreset &preset)
         reader.flag("autoRotate", preset.grid.autoRotate);
         reader.flag("mixedOrientation", preset.grid.mixedOrientation);
         reader.copies("copies", preset.grid.copies);
+        const Reader backs = reader.nested("backs");
+        BackSettings &settings = preset.grid.backs;
+        backs.choice<BackImages>("images", kBackImages, settings.images);
+        backs.choice<DuplexFlip>("flip", kDuplexFlips, settings.flip);
+        backs.signedLength("right", settings.offset.rx());
+        backs.signedLength("down", settings.offset.ry());
         break;
     }
     case LayoutMode::Contact: {
@@ -457,6 +502,26 @@ QStringList intentKeys()
     for (const Choice<RenderingIntent> &choice : kIntents)
         keys << QString::fromLatin1(choice.key);
     return keys;
+}
+
+QString backImagesKey(BackImages images)
+{
+    return keyOf<BackImages>(kBackImages, images);
+}
+
+std::optional<BackImages> backImagesFromKey(QStringView key)
+{
+    return valueOf<BackImages>(kBackImages, key);
+}
+
+QString duplexFlipKey(DuplexFlip flip)
+{
+    return keyOf<DuplexFlip>(kDuplexFlips, flip);
+}
+
+std::optional<DuplexFlip> duplexFlipFromKey(QStringView key)
+{
+    return valueOf<DuplexFlip>(kDuplexFlips, key);
 }
 
 QString intentName(RenderingIntent intent)
@@ -669,7 +734,7 @@ Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &im
     }
     case LayoutMode::Grid:
         return gridLayout(planGrid(preset, typicalAspectRatio(images)), images, preset.marks,
-                          preset.grid.copies);
+                          preset.grid.copies, preset.grid.backs);
     case LayoutMode::Contact: {
         const QString title = preset.contact.title.isEmpty() ? folderTitle : preset.contact.title;
         return contactLayout(planContactSheet(preset, typicalAspectRatio(images)), images, title);

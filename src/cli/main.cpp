@@ -251,6 +251,22 @@ struct Options
         QStringLiteral("grid: lay some --cell cells the other way, in a second grid beside the "
                        "first, when that fits more on a sheet; a cut across the sheet parts "
                        "the two."));
+    QCommandLineOption backs = makeOption(
+        QStringLiteral("backs"),
+        QStringLiteral("grid: print backs on the other side of the paper: last, the last "
+                       "image behind every other, or pairs, each image behind the one before "
+                       "it (front, back, front, back)."),
+        QStringLiteral("images"));
+    QCommandLineOption flip = makeOption(
+        QStringLiteral("flip"),
+        QStringLiteral("grid: the edge the printer turns the paper over on for the backs, "
+                       "long-edge (default) or short-edge."),
+        QStringLiteral("edge"));
+    QCommandLineOption backOffset = makeOption(
+        QStringLiteral("back-offset"),
+        QStringLiteral("grid: move the backs right and down, as seen on the back, for a "
+                       "printer that prints the second side off, e.g. 0.5mm,-1mm."),
+        QStringLiteral("x,y"));
     QCommandLineOption title = makeOption(
         QStringLiteral("title"),
         QStringLiteral("contact: text in the header (default: the folder's name)."),
@@ -288,7 +304,7 @@ struct Options
                 minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
                 registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, mixed,
-                title, noCaptions,
+                backs, flip, backOffset, title, noCaptions,
                 preset, job, names};
     }
 
@@ -323,6 +339,9 @@ struct Options
             {fit, {grid}},
             {noRotate, {grid}},
             {mixed, {grid}},
+            {backs, {grid}},
+            {flip, {grid}},
+            {backOffset, {grid}},
             {title, {contact}},
             {noCaptions, {contact}},
             {preset, {batch}},
@@ -887,6 +906,55 @@ std::optional<int> copiesValue(const QCommandLineParser &parser, const Options &
     return value;
 }
 
+// Reads --backs, --flip and --back-offset; reports the error and returns nullopt when one
+// is wrong or --flip or --back-offset comes without --backs.
+std::optional<core::BackSettings> backsValue(const QCommandLineParser &parser,
+                                             const Options &options)
+{
+    core::BackSettings backs;
+    if (parser.isSet(options.backs)) {
+        const std::optional<core::BackImages> images =
+            core::backImagesFromKey(parser.value(options.backs));
+        if (!images || *images == core::BackImages::None) {
+            fail(QStringLiteral("--backs takes last or pairs: %1").arg(parser.value(options.backs)));
+            return std::nullopt;
+        }
+        backs.images = *images;
+    }
+    for (const QCommandLineOption *option : {&options.flip, &options.backOffset}) {
+        if (!backs.isOn() && parser.isSet(*option)) {
+            fail(QStringLiteral("%1 applies to backs: add --backs").arg(optionName(*option)));
+            return std::nullopt;
+        }
+    }
+    if (parser.isSet(options.flip)) {
+        const std::optional<core::DuplexFlip> flip =
+            core::duplexFlipFromKey(parser.value(options.flip));
+        if (!flip) {
+            fail(QStringLiteral("--flip takes long-edge or short-edge: %1")
+                     .arg(parser.value(options.flip)));
+            return std::nullopt;
+        }
+        backs.flip = *flip;
+    }
+    if (parser.isSet(options.backOffset)) {
+        const QString text = parser.value(options.backOffset);
+        const QStringList parts = text.split(u',');
+        const std::optional<double> x =
+            parts.size() == 2 ? core::parseSignedLength(parts[0]) : std::nullopt;
+        const std::optional<double> y =
+            parts.size() == 2 ? core::parseSignedLength(parts[1]) : std::nullopt;
+        if (!x || !y) {
+            fail(QStringLiteral("--back-offset needs two lengths, right and down, such as "
+                                "0.5mm,-1mm: %1")
+                     .arg(text));
+            return std::nullopt;
+        }
+        backs.offset = QPointF(*x, *y);
+    }
+    return backs;
+}
+
 // The photos of a grid, sized from their files; a file that cannot be read leaves its
 // cell empty. Empty after reporting an error when no file can be read.
 std::vector<core::GridImage> readGridImages(const Job &job, bool captions)
@@ -953,6 +1021,10 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     if (!copies)
         return 1;
     grid.copies = *copies;
+    const std::optional<core::BackSettings> backs = backsValue(parser, options);
+    if (!backs)
+        return 1;
+    grid.backs = *backs;
     const std::vector<core::GridImage> images = readGridImages(job, false);
     if (images.empty())
         return 1;
@@ -960,7 +1032,10 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     const core::GridPlan plan = core::planGrid(job.preset, core::typicalAspectRatio(images));
     if (!plan.isValid())
         return fail(plan.error);
-    const core::Layout layout = core::gridLayout(plan, images, job.preset.marks, grid.copies);
+    const core::Layout layout =
+        core::gridLayout(plan, images, job.preset.marks, grid.copies, grid.backs);
+    if (!layout.isValid())
+        return fail(layout.error);
     if (!write(job, layout))
         return 1;
 
@@ -987,13 +1062,23 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
                      .arg(plan.blocks[1].columns)
                      .arg(plan.blocks[1].rows);
     }
+    // A sheet printed on both sides is two sheets of the layout.
+    const core::DuplexImages sides =
+        core::duplexImages(static_cast<int>(images.size()), grid.backs.images);
+    QString sheets = counted(layout.sheetCount() / (grid.backs.isOn() ? 2 : 1), "sheet", "sheets");
+    if (grid.backs.isOn()) {
+        sheets += grid.backs.flip == core::DuplexFlip::LongEdge
+                      ? QStringLiteral(" with backs (long edge)")
+                      : QStringLiteral(" with backs (short edge)");
+    }
     out() << QStringLiteral("%1 on %2 %3: %4 on %5, %6 -> %7")
                  .arg(cells, paperName(job.preset.paperSize), orientationName(plan.orientation),
-                      photosText(static_cast<int>(images.size()),
+                      photosText(static_cast<int>(sides.fronts.size()),
                                  core::copiesPerImage(plan, grid.copies)),
-                      counted(layout.sheetCount(), "sheet", "sheets"), sharpness,
-                      native(job.output))
+                      sheets, sharpness, native(job.output))
           << Qt::endl;
+    if (grid.backs.isOn() && !sides.backs.empty() && sides.backs.back() < 0)
+        warn(QStringLiteral("the last image has no back: add its back after it"));
     noteSheets(job, layout);
     warnAboutSoftImages(job, dpi);
     return 0;

@@ -44,4 +44,12 @@ void printAtActualSize(QPrinter &printer)
                         actualSizeOptions(engine->property(kCupsOptions).toStringList()));
 }
 
+void printBothSides(QPrinter &printer, std::optional<core::DuplexFlip> duplex)
+{
+    if (!duplex)
+        return;
+    printer.setDuplex(*duplex == core::DuplexFlip::LongEdge ? QPrinter::DuplexLongSide
+                                                            : QPrinter::DuplexShortSide);
+}
+
 } // namespace pk::app

@@ -157,6 +157,7 @@ private slots:
     void gridPrintsEveryImage();
     void gridRepeatsImages();
     void gridMixesOrientations();
+    void gridPrintsBacks();
     void contactSheetOfTheImages();
     void appliesBuiltInPresets();
     void savesAndDeletesPresets();
@@ -1003,6 +1004,95 @@ void TestMainWindow::gridMixesOrientations()
     w.window.applyPreset(preset);
     QVERIFY(mixed->isChecked());
     QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(3));
+}
+
+void TestMainWindow::gridPrintsBacks()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QVERIFY(addPhotos(w.window, w.dir, 1));
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(2);
+    auto *cells = child<QComboBox>(w.window, "gridCells");
+    cells->setCurrentIndex(cells->findData(QStringLiteral("85x55mm")));
+    child<QCheckBox>(w.window, "gridFillSheets")->setChecked(true);
+    auto *backs = child<QComboBox>(w.window, "gridBacks");
+    auto *flip = child<QComboBox>(w.window, "gridFlip");
+    // The edge and the offset matter only with backs.
+    QVERIFY(!flip->isVisibleTo(&w.window));
+    QVERIFY(!child<pk::app::LengthSpinBox>(w.window, "gridBackRight")->isVisibleTo(&w.window));
+
+    // The second image on the back of every card of the first.
+    backs->setCurrentIndex(backs->findData(QStringLiteral("last")));
+    QVERIFY(flip->isVisibleTo(&w.window));
+    pk::core::Layout layout = w.window.layout();
+    QCOMPARE(layout.sheetCount(), 2);
+    QCOMPARE(layout.duplex, std::optional(pk::core::DuplexFlip::LongEdge));
+    QVERIFY(!layout.sheets[0].back);
+    QVERIFY(layout.sheets[1].back);
+    QCOMPARE(layout.sheets[1].placements.size(), size_t(10));
+    QCOMPARE(layout.sheets[1].placements[0].image, 1);
+    QVERIFY2(summaryText(w.window).contains(
+                 QStringLiteral("1 photo, 10 copies each, on 1 sheet, backs on the other side")),
+             qPrintable(summaryText(w.window)));
+    auto *view = w.window.findChild<pk::app::ImageListView *>(QStringLiteral("imageList"));
+    QVERIFY(view->item(1)->text().section(u'\n', 0, 0).endsWith(QStringLiteral(" (back)")));
+    QVERIFY(!view->item(0)->text().contains(QStringLiteral("(back)")));
+    // The bar under the preview says which side it shows.
+    auto *sheetCount = child<QLabel>(w.window, "sheetCount");
+    QCOMPARE(sheetCount->text(), QStringLiteral("of 2"));
+    child<QSpinBox>(w.window, "sheet")->setValue(2);
+    QCOMPARE(sheetCount->text(), QStringLiteral("of 2, the back"));
+    saveScreenshot(w.window, QStringLiteral("mainwindow-backs.png"));
+
+    // The short edge, and backs moved half a millimetre right.
+    flip->setCurrentIndex(flip->findData(QStringLiteral("short-edge")));
+    child<pk::app::LengthSpinBox>(w.window, "gridBackRight")->setPoints(pk::core::mmToPt(0.5));
+    layout = w.window.layout();
+    QCOMPARE(layout.duplex, std::optional(pk::core::DuplexFlip::ShortEdge));
+    // Upside down, and a quarter more for the upright picture to lie across.
+    QCOMPARE(layout.sheets[1].placements[0].quarterTurns, 3);
+    const pk::core::BackSettings settings = w.window.currentPreset().grid.backs;
+    QCOMPARE(settings.images, pk::core::BackImages::Last);
+    QCOMPARE(settings.flip, pk::core::DuplexFlip::ShortEdge);
+    QCOMPARE(settings.offset, QPointF(pk::core::mmToPt(0.5), 0.0));
+
+    // A front without its back says so.
+    auto *range = child<QLineEdit>(w.window, "sheetRange");
+    range->setText(QStringLiteral("1"));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("Sheet 1 goes without its other side")),
+             qPrintable(summaryText(w.window)));
+    range->clear();
+
+    // In pairs, the second image is the first one's back.
+    backs->setCurrentIndex(backs->findData(QStringLiteral("pairs")));
+    QCOMPARE(w.window.layout().sheetCount(), 2);
+    QVERIFY(view->item(1)->text().section(u'\n', 0, 0).endsWith(QStringLiteral(" (back)")));
+    QVERIFY(addPhotos(w.window, w.dir, 1));
+    QCOMPARE(w.window.layout().sheetCount(), 4);
+    QVERIFY2(summaryText(w.window).contains(
+                 QStringLiteral("The last photo has no back: add its back after it.")),
+             qPrintable(summaryText(w.window)));
+
+    // One side again: every image a front.
+    const pk::core::LayoutPreset preset = w.window.currentPreset();
+    backs->setCurrentIndex(backs->findData(QStringLiteral("none")));
+    QVERIFY(!w.window.layout().duplex);
+    QCOMPARE(w.window.layout().sheetCount(), 3);
+    QVERIFY(!view->item(1)->text().contains(QStringLiteral("(back)")));
+
+    // A preset brings the backs back.
+    w.window.applyPreset(preset);
+    QCOMPARE(backs->currentData().toString(), QStringLiteral("pairs"));
+    QCOMPARE(flip->currentData().toString(), QStringLiteral("short-edge"));
+    QCOMPARE(w.window.layout().sheetCount(), 4);
+
+    // The last image alone is the back of nothing.
+    backs->setCurrentIndex(backs->findData(QStringLiteral("last")));
+    w.window.imageList()->clear();
+    QVERIFY(addPhotos(w.window, w.dir, 1));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("add the fronts before it")),
+             qPrintable(summaryText(w.window)));
+    QVERIFY(!child<QAction>(w.window, "exportAction")->isEnabled());
 }
 
 void TestMainWindow::contactSheetOfTheImages()

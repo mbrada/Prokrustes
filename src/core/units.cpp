@@ -59,4 +59,23 @@ std::optional<double> parseLength(QStringView text, LengthUnit defaultUnit)
     return toPoints(value, unit);
 }
 
+std::optional<double> parseSignedLength(QStringView text, LengthUnit defaultUnit)
+{
+    QStringView rest = text.trimmed();
+    double sign = 1.0;
+    if (rest.startsWith(u'-') || rest.startsWith(u'\u2212')) {
+        sign = -1.0;
+        rest = rest.sliced(1);
+    } else if (rest.startsWith(u'+')) {
+        rest = rest.sliced(1);
+    }
+    // No space between the sign and the number, nor a second sign.
+    if (rest.isEmpty() || !rest.front().isDigit())
+        return std::nullopt;
+    const std::optional<double> length = parseLength(rest, defaultUnit);
+    if (!length)
+        return std::nullopt;
+    return *length == 0.0 ? 0.0 : sign * *length;
+}
+
 } // namespace pk::core

@@ -51,6 +51,13 @@ QStringList intentKeys();
 // The name to show, translated.
 QString intentName(RenderingIntent intent);
 
+// "none", "last" and "pairs", and "long-edge" and "short-edge": for preset files and the
+// command line.
+QString backImagesKey(BackImages images);
+std::optional<BackImages> backImagesFromKey(QStringView key);
+QString duplexFlipKey(DuplexFlip flip);
+std::optional<DuplexFlip> duplexFlipFromKey(QStringView key);
+
 // The colours of PDFs: RGB for home and office printers, or CMYK as PDF/X-4 for a press
 // (docs/adr/0003-colour-management.md). Printing on a printer stays RGB.
 struct ColourSettings
@@ -109,6 +116,7 @@ struct GridSettings
     // Cells for each image: 1, more to repeat it (business cards, labels), or kFillSheet
     // for a sheet of each.
     int copies = 1;
+    BackSettings backs; // for printing both sides
 };
 
 struct ContactSettings
@@ -157,7 +165,9 @@ inline constexpr int kPresetVersion = 1;
 // Cells have "gap", between columns and rows, and "rowGap" when the rows differ; a grid
 // has "copies" (a number, or "fill" for a sheet of each) when that is not 1, and
 // "mixedOrientation": true when its cells may lie both ways on a sheet; versions that
-// predate it lay them one way.
+// predate it lay them one way. A grid printed on both sides has "backs": {"images":
+// "last" or "pairs", "flip": "long-edge" or "short-edge", and "right" and "down", the
+// offset of the backs, when not 0}; versions that predate it print the fronts alone.
 QJsonObject presetToJson(const LayoutPreset &preset);
 
 // A preset from JSON as presetToJson() writes it. Missing values keep their defaults, so

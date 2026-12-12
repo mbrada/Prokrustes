@@ -398,6 +398,46 @@
         <translation>Část políček položí opačně, do druhé mřížky vedle první, když se tak na list vejde víc. Obě mřížky odděluje řez přes celý list. Pro políčka pevného formátu s automatickým otáčením fotek.</translation>
     </message>
     <message>
+        <source>None</source>
+        <translation>Žádná</translation>
+    </message>
+    <message>
+        <source>The last image on every back</source>
+        <translation>Poslední obrázek na každém rubu</translation>
+    </message>
+    <message>
+        <source>Every second image (front, back, …)</source>
+        <translation>Každý druhý obrázek (líc, rub, …)</translation>
+    </message>
+    <message>
+        <source>Prints a back behind every photo, on the other side of the paper: one picture for all of them, such as the back of a business card, or each photo&apos;s next one in the list, such as the pages of a PDF with front and back.</source>
+        <translation>Vytiskne za každou fotku rub na druhou stranu papíru: jeden obrázek pro všechny, třeba zadní stranu vizitky, nebo pro každou fotku ten, který po ní následuje v seznamu, třeba stránky PDF s lícem a rubem.</translation>
+    </message>
+    <message>
+        <source>Long edge</source>
+        <translation>Delší strana</translation>
+    </message>
+    <message>
+        <source>Short edge</source>
+        <translation>Kratší strana</translation>
+    </message>
+    <message>
+        <source>Moves everything on the backs to the right, as you look at the back; a negative length moves it to the left. For a printer that prints the second side off.</source>
+        <translation>Posune vše na rubu doprava, jak se na rub díváte; záporná délka posouvá doleva. Pro tiskárnu, která tiskne druhou stranu posunutě.</translation>
+    </message>
+    <message>
+        <source>Moves everything on the backs down, as you look at the back; a negative length moves it up. For a printer that prints the second side off.</source>
+        <translation>Posune vše na rubu dolů, jak se na rub díváte; záporná délka posouvá nahoru. Pro tiskárnu, která tiskne druhou stranu posunutě.</translation>
+    </message>
+    <message>
+        <source>right</source>
+        <translation>doprava</translation>
+    </message>
+    <message>
+        <source>down</source>
+        <translation>dolů</translation>
+    </message>
+    <message>
         <source>Cells:</source>
         <translation>Políčka:</translation>
     </message>
@@ -434,6 +474,18 @@
         <translation>Kopie:</translation>
     </message>
     <message>
+        <source>Backs:</source>
+        <translation>Rubová strana:</translation>
+    </message>
+    <message>
+        <source>Turn over on:</source>
+        <translation>Převracet přes:</translation>
+    </message>
+    <message>
+        <source>Move backs:</source>
+        <translation>Posun rubu:</translation>
+    </message>
+    <message>
         <source>Grid</source>
         <translation>Mřížka</translation>
     </message>
@@ -454,8 +506,18 @@
 </translation>
     </message>
     <message>
+        <source>
+The last photo has no back: add its back after it.</source>
+        <translation>
+Poslední fotka nemá rub: přidejte ho za ni.</translation>
+    </message>
+    <message>
         <source>portrait</source>
         <translation>na výšku</translation>
+    </message>
+    <message>
+        <source>The edge the printer turns the paper over on for its second side, as its two-sided printing calls it. Each back lies behind its photo and reads upright when the cut piece is turned over sideways, as business cards are.</source>
+        <translation>Strana, přes kterou tiskárna papír převrací na druhou stranu, jak ji nazývá její oboustranný tisk. Každý rub leží za svou fotkou a když se vystřižený kus otočí do strany, jako se otáčí vizitka, není vzhůru nohama.</translation>
     </message>
     <message>
         <source>landscape</source>
@@ -480,6 +542,10 @@
     <message>
         <source> on %1 sheets</source>
         <translation> na %1 listech</translation>
+    </message>
+    <message>
+        <source>, backs on the other side</source>
+        <translation>, s rubem na druhé straně</translation>
     </message>
     <message>
         <source>, %1 dpi or finer</source>
@@ -556,6 +622,10 @@ Mřížka nenechává v okrajích místo pro ořezové značky: zkuste řezné �
     <message>
         <source>%1 × %2 px</source>
         <translation>%1 × %2 px</translation>
+    </message>
+    <message>
+        <source>%1 (back)</source>
+        <translation>%1 (rub)</translation>
     </message>
     <message>
         <source>Low resolution, below %1 dpi: it will look soft in print.</source>
@@ -1002,6 +1072,10 @@ při 150 dpi: %5</translation>
         <translation>z %1</translation>
     </message>
     <message>
+        <source>of %1, the back</source>
+        <translation>z %1, rub</translation>
+    </message>
+    <message>
         <source>Preset “%1”</source>
         <translation>Předvolba „%1“</translation>
     </message>
@@ -1074,6 +1148,14 @@ při 150 dpi: %5</translation>
     <message>
         <source>Export and print sheets %1 only, of %2.</source>
         <translation>Exportovat a tisknout jen listy %1 z %2.</translation>
+    </message>
+    <message>
+        <source>Sheet %1 goes without its other side, so printing both sides puts the wrong sheets back to back.</source>
+        <translation>List %1 nemá vybranou druhou stranu, takže by oboustranný tisk dal k sobě nesprávné listy.</translation>
+    </message>
+    <message>
+        <source>Sheets %1 go without their other side, so printing both sides puts the wrong sheets back to back.</source>
+        <translation>Listy %1 nemají vybranou druhou stranu, takže by oboustranný tisk dal k sobě nesprávné listy.</translation>
     </message>
     <message>
         <source>Export PDF</source>
@@ -1657,6 +1739,10 @@ nebo 100 % místo přizpůsobení stránce.</translation>
         <translation>Počet kopií nemůže být záporný.</translation>
     </message>
     <message>
+        <source>The last image prints on the backs: add the fronts before it.</source>
+        <translation>Poslední obrázek se tiskne na rubovou stranu: přidejte před něj obrázky lícové strany.</translation>
+    </message>
+    <message>
         <source>So many copies do not fit in one job.</source>
         <translation>Tolik kopií se do jedné úlohy nevejde.</translation>
     </message>
@@ -1670,6 +1756,10 @@ nebo 100 % místo přizpůsobení stránce.</translation>
     <message>
         <source>must be a length such as &quot;10 mm&quot;</source>
         <translation>musí být délka, například &quot;10 mm&quot;</translation>
+    </message>
+    <message>
+        <source>must be a length such as &quot;-0.5 mm&quot;</source>
+        <translation>musí být délka, například &quot;-0.5 mm&quot;</translation>
     </message>
     <message>
         <source>must be a size such as &quot;100 x 150 mm&quot;</source>

@@ -412,6 +412,18 @@ void ImageList::setResolutions(const std::vector<double> &dpi, int softLimit)
     }
 }
 
+void ImageList::setBackImages(const std::vector<int> &indices)
+{
+    for (int i = 0; i < count(); ++i) {
+        ImageEntry *image = entryById(idAt(i));
+        const bool back = std::find(indices.begin(), indices.end(), i) != indices.end();
+        if (!image || image->back == back)
+            continue;
+        image->back = back;
+        updateItem(i);
+    }
+}
+
 void ImageList::finishLoading(int id, const render::ImagePreview &preview)
 {
     ImageEntry *image = entryById(id);
@@ -453,7 +465,8 @@ void ImageList::updateItem(int index)
                      .arg(image->dpi, 0, 'f', 0);
     else
         detail = tr("%1 × %2 px").arg(image->pixels.width()).arg(image->pixels.height());
-    item->setText(render::sourceName(image->path) + u'\n' + detail);
+    const QString name = render::sourceName(image->path);
+    item->setText((image->back ? tr("%1 (back)").arg(name) : name) + u'\n' + detail);
     QString tip = QDir::toNativeSeparators(image->path);
     if (!image->error.isEmpty())
         tip += u'\n' + image->error;

@@ -13,6 +13,7 @@
 #include <QComboBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QSpinBox>
 
 #include <algorithm>
@@ -23,6 +24,7 @@ namespace pk::app {
 namespace {
 
 const QString kCount = QStringLiteral("count");
+const QString kNoBacks = QStringLiteral("none");
 const QString kCustom = QStringLiteral("custom");
 const QString kFill = QStringLiteral("fill");
 const QString kFit = QStringLiteral("fit");
@@ -43,6 +45,7 @@ constexpr CellSize kCellSizes[] = {
 };
 
 constexpr int kMaxCells = 50;
+constexpr double kMaxBackOffsetMm = 20.0;
 constexpr int kMaxCopies = 999;
 constexpr double kDefaultCellWidthMm = 90.0;
 constexpr double kDefaultCellHeightMm = 130.0;
@@ -123,6 +126,43 @@ GridPanel::GridPanel(QWidget *parent)
                            "when that fits more on a sheet. A cut across the sheet parts the "
                            "two grids. For cells of a print size, with photos turning to fit."));
 
+    m_backs = new QComboBox;
+    m_backs->setObjectName(QStringLiteral("gridBacks"));
+    m_backs->addItem(tr("None"), kNoBacks);
+    m_backs->addItem(tr("The last image on every back"),
+                     core::backImagesKey(core::BackImages::Last));
+    m_backs->addItem(tr("Every second image (front, back, …)"),
+                     core::backImagesKey(core::BackImages::Pairs));
+    m_backs->setToolTip(tr("Prints a back behind every photo, on the other side of the paper: "
+                           "one picture for all of them, such as the back of a business card, "
+                           "or each photo's next one in the list, such as the pages of a PDF "
+                           "with front and back."));
+    m_flip = new QComboBox;
+    m_flip->setObjectName(QStringLiteral("gridFlip"));
+    m_flip->addItem(tr("Long edge"), core::duplexFlipKey(core::DuplexFlip::LongEdge));
+    m_flip->addItem(tr("Short edge"), core::duplexFlipKey(core::DuplexFlip::ShortEdge));
+    m_flip->setToolTip(tr("The edge the printer turns the paper over on for its second side, "
+                          "as its two-sided printing calls it. Each back lies behind its photo "
+                          "and reads upright when the cut piece is turned over sideways, as "
+                          "business cards are."));
+    m_backRight = createLengthBox(QStringLiteral("gridBackRight"), -kMaxBackOffsetMm,
+                                  kMaxBackOffsetMm, 0.0);
+    m_backDown = createLengthBox(QStringLiteral("gridBackDown"), -kMaxBackOffsetMm,
+                                 kMaxBackOffsetMm, 0.0);
+    m_backRight->setToolTip(tr("Moves everything on the backs to the right, as you look at "
+                               "the back; a negative length moves it to the left. For a "
+                               "printer that prints the second side off."));
+    m_backDown->setToolTip(tr("Moves everything on the backs down, as you look at the back; "
+                              "a negative length moves it up. For a printer that prints the "
+                              "second side off."));
+    m_backOffset = new QWidget;
+    auto *offsetRow = new QHBoxLayout(m_backOffset);
+    offsetRow->setContentsMargins(0, 0, 0, 0);
+    offsetRow->addWidget(m_backRight, 1);
+    offsetRow->addWidget(new QLabel(tr("right")));
+    offsetRow->addWidget(m_backDown, 1);
+    offsetRow->addWidget(new QLabel(tr("down")));
+
     m_form = new QFormLayout(this);
     m_form->addRow(tr("Cells:"), m_cells);
     m_form->addRow(tr("Columns:"), m_columns);
@@ -135,7 +175,11 @@ GridPanel::GridPanel(QWidget *parent)
     m_form->addRow(tr("Copies:"), copiesRow);
     m_form->addRow(m_autoRotate);
     m_form->addRow(m_mixed);
+    m_form->addRow(tr("Backs:"), m_backs);
+    m_form->addRow(tr("Turn over on:"), m_flip);
+    m_form->addRow(tr("Move backs:"), m_backOffset);
     updateCellControls();
+    updateBackControls();
 
     connect(m_cells, &QComboBox::currentIndexChanged, this, [this] {
         updateCellControls();
@@ -155,6 +199,13 @@ GridPanel::GridPanel(QWidget *parent)
         emit changed();
     });
     connect(m_mixed, &QCheckBox::toggled, this, &ModePanel::changed);
+    connect(m_backs, &QComboBox::currentIndexChanged, this, [this] {
+        updateBackControls();
+        emit changed();
+    });
+    connect(m_flip, &QComboBox::currentIndexChanged, this, &ModePanel::changed);
+    for (LengthSpinBox *box : {m_backRight, m_backDown})
+        connect(box, &LengthSpinBox::pointsChanged, this, &ModePanel::changed);
 }
 
 QString GridPanel::key() const
@@ -187,9 +238,27 @@ void GridPanel::updateCellControls()
     m_mixed->setEnabled(cells != kCount && m_autoRotate->isChecked());
 }
 
+void GridPanel::updateBackControls()
+{
+    const bool on = m_backs->currentData().toString() != kNoBacks;
+    m_form->setRowVisible(m_flip, on);
+    m_form->setRowVisible(m_backOffset, on);
+}
+
 int GridPanel::copies() const
 {
     return m_fillSheets->isChecked() ? core::kFillSheet : m_copies->value();
+}
+
+core::BackSettings GridPanel::backs() const
+{
+    core::BackSettings backs;
+    backs.images = core::backImagesFromKey(m_backs->currentData().toString())
+                       .value_or(core::BackImages::None);
+    backs.flip = core::duplexFlipFromKey(m_flip->currentData().toString())
+                     .value_or(core::DuplexFlip::LongEdge);
+    backs.offset = QPointF(m_backRight->points(), m_backDown->points());
+    return backs;
 }
 
 void GridPanel::writePreset(core::LayoutPreset &preset) const
@@ -203,6 +272,7 @@ void GridPanel::writePreset(core::LayoutPreset &preset) const
                                                              : core::CellSizing::Fill;
     grid.autoRotate = m_autoRotate->isChecked();
     grid.mixedOrientation = m_mixed->isChecked();
+    grid.backs = backs();
     grid.cells.columns = m_columns->value();
     grid.cells.rows = m_rows->value();
     const QString cells = m_cells->currentData().toString();
@@ -227,6 +297,10 @@ void GridPanel::readPreset(const core::LayoutPreset &preset)
     restoreComboData(m_sizing, grid.sizing == core::CellSizing::Fit ? kFit : kFill);
     m_autoRotate->setChecked(grid.autoRotate);
     m_mixed->setChecked(grid.mixedOrientation);
+    restoreComboData(m_backs, core::backImagesKey(grid.backs.images));
+    restoreComboData(m_flip, core::duplexFlipKey(grid.backs.flip));
+    m_backRight->setPoints(grid.backs.offset.x());
+    m_backDown->setPoints(grid.backs.offset.y());
     QString cells = kCount;
     if (grid.cells.cells == core::GridCells::Size) {
         // Without auto-rotation a cell lies as given, so it must match that way.
@@ -245,16 +319,31 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
 {
     const core::GridPlan plan = this->plan(input);
     const std::vector<core::GridImage> images = gridImages(input);
+    const core::BackSettings backs = this->backs();
     LayoutResult result;
-    result.layout = core::gridLayout(plan, images, input.marks, copies());
+    result.layout = core::gridLayout(plan, images, input.marks, copies(), backs);
     if (!plan.isValid()) {
         result.summary = plan.error;
         return result;
     }
+    const core::DuplexImages sides =
+        core::duplexImages(static_cast<int>(images.size()), backs.images);
+    if (backs.isOn()) {
+        for (size_t i = 0; i < images.size(); ++i) {
+            if (std::find(sides.fronts.begin(), sides.fronts.end(), static_cast<int>(i))
+                == sides.fronts.end())
+                result.backImages.push_back(static_cast<int>(i));
+        }
+    }
+    if (!result.layout.isValid()) {
+        result.summary = result.layout.error;
+        return result;
+    }
     result.printSize = plan.cellSize;
 
-    const int photos = static_cast<int>(images.size());
-    const int sheets = result.layout.sheetCount();
+    const int photos = static_cast<int>(sides.fronts.size());
+    // A sheet printed on both sides is two sheets of the layout.
+    const int sheets = result.layout.sheetCount() / (backs.isOn() ? 2 : 1);
     const QString orientation = plan.orientation == core::Orientation::Portrait
                                     ? tr("portrait")
                                     : tr("landscape");
@@ -279,6 +368,8 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
     if (const int each = core::copiesPerImage(plan, copies()); each > 1)
         text += tr(", %1 copies each,").arg(each);
     text += sheets == 1 ? tr(" on 1 sheet") : tr(" on %1 sheets").arg(sheets);
+    if (backs.isOn())
+        text += tr(", backs on the other side");
 
     double lowest = std::numeric_limits<double>::infinity();
     for (double dpi : listResolutions(input, result.layout, true)) {
@@ -296,6 +387,8 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
     }
     if (missingMarks)
         text += tr("\nThe grid leaves no room for crop marks in the margins: try cut lines.");
+    if (!sides.backs.empty() && sides.backs.back() < 0 && backs.isOn())
+        text += tr("\nThe last photo has no back: add its back after it.");
     text += unreadImagesNote(input);
     result.summary = text;
     return result;
@@ -330,6 +423,10 @@ QVariantMap GridPanel::settings() const
         {QStringLiteral("fillSheets"), m_fillSheets->isChecked()},
         {QStringLiteral("autoRotate"), m_autoRotate->isChecked()},
         {QStringLiteral("mixedOrientation"), m_mixed->isChecked()},
+        {QStringLiteral("backs"), m_backs->currentData()},
+        {QStringLiteral("flip"), m_flip->currentData()},
+        {QStringLiteral("backRight"), m_backRight->points()},
+        {QStringLiteral("backDown"), m_backDown->points()},
     };
 }
 
@@ -358,6 +455,12 @@ void GridPanel::setSettings(const QVariantMap &settings)
         m_autoRotate->setChecked(settings.value(QStringLiteral("autoRotate")).toBool());
     if (settings.contains(QStringLiteral("mixedOrientation")))
         m_mixed->setChecked(settings.value(QStringLiteral("mixedOrientation")).toBool());
+    restoreComboData(m_backs, settings.value(QStringLiteral("backs")));
+    restoreComboData(m_flip, settings.value(QStringLiteral("flip")));
+    if (settings.contains(QStringLiteral("backRight")))
+        m_backRight->setPoints(settings.value(QStringLiteral("backRight")).toDouble());
+    if (settings.contains(QStringLiteral("backDown")))
+        m_backDown->setPoints(settings.value(QStringLiteral("backDown")).toDouble());
 }
 
 std::vector<SettingName> GridPanel::settingNames() const
@@ -375,6 +478,10 @@ std::vector<SettingName> GridPanel::settingNames() const
         {QStringLiteral("fillSheets"), labelText(tr("A sheet of each"))},
         {QStringLiteral("autoRotate"), labelText(tr("Turn photos to fit"))},
         {QStringLiteral("mixedOrientation"), labelText(tr("Mix portrait and landscape cells"))},
+        {QStringLiteral("backs"), labelText(tr("Backs:"))},
+        {QStringLiteral("flip"), labelText(tr("Turn over on:"))},
+        {QStringLiteral("backRight"), labelText(tr("Move backs:"))},
+        {QStringLiteral("backDown"), labelText(tr("Move backs:"))},
     };
 }
 

@@ -577,6 +577,34 @@ std::vector<int> photosInCells(const GridPlan &plan, const std::vector<Lie> &pho
     return photoIn;
 }
 
+// A photo in a cell, and whether it turned to lie like the cell.
+struct CellPhoto
+{
+    Placement placement;
+    bool turnedToFit = false;
+};
+
+// Image `index` of the job in `cell`: first turned `turns` quarters clockwise, then once
+// more when it lies differently from the cell and the plan turns photos, and bleeding as
+// far as `cellBleed` lets it past the edges of the cell it reaches.
+CellPhoto placeInCell(const GridPlan &plan, int index, const GridImage &image, int turns,
+                      const QRectF &cell, const QMarginsF &cellBleed)
+{
+    ImageAdjust adjust = turned(image.adjust, turns);
+    QSizeF size = adjustedSize(image.size, adjust);
+    const bool turnedToFit = turnsPhoto(plan, size.width() / size.height(), cell.size());
+    if (turnedToFit) {
+        adjust = turned(adjust, 1);
+        size = size.transposed();
+    }
+    const CellFill fill = fillCell(cell, plan.sizing, size.width() / size.height());
+    const QMarginsF bleed = photoBleed(cellBleed, fill.trim, cell);
+    const QRectF share = bleedShare(fill.share, fill.trim.size(), bleed, uncroppedArea(adjust));
+    return {{index, storedShare(share, adjust), fill.trim, bleed, adjust.quarterTurns,
+             adjust.straighten},
+            turnedToFit};
+}
+
 } // namespace
 
 GridPlan planGrid(const GridSpec &spec, double aspectRatio)
@@ -622,7 +650,7 @@ int copiesPerImage(const GridPlan &plan, int copies)
 }
 
 Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
-                  const MarkOptions &marks, int copies)
+                  const MarkOptions &marks, int copies, const BackSettings &backs)
 {
     Layout layout;
     if (!plan.isValid()) {
@@ -637,23 +665,35 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
         layout.error = Tr::tr("The number of copies cannot be negative.");
         return layout;
     }
+    const DuplexImages sides = duplexImages(static_cast<int>(images.size()), backs.images);
+    if (sides.fronts.empty()) {
+        layout.error = Tr::tr("The last image prints on the backs: add the fronts before it.");
+        return layout;
+    }
 
-    // Photo n of the job is image n / each; photosInCells() gives it a cell of its sheet.
+    // Photo n of the job is front n / each; photosInCells() gives it a cell of its sheet.
     const int each = copiesPerImage(plan, copies);
     const int perSheet = plan.cellsPerSheet();
-    const qint64 total = static_cast<qint64>(images.size()) * each;
+    const qint64 total = static_cast<qint64>(sides.fronts.size()) * each;
     if (total > std::numeric_limits<int>::max()) {
         layout.error = Tr::tr("So many copies do not fit in one job.");
         return layout;
     }
     const int count = static_cast<int>(total);
-    const auto imageOf = [&images, each](int photo) -> const GridImage & {
-        return images[static_cast<size_t>(photo / each)];
+    const auto frontOf = [&sides, each](int photo) {
+        return sides.fronts[static_cast<size_t>(photo / each)];
+    };
+    const auto backOf = [&sides, each](int photo) {
+        return sides.backs[static_cast<size_t>(photo / each)];
+    };
+    const auto imageOf = [&images, &frontOf](int photo) -> const GridImage & {
+        return images[static_cast<size_t>(frontOf(photo))];
     };
     const auto hasSize = [](const GridImage &image) {
         const QSizeF size = adjustedSize(image.size, image.adjust);
         return !size.isEmpty() && std::isfinite(size.width() / size.height());
     };
+    const QSizeF sheetSize = plan.sheetSize;
     for (int first = 0; first < count; first += perSheet) {
         const int onSheet = std::min(perSheet, count - first);
         std::vector<Lie> lies;
@@ -670,32 +710,41 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
         }
 
         Sheet sheet;
-        sheet.size = plan.sheetSize;
+        sheet.size = sheetSize;
+        std::vector<Placement> backPlacements;
         for (int index = 0; index < perSheet; ++index) {
             const CellPosition at = positionOf(plan, index);
             if (!occupied.at(at.block, at.column, at.row))
                 continue;
             const int photo = first + photoIn[static_cast<size_t>(index)];
-            const GridImage &image = imageOf(photo);
-            ImageAdjust adjust = image.adjust;
-            QSizeF size = adjustedSize(image.size, adjust);
             const QRectF &cell = plan.cells[static_cast<size_t>(index)];
-            if (turnsPhoto(plan, size.width() / size.height(), cell.size())) {
-                adjust = turned(adjust, 1);
-                size = size.transposed();
-            }
+            const QMarginsF bleed = cellBleed(plan, occupied, at);
+            const CellPhoto front = placeInCell(plan, frontOf(photo), imageOf(photo), 0, cell,
+                                                bleed);
+            sheet.placements.push_back(front.placement);
 
-            const CellFill fill = fillCell(cell, plan.sizing, size.width() / size.height());
-            const QMarginsF bleed = photoBleed(cellBleed(plan, occupied, at), fill.trim, cell);
-            const QRectF share = bleedShare(fill.share, fill.trim.size(), bleed,
-                                            uncroppedArea(adjust));
-            sheet.placements.push_back({photo / each, storedShare(share, adjust),
-                                        fill.trim, bleed, adjust.quarterTurns,
-                                        adjust.straighten});
+            // The back lies behind the front's cell and bleeds where the front does.
+            const int back = backOf(photo);
+            if (back < 0 || !hasSize(images[static_cast<size_t>(back)]))
+                continue;
+            const int turns = backTurns(front.turnedToFit ? 1 : 0, sheetSize, backs.flip);
+            const CellPhoto behindFront = placeInCell(
+                plan, back, images[static_cast<size_t>(back)], turns,
+                behind(cell, sheetSize, backs.flip), behind(bleed, sheetSize, backs.flip));
+            backPlacements.push_back(shifted(behindFront.placement, backs.offset));
         }
         addMarks(sheet, plan, occupied, marks);
-        layout.sheets.push_back(std::move(sheet));
+        if (backs.isOn()) {
+            Sheet back = backSheet(sheet, backs.flip, backs.offset);
+            back.placements = std::move(backPlacements);
+            layout.sheets.push_back(std::move(sheet));
+            layout.sheets.push_back(std::move(back));
+        } else {
+            layout.sheets.push_back(std::move(sheet));
+        }
     }
+    if (backs.isOn())
+        layout.duplex = backs.flip;
     return layout;
 }
 

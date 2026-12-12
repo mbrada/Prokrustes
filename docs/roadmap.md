@@ -414,9 +414,28 @@ features.
       CMake, its section in `CHANGELOG.md` and its release in the AppStream metadata, whose
       older releases lost their links with the old repository; the website moved to
       prokrustes.miloslavbrada.cz with download links for it.
-- [ ] **Backs for duplex printing**: business cards with a back, laid out mirrored so that each
+- [x] **Backs for duplex printing**: business cards with a back, laid out mirrored so that each
       back lands behind its front on a long-edge or short-edge flip, with an optional offset
       to make up for a printer that shifts the back side.
+      Done for grids, where business cards and postcards are laid out: `BackSettings` in
+      `core/duplex` (`GridSettings::backs`, `"backs"` in presets) says which images are
+      backs (`BackImages::Last`, the last image behind every other, or `Pairs`, every second
+      one behind the one before it, so a card's two-page PDF prints as it is), the edge the
+      paper turns over on and the offset. `gridLayout()` follows each sheet with its back
+      (`Sheet::back`, `Layout::duplex`): a back fills the cell `behind()` its front's, which
+      mirrors the sheet sideways (an upright sheet on its long edge, one lying across on its
+      short edge) or top to bottom, bleeds where the front does, and turns by
+      `backTurns()`, so that its top lies behind the top of the front and the cut card reads
+      upright turned over sideways (head to head): a back turns the other way from its
+      front when the sheet turns over sideways, and stands on its head when it turns over
+      top to bottom. Crop and registration marks and page boxes are mirrored onto the back
+      with the offset, so they line up against the light; cut lines, guides and labels stay
+      on the front. Printing sets the printer's duplex mode before its dialog, the batch's
+      printer too; RGB PDFs ask viewers to print both sides (`/Duplex`, PDF 1.7), PDF/X
+      does not. The window marks backs in the image list and back sheets under the
+      preview, and warns when a sheet range parts a front from its back
+      (`core::unpairedSheets()`); the command line takes `--backs`, `--flip` and
+      `--back-offset`. Photo mode has no backs yet: postcards go through the grid.
 - [ ] **Text and watermark**: captions on photos (file name, date taken from EXIF, free text) and
       a watermark or copyright line across them. Text positions in core, drawn in render with
       `fontSizeFor()`; in CMYK output text is black only, like the labels.

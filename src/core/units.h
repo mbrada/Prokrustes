@@ -43,4 +43,8 @@ double fromPoints(double points, LengthUnit unit);
 std::optional<double> parseLength(QStringView text,
                                   LengthUnit defaultUnit = LengthUnit::Millimeter);
 
+// parseLength() with an optional sign in front: "-0.5 mm", "+1mm", "−2" (a minus sign).
+std::optional<double> parseSignedLength(QStringView text,
+                                        LengthUnit defaultUnit = LengthUnit::Millimeter);
+
 } // namespace pk::core

@@ -5,6 +5,8 @@
 
 #include <QTest>
 
+#include <cmath>
+
 using namespace pk::core;
 
 class TestUnits : public QObject
@@ -16,6 +18,8 @@ private slots:
     void fromPointsInvertsToPoints();
     void parseLength_data();
     void parseLength();
+    void parseSignedLength_data();
+    void parseSignedLength();
 };
 
 void TestUnits::conversions()
@@ -61,6 +65,38 @@ void TestUnits::parseLength()
     QCOMPARE(result.has_value(), valid);
     if (valid)
         QCOMPARE(*result, points);
+}
+
+void TestUnits::parseSignedLength_data()
+{
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<bool>("valid");
+    QTest::addColumn<double>("points");
+
+    QTest::newRow("plain") << QStringLiteral("25.4mm") << true << 72.0;
+    QTest::newRow("minus") << QStringLiteral("-25.4 mm") << true << -72.0;
+    QTest::newRow("minus sign") << QStringLiteral("\u22121in") << true << -72.0;
+    QTest::newRow("plus") << QStringLiteral(" +1in ") << true << 72.0;
+    QTest::newRow("minus zero") << QStringLiteral("-0") << true << 0.0;
+    QTest::newRow("decimal comma") << QStringLiteral("-0,5") << true << -mmToPt(0.5);
+    QTest::newRow("space after the sign") << QStringLiteral("- 5mm") << false << 0.0;
+    QTest::newRow("two signs") << QStringLiteral("--5mm") << false << 0.0;
+    QTest::newRow("sign alone") << QStringLiteral("-") << false << 0.0;
+    QTest::newRow("unknown unit") << QStringLiteral("-5km") << false << 0.0;
+}
+
+void TestUnits::parseSignedLength()
+{
+    QFETCH(QString, text);
+    QFETCH(bool, valid);
+    QFETCH(double, points);
+
+    const std::optional<double> result = pk::core::parseSignedLength(text);
+    QCOMPARE(result.has_value(), valid);
+    if (valid) {
+        QCOMPARE(*result, points);
+        QVERIFY(!std::signbit(*result) || points < 0.0);
+    }
 }
 
 void TestUnits::fromPointsInvertsToPoints()

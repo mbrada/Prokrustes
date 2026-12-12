@@ -113,12 +113,34 @@ Layout selectSheets(const Layout &layout, const std::vector<int> &indices)
 {
     Layout selected;
     selected.error = layout.error;
+    selected.duplex = layout.duplex;
     selected.sheets.reserve(indices.size());
     for (int index : indices) {
         if (index >= 0 && index < layout.sheetCount())
             selected.sheets.push_back(layout.sheets[static_cast<size_t>(index)]);
     }
     return selected;
+}
+
+std::vector<int> unpairedSheets(const Layout &layout, const std::vector<int> &indices)
+{
+    std::vector<int> unpaired;
+    if (!layout.duplex)
+        return unpaired;
+    const std::set<int> chosen(indices.cbegin(), indices.cend());
+    const int count = layout.sheetCount();
+    const auto isBack = [&layout, count](int index) {
+        return index >= 0 && index < count && layout.sheets[static_cast<size_t>(index)].back;
+    };
+    for (int index : indices) {
+        if (index < 0 || index >= count)
+            continue;
+        // A back goes with the sheet before it, a front with the back after it, if any.
+        const int other = isBack(index) ? index - 1 : (isBack(index + 1) ? index + 1 : -1);
+        if (other >= 0 && !chosen.contains(other))
+            unpaired.push_back(index);
+    }
+    return unpaired;
 }
 
 QString sheetRangeText(const std::vector<int> &indices)

@@ -24,6 +24,11 @@ std::optional<std::vector<int>> parseSheetRange(QStringView text, const Layout &
 // `layout` with only the sheets at `indices`, in that order.
 Layout selectSheets(const Layout &layout, const std::vector<int> &indices);
 
+// The sheets at `indices` (ascending) of a layout printed on both sides whose other side
+// is not among them, so that a printer printing both sides would put another sheet behind
+// them; empty for a layout printed on one side.
+std::vector<int> unpairedSheets(const Layout &layout, const std::vector<int> &indices);
+
 // The sheets at `indices` (ascending) as people number them: "1-3, 5".
 QString sheetRangeText(const std::vector<int> &indices);
 

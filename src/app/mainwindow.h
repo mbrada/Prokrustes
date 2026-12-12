@@ -156,7 +156,9 @@ private:
     void printCalibrationPage();
     // Asks for a printer and its paper, starting from the printer used last and
     // `paperSize`; false when cancelled.
-    bool askForPrinter(QPrinter &printer, const QString &title, QSizeF paperSize);
+    // `duplex` sets the printer to print both sides, for a layout with backs.
+    bool askForPrinter(QPrinter &printer, const QString &title, QSizeF paperSize,
+                       std::optional<core::DuplexFlip> duplex = {});
     void sendToPrinter(QPrinter &printer, const core::Layout &layout,
                        const render::ImageSource &images, const QString &title);
     void openBatchDialog();

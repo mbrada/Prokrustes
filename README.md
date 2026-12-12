@@ -32,6 +32,11 @@ Screenshots and an overview are on the website,
 - **Step and repeat** — each image as many times as you need, or a whole sheet of it: business
   cards, ID photos and labels. Built-in presets fit common label sheets (Avery L7160, L7163,
   3474 and 5160, and the Herma sheets of the same layout) exactly.
+- **Backs for two-sided printing** — business cards and postcards with a back: one picture on
+  the back of all of them, or each front followed by its own back, such as the two pages of a
+  card's PDF. Each back lands behind its front whether the printer turns the paper over on
+  its long or its short edge, reads upright when the card is turned over, and can be moved a
+  little for a printer that prints the second side off. PDFs ask viewers to print both sides.
 - **PDF and SVG as sources** — a poster from Canva, Inkscape or any PDF tiled sharp at any
   size, business cards from a PDF that already has its bleed: drawings are rendered at the
   print resolution, each page of a PDF is an image of its own, and a page exported with a
@@ -165,6 +170,8 @@ prokrustes-cli grid a.jpg b.jpg c.jpg --columns 2 --rows 2 --cut-lines
 prokrustes-cli grid holidays/ --cell 10x15cm --margin 5mm --mixed  # three on A4, one across
 prokrustes-cli grid card.png --cell 85x55mm --margin 5mm --copies fill  # business cards
 prokrustes-cli grid cards.pdf --cell 85x55mm --bleed 3mm --copies fill  # each page, its own bleed
+prokrustes-cli grid card.pdf --cell 85x55mm --copies fill --backs pairs  # page 2 on the back
+prokrustes-cli grid a.png b.png logo.png --cell 85x55mm --copies fill --backs last --flip short-edge
 prokrustes-cli poster design.pdf#page=2 --width 120cm   # page 2 of a PDF, sharp at any size
 prokrustes-cli batch --preset labels-63-5x38-1-mm-avery-l7160-herma-4677 label.png -o labels.pdf
 prokrustes-cli contact holidays/ --columns 5 --rows 6                # an overview with captions
@@ -191,7 +198,11 @@ loaded only as large as the print resolution needs: 300 dpi, or what `--dpi` or 
 says (50 to 2400); a smaller photo is used as it is. A photo that prints below 150 dpi, or
 what `--min-dpi` or the preset says, gets a warning, as it will look soft. `--sheets` writes
 only some sheets: numbers, ranges and the names printed on poster sheets, such as
-`1-3,5` or `B3`. `batch` takes a preset by its name or key, a
+`1-3,5` or `B3`. `--backs` prints a back behind every photo of a grid: `last`, the last image
+behind all the others, or `pairs`, every second image behind the one before it; `--flip`
+names the edge the printer turns the paper over on (`long-edge`, the default, or
+`short-edge`) and `--back-offset 0.5mm,-1mm` moves the backs right and down, as seen on the
+back. Each back then follows its sheet. `batch` takes a preset by its name or key, a
 preset file, or a job file saved in the window; the window and the command line share the
 saved presets (`PROKRUSTES_PRESETS` points them at another folder). PDFs are RGB unless
 `--cmyk` or `--profile` asks for a CMYK PDF/X-4: `fogra39` (coated paper, the default),
