@@ -410,6 +410,7 @@ void MainWindow::createActions()
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
     QAction *aboutAction =
         helpMenu->addAction(applicationIcon(), tr("&About BleedBuddy"));
+    aboutAction->setObjectName(QStringLiteral("aboutAction"));
     connect(aboutAction, &QAction::triggered, this, &MainWindow::about);
 
     toolBar->addAction(open);
@@ -1543,8 +1544,8 @@ void MainWindow::chooseLanguage(const QString &code)
 
 void MainWindow::about()
 {
-    QMessageBox::about(
-        this, tr("About BleedBuddy"),
+    auto *box = new QMessageBox(
+        QMessageBox::Information, tr("About BleedBuddy"),
         tr("<h3>BleedBuddy %1</h3>"
            "<p>Print layout studio for posters, photos, bleeds and contact sheets.</p>"
            "<p>Copyright © 2026 Miloslav Brada</p>"
@@ -1555,7 +1556,16 @@ void MainWindow::about()
            "<p>It comes with ABSOLUTELY NO WARRANTY. See the "
            "<a href=\"https://www.gnu.org/licenses/gpl-3.0.html\">GNU General Public "
            "License</a> for details.</p>")
-            .arg(QStringLiteral(BLEEDBUDDY_VERSION)));
+            .arg(QStringLiteral(BLEEDBUDDY_VERSION)),
+        QMessageBox::Ok, this);
+    box->setObjectName(QStringLiteral("aboutBox"));
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    // The logo in place of the information icon, drawn from the icon's own 128 px image
+    // (256 px on a screen at 200 %) so that it stays sharp.
+    constexpr int kLogoSize = 128;
+    box->setIconPixmap(
+        applicationIcon().pixmap(QSize(kLogoSize, kLogoSize), devicePixelRatioF()));
+    box->open();
 }
 
 } // namespace bb::app

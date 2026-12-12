@@ -23,6 +23,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QPainter>
 #include <QSettings>
 #include <QSpinBox>
@@ -149,6 +150,7 @@ private slots:
     void savesAndDeletesPresets();
     void savesAndOpensJobs();
     void applicationIcon();
+    void aboutBoxShowsTheLogo();
     void everyActionHasAnIcon();
 };
 
@@ -1024,6 +1026,29 @@ void TestMainWindow::applicationIcon()
         QVERIFY(sizes.contains(QSize(size, size)));
     }
     QCOMPARE(bb::app::applicationId(), QStringLiteral("cz.miloslavbrada.BleedBuddy"));
+}
+
+// The About box shows the logo, the application icon, in place of the information icon.
+void TestMainWindow::aboutBoxShowsTheLogo()
+{
+    bb::app::MainWindow window;
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    child<QAction>(window, "aboutAction")->trigger();
+    auto *box = child<QMessageBox>(window, "aboutBox");
+    QVERIFY(box);
+    QVERIFY(QTest::qWaitForWindowExposed(box));
+    QVERIFY(box->text().contains(QStringLiteral("BleedBuddy " BLEEDBUDDY_VERSION)));
+
+    const QPixmap logo = box->iconPixmap();
+    QCOMPARE(logo.deviceIndependentSize(), QSizeF(128, 128));
+    const QImage icon(QStringLiteral(":/bleedbuddy/icons/bleedbuddy-%1.png")
+                          .arg(qRound(128 * logo.devicePixelRatio())));
+    QCOMPARE(logo.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied),
+             icon.convertToFormat(QImage::Format_ARGB32_Premultiplied));
+
+    saveScreenshot(*box, QStringLiteral("about.png"));
+    box->close();
 }
 
 // Every command of the menus and the toolbar shows an icon; the choices of a list (units,
