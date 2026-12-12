@@ -167,7 +167,7 @@ QImage writeTiff(const QString &path, Tiff kind, const QImage &source)
         samples = 1;
     else if (alpha || kind == Tiff::Cmyk)
         samples = 4;
-    const uint16_t bits = kind == Tiff::Gray16 ? 16 : 8;
+    const auto bits = static_cast<uint16_t>(kind == Tiff::Gray16 ? 16 : 8);
     uint16_t photometric = PHOTOMETRIC_RGB;
     if (kind == Tiff::Gray || kind == Tiff::Gray16)
         photometric = PHOTOMETRIC_MINISBLACK;
@@ -188,8 +188,8 @@ QImage writeTiff(const QString &path, Tiff kind, const QImage &source)
     if (kind == Tiff::Oriented)
         TIFFSetField(tiff, TIFFTAG_ORIENTATION, ORIENTATION_RIGHTTOP);
     if (alpha) {
-        const uint16_t extra =
-            kind == Tiff::RgbaAssociated ? EXTRASAMPLE_ASSOCALPHA : EXTRASAMPLE_UNASSALPHA;
+        const auto extra = static_cast<uint16_t>(
+            kind == Tiff::RgbaAssociated ? EXTRASAMPLE_ASSOCALPHA : EXTRASAMPLE_UNASSALPHA);
         TIFFSetField(tiff, TIFFTAG_EXTRASAMPLES, 1, &extra);
     }
     if (kind == Tiff::RgbStrips) {

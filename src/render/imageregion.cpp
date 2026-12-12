@@ -317,6 +317,13 @@ void decodePngRows(PngJob &job)
     }
 }
 
+// The functions that call setjmp() hold no object with a destructor, which is what MSVC
+// warns about.
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4611)
+#endif
+
 bool pngHeader(PngJob &job)
 {
     if (setjmp(png_jmpbuf(job.png)))
@@ -332,6 +339,10 @@ bool pngRows(PngJob &job)
     decodePngRows(job);
     return true;
 }
+
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 QSize pngSize(const QString &path, bool *interlaced = nullptr)
 {
