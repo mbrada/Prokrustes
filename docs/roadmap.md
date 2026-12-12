@@ -230,9 +230,13 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       same languages; the AppImage and the installer carry Qt's translations.
 - [ ] Very large sources: tiled loading with libvips (LGPL-2.1+) only if `QImage` memory use
       becomes a real problem (20 000 × 15 000 px is about 1.2 GB).
-- [ ] **Release `v0.1.0`**: the packages are ready, but nothing has been released yet, so the
+- [x] **Release `v0.1.0`**: the packages are ready, but nothing has been released yet, so the
       website has nothing to link to. Tag it, check both packages on the release page, and
-      point the website's download links at it.
+      point the website's download links at it. `CHANGELOG.md` describes each release; the
+      Packages workflow takes the section of the tag's version as the text of the GitHub
+      release (`scripts/release-notes.sh`, which joins wrapped lines, as GitHub shows every
+      line break), and the test `release_notes` fails when the project's version has no
+      section there or is not the newest release in the AppStream metadata.
 - [ ] **Signed Windows installer**, so that SmartScreen stops warning: SignPath Foundation signs
       open source projects free of charge from a GitHub Actions run.
 - [ ] Flathub and winget listings, once a release exists.

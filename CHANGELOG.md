@@ -1,0 +1,47 @@
+# Changelog
+
+What each release of BleedBuddy changed. The section of a version is also the text of its
+GitHub release, so every `v*` tag needs one here first.
+
+## 0.1.0 — 2026-12-12
+
+The first release: posters, photos, photo grids and contact sheets laid out for print, in a
+window and on the command line, for Linux and Windows.
+
+### Layouts
+
+- **Posters** tiled across ordinary sheets, with overlap guides and sheet labels for gluing.
+  Give the poster's width or height, or the number of sheets and let it grow as large as fits.
+- **Photos** at an exact print size (10 × 15 cm, 5 × 7″ and others, or any size), fitted or
+  filling the frame, on photo paper or any custom paper size.
+- **Photo grids** by rows and columns or by cell size, with gaps, one or two cuts between
+  photos and auto-rotation, over as many sheets as the images need.
+- **Contact sheets** with the file name and pixel size under each photo.
+- Rotation and a non-destructive crop editor for every image.
+
+### Print-ready output
+
+- Bleed, crop marks, cut lines and registration marks; exact MediaBox, TrimBox and BleedBox in
+  the PDF.
+- CMYK PDF/X-4 for a print shop, with the built-in FOGRA39 and FOGRA47 profiles or the shop's
+  own, a rendering intent and black point compensation; a soft proof with gamut warning.
+- A print resolution of your choice (300 dpi by default), so a PDF stays as small as the print
+  allows.
+- Printing at actual size within the printer's margins on each side, and a calibration page
+  with a 100 mm square to catch printers that scale.
+
+### Working faster
+
+- Named presets and built-in ones, shared by the window and the command line.
+- Batches in the background: a PDF per image, one PDF, or the printer.
+- Job files (`.bbjob`) that keep the images, their crops and the settings.
+- `bleedbuddy-cli` for every layout and batch, for scripts.
+- English, Czech, Polish and Slovak.
+
+### Downloads
+
+- **Linux:** `BleedBuddy-0.1.0-x86_64.AppImage` runs without installing on x86-64 systems from
+  Ubuntu 22.04 and Debian 12 on. Make it executable and start it; with `cli` as its first
+  argument it runs the command line program.
+- **Windows** 10 or newer, 64-bit: `BleedBuddy-0.1.0-x64-setup.exe` installs both programs.
+  It is not signed yet, so SmartScreen may warn first (*More info*, *Run anyway*).

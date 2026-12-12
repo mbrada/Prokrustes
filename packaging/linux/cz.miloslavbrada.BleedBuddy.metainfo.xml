@@ -56,4 +56,17 @@
     <keyword>PDF/X</keyword>
   </keywords>
   <content_rating type="oars-1.1"/>
+
+  <!-- Newest first, in step with CHANGELOG.md. -->
+  <releases>
+    <release version="0.1.0" date="2026-12-12">
+      <url type="details">https://github.com/mbrada/BleedBuddy/releases/tag/v0.1.0</url>
+      <description>
+        <p>
+          The first release: posters, photos, photo grids and contact sheets laid out for
+          print, with bleeds, crop marks, CMYK PDF/X-4, presets, batches and job files.
+        </p>
+      </description>
+    </release>
+  </releases>
 </component>

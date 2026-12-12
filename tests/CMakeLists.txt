@@ -225,3 +225,10 @@ if(QPDF_EXECUTABLE)
         set_tests_properties(pdfx_check_${source} PROPERTIES FIXTURES_REQUIRED ${source}_pdfx)
     endforeach()
 endif()
+
+# Every version of the project needs its CHANGELOG.md section and AppStream release.
+add_test(NAME release_notes
+    COMMAND ${CMAKE_COMMAND} -DVERSION=${PROJECT_VERSION}
+            -DCHANGELOG=${PROJECT_SOURCE_DIR}/CHANGELOG.md
+            -DMETAINFO=${PROJECT_SOURCE_DIR}/packaging/linux/${BB_APP_ID}.metainfo.xml
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/check_release.cmake)

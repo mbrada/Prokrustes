@@ -11,35 +11,34 @@ overlaps, crop marks, and paper layouts without needing heavy DTP software.
 Screenshots and an overview are on the website,
 [bleedbuddy.miloslavbrada.cz](https://bleedbuddy.miloslavbrada.cz).
 
-> **Status:** early development. Poster tiling and single photos work end to end (preview, PDF
-> export, printing, command line); everything else below is planned in
-> [docs/roadmap.md](docs/roadmap.md).
+> **Status:** first release, 0.1.0. Everything below works; what comes next is in
+> [docs/roadmap.md](docs/roadmap.md), and what each release changed in
+> [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
 - **Multi-page poster tiling** — split large images across standard sheets (A4, A3, Letter, …)
-  with overlap margins for easy assembly and gluing. Give the poster size, or the number of
-  sheets and let it grow as large as fits, so no sheet carries only a thin strip.
-  *(working: fit to sheets, overlap guides, crop marks, sheet labels, automatic orientation)*
-- **Precision bleeds & crop marks** — exact bleed areas, cut lines and registration marks.
-  *(working: bleed, crop and registration marks, exact MediaBox, TrimBox and BleedBox in PDFs)*
-- **Photo grids & contact sheets** — rows, columns, gutters and auto-rotation to save paper.
-  *(working: grids by rows and columns or by cell size, one or two cuts between photos,
-  shared crop marks and cut lines, contact sheets with captions, an image list with drag and
-  drop)*
-- **Batch processing** — queue images and apply one layout, scaling and margin preset.
-  *(working: named presets and built-in ones, batches to PDF files, one PDF or the printer in
-  the background, job files that keep the images, their crops and the settings)*
-- **Smart scaling & cropping** — fit, fill, exact physical sizes (mm/cm/in), non-destructive
-  interactive cropping.
-  *(working: fit, fill and print sizes such as 10 × 15 cm, rotation, a crop editor that keeps
-  the shape of the print, photo and custom paper sizes)*
-- **Direct print & PDF export** — system printer or high-resolution print-ready PDF.
-  *(working: RGB PDFs, and CMYK PDF/X-4 for a press with built-in FOGRA39 and FOGRA47 profiles
-  or a print shop's, marks in registration colour, a soft proof with gamut warning; printing
-  at actual size within the printer's margins side by side, and a calibration page)*
-  *(working: PDF export and printing at a print resolution of your choice, 300 dpi by
-  default: larger photos are reduced to it, so a PDF stays as small as the print allows)*
+  with overlap margins, overlap guides and sheet labels for easy assembly and gluing. Give the
+  poster's width or height, or the number of sheets and let it grow as large as fits, so no
+  sheet carries only a thin strip; the orientation is chosen for you.
+- **Precision bleeds & crop marks** — exact bleed areas, crop marks, cut lines and registration
+  marks, and exact MediaBox, TrimBox and BleedBox in PDFs.
+- **Photo grids & contact sheets** — grids by rows and columns or by cell size, gutters, one or
+  two cuts between photos, shared crop marks and cut lines, and auto-rotation to save paper;
+  contact sheets with captions. Images go into a list by drag and drop, in the order you give
+  them.
+- **Batch processing** — named presets and built-in ones; batches to a PDF per image, one PDF
+  or the printer, in the background; job files that keep the images, their crops and the
+  settings.
+- **Smart scaling & cropping** — fit, fill and exact print sizes such as 10 × 15 cm (in mm, cm
+  or inches), rotation, and a non-destructive crop editor that keeps the shape of the print;
+  photo and custom paper sizes.
+- **Direct print & PDF export** — RGB PDFs, or CMYK PDF/X-4 for a press with built-in FOGRA39
+  and FOGRA47 profiles or a print shop's, marks in registration colour, and a soft proof with
+  gamut warning. Printing at actual size within the printer's margins on each side, and a
+  calibration page to catch printers that scale. Photos are prepared at a print resolution of
+  your choice, 300 dpi by default: larger ones are reduced to it, so a PDF stays as small as
+  the print allows.
 - **Cross-platform** — native on Linux and Windows.
 - **In your language** — English, Czech, Polish and Slovak: the system's language, or the one
   chosen in *View › Language*. The command line stays English, so that scripts can read it.

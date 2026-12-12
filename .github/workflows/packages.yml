@@ -3,7 +3,8 @@
 
 # Builds the packages: the Linux AppImage and the Windows installer. Every push to main
 # keeps them as workflow artifacts; a tag v<version> also puts them on the GitHub release
-# of that tag, which it creates when there is none yet.
+# of that tag, which it creates when there is none yet, with the section of CHANGELOG.md
+# for that version as its text.
 name: Packages
 
 on:
@@ -194,6 +195,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            CHANGELOG.md
+            scripts/release-notes.sh
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v8
         with:
           path: packages
@@ -205,6 +213,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag=$GITHUB_REF_NAME
+          notes=$(mktemp -d)/notes.md
+          scripts/release-notes.sh "${tag#v}" > "$notes"
           gh release view "$tag" >/dev/null 2>&1 ||
-            gh release create "$tag" --verify-tag --title "BleedBuddy ${tag#v}" --generate-notes
+            gh release create "$tag" --verify-tag --title "BleedBuddy ${tag#v}" \
+              --notes-file "$notes"
           gh release upload "$tag" packages/* --clobber
