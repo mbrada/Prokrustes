@@ -230,3 +230,51 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
       same languages; the AppImage and the installer carry Qt's translations.
 - [ ] Very large sources: tiled loading with libvips (LGPL-2.1+) only if `QImage` memory use
       becomes a real problem (20 000 × 15 000 px is about 1.2 GB).
+- [ ] **Release `v0.1.0`**: the packages are ready, but nothing has been released yet, so the
+      website has nothing to link to. Tag it, check both packages on the release page, and
+      point the website's download links at it.
+- [ ] **Signed Windows installer**, so that SmartScreen stops warning: SignPath Foundation signs
+      open source projects free of charge from a GitHub Actions run.
+- [ ] Flathub and winget listings, once a release exists.
+
+## Phase 7: print checks, repeats, more sources
+
+Proposed on 2026-12-12, in this order: small steps that save paper first, then the larger
+features.
+
+- [ ] **Resolution per image**: the summary already gives the lowest resolution of a layout and
+      warns below a fixed 100 dpi, but it does not say which image is the soft one. Mark each
+      image in the image list with the resolution it prints at (a warning badge below the
+      limit), make the limit a setting (default 150 dpi), list low images in the batch report,
+      and warn on the command line too. `core::placementDpi()` already gives the resolution
+      of a placement; the check against the limit goes into core, with unit tests.
+- [ ] **Print or export a page range**: "only sheet B3 again" when one tile of a poster comes out
+      wrong. A range field (`1-3, 5`) for PDF export and printing, and `--pages` on the command
+      line; core parses the range and picks the sheets.
+- [ ] **Poster assembly sheet**: an optional extra page with the whole poster small and a grid of
+      the sheet labels over it, so it is clear which sheet goes where and which edges overlap.
+      Geometry in core, drawn by `paintSheet()` like any other sheet.
+- [ ] **Step and repeat**: one image N times on a sheet, or the sheet filled with it, for
+      business cards (85 × 55 mm), labels and ID photos (35 × 45 mm). Copies per image as a
+      grid setting, `"copies"` in preset and job files, `--copies` on the command line.
+      Built-in presets for label sheets (Herma, Avery) with their exact margins and gaps.
+- [ ] **PDF and SVG as sources**: tile a vector poster from Canva or Inkscape sharp at any size,
+      or print business cards from a PDF that already has its bleed. Qt PDF (`QPdfDocument`)
+      and Qt SVG render a page at the print resolution into a `QImage`, so they fit behind
+      `ImageSource`; each PDF page is one entry of the image list. The output stays raster;
+      passing vectors through unchanged (qpdf form XObjects) is a later extension. Check
+      that Qt PDF is available for every supported Qt version on Linux and Windows, and
+      bundle it in both packages.
+- [ ] **Undo and redo** with `QUndoStack`: crops, turns, adding, removing and reordering images,
+      and settings changes.
+- [ ] **HEIC and AVIF** from phones: bundle KImageFormats (LGPL) with libheif and libavif in the
+      AppImage and the Windows installer, and test that a sample file loads in both.
+- [ ] **Mixed orientation on one sheet**: portrait and landscape cells side by side (bin packing),
+      the extension Phase 3 left for later. A packing algorithm in core with unit tests; the
+      cut lines must still work for a guillotine, or the layout says it needs crop marks only.
+- [ ] **Backs for duplex printing**: business cards with a back, laid out mirrored so that each
+      back lands behind its front on a long-edge or short-edge flip, with an optional offset
+      to make up for a printer that shifts the back side.
+- [ ] **Text and watermark**: captions on photos (file name, date taken from EXIF, free text) and
+      a watermark or copyright line across them. Text positions in core, drawn in render with
+      `fontSizeFor()`; in CMYK output text is black only, like the labels.
