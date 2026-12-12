@@ -31,7 +31,7 @@ struct SheetColours
 {
     QColor marks = Qt::black; // crop marks, cut lines and registration marks
     QColor ink = Qt::black;   // labels and guides
-    QColor paper = Qt::white; // under the guides, so they show on dark pictures
+    QColor paper = Qt::white; // under guides and labels, so they show on dark pictures
 
     // Plain black, for screens, printers and RGB PDFs.
     static SheetColours rgb() { return {}; }

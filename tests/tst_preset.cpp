@@ -56,8 +56,10 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
     }
     switch (a.mode) {
     case LayoutMode::Poster:
-        if (a.poster.sizing != b.poster.sizing || !near(a.poster.overlap, b.poster.overlap))
+        if (a.poster.sizing != b.poster.sizing || !near(a.poster.overlap, b.poster.overlap)
+            || a.poster.assemblySheet != b.poster.assemblySheet) {
             return false;
+        }
         return a.poster.sizing == PosterSizing::Sheets
                    ? a.poster.columns == b.poster.columns && a.poster.rows == b.poster.rows
                    : near(a.poster.length, b.poster.length);
@@ -157,6 +159,7 @@ void TestPreset::roundTrips_data()
     poster.orientation = OrientationMode::Landscape;
     poster.bleed = mmToPt(3.0);
     poster.marks.labels = false;
+    poster.poster.assemblySheet = true;
     QTest::newRow("poster sheets") << poster;
 
     LayoutPreset tall;
@@ -241,6 +244,11 @@ void TestPreset::writesReadableJson()
         "poster": {"sizing": "sheets", "columns": 3, "rows": 3, "overlap": "10 mm"}
     })");
     QCOMPARE(presetToJson(preset), expected);
+    // The assembly sheet appears only when asked for.
+    preset.poster.assemblySheet = true;
+    QCOMPARE(presetToJson(preset).value(u"poster").toObject().value(u"assemblySheet"),
+             QJsonValue(true));
+    preset.poster.assemblySheet = false;
 
     // RGB, the default, writes no colour, so older versions read the preset unchanged.
     preset.colour.cmyk = true;

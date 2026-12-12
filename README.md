@@ -20,7 +20,8 @@ Screenshots and an overview are on the website,
 - **Multi-page poster tiling** — split large images across standard sheets (A4, A3, Letter, …)
   with overlap margins, overlap guides and sheet labels for easy assembly and gluing. Give the
   poster's width or height, or the number of sheets and let it grow as large as fits, so no
-  sheet carries only a thin strip; the orientation is chosen for you.
+  sheet carries only a thin strip; the orientation is chosen for you. An assembly sheet at
+  the end shows the whole poster small with the name of every sheet on it.
 - **Precision bleeds & crop marks** — exact bleed areas, crop marks, cut lines and registration
   marks, and exact MediaBox, TrimBox and BleedBox in PDFs.
 - **Photo grids & contact sheets** — grids by rows and columns or by cell size, gutters, one or
@@ -127,6 +128,7 @@ bleedbuddy-cli poster photo.jpg --width 841mm -o poster.pdf
 bleedbuddy-cli poster photo.jpg --height 100cm --paper A3 --overlap 15mm --orientation landscape
 bleedbuddy-cli poster photo.jpg --columns 4 --rows 3   # largest poster on at most 4 x 3 sheets
 bleedbuddy-cli poster photo.jpg --columns 4 --rows 3 --sheets B3  # that one sheet again
+bleedbuddy-cli poster photo.jpg --columns 4 --assembly-sheet  # and a sheet showing where they go
 bleedbuddy-cli poster photo.jpg --width 200cm --dpi 100 # seen from afar: a smaller PDF
 bleedbuddy-cli poster photo.jpg --width 200cm --min-dpi 60  # and no warning above 60 dpi
 bleedbuddy-cli photo photo.jpg                          # as large as fits on A4

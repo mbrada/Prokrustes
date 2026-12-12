@@ -6,6 +6,7 @@
 #include "app/modepanel.h"
 #include "core/poster.h"
 
+class QCheckBox;
 class QComboBox;
 class QFormLayout;
 class QSpinBox;
@@ -47,6 +48,7 @@ private:
     QSpinBox *m_sheetsAcross = nullptr;
     QSpinBox *m_sheetsDown = nullptr;
     LengthSpinBox *m_overlap = nullptr;
+    QCheckBox *m_assemblySheet = nullptr;
 };
 
 } // namespace bb::app

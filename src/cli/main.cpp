@@ -181,6 +181,10 @@ struct Options
         QStringLiteral("overlap"),
         QStringLiteral("poster: overlap of neighbouring sheets (default 10mm)."),
         QStringLiteral("length"), QStringLiteral("10mm"));
+    QCommandLineOption assemblySheet = makeOption(
+        QStringLiteral("assembly-sheet"),
+        QStringLiteral("poster: add a last sheet with the whole poster small and the name of "
+                       "every sheet on it, to show how they go together."));
     // photo
     QCommandLineOption size = makeOption(
         QStringLiteral("size"),
@@ -247,7 +251,7 @@ struct Options
     {
         return {output, paper,  margin, orientation, rotate, crop,  noMarks, bleed, dpi,
                 minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
-                width,  height, columns, rows, overlap, size, fill, align,
+                width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
                 registrationMarks, cutLines, cell, gap, fit, noRotate, title, noCaptions,
                 preset, job, names};
     }
@@ -264,6 +268,7 @@ struct Options
             {width, {poster}},
             {height, {poster}},
             {overlap, {poster}},
+            {assemblySheet, {poster}},
             {columns, {poster, grid, contact}},
             {rows, {poster, grid, contact}},
             {size, {photo}},
@@ -606,6 +611,7 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
         return 1;
     core::PosterSettings &poster = job.preset.poster;
     poster.overlap = *overlap;
+    poster.assemblySheet = parser.isSet(options.assemblySheet);
     if (bySheets) {
         const std::optional<int> columns = countValue(parser, options.columns);
         const std::optional<int> rows = countValue(parser, options.rows);
@@ -626,7 +632,8 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
     const core::PosterPlan plan = core::planPoster(job.preset, job.aspectRatio());
     if (!plan.isValid())
         return fail(plan.error);
-    const core::Layout layout = core::posterLayout(plan, job.preset.marks, job.adjust);
+    const core::Layout layout =
+        core::posterLayout(plan, job.preset.marks, job.adjust, poster.assemblySheet);
     if (!write(job, layout))
         return 1;
 
@@ -641,6 +648,11 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
                  .arg(dpiText(dpi, job.preset.printDpi))
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
+    if (poster.assemblySheet) {
+        out() << QStringLiteral("note: sheet %1 shows how the sheets go together")
+                     .arg(plan.sheetCount() + 1)
+              << Qt::endl;
+    }
     noteSheets(job, layout);
     warnIfSoft(job, dpi);
 

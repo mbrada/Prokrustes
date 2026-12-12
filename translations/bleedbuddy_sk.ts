@@ -1155,6 +1155,14 @@ Aby obrázok vyplnil výtlačok, oreže sa z neho %1 %.</translation>
         <translation>O koľko sa susedné hárky prekrývajú, aby sa dali zlepiť.</translation>
     </message>
     <message>
+        <source>Assembly sheet</source>
+        <translation>Montážny hárok</translation>
+    </message>
+    <message>
+        <source>Adds a last sheet with the whole poster small and the name of every sheet on it, to show how they go together.</source>
+        <translation>Pridá na koniec hárok s celým zmenšeným plagátom a menom každého hárku, aby bolo vidieť, ako hárky poskladať.</translation>
+    </message>
+    <message>
         <source>Size:</source>
         <translation>Veľkosť:</translation>
     </message>
@@ -1205,6 +1213,12 @@ Hárky: %2 × %3 = %4, %5
     <message>
         <source>landscape</source>
         <translation>na šírku</translation>
+    </message>
+    <message>
+        <source>
+An assembly sheet comes last.</source>
+        <translation>
+Na konci je montážny hárok.</translation>
     </message>
     <message>
         <source> “Fit to sheets” avoids that.</source>
@@ -1579,6 +1593,14 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
     <message>
         <source>Give the number of sheets across, down, or both.</source>
         <translation>Zadajte počet hárkov vodorovne, zvisle alebo oboje.</translation>
+    </message>
+    <message>
+        <source>Putting the poster together: %1 × %2 sheets, A1 at the top left.</source>
+        <translation>Skladanie plagátu: %1 × %2 hárkov, A1 vľavo hore.</translation>
+    </message>
+    <message>
+        <source>Where two outlines run side by side, the sheets overlap.</source>
+        <translation>Kde vedú dva obrysy tesne vedľa seba, hárky sa prekrývajú.</translation>
     </message>
 </context>
 <context>

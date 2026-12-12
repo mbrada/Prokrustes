@@ -272,9 +272,16 @@ features.
       both actions and says why. Print checks the range again against the layout on the
       printer's paper. The command line calls it `--sheets`, as everything else there
       speaks of sheets, for poster, photo, grid and contact.
-- [ ] **Poster assembly sheet**: an optional extra page with the whole poster small and a grid of
+- [x] **Poster assembly sheet**: an optional extra page with the whole poster small and a grid of
       the sheet labels over it, so it is clear which sheet goes where and which edges overlap.
       Geometry in core, drawn by `paintSheet()` like any other sheet.
+      `core::posterAssemblySheet()` comes last, so sheet numbers still match the labels on
+      the tiles: the poster under a two-line title, as large as the paper allows either way
+      up, each tile's part outlined with guides (both edges of an overlap, so overlaps show
+      as narrow bands; shared edges once without overlap) and named in its middle. Names
+      are `SheetLabel`s with `onPicture`, which the renderer gives a patch of paper. No
+      marks and no trim box. `PosterSettings::assemblySheet` (`"assemblySheet"`, written
+      only when on), the Assembly sheet box on the Poster tab, `--assembly-sheet`.
 - [ ] **Step and repeat**: one image N times on a sheet, or the sheet filled with it, for
       business cards (85 × 55 mm), labels and ID photos (35 × 45 mm). Copies per image as a
       grid setting, `"copies"` in preset and job files, `--copies` on the command line.

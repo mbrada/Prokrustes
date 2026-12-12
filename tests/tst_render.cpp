@@ -143,6 +143,7 @@ private slots:
     void drawsIntoTheBleed();
     void drawsCutLines();
     void fitsLabelsIntoTheirBoxes();
+    void putsPaperBehindLabelsOnPictures();
     void drawsRegistrationMarks();
     void exportsOnePagePerSheet();
     void pageSizeFollowsEachSheet();
@@ -286,6 +287,37 @@ void TestRender::fitsLabelsIntoTheirBoxes()
     QVERIFY(!hasInk(page, QRectF(200, 200, 80, 20)));
     QVERIFY(hasInk(page, QRectF(265, 250, 15, 20)));
     QVERIFY(!hasInk(page, QRectF(20, 250, 80, 20)));
+}
+
+void TestRender::putsPaperBehindLabelsOnPictures()
+{
+    core::Sheet sheet;
+    sheet.size = QSizeF(300, 300);
+    sheet.placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(0, 0, 300, 300), {}, 0});
+    core::SheetLabel name{QRectF(100, 100, 100, 100), QStringLiteral("B3")};
+    name.fontSize = 20.0;
+    name.onPicture = true;
+    sheet.labels.push_back(name);
+    core::SheetLabel plain{QRectF(100, 230, 100, 40), QStringLiteral("B3")};
+    plain.fontSize = 20.0;
+    sheet.labels.push_back(plain);
+    const QImage page = renderSheet(sheet, solidImage(Qt::darkBlue));
+    // The share of white round the middle of a label.
+    const auto whiteShare = [&](QPointF centre) {
+        const QRect area = QRectF((centre - QPointF(15, 10)) * kPixelsPerPoint,
+                                  QSizeF(30, 20) * kPixelsPerPoint)
+                               .toRect();
+        int white = 0;
+        for (int y = area.top(); y <= area.bottom(); ++y) {
+            for (int x = area.left(); x <= area.right(); ++x)
+                white += qGray(page.pixel(x, y)) > 240 ? 1 : 0;
+        }
+        return double(white) / (area.width() * area.height());
+    };
+    // Paper behind the text over the picture; a plain label has none.
+    QVERIFY2(whiteShare(QPointF(150, 150)) > 0.4, qPrintable(QString::number(whiteShare(QPointF(150, 150)))));
+    QCOMPARE(whiteShare(QPointF(150, 250)), 0.0);
+    QCOMPARE(whiteShare(QPointF(40, 40)), 0.0); // the picture elsewhere
 }
 
 void TestRender::drawsRegistrationMarks()

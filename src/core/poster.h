@@ -78,9 +78,16 @@ PosterPlan planPosterToFit(const PosterSpec &spec, double aspectRatio, int colum
 // margin carries the assembly label ("B2  ·  5 / 12") when it is wide enough. The
 // poster shows the image after `adjust`; plan it with the adjusted aspect ratio. With a
 // bleed, the outer sheets carry picture past the poster's edges.
-// An invalid plan gives a layout with its error.
+// An invalid plan gives a layout with its error. `assemblySheet` adds
+// posterAssemblySheet() after the poster's own sheets.
 Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks = {},
-                    const ImageAdjust &adjust = {});
+                    const ImageAdjust &adjust = {}, bool assemblySheet = false);
+
+// An overview for putting the poster together, on a sheet of the plan's paper: the poster
+// small under a title, with the outline of the part each sheet carries and the sheet's
+// name ("B2") in it. Where neighbouring sheets overlap, their outlines run side by side.
+// The sheet lies the way that shows the poster larger. Empty for an invalid plan.
+Sheet posterAssemblySheet(const PosterPlan &plan, const ImageAdjust &adjust = {});
 
 // Upper bound on sheets per poster, so a typo in the size cannot hang the app.
 inline constexpr int kMaxPosterSheets = 2500;

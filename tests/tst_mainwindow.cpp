@@ -144,6 +144,7 @@ private slots:
     void markControlsFollowTheMode();
     void stepsThroughTheSheets();
     void choosesSheetsToPrint();
+    void posterAssemblySheet();
     void gridPrintsEveryImage();
     void contactSheetOfTheImages();
     void appliesBuiltInPresets();
@@ -787,6 +788,37 @@ void TestMainWindow::choosesSheetsToPrint()
     range->clear();
     QVERIFY(exportAction->isEnabled());
     QVERIFY(!summaryText(w.window).contains(QStringLiteral("Sheets to print")));
+}
+
+void TestMainWindow::posterAssemblySheet()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    w.window.applyPreset(bb::batch::builtInPresets().front()); // A4 poster 3 × 3
+    QCOMPARE(w.window.layout().sheetCount(), 9);
+    auto *assembly = child<QCheckBox>(w.window, "assemblySheet");
+    QVERIFY(assembly);
+    QVERIFY(!assembly->isChecked());
+
+    assembly->setChecked(true);
+    QCOMPARE(w.window.layout().sheetCount(), 10);
+    QCOMPARE(w.window.layout().sheets.back().labels.size(), size_t(10));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("An assembly sheet comes last.")),
+             qPrintable(summaryText(w.window)));
+    QVERIFY(w.window.currentPreset().poster.assemblySheet);
+    child<QSpinBox>(w.window, "sheet")->setValue(10);
+    saveScreenshot(w.window, QStringLiteral("mainwindow-assembly.png"));
+
+    // It goes with the preset, and the print field can pick it alone.
+    child<QLineEdit>(w.window, "sheetRange")->setText(QStringLiteral("10"));
+    QCOMPARE(w.window.chosenSheets(w.window.layout())->sheetCount(), 1);
+    bb::core::LayoutPreset preset = bb::batch::builtInPresets().front();
+    w.window.applyPreset(preset);
+    QVERIFY(!assembly->isChecked());
+    QCOMPARE(w.window.layout().sheetCount(), 9);
+    preset.poster.assemblySheet = true;
+    w.window.applyPreset(preset);
+    QVERIFY(assembly->isChecked());
 }
 
 void TestMainWindow::gridPrintsEveryImage()

@@ -1155,6 +1155,14 @@ Aby wypełnić wydruk, obcięto %1 % obrazu.</translation>
         <translation>O ile sąsiednie arkusze zachodzą na siebie, aby można je było skleić.</translation>
     </message>
     <message>
+        <source>Assembly sheet</source>
+        <translation>Arkusz montażowy</translation>
+    </message>
+    <message>
+        <source>Adds a last sheet with the whole poster small and the name of every sheet on it, to show how they go together.</source>
+        <translation>Dodaje na końcu arkusz z całym pomniejszonym plakatem i nazwą każdego arkusza, aby było widać, jak je złożyć.</translation>
+    </message>
+    <message>
         <source>Size:</source>
         <translation>Rozmiar:</translation>
     </message>
@@ -1205,6 +1213,12 @@ Arkusze: %2 × %3 = %4, %5
     <message>
         <source>landscape</source>
         <translation>poziome</translation>
+    </message>
+    <message>
+        <source>
+An assembly sheet comes last.</source>
+        <translation>
+Na końcu jest arkusz montażowy.</translation>
     </message>
     <message>
         <source> “Fit to sheets” avoids that.</source>
@@ -1579,6 +1593,14 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>Give the number of sheets across, down, or both.</source>
         <translation>Podaj liczbę arkuszy w poziomie, w pionie lub w obu kierunkach.</translation>
+    </message>
+    <message>
+        <source>Putting the poster together: %1 × %2 sheets, A1 at the top left.</source>
+        <translation>Składanie plakatu: %1 × %2 arkuszy, A1 w lewym górnym rogu.</translation>
+    </message>
+    <message>
+        <source>Where two outlines run side by side, the sheets overlap.</source>
+        <translation>Tam, gdzie dwa obrysy biegną tuż obok siebie, arkusze zachodzą na siebie.</translation>
     </message>
 </context>
 <context>

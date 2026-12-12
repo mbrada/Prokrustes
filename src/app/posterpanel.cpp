@@ -6,6 +6,7 @@
 #include "app/lengthspinbox.h"
 #include "core/units.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QLabel>
@@ -61,12 +62,18 @@ PosterPanel::PosterPanel(QWidget *parent)
     m_overlap->setPoints(core::mmToPt(kDefaultOverlapMm));
     m_overlap->setToolTip(tr("How far neighbouring sheets overlap, for gluing."));
 
+    m_assemblySheet = new QCheckBox(tr("Assembly sheet"));
+    m_assemblySheet->setObjectName(QStringLiteral("assemblySheet"));
+    m_assemblySheet->setToolTip(tr("Adds a last sheet with the whole poster small and the name "
+                                   "of every sheet on it, to show how they go together."));
+
     m_form = new QFormLayout(this);
     m_form->addRow(tr("Size:"), m_sizeMode);
     m_form->addRow(tr("Poster width:"), m_posterWidth);
     m_form->addRow(tr("Sheets across:"), m_sheetsAcross);
     m_form->addRow(tr("Sheets down:"), m_sheetsDown);
     m_form->addRow(tr("Overlap:"), m_overlap);
+    m_form->addRow(QString(), m_assemblySheet);
     updateSizeControls();
 
     connect(m_sizeMode, &QComboBox::currentIndexChanged, this, [this] {
@@ -83,6 +90,7 @@ PosterPanel::PosterPanel(QWidget *parent)
         connect(box, &LengthSpinBox::pointsChanged, this, &ModePanel::changed);
     for (QSpinBox *box : {m_sheetsAcross, m_sheetsDown})
         connect(box, &QSpinBox::valueChanged, this, &ModePanel::changed);
+    connect(m_assemblySheet, &QCheckBox::toggled, this, &ModePanel::changed);
 }
 
 QString PosterPanel::key() const
@@ -127,6 +135,7 @@ void PosterPanel::writePreset(core::LayoutPreset &preset) const
     poster.columns = m_sheetsAcross->value();
     poster.rows = m_sheetsDown->value();
     poster.overlap = m_overlap->points();
+    poster.assemblySheet = m_assemblySheet->isChecked();
 }
 
 void PosterPanel::readPreset(const core::LayoutPreset &preset)
@@ -137,6 +146,7 @@ void PosterPanel::readPreset(const core::LayoutPreset &preset)
     m_sheetsAcross->setValue(poster.columns);
     m_sheetsDown->setValue(poster.rows);
     m_overlap->setPoints(poster.overlap);
+    m_assemblySheet->setChecked(poster.assemblySheet);
     restoreComboData(m_sizeMode, static_cast<int>(poster.sizing));
 }
 
@@ -149,7 +159,8 @@ LayoutResult PosterPanel::compute(const LayoutInput &input) const
 {
     const core::PosterPlan plan = this->plan(input);
     LayoutResult result;
-    result.layout = core::posterLayout(plan, input.marks, input.adjust);
+    result.layout =
+        core::posterLayout(plan, input.marks, input.adjust, m_assemblySheet->isChecked());
     if (!plan.isValid()) {
         result.summary = plan.error;
         return result;
@@ -165,6 +176,8 @@ LayoutResult PosterPanel::compute(const LayoutInput &input) const
                        .arg(plan.orientation == core::Orientation::Portrait ? tr("portrait")
                                                                             : tr("landscape"));
     text += imageSummary(input, dpi);
+    if (m_assemblySheet->isChecked())
+        text += tr("\nAn assembly sheet comes last.");
 
     const QString fitHint = sizing() != core::PosterSizing::Sheets
                                 ? tr(" “Fit to sheets” avoids that.")
@@ -211,6 +224,7 @@ void PosterPanel::saveSettings(QSettings &settings) const
     settings.setValue(QStringLiteral("sheetsAcross"), m_sheetsAcross->value());
     settings.setValue(QStringLiteral("sheetsDown"), m_sheetsDown->value());
     settings.setValue(QStringLiteral("overlap"), m_overlap->points());
+    settings.setValue(QStringLiteral("assemblySheet"), m_assemblySheet->isChecked());
 }
 
 void PosterPanel::restoreSettings(const QSettings &settings)
@@ -229,6 +243,8 @@ void PosterPanel::restoreSettings(const QSettings &settings)
         m_sheetsDown->setValue(settings.value(QStringLiteral("sheetsDown")).toInt());
     if (settings.contains(QStringLiteral("overlap")))
         m_overlap->setPoints(settings.value(QStringLiteral("overlap")).toDouble());
+    if (settings.contains(QStringLiteral("assemblySheet")))
+        m_assemblySheet->setChecked(settings.value(QStringLiteral("assemblySheet")).toBool());
 }
 
 } // namespace bb::app

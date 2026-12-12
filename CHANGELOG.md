@@ -15,6 +15,9 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   as `1-3, 5` or the name printed on a poster sheet, `B3`, for the one that came out wrong;
   empty prints them all. The command line has `--sheets` for the same.
 - **About BleedBuddy shows the logo**, large and sharp on high-resolution screens.
+- **Assembly sheet for posters.** An optional last sheet shows the whole poster small, the
+  part each sheet carries outlined and named ("B3"), and where neighbours overlap
+  (*Assembly sheet* on the Poster tab, `"assemblySheet"` in presets, `--assembly-sheet`).
 
 ## 0.1.0 — 2026-12-12
 

@@ -69,6 +69,9 @@ private slots:
     void bleedOnlyOnOuterEdges();
     void bleedKeepsTilesInLine();
     void bleedMustFitTheMargins();
+    void assemblySheetShowsThePoster();
+    void assemblySheetOutlinesEachSheet();
+    void assemblySheetComesLast();
 };
 
 void TestPoster::fitsOnOneSheet()
@@ -495,6 +498,76 @@ void TestPoster::bleedMustFitTheMargins()
     QVERIFY(!planPoster(spec).isValid());
     spec.bleed = -1.0;
     QVERIFY(!planPoster(spec).isValid());
+}
+
+void TestPoster::assemblySheetShowsThePoster()
+{
+    // 811 x 541 mm on 3 x 3 landscape A4 sheets: the overview lies landscape too.
+    PosterSpec spec = a4Spec(0, 0);
+    const PosterPlan plan = planPosterToFit(spec, 1.5, 3, 3);
+    QVERIFY(plan.isValid());
+    const Sheet sheet = posterAssemblySheet(plan);
+    QCOMPARE(sheet.size, QSizeF(mmToPt(297.0), mmToPt(210.0)));
+    QCOMPARE(sheet.placements.size(), size_t(1));
+    const Placement &poster = sheet.placements.front();
+    QCOMPARE(poster.image, 0);
+    QCOMPARE(poster.source, QRectF(0, 0, 1, 1)); // the whole poster, nothing else
+    // As large as fits inside the margins below the title, in the poster's shape.
+    const QRectF &trim = poster.trim;
+    QVERIFY(near(trim.width() / trim.height(), plan.posterSize.width() / plan.posterSize.height()));
+    const QRectF inside = QRectF(QPointF(), sheet.size).marginsRemoved(plan.margins);
+    QVERIFY(inside.contains(trim));
+    QVERIFY(trim.top() > inside.top() + 20.0); // the title is above it
+    QVERIFY(near(trim.bottom(), inside.bottom()) || near(trim.width(), inside.width()));
+    // Nothing to cut: no marks, no trim box.
+    QVERIFY(sheet.cropMarks.empty());
+    QVERIFY(sheet.trimBox.isEmpty());
+
+    // A tall poster on the same sheets gets an upright overview.
+    const PosterPlan tall = planPoster(a4Spec(300.0, 1000.0));
+    QCOMPARE(posterAssemblySheet(tall).size, QSizeF(mmToPt(210.0), mmToPt(297.0)));
+    // An invalid plan has nothing to show.
+    QVERIFY(posterAssemblySheet(planPoster(a4Spec(0, 0))).placements.empty());
+}
+
+void TestPoster::assemblySheetOutlinesEachSheet()
+{
+    const PosterPlan plan = planPosterToFit(a4Spec(0, 0), 1.5, 3, 3);
+    Sheet sheet = posterAssemblySheet(plan);
+    // The poster's outline, and inside it both edges of every overlap: 6 edges across
+    // and 6 down, each twice.
+    QCOMPARE(sheet.guides.size(), size_t(4 + 2 * 12));
+    // Every sheet's name in its part, on paper over the picture, and the title above.
+    QCOMPARE(sheet.labels.size(), size_t(9 + 1));
+    QCOMPARE(sheet.labels[5].text, QStringLiteral("B3"));
+    QVERIFY(sheet.labels[5].onPicture);
+    QVERIFY(sheet.placements.front().trim.contains(sheet.labels[5].box));
+    const SheetLabel &title = sheet.labels.back();
+    QVERIFY(!title.onPicture);
+    QVERIFY(title.text.startsWith(QStringLiteral("Putting the poster together: 3 × 3 sheets")));
+    QVERIFY(title.text.contains(QStringLiteral("overlap")));
+
+    // Without overlap, neighbours share their edges, drawn once.
+    PosterSpec flush = a4Spec(0, 0, 10.0, 0.0);
+    sheet = posterAssemblySheet(planPosterToFit(flush, 1.5, 3, 3));
+    QCOMPARE(sheet.guides.size(), size_t(4 + 12));
+    QVERIFY(!sheet.labels.back().text.contains(u'\n'));
+}
+
+void TestPoster::assemblySheetComesLast()
+{
+    const PosterPlan plan = twoByTwo();
+    ImageAdjust adjust;
+    adjust.quarterTurns = 1;
+    const Layout layout = posterLayout(plan, MarkOptions(), adjust, true);
+    QCOMPARE(layout.sheetCount(), 5);
+    const Sheet &last = layout.sheets.back();
+    QCOMPARE(last.placements.front().quarterTurns, 1);
+    QCOMPARE(last.labels.front().text, QStringLiteral("A1"));
+    // The poster's own sheets are as they were, named for --sheets and the print field.
+    QCOMPARE(layout.sheets[3].name, QStringLiteral("B2"));
+    QVERIFY(last.name.isEmpty());
+    QCOMPARE(posterLayout(plan).sheetCount(), 4);
 }
 
 QTEST_GUILESS_MAIN(TestPoster)

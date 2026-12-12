@@ -93,12 +93,12 @@ void drawGuides(QPainter &painter, const std::vector<QLineF> &guides,
     painter.drawLines(lines);
 }
 
+// Labels over a picture get a patch of paper behind them, a quarter of their size wider.
 void drawLabels(QPainter &painter, const std::vector<core::SheetLabel> &labels,
-                const QColor &colour)
+                const SheetColours &colours)
 {
     if (labels.empty())
         return;
-    painter.setPen(colour);
     QFont font = painter.font();
     for (const core::SheetLabel &label : labels) {
         font.setPointSizeF(fontSizeFor(painter, label.fontSize));
@@ -108,7 +108,19 @@ void drawLabels(QPainter &painter, const std::vector<core::SheetLabel> &labels,
         QStringList lines = label.text.split(u'\n');
         for (QString &line : lines)
             line = metrics.elidedText(line, Qt::ElideMiddle, label.box.width());
-        painter.drawText(label.box, static_cast<int>(label.alignment), lines.join(u'\n'));
+        const QString text = lines.join(u'\n');
+        const int flags = static_cast<int>(label.alignment);
+        if (label.onPicture) {
+            const double pad = label.fontSize * 0.25;
+            const QRectF behind = painter.boundingRect(label.box, flags, text)
+                                      .adjusted(-pad, -pad / 2.0, pad, pad / 2.0);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(colours.paper);
+            painter.drawRect(behind);
+            painter.setBrush(Qt::NoBrush);
+        }
+        painter.setPen(colours.ink);
+        painter.drawText(label.box, flags, text);
     }
 }
 
@@ -172,7 +184,7 @@ bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &
     drawGuides(painter, sheet.guides, colours);
     drawHairlines(painter, sheet.cropMarks, colours.marks);
     drawRegistrationMarks(painter, sheet.registrationMarks, colours.marks);
-    drawLabels(painter, sheet.labels, colours.ink);
+    drawLabels(painter, sheet.labels, colours);
 
     painter.restore();
     return complete;

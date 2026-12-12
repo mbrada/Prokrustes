@@ -114,6 +114,9 @@ bb_add_cli_test(cli_rejects_registration_for_poster poster --columns 2 --registr
 bb_add_cli_test(cli_poster_sheets poster --columns 3 --sheets B3,1
     EXPECT "note: only sheets 1, 6 of 9 are in the PDF")
 bb_add_cli_test(cli_rejects_missing_sheet poster --columns 3 --sheets 10 WILL_FAIL)
+bb_add_cli_test(cli_poster_assembly poster --columns 3 --assembly-sheet --sheets 10
+    EXPECT "note: sheet 10 shows how the sheets go together")
+bb_add_cli_test(cli_rejects_assembly_for_photo photo --assembly-sheet WILL_FAIL)
 bb_add_cli_test(cli_rejects_sheets_for_batch batch --preset a4-poster-3x3 --sheets 1 WILL_FAIL)
 
 # grid and contact take more images: further copies of the sample come after the options.

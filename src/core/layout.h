@@ -40,6 +40,7 @@ struct SheetLabel
     QString text; // lines separated by '\n'
     Qt::Alignment alignment = Qt::AlignCenter;
     double fontSize = kLabelFontSize; // in points
+    bool onPicture = false; // over a picture: the text gets paper behind it, to stay readable
 };
 
 // Everything printed on one sheet, in points with the origin in its top-left corner.

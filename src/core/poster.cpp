@@ -4,6 +4,7 @@
 #include "core/poster.h"
 
 #include "core/marks.h"
+#include "core/sheet.h"
 #include "core/units.h"
 
 #include <QCoreApplication>
@@ -20,6 +21,15 @@ constexpr double kEpsilon = 1e-3;
 
 // A narrower bottom margin has no room for the assembly label.
 constexpr double kMinLabelMargin = mmToPt(4.0);
+
+// The assembly sheet: its title, and the sheet names on the poster, which grow with the
+// parts they name between these sizes.
+constexpr double kAssemblyTitleSize = 9.0;
+constexpr double kAssemblyTitleLines = 2.0;
+constexpr double kAssemblyTitleGap = mmToPt(3.0); // between the title and the poster
+constexpr double kMinSheetNameSize = 6.0;
+constexpr double kMaxSheetNameSize = 28.0;
+constexpr double kSheetNameShare = 0.3; // of the shorter side of a sheet's part
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
@@ -194,6 +204,38 @@ SheetLabel assemblyLabel(const PosterPlan &plan, const PosterTile &tile, int til
     return {box, text};
 }
 
+// Maps rectangles in poster points to shares of the adjusted image, with room for the
+// bleed: the whole poster and its bleed take one part of the image, so the outer edges
+// grow the same on every sheet and the tiles still line up.
+class PosterShares
+{
+public:
+    PosterShares(const PosterPlan &plan, const ImageAdjust &adjust)
+        : m_bleed(plan.bleed)
+        , m_width(plan.posterSize.width() + 2.0 * plan.bleed)
+        , m_height(plan.posterSize.height() + 2.0 * plan.bleed)
+    {
+        const double b = plan.bleed;
+        m_whole = bleedShare(QRectF(0.0, 0.0, 1.0, 1.0), plan.posterSize, QMarginsF(b, b, b, b),
+                             uncroppedArea(adjust));
+    }
+
+    // Dividing first keeps posters without bleed exactly where they were.
+    QRectF operator()(const QRectF &r) const
+    {
+        return QRectF(m_whole.x() + (r.x() + m_bleed) / m_width * m_whole.width(),
+                      m_whole.y() + (r.y() + m_bleed) / m_height * m_whole.height(),
+                      r.width() / m_width * m_whole.width(),
+                      r.height() / m_height * m_whole.height());
+    }
+
+private:
+    double m_bleed;
+    double m_width;
+    double m_height;
+    QRectF m_whole;
+};
+
 } // namespace
 
 double PosterPlan::lastColumnUsage() const
@@ -246,30 +288,17 @@ PosterPlan planPosterToFit(const PosterSpec &spec, double aspectRatio, int colum
         });
 }
 
-Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks, const ImageAdjust &adjust)
+Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks, const ImageAdjust &adjust,
+                    bool assemblySheet)
 {
     Layout layout;
     if (!plan.isValid()) {
         layout.error = plan.error;
         return layout;
     }
-    // The whole poster with its bleed takes one part of the image, so the outer edges
-    // grow the same on every sheet and the tiles still line up.
-    const QSizeF poster = plan.posterSize;
-    const double b = plan.bleed;
-    const QRectF whole = bleedShare(QRectF(0.0, 0.0, 1.0, 1.0), poster, QMarginsF(b, b, b, b),
-                                    uncroppedArea(adjust));
-    const double width = poster.width() + 2.0 * b;
-    const double height = poster.height() + 2.0 * b;
-    // A rectangle in poster points to a share of the adjusted image. Dividing first
-    // keeps posters without bleed exactly where they were.
-    const auto shareOf = [&](const QRectF &r) {
-        return QRectF(whole.x() + (r.x() + b) / width * whole.width(),
-                      whole.y() + (r.y() + b) / height * whole.height(),
-                      r.width() / width * whole.width(), r.height() / height * whole.height());
-    };
+    const PosterShares shareOf(plan, adjust);
 
-    layout.sheets.reserve(plan.tiles.size());
+    layout.sheets.reserve(plan.tiles.size() + 1);
     for (int i = 0; i < plan.sheetCount(); ++i) {
         const PosterTile &tile = plan.tiles[static_cast<size_t>(i)];
         const QMarginsF bleed = tileBleed(plan, tile);
@@ -290,7 +319,89 @@ Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks, const Imag
             sheet.labels.push_back(assemblyLabel(plan, tile, i, bleed.bottom()));
         layout.sheets.push_back(std::move(sheet));
     }
+    if (assemblySheet)
+        layout.sheets.push_back(posterAssemblySheet(plan, adjust));
     return layout;
+}
+
+Sheet posterAssemblySheet(const PosterPlan &plan, const ImageAdjust &adjust)
+{
+    Sheet sheet;
+    if (!plan.isValid() || plan.tiles.empty())
+        return sheet;
+    const QSizeF poster = plan.posterSize;
+    const QMarginsF &margins = plan.margins;
+    const double titleHeight = kAssemblyTitleLines * kAssemblyTitleSize * 1.4;
+    const double titleRoom = titleHeight + kAssemblyTitleGap;
+
+    // The room below the title on paper lying either way; the larger poster wins.
+    const QSizeF upright = portraitSize(plan.sheetSize);
+    const auto roomOn = [&](QSizeF paper) {
+        return QRectF(margins.left(), margins.top() + titleRoom,
+                      paper.width() - margins.left() - margins.right(),
+                      paper.height() - margins.top() - margins.bottom() - titleRoom);
+    };
+    const auto scaleIn = [&](const QRectF &room) {
+        return std::max(0.0, std::min(room.width() / poster.width(),
+                                      room.height() / poster.height()));
+    };
+    const QRectF portraitRoom = roomOn(upright);
+    const QRectF landscapeRoom = roomOn(upright.transposed());
+    const bool landscape = scaleIn(landscapeRoom) > scaleIn(portraitRoom) + kEpsilon;
+    sheet.size = landscape ? upright.transposed() : upright;
+    const QRectF room = landscape ? landscapeRoom : portraitRoom;
+    const double scale = scaleIn(room);
+    if (!(scale > 0.0))
+        return sheet;
+
+    // Centred across, just under the title.
+    const QSizeF shown = poster * scale;
+    const QRectF frame(room.left() + (room.width() - shown.width()) / 2.0, room.top(),
+                       shown.width(), shown.height());
+    const PosterShares shareOf(plan, adjust);
+    sheet.placements.push_back({0, storedShare(shareOf(QRectF(QPointF(), poster)), adjust), frame,
+                                {}, adjust.quarterTurns});
+
+    const auto onSheet = [&](const QRectF &r) {
+        return QRectF(frame.x() + r.x() * scale, frame.y() + r.y() * scale, r.width() * scale,
+                      r.height() * scale);
+    };
+    // Each sheet's part, outlined. Without overlap neighbours share an edge: draw it once.
+    const bool overlapping = plan.overlap > kEpsilon;
+    sheet.guides = {QLineF(frame.topLeft(), frame.topRight()),
+                    QLineF(frame.topRight(), frame.bottomRight()),
+                    QLineF(frame.bottomRight(), frame.bottomLeft()),
+                    QLineF(frame.bottomLeft(), frame.topLeft())};
+    for (const PosterTile &tile : plan.tiles) {
+        const QRectF part = onSheet(tile.source);
+        if (tile.column + 1 < plan.columns)
+            sheet.guides.emplace_back(part.topRight(), part.bottomRight());
+        if (tile.row + 1 < plan.rows)
+            sheet.guides.emplace_back(part.bottomLeft(), part.bottomRight());
+        if (overlapping && tile.column > 0)
+            sheet.guides.emplace_back(part.topLeft(), part.bottomLeft());
+        if (overlapping && tile.row > 0)
+            sheet.guides.emplace_back(part.topLeft(), part.topRight());
+
+        SheetLabel name{part, tileLabel(tile.row, tile.column)};
+        name.fontSize = std::clamp(std::min(part.width(), part.height()) * kSheetNameShare,
+                                   kMinSheetNameSize, kMaxSheetNameSize);
+        name.onPicture = true;
+        sheet.labels.push_back(std::move(name));
+    }
+
+    QString title = Tr::tr("Putting the poster together: %1 × %2 sheets, A1 at the top left.")
+                        .arg(plan.columns)
+                        .arg(plan.rows);
+    if (overlapping)
+        title += u'\n' + Tr::tr("Where two outlines run side by side, the sheets overlap.");
+    SheetLabel heading{QRectF(margins.left(), margins.top(), sheet.size.width() - margins.left()
+                                                                 - margins.right(),
+                              titleHeight),
+                       title, Qt::AlignLeft | Qt::AlignTop};
+    heading.fontSize = kAssemblyTitleSize;
+    sheet.labels.push_back(std::move(heading));
+    return sheet;
 }
 
 QString tileLabel(int row, int column)

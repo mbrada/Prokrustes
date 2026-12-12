@@ -182,6 +182,9 @@ QJsonObject modeToJson(const LayoutPreset &preset)
             json[u"rows"] = poster.rows;
         }
         json[u"overlap"] = lengthText(poster.overlap);
+        // Left out when off, so files stay as versions before it wrote them.
+        if (poster.assemblySheet)
+            json[u"assemblySheet"] = true;
         break;
     }
     case LayoutMode::Photo: {
@@ -358,6 +361,7 @@ void readMode(const Reader &json, LayoutPreset &preset)
         reader.count("columns", poster.columns, 0);
         reader.count("rows", poster.rows, 0);
         reader.length("overlap", poster.overlap);
+        reader.flag("assemblySheet", poster.assemblySheet);
         break;
     }
     case LayoutMode::Photo: {
@@ -635,7 +639,8 @@ Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &im
         }
         const ImageAdjust &adjust = images.front().adjust;
         if (preset.mode == LayoutMode::Poster)
-            return posterLayout(planPoster(preset, aspectRatio), preset.marks, adjust);
+            return posterLayout(planPoster(preset, aspectRatio), preset.marks, adjust,
+                                preset.poster.assemblySheet);
         return photoLayout(planPhoto(preset, aspectRatio), preset.marks, adjust);
     }
     case LayoutMode::Grid:

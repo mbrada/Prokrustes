@@ -1155,6 +1155,14 @@ Aby fotka vyplnila výtisk, odřízne se %1 % obrázku.</translation>
         <translation>O kolik se sousední listy překrývají kvůli lepení.</translation>
     </message>
     <message>
+        <source>Assembly sheet</source>
+        <translation>Montážní list</translation>
+    </message>
+    <message>
+        <source>Adds a last sheet with the whole poster small and the name of every sheet on it, to show how they go together.</source>
+        <translation>Přidá na konec list s celým zmenšeným plakátem a jménem každého listu, aby bylo vidět, jak listy skládat k sobě.</translation>
+    </message>
+    <message>
         <source>Size:</source>
         <translation>Velikost:</translation>
     </message>
@@ -1205,6 +1213,12 @@ Listy: %2 × %3 = %4, %5
     <message>
         <source>landscape</source>
         <translation>na šířku</translation>
+    </message>
+    <message>
+        <source>
+An assembly sheet comes last.</source>
+        <translation>
+Na konci je montážní list.</translation>
     </message>
     <message>
         <source> “Fit to sheets” avoids that.</source>
@@ -1579,6 +1593,14 @@ nebo 100 % místo přizpůsobení stránce.</translation>
     <message>
         <source>Give the number of sheets across, down, or both.</source>
         <translation>Zadejte počet listů vodorovně, svisle, nebo obojí.</translation>
+    </message>
+    <message>
+        <source>Putting the poster together: %1 × %2 sheets, A1 at the top left.</source>
+        <translation>Skládání plakátu: %1 × %2 listů, A1 vlevo nahoře.</translation>
+    </message>
+    <message>
+        <source>Where two outlines run side by side, the sheets overlap.</source>
+        <translation>Kde vedou dva obrysy těsně vedle sebe, listy se překrývají.</translation>
     </message>
 </context>
 <context>

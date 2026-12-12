@@ -77,6 +77,7 @@ struct PosterSettings
     int columns = 3;               // for Sheets: sheets across at most, 0 for any number
     int rows = 3;                  // sheets down at most, 0 for any number; not both 0
     double overlap = mmToPt(10.0);
+    bool assemblySheet = false; // a last sheet showing how the sheets go together
 };
 
 struct PhotoSettings
