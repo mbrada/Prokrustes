@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 QString modeName(core::LayoutMode mode)
@@ -198,7 +198,7 @@ void BatchDialog::start()
     m_running = spec();
     if (m_running.output == batch::BatchOutput::Printer) {
         m_printer = std::make_unique<QPrinter>(QPrinter::HighResolution);
-        m_printer->setDocName(tr("Cropsmith batch"));
+        m_printer->setDocName(tr("Prokrustes batch"));
         m_printer->setPageSize(QPageSize(m_running.preset.paperSize, QPageSize::Point, QString(),
                                          QPageSize::FuzzyMatch));
         QPrintDialog dialog(m_printer.get(), this);
@@ -371,4 +371,4 @@ void BatchDialog::chooseFile()
         m_file->setText(QDir::toNativeSeparators(file));
 }
 
-} // namespace cs::app
+} // namespace pk::app

@@ -15,7 +15,7 @@
 #include <vector>
 
 // Colour management with lcms2 for CMYK output: see docs/adr/0003-colour-management.md.
-namespace cs::render {
+namespace pk::render {
 
 // A CMYK printer profile and how a PDF/X output intent names its printing condition.
 struct OutputProfile
@@ -96,4 +96,4 @@ using ImageConversion = std::function<QImage(const QImage &)>;
 // For printImages(): the converter's toCmyk(), or no conversion when it is invalid (RGB).
 ImageConversion cmykConversion(const ColourConverter &converter);
 
-} // namespace cs::render
+} // namespace pk::render

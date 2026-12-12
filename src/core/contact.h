@@ -13,7 +13,7 @@
 
 #include <vector>
 
-namespace cs::core {
+namespace pk::core {
 
 // Room for a caption of two lines under each photo, and for the header above the grid.
 inline constexpr double kCaptionHeight = mmToPt(8.0);
@@ -51,4 +51,4 @@ Layout contactLayout(const ContactPlan &plan, const std::vector<GridImage> &imag
 // "IMG_0042.jpg" over "6000 × 4000 px"; the name alone without a valid size.
 QString contactCaption(const QString &fileName, QSize pixels);
 
-} // namespace cs::core
+} // namespace pk::core

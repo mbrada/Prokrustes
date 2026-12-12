@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz> -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Prokrustes job files (src/batch/jobfile.h), so a file manager opens them in Prokrustes. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-prokrustes-job">
+    <comment>Prokrustes job</comment>
+    <comment xml:lang="cs">Úloha Prokrusta</comment>
+    <comment xml:lang="pl">Zadanie Prokrustesa</comment>
+    <comment xml:lang="sk">Úloha Prokrusta</comment>
+    <sub-class-of type="application/json"/>
+    <icon name="cz.miloslavbrada.Prokrustes"/>
+    <glob pattern="*.pkjob"/>
+  </mime-type>
+</mime-info>

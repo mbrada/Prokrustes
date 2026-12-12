@@ -1,15 +1,15 @@
 # Changelog
 
-What each release of Cropsmith changed. The section of a version is also the text of its
+What each release of Prokrustes changed. The section of a version is also the text of its
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
 ## Unreleased
 
-- **BleedBuddy is now Cropsmith.** Another product, a paid web service that adds bleeds to
+- **BleedBuddy is now Prokrustes.** Another product, a paid web service that adds bleeds to
   PDFs, had the name BleedBuddy first, so the project took a name of its own. The programs
-  are `cropsmith` and `cropsmith-cli`, job files end in `.csjob`, and the application id is
-  `cz.miloslavbrada.Cropsmith`. Settings, presets and jobs of BleedBuddy do not carry over.
+  are `prokrustes` and `prokrustes-cli`, job files end in `.pkjob`, and the application id is
+  `cz.miloslavbrada.Prokrustes`. Settings, presets and jobs of BleedBuddy do not carry over.
   The sections below this one describe releases made under the old name.
 - **Cells both ways on one sheet.** *Mix portrait and landscape cells* on the Grid tab, or
   `--mixed` on the command line, lays some cells of a print size the other way, in a second

@@ -5,7 +5,7 @@
 
 #include <utility>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 // The id of steps that change settings alone.
@@ -85,4 +85,4 @@ bool JobCommand::mergeWith(const QUndoCommand *other)
     return true;
 }
 
-} // namespace cs::app
+} // namespace pk::app

@@ -10,7 +10,7 @@
 
 #include <cmath>
 
-namespace cs::core {
+namespace pk::core {
 namespace {
 
 // Tolerance for lengths coming out of unit conversions (0.001 pt is ~0.35 µm).
@@ -19,7 +19,7 @@ constexpr double kEpsilon = 1e-3;
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(cs::core::PhotoPlan)
+    Q_DECLARE_TR_FUNCTIONS(pk::core::PhotoPlan)
 };
 
 PhotoPlan failedPlan(QString error)
@@ -147,4 +147,4 @@ Layout photoLayout(const PhotoPlan &plan, const MarkOptions &marks, const ImageA
     return layout;
 }
 
-} // namespace cs::core
+} // namespace pk::core

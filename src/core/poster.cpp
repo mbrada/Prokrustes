@@ -13,7 +13,7 @@
 #include <cmath>
 #include <limits>
 
-namespace cs::core {
+namespace pk::core {
 namespace {
 
 // Tolerance for lengths coming out of unit conversions (0.001 pt is ~0.35 µm).
@@ -34,7 +34,7 @@ constexpr double kSheetNameShare = 0.3; // of the shorter side of a sheet's part
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(cs::core::PosterPlan)
+    Q_DECLARE_TR_FUNCTIONS(pk::core::PosterPlan)
 };
 
 QString marginsError()
@@ -412,4 +412,4 @@ QString tileLabel(int row, int column)
     return letters + QString::number(column + 1);
 }
 
-} // namespace cs::core
+} // namespace pk::core

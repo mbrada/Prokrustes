@@ -8,7 +8,7 @@
 
 #include <utility>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 // Qt's PPK_CupsOptions (private/qcups_p.h), unchanged since Qt 5. Print engines without
@@ -44,4 +44,4 @@ void printAtActualSize(QPrinter &printer)
                         actualSizeOptions(engine->property(kCupsOptions).toStringList()));
 }
 
-} // namespace cs::app
+} // namespace pk::app

@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace cs::core {
+namespace pk::core {
 
 QSizeF portraitSize(QSizeF paper)
 {
@@ -27,11 +27,11 @@ QRectF printableArea(QSizeF sheet, const QMarginsF &margins)
 QString checkSheet(QSizeF paper, const QMarginsF &margins)
 {
     if (!(paper.width() > 0.0 && paper.height() > 0.0))
-        return QCoreApplication::translate("cs::core", "The paper size must be positive.");
+        return QCoreApplication::translate("pk::core", "The paper size must be positive.");
     if (margins.left() < 0.0 || margins.top() < 0.0 || margins.right() < 0.0
         || margins.bottom() < 0.0)
-        return QCoreApplication::translate("cs::core", "Margins cannot be negative.");
+        return QCoreApplication::translate("pk::core", "Margins cannot be negative.");
     return {};
 }
 
-} // namespace cs::core
+} // namespace pk::core

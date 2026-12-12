@@ -7,7 +7,7 @@
 #include <QSizeF>
 #include <Qt>
 
-namespace cs::core {
+namespace pk::core {
 
 // A rectangle of `size` placed in `box` by `alignment`: left, right or centred across,
 // top, bottom or centred down. It may stick out of a smaller box.
@@ -24,4 +24,4 @@ QRectF fitRect(double aspectRatio, const QRectF &box, Qt::Alignment alignment = 
 // when the image fills a frame of that shape. In 0..1 of the image.
 QRectF fillShare(double imageAspect, double frameAspect);
 
-} // namespace cs::core
+} // namespace pk::core

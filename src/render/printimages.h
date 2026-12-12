@@ -12,7 +12,7 @@
 
 #include <vector>
 
-namespace cs::render {
+namespace pk::render {
 
 // The image files of `paths` by index, for printing `layout` at `dpi`, the preset's
 // LayoutPreset::printDpi. Each is loaded only as large as its placements need at that
@@ -26,4 +26,4 @@ ImageSource printImages(const QStringList &paths, const core::Layout &layout, do
                         int cached = 2, const ImageConversion &convert = {},
                         const std::vector<core::ImageTones> &tones = {});
 
-} // namespace cs::render
+} // namespace pk::render

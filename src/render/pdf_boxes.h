@@ -10,9 +10,9 @@
 
 #include <optional>
 
-namespace cs::render {
+namespace pk::render {
 
-// Whether this build writes page boxes: it needs the qpdf library (CS_WITH_QPDF).
+// Whether this build writes page boxes: it needs the qpdf library (PK_WITH_QPDF).
 bool canWritePageBoxes();
 
 // Rewrites the PDF at `path`, written by QPdfWriter from `layout`, with exact page
@@ -32,4 +32,4 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
 // no TrimBox smaller than that, the file cannot be read, or this build has no qpdf.
 std::optional<QRectF> pdfTrimShare(const QString &path, int page);
 
-} // namespace cs::render
+} // namespace pk::render

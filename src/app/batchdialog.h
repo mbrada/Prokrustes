@@ -24,7 +24,7 @@ class QPrinter;
 class QProgressBar;
 class QPushButton;
 
-namespace cs::app {
+namespace pk::app {
 
 // Applies one preset to every image of the list in the background: PDF files in a
 // folder, one PDF, or the printer. Shows the progress, can stop, and lists at the end
@@ -86,4 +86,4 @@ private:
     batch::BatchReport m_report;
 };
 
-} // namespace cs::app
+} // namespace pk::app

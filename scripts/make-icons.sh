@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Renders the PNG icons in src/app/icons from cropsmith.svg, for the window, the
-# desktop file and the packages, and cropsmith.ico for Windows. They are committed,
+# Renders the PNG icons in src/app/icons from prokrustes.svg, for the window, the
+# desktop file and the packages, and prokrustes.ico for Windows. They are committed,
 # so a build needs no SVG renderer; run this again after changing the SVG. Needs
 # Inkscape and icotool (icoutils).
 #
@@ -20,7 +20,7 @@ if [[ ${1-} == -h || ${1-} == --help ]]; then
 fi
 
 icons=$(cd "$(dirname "$0")/../src/app/icons" && pwd)
-svg=$icons/cropsmith.svg
+svg=$icons/prokrustes.svg
 for tool in inkscape icotool; do
     command -v "$tool" >/dev/null || { echo "make-icons.sh: needs $tool" >&2; exit 1; }
 done
@@ -33,12 +33,12 @@ grep -q 'id="marks"' "$work/small.svg" && { echo "make-icons.sh: marks left in" 
 
 render() { # source size
     inkscape "$1" --export-width="$2" --export-height="$2" \
-        --export-png-color-mode=RGBA_8 --export-filename="$icons/cropsmith-$2.png" 2>/dev/null
-    echo "cropsmith-$2.png"
+        --export-png-color-mode=RGBA_8 --export-filename="$icons/prokrustes-$2.png" 2>/dev/null
+    echo "prokrustes-$2.png"
 }
 for size in 16 24 32 48; do render "$work/small.svg" "$size"; done
 for size in 64 128 256 512; do render "$svg" "$size"; done
 
 # The program icon on Windows; the 256 px image stays a PNG (-r), as Windows allows.
-(cd "$icons" && icotool -c -o cropsmith.ico cropsmith-{16,24,32,48,64,128}.png -r cropsmith-256.png)
-echo "cropsmith.ico"
+(cd "$icons" && icotool -c -o prokrustes.ico prokrustes-{16,24,32,48,64,128}.png -r prokrustes-256.png)
+echo "prokrustes.ico"

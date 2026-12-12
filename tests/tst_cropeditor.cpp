@@ -12,8 +12,8 @@
 #include <QSpinBox>
 #include <QTest>
 
-using cs::app::EditImageDialog;
-using cs::app::CropEditor;
+using pk::app::EditImageDialog;
+using pk::app::CropEditor;
 
 namespace {
 
@@ -35,7 +35,7 @@ double pixelAspect(const QRectF &crop, QSize turnedImage)
 
 void saveScreenshot(QWidget &widget, const QString &name)
 {
-    const QString artifacts = qEnvironmentVariable("CS_TEST_ARTIFACTS");
+    const QString artifacts = qEnvironmentVariable("PK_TEST_ARTIFACTS");
     if (!artifacts.isEmpty())
         widget.grab().save(QDir(artifacts).filePath(name));
 }
@@ -129,7 +129,7 @@ void TestCropEditor::shapeFitsInsideTheCrop()
 
 void TestCropEditor::dialogTurnsImageAndCrop()
 {
-    cs::core::ImageAdjust adjust;
+    pk::core::ImageAdjust adjust;
     adjust.crop = QRectF(0.0, 0.0, 0.5, 1.0); // left half
     EditImageDialog dialog(wideImage(), adjust, 0.0);
     QVERIFY(!dialog.findChild<QCheckBox *>(QStringLiteral("keepShape"))->isEnabled());
@@ -147,8 +147,8 @@ void TestCropEditor::dialogTurnsImageAndCrop()
 
 void TestCropEditor::dialogStraightensAndTones()
 {
-    using cs::core::ImageAdjust;
-    using cs::core::ImageTones;
+    using pk::core::ImageAdjust;
+    using pk::core::ImageTones;
     EditImageDialog dialog(wideImage(), {}, 0.0);
     auto *rotation = dialog.findChild<QDoubleSpinBox *>(QStringLiteral("rotation"));
     QVERIFY(rotation);

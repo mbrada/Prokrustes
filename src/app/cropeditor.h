@@ -7,7 +7,7 @@
 #include <QRectF>
 #include <QWidget>
 
-namespace cs::app {
+namespace pk::app {
 
 // Shows an image, turned as it will print, with the crop as a frame to drag: inside
 // to move it, at an edge or corner to resize it. The image outside the crop is dimmed.
@@ -60,4 +60,4 @@ private:
     QRectF m_dragCrop; // on screen, when the drag started
 };
 
-} // namespace cs::app
+} // namespace pk::app

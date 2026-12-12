@@ -1,7 +1,7 @@
 {
-  "name": "cropsmith",
+  "name": "prokrustes",
   "version-string": "0.1.0",
-  "description": "Libraries Cropsmith needs beyond Qt, for builds that use vcpkg (Windows).",
+  "description": "Libraries Prokrustes needs beyond Qt, for builds that use vcpkg (Windows).",
   "dependencies": [
     "lcms",
     "qpdf"

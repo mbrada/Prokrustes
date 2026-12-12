@@ -16,13 +16,13 @@
 #include <tuple>
 #include <vector>
 
-namespace cs::render {
+namespace pk::render {
 namespace {
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(cs::render)
+    Q_DECLARE_TR_FUNCTIONS(pk::render)
 };
 
 struct BuiltInProfile
@@ -37,10 +37,10 @@ struct BuiltInProfile
 // The characterisations are registered at the ICC (www.color.org), so a print shop's
 // software knows the printing condition from the identifier alone.
 constexpr BuiltInProfile kBuiltInProfiles[] = {
-    {"fogra39", "ISOcoated_v2_bas.ICC", QT_TRANSLATE_NOOP("cs::render", "ISO Coated v2 (FOGRA39)"),
+    {"fogra39", "ISOcoated_v2_bas.ICC", QT_TRANSLATE_NOOP("pk::render", "ISO Coated v2 (FOGRA39)"),
      "FOGRA39", "Coated FOGRA39 (ISO 12647-2:2004)"},
     {"fogra47", "PSO_Uncoated_ISO12647_bas.ICC",
-     QT_TRANSLATE_NOOP("cs::render", "PSO Uncoated (FOGRA47)"), "FOGRA47",
+     QT_TRANSLATE_NOOP("pk::render", "PSO Uncoated (FOGRA47)"), "FOGRA47",
      "Uncoated FOGRA47 (ISO 12647-2:2004/Amd 1:2007)"},
 };
 constexpr const char *kIccRegistry = "http://www.color.org";
@@ -221,7 +221,7 @@ const std::vector<OutputProfile> &builtInProfiles()
     static const std::vector<OutputProfile> profiles = [] {
         std::vector<OutputProfile> result;
         for (const BuiltInProfile &builtIn : kBuiltInProfiles) {
-            QFile file(QStringLiteral(":/cropsmith/profiles/") + QLatin1StringView(builtIn.file));
+            QFile file(QStringLiteral(":/prokrustes/profiles/") + QLatin1StringView(builtIn.file));
             if (!file.open(QIODevice::ReadOnly))
                 qFatal("The built-in colour profile %s is missing.", builtIn.file);
             QString error;
@@ -444,4 +444,4 @@ ImageConversion cmykConversion(const ColourConverter &converter)
     return [converter](const QImage &image) { return converter.toCmyk(image); };
 }
 
-} // namespace cs::render
+} // namespace pk::render

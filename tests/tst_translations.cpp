@@ -18,14 +18,14 @@
 
 #include <algorithm>
 
-using cs::app::languages;
+using pk::app::languages;
 
 namespace {
 
 QStringList codes()
 {
     QStringList result;
-    for (const cs::app::Language &language : languages())
+    for (const pk::app::Language &language : languages())
         result.append(language.code);
     return result;
 }
@@ -52,7 +52,7 @@ private slots:
     void initTestCase()
     {
         QVERIFY(m_settingsDir.isValid());
-        QCoreApplication::setOrganizationName(QStringLiteral("CropsmithTests"));
+        QCoreApplication::setOrganizationName(QStringLiteral("ProkrustesTests"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_translations"));
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settingsDir.path());
@@ -81,45 +81,45 @@ private slots:
     {
         QFETCH(QString, code);
         QTranslator translator;
-        QVERIFY(translator.load(QStringLiteral(":/cropsmith/i18n/cropsmith_%1.qm").arg(code)));
+        QVERIFY(translator.load(QStringLiteral(":/prokrustes/i18n/prokrustes_%1.qm").arg(code)));
         QCOMPARE(translator.language(), code);
         const std::pair<const char *, const char *> texts[] = {
-            {"cs::app::MainWindow", "&File"},
-            {"cs::app::MainWindow", "Cropsmith switches to this language when it starts again."},
-            {"cs::core", "The paper size must be positive."},
-            {"cs::batch::PresetStore", "A4 poster 3×3"},
-            {"cs::render", "ISO Coated v2 (FOGRA39)"},
+            {"pk::app::MainWindow", "&File"},
+            {"pk::app::MainWindow", "Prokrustes switches to this language when it starts again."},
+            {"pk::core", "The paper size must be positive."},
+            {"pk::batch::PresetStore", "A4 poster 3×3"},
+            {"pk::render", "ISO Coated v2 (FOGRA39)"},
         };
         for (const auto &[context, source] : texts) {
             const QString text = translator.translate(context, source);
             QVERIFY2(!text.isEmpty(), source);
         }
-        QVERIFY(translator.translate("cs::app::MainWindow", "&File") != u"&File");
+        QVERIFY(translator.translate("pk::app::MainWindow", "&File") != u"&File");
     }
 
-    // The language chosen in the settings comes first; one Cropsmith lacks does not count.
+    // The language chosen in the settings comes first; one Prokrustes lacks does not count.
     void choosesTheLanguage()
     {
-        QCOMPARE(cs::app::uiLanguage(QStringLiteral("sk")), QStringLiteral("sk"));
-        QCOMPARE(cs::app::uiLanguage(QStringLiteral("en")), QStringLiteral("en"));
-        QVERIFY(codes().contains(cs::app::uiLanguage(QStringLiteral("de"))));
-        QVERIFY(!cs::app::installTranslations(QStringLiteral("en")));
+        QCOMPARE(pk::app::uiLanguage(QStringLiteral("sk")), QStringLiteral("sk"));
+        QCOMPARE(pk::app::uiLanguage(QStringLiteral("en")), QStringLiteral("en"));
+        QVERIFY(codes().contains(pk::app::uiLanguage(QStringLiteral("de"))));
+        QVERIFY(!pk::app::installTranslations(QStringLiteral("en")));
         QVERIFY(QCoreApplication::instance()->findChildren<QTranslator *>().isEmpty());
     }
 
     void windowSpeaks_data() { everyLanguageTranslates_data(); }
 
-    // With CS_TEST_ARTIFACTS, a screenshot shows whether the longer texts fit.
+    // With PK_TEST_ARTIFACTS, a screenshot shows whether the longer texts fit.
     void windowSpeaks()
     {
         QFETCH(QString, code);
-        QVERIFY(cs::app::installTranslations(code));
-        cs::app::MainWindow window;
+        QVERIFY(pk::app::installTranslations(code));
+        pk::app::MainWindow window;
         const QString file = window.menuBar()->actions().constFirst()->text();
         QVERIFY2(file != u"&File", qPrintable(file));
-        QCOMPARE(file, QCoreApplication::translate("cs::app::MainWindow", "&File"));
+        QCOMPARE(file, QCoreApplication::translate("pk::app::MainWindow", "&File"));
 
-        const QString artifacts = qEnvironmentVariable("CS_TEST_ARTIFACTS");
+        const QString artifacts = qEnvironmentVariable("PK_TEST_ARTIFACTS");
         if (artifacts.isEmpty())
             return;
         QTemporaryDir dir;
@@ -138,7 +138,7 @@ private slots:
     // View › Language keeps the choice for the next start and says so in that language.
     void languageMenu()
     {
-        cs::app::MainWindow window;
+        pk::app::MainWindow window;
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
         auto *menu = window.findChild<QMenu *>(QStringLiteral("languageMenu"));
@@ -158,20 +158,20 @@ private slots:
             return action->text() == u"Slovenčina";
         });
         slovak->trigger();
-        QCOMPARE(cs::app::languageSetting(), QStringLiteral("sk"));
+        QCOMPARE(pk::app::languageSetting(), QStringLiteral("sk"));
         auto *message = window.findChild<QMessageBox *>(QStringLiteral("languageMessage"));
         QVERIFY(message);
         QTranslator slovakTexts;
-        QVERIFY(slovakTexts.load(QStringLiteral(":/cropsmith/i18n/cropsmith_sk.qm")));
+        QVERIFY(slovakTexts.load(QStringLiteral(":/prokrustes/i18n/prokrustes_sk.qm")));
         QCOMPARE(message->text(),
-                 slovakTexts.translate("cs::app::MainWindow",
-                                       "Cropsmith switches to this language when it starts "
+                 slovakTexts.translate("pk::app::MainWindow",
+                                       "Prokrustes switches to this language when it starts "
                                        "again."));
         message->close();
 
         // Back to the system's language: the setting goes away.
         menu->actions().constFirst()->trigger();
-        QVERIFY(cs::app::languageSetting().isEmpty());
+        QVERIFY(pk::app::languageSetting().isEmpty());
         QVERIFY(!QSettings().contains(QStringLiteral("ui/language")));
     }
 

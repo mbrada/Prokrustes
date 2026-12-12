@@ -11,7 +11,7 @@ class QComboBox;
 class QFormLayout;
 class QSpinBox;
 
-namespace cs::app {
+namespace pk::app {
 
 class LengthSpinBox;
 
@@ -52,4 +52,4 @@ private:
     QCheckBox *m_assemblySheet = nullptr;
 };
 
-} // namespace cs::app
+} // namespace pk::app

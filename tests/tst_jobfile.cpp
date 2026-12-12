@@ -11,7 +11,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-using namespace cs;
+using namespace pk;
 
 namespace {
 
@@ -49,7 +49,7 @@ void TestJobFile::writesRelativePaths()
     batch::Job job = sampleJob(folder);
     job.images.push_back({QDir::cleanPath(folder + QStringLiteral("/../elsewhere/c.tif")), {}});
     const QJsonObject json = batch::jobToJson(job, folder);
-    QCOMPARE(json.value(u"format").toString(), QStringLiteral("cropsmith-job"));
+    QCOMPARE(json.value(u"format").toString(), QStringLiteral("prokrustes-job"));
     QCOMPARE(json.value(u"version").toInt(), 1);
     QCOMPARE(json.value(u"preset").toObject(), core::presetToJson(job.preset));
     const QJsonArray images = json.value(u"images").toArray();
@@ -70,7 +70,7 @@ void TestJobFile::roundTripsThroughAFile()
 {
     QTemporaryDir dir;
     const batch::Job job = sampleJob(dir.path());
-    const QString path = dir.filePath(QStringLiteral("wall.csjob"));
+    const QString path = dir.filePath(QStringLiteral("wall.pkjob"));
     QString error;
     QVERIFY2(batch::writeJobFile(path, job, &error), qPrintable(error));
     const std::optional<batch::Job> read = batch::readJobFile(path, &error);
@@ -87,7 +87,7 @@ void TestJobFile::movesWithItsPhotos()
 {
     QTemporaryDir first;
     QTemporaryDir second;
-    const QString name = QStringLiteral("job.csjob");
+    const QString name = QStringLiteral("job.pkjob");
     QVERIFY(batch::writeJobFile(QDir(first.path()).filePath(name), sampleJob(first.path())));
     QVERIFY(QFile::copy(QDir(first.path()).filePath(name), QDir(second.path()).filePath(name)));
 
@@ -132,50 +132,50 @@ void TestJobFile::rejectsBadJobs_data()
     QTest::addColumn<QByteArray>("text");
     QTest::addColumn<QString>("error");
 
-    const QByteArray preset = R"("preset": {"format": "cropsmith-preset", "version": 1,
+    const QByteArray preset = R"("preset": {"format": "prokrustes-preset", "version": 1,
                                             "mode": "photo"})";
     QTest::newRow("preset file")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "photo"})")
-        << QStringLiteral("This is not a Cropsmith job.");
-    QTest::newRow("newer") << QByteArray(R"({"format": "cropsmith-job", "version": 7})")
-                           << QStringLiteral("The job needs a newer Cropsmith (format version 7).");
-    QTest::newRow("no preset") << QByteArray(R"({"format": "cropsmith-job", "version": 1})")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo"})")
+        << QStringLiteral("This is not a Prokrustes job.");
+    QTest::newRow("newer") << QByteArray(R"({"format": "prokrustes-job", "version": 7})")
+                           << QStringLiteral("The job needs a newer Prokrustes (format version 7).");
+    QTest::newRow("no preset") << QByteArray(R"({"format": "prokrustes-job", "version": 1})")
                                << QStringLiteral("The job has no preset.");
     QTest::newRow("bad preset")
-        << QByteArray(R"({"format": "cropsmith-job", "version": 1,
-                          "preset": {"format": "cropsmith-preset", "version": 1}})")
+        << QByteArray(R"({"format": "prokrustes-job", "version": 1,
+                          "preset": {"format": "prokrustes-preset", "version": 1}})")
         << QStringLiteral("The preset has no mode.");
     QTest::newRow("no images")
-        << QByteArray(R"({"format": "cropsmith-job", "version": 1, )" + preset + "}")
+        << QByteArray(R"({"format": "prokrustes-job", "version": 1, )" + preset + "}")
         << QStringLiteral("The job lists no images.");
     QTest::newRow("no path")
-        << QByteArray(R"({"format": "cropsmith-job", "version": 1, )" + preset
+        << QByteArray(R"({"format": "prokrustes-job", "version": 1, )" + preset
                       + R"(, "images": [{"path": "a.jpg"}, {"rotate": 90}]})")
         << QStringLiteral("Image 2 of the job has no path.");
     QTest::newRow("rotate")
-        << QByteArray(R"({"format": "cropsmith-job", "version": 1, )" + preset
+        << QByteArray(R"({"format": "prokrustes-job", "version": 1, )" + preset
                       + R"(, "images": [{"path": "a.jpg", "rotate": "left"}]})")
         << QStringLiteral("The rotation of image 1 of the job is no number of degrees.");
     QTest::newRow("brightness")
-        << QByteArray(R"({"format": "cropsmith-job", "version": 2, )" + preset
+        << QByteArray(R"({"format": "prokrustes-job", "version": 2, )" + preset
                       + R"(, "images": [{"path": "a.jpg", "brightness": 101}]})")
         << QStringLiteral("The brightness, contrast or gamma of image 1 of the job is out of "
                           "range.");
     QTest::newRow("gamma")
-        << QByteArray(R"({"format": "cropsmith-job", "version": 2, )" + preset
+        << QByteArray(R"({"format": "prokrustes-job", "version": 2, )" + preset
                       + R"(, "images": [{"path": "a.jpg", "gamma": 0}]})")
         << QStringLiteral("The brightness, contrast or gamma of image 1 of the job is out of "
                           "range.");
     QTest::newRow("page")
-        << QByteArray(R"({"format": "cropsmith-job", "version": 1, )" + preset
+        << QByteArray(R"({"format": "prokrustes-job", "version": 1, )" + preset
                       + R"(, "images": [{"path": "a.pdf", "page": 0}]})")
         << QStringLiteral("Image 1 of the job has no valid page number.");
     QTest::newRow("fraction of a page")
-        << QByteArray(R"({"format": "cropsmith-job", "version": 1, )" + preset
+        << QByteArray(R"({"format": "prokrustes-job", "version": 1, )" + preset
                       + R"(, "images": [{"path": "a.pdf", "page": 1.5}]})")
         << QStringLiteral("Image 1 of the job has no valid page number.");
     QTest::newRow("crop")
-        << QByteArray(R"({"format": "cropsmith-job", "version": 1, )" + preset
+        << QByteArray(R"({"format": "prokrustes-job", "version": 1, )" + preset
                       + R"(, "images": [{"path": "a.jpg", "crop": {"left": 0.5, "width": 0.7}}]})")
         << QStringLiteral("The crop of image 1 of the job leaves the image.");
 }
@@ -196,18 +196,18 @@ void TestJobFile::reportsUnreadableFiles()
 {
     QTemporaryDir dir;
     QString error;
-    QVERIFY(!batch::readJobFile(dir.filePath(QStringLiteral("none.csjob")), &error));
+    QVERIFY(!batch::readJobFile(dir.filePath(QStringLiteral("none.pkjob")), &error));
     QVERIFY(!error.isEmpty());
 
-    const QString broken = dir.filePath(QStringLiteral("broken.csjob"));
+    const QString broken = dir.filePath(QStringLiteral("broken.pkjob"));
     QFile file(broken);
     QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write("{\"format\": \"cropsmith-job\",");
+    file.write("{\"format\": \"prokrustes-job\",");
     file.close();
     QVERIFY(!batch::readJobFile(broken, &error));
     QVERIFY2(error.startsWith(QStringLiteral("This is not JSON:")), qPrintable(error));
 
-    QVERIFY(!batch::writeJobFile(dir.filePath(QStringLiteral("no/such/folder.csjob")),
+    QVERIFY(!batch::writeJobFile(dir.filePath(QStringLiteral("no/such/folder.pkjob")),
                                  batch::Job(), &error));
     QVERIFY(!error.isEmpty());
 }

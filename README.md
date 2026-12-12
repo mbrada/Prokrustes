@@ -1,15 +1,15 @@
-# Cropsmith 🖨️✂️
+# Prokrustes 🖨️✂️
 
-[![CI](https://github.com/mbrada/Cropsmith/actions/workflows/ci.yml/badge.svg)](https://github.com/mbrada/Cropsmith/actions/workflows/ci.yml)
+[![CI](https://github.com/mbrada/Prokrustes/actions/workflows/ci.yml/badge.svg)](https://github.com/mbrada/Prokrustes/actions/workflows/ci.yml)
 
 A lightweight, cross-platform open-source print layout studio for Linux and Windows.
 
-Cropsmith takes the headache out of printing photos, multi-page tiled posters, contact sheets,
+Prokrustes takes the headache out of printing photos, multi-page tiled posters, contact sheets,
 and batch print jobs. Designed with precision in mind, it gives you full control over bleeds,
 overlaps, crop marks, and paper layouts without needing heavy DTP software.
 
 Screenshots and an overview are on the website,
-[cropsmith.miloslavbrada.cz](https://cropsmith.miloslavbrada.cz).
+[prokrustes.miloslavbrada.cz](https://prokrustes.miloslavbrada.cz).
 
 > **Status:** version 0.2.0. Everything below works; what comes next is in
 > [docs/roadmap.md](docs/roadmap.md), and what each release changed in
@@ -67,32 +67,32 @@ Screenshots and an overview are on the website,
 ## Installing
 
 On Linux, the AppImage runs without installing, on x86-64 systems from Ubuntu 22.04 and
-Debian 12 on: download `Cropsmith-<version>-x86_64.AppImage` from
-[Releases](https://github.com/mbrada/Cropsmith/releases), make it executable and start it.
+Debian 12 on: download `Prokrustes-<version>-x86_64.AppImage` from
+[Releases](https://github.com/mbrada/Prokrustes/releases), make it executable and start it.
 With `cli` as its first argument it runs the command line program, and so does a link to it
-named `cropsmith-cli`:
+named `prokrustes-cli`:
 
 ```sh
-chmod +x Cropsmith-*-x86_64.AppImage
-./Cropsmith-*-x86_64.AppImage                                  # the window
-./Cropsmith-*-x86_64.AppImage cli photo photo.jpg -o photo.pdf
-ln -s "$PWD"/Cropsmith-*-x86_64.AppImage ~/.local/bin/cropsmith-cli
+chmod +x Prokrustes-*-x86_64.AppImage
+./Prokrustes-*-x86_64.AppImage                                  # the window
+./Prokrustes-*-x86_64.AppImage cli photo photo.jpg -o photo.pdf
+ln -s "$PWD"/Prokrustes-*-x86_64.AppImage ~/.local/bin/prokrustes-cli
 ```
 
-On Windows (10 or newer, 64-bit), run `Cropsmith-<version>-x64-setup.exe` from the same
+On Windows (10 or newer, 64-bit), run `Prokrustes-<version>-x64-setup.exe` from the same
 page. It installs both programs for all users, with a Start menu entry, an optional desktop
-shortcut and the `.csjob` job file type, and lists Cropsmith under *Open with* for pictures;
+shortcut and the `.pkjob` job file type, and lists Prokrustes under *Open with* for pictures;
 *Apps* in Settings uninstalls it. The installer, the uninstaller and both programs are
-signed with the project's own certificate, `Cropsmith-code-signing.cer` on the same page (SHA-1 thumbprint `F875B99D82809A1CD5AF54CE2C7F6EA302ED5B35`). Windows does not know
+signed with the project's own certificate, `Prokrustes-code-signing.cer` on the same page (SHA-1 thumbprint `F875B99D82809A1CD5AF54CE2C7F6EA302ED5B35`). Windows does not know
 it by itself: added to the computer's trusted root certificates, as the
-[website](https://cropsmith.miloslavbrada.cz/#certificate) explains, it makes Windows name
+[website](https://prokrustes.miloslavbrada.cz/#certificate) explains, it makes Windows name
 Miloslav Brada as the verified publisher. SmartScreen may still warn first (*More info*,
-*Run anyway*), as it goes by how often a program was downloaded. `cropsmith-cli.exe` is in
-the installation folder, `C:\Program Files\Cropsmith`. `/S` installs silently, and
+*Run anyway*), as it goes by how often a program was downloaded. `prokrustes-cli.exe` is in
+the installation folder, `C:\Program Files\Prokrustes`. `/S` installs silently, and
 `/D=<folder>`, as the last argument, installs elsewhere.
 
 Every push to `main` builds both too, kept for a while as artifacts of the
-[Packages workflow](https://github.com/mbrada/Cropsmith/actions/workflows/packages.yml).
+[Packages workflow](https://github.com/mbrada/Prokrustes/actions/workflows/packages.yml).
 
 ## Building
 
@@ -100,8 +100,8 @@ Requirements: a C++20 compiler, CMake 3.25+, Ninja, Qt 6.8 or newer
 (Core, Gui, Widgets, PrintSupport, Concurrent, Svg, Test), lcms2 2.8 or newer, which converts
 pictures to CMYK ([ADR 0003](docs/adr/0003-colour-management.md)), and qpdf 10.6 or newer, which
 writes exact trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md);
-configure with `-DCS_WITH_QPDF=OFF` to build without it). Qt PDF renders PDF pages used as
-pictures (configure with `-DCS_WITH_QTPDF=OFF` to build without; SVG drawings still work).
+configure with `-DPK_WITH_QPDF=OFF` to build without it). Qt PDF renders PDF pages used as
+pictures (configure with `-DPK_WITH_QTPDF=OFF` to build without; SVG drawings still work).
 The translations need Qt Linguist (LinguistTools); without it the build warns and the
 program speaks English only.
 
@@ -122,7 +122,7 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-Run the app with `build/debug/src/app/cropsmith [image]`. On Linux,
+Run the app with `build/debug/src/app/prokrustes [image]`. On Linux,
 `cmake --install build/release --prefix ~/.local` (after a release build) installs both
 programs with a menu entry, the icon and the job file type, and `scripts/appimage.sh` builds
 the AppImage from a Qt given by `QMAKE`, with the HEIC and AVIF plugins of KImageFormats
@@ -149,32 +149,32 @@ installer there, with windeployqt, the HEIC and AVIF plugins and
 ## Command line
 
 ```sh
-cropsmith-cli poster photo.jpg --width 841mm -o poster.pdf
-cropsmith-cli poster photo.jpg --height 100cm --paper A3 --overlap 15mm --orientation landscape
-cropsmith-cli poster photo.jpg --columns 4 --rows 3   # largest poster on at most 4 x 3 sheets
-cropsmith-cli poster photo.jpg --columns 4 --rows 3 --sheets B3  # that one sheet again
-cropsmith-cli poster photo.jpg --columns 4 --assembly-sheet  # and a sheet showing where they go
-cropsmith-cli poster photo.jpg --width 200cm --dpi 100 # seen from afar: a smaller PDF
-cropsmith-cli poster photo.jpg --width 200cm --min-dpi 60  # and no warning above 60 dpi
-cropsmith-cli photo photo.jpg                          # as large as fits on A4
-cropsmith-cli photo photo.jpg --size 100x150mm --paper 10x15cm --margin 0
-cropsmith-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
-cropsmith-cli photo photo.jpg --rotate -1.5 --brightness 10 --contrast 15 --gamma 1.2
-cropsmith-cli grid holidays/ --cell 9x13cm --bleed 2mm --gap 4mm   # as many as fit per sheet
-cropsmith-cli grid a.jpg b.jpg c.jpg --columns 2 --rows 2 --cut-lines
-cropsmith-cli grid holidays/ --cell 10x15cm --margin 5mm --mixed  # three on A4, one across
-cropsmith-cli grid card.png --cell 85x55mm --margin 5mm --copies fill  # business cards
-cropsmith-cli grid cards.pdf --cell 85x55mm --bleed 3mm --copies fill  # each page, its own bleed
-cropsmith-cli poster design.pdf#page=2 --width 120cm   # page 2 of a PDF, sharp at any size
-cropsmith-cli batch --preset labels-63-5x38-1-mm-avery-l7160-herma-4677 label.png -o labels.pdf
-cropsmith-cli contact holidays/ --columns 5 --rows 6                # an overview with captions
-cropsmith-cli presets                                             # built-in and saved presets
-cropsmith-cli batch --preset a4-poster-3x3 *.jpg -o posters/      # a PDF for each image
-cropsmith-cli batch --preset my-preset.json holidays/ -o all.pdf  # every sheet in one PDF
-cropsmith-cli batch --job holiday.csjob --names "{n}-{name}.pdf" -o prints/
-cropsmith-cli poster photo.jpg --columns 3 --bleed 3mm --cmyk     # PDF/X-4 for a press
-cropsmith-cli grid holidays/ --cell 9x13cm --profile shop.icc --intent perceptual
-cropsmith-cli calibration --paper A4 -o calibration.pdf  # a 100 mm square to measure
+prokrustes-cli poster photo.jpg --width 841mm -o poster.pdf
+prokrustes-cli poster photo.jpg --height 100cm --paper A3 --overlap 15mm --orientation landscape
+prokrustes-cli poster photo.jpg --columns 4 --rows 3   # largest poster on at most 4 x 3 sheets
+prokrustes-cli poster photo.jpg --columns 4 --rows 3 --sheets B3  # that one sheet again
+prokrustes-cli poster photo.jpg --columns 4 --assembly-sheet  # and a sheet showing where they go
+prokrustes-cli poster photo.jpg --width 200cm --dpi 100 # seen from afar: a smaller PDF
+prokrustes-cli poster photo.jpg --width 200cm --min-dpi 60  # and no warning above 60 dpi
+prokrustes-cli photo photo.jpg                          # as large as fits on A4
+prokrustes-cli photo photo.jpg --size 100x150mm --paper 10x15cm --margin 0
+prokrustes-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
+prokrustes-cli photo photo.jpg --rotate -1.5 --brightness 10 --contrast 15 --gamma 1.2
+prokrustes-cli grid holidays/ --cell 9x13cm --bleed 2mm --gap 4mm   # as many as fit per sheet
+prokrustes-cli grid a.jpg b.jpg c.jpg --columns 2 --rows 2 --cut-lines
+prokrustes-cli grid holidays/ --cell 10x15cm --margin 5mm --mixed  # three on A4, one across
+prokrustes-cli grid card.png --cell 85x55mm --margin 5mm --copies fill  # business cards
+prokrustes-cli grid cards.pdf --cell 85x55mm --bleed 3mm --copies fill  # each page, its own bleed
+prokrustes-cli poster design.pdf#page=2 --width 120cm   # page 2 of a PDF, sharp at any size
+prokrustes-cli batch --preset labels-63-5x38-1-mm-avery-l7160-herma-4677 label.png -o labels.pdf
+prokrustes-cli contact holidays/ --columns 5 --rows 6                # an overview with captions
+prokrustes-cli presets                                             # built-in and saved presets
+prokrustes-cli batch --preset a4-poster-3x3 *.jpg -o posters/      # a PDF for each image
+prokrustes-cli batch --preset my-preset.json holidays/ -o all.pdf  # every sheet in one PDF
+prokrustes-cli batch --job holiday.pkjob --names "{n}-{name}.pdf" -o prints/
+prokrustes-cli poster photo.jpg --columns 3 --bleed 3mm --cmyk     # PDF/X-4 for a press
+prokrustes-cli grid holidays/ --cell 9x13cm --profile shop.icc --intent perceptual
+prokrustes-cli calibration --paper A4 -o calibration.pdf  # a 100 mm square to measure
 ```
 
 Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--paper` takes a
@@ -193,11 +193,11 @@ what `--min-dpi` or the preset says, gets a warning, as it will look soft. `--sh
 only some sheets: numbers, ranges and the names printed on poster sheets, such as
 `1-3,5` or `B3`. `batch` takes a preset by its name or key, a
 preset file, or a job file saved in the window; the window and the command line share the
-saved presets (`CROPSMITH_PRESETS` points them at another folder). PDFs are RGB unless
+saved presets (`PROKRUSTES_PRESETS` points them at another folder). PDFs are RGB unless
 `--cmyk` or `--profile` asks for a CMYK PDF/X-4: `fogra39` (coated paper, the default),
 `fogra47` (uncoated) or a print shop's `.icc` file, with `--intent` and `--no-bpc` for the
 conversion; for `batch` they replace the preset's colour.
-See `cropsmith-cli --help`.
+See `prokrustes-cli --help`.
 
 ## Project layout
 
@@ -206,8 +206,8 @@ See `cropsmith-cli --help`.
 | `src/core` | Layout math: units, paper sizes, posters, photos, grids, presets. Qt Core only, no painting. |
 | `src/render` | QPainter rendering shared by the preview, PDF export and printing; colour conversion. |
 | `src/batch` | Presets and job files on disk, and batch runs. |
-| `src/app` | Qt Widgets application (`cropsmith`). |
-| `src/cli` | Command-line tool (`cropsmith-cli`). |
+| `src/app` | Qt Widgets application (`prokrustes`). |
+| `src/cli` | Command-line tool (`prokrustes-cli`). |
 | `tests` | Qt Test unit and smoke tests. |
 | `translations` | The user interface in Czech, Polish and Slovak (Qt Linguist `.ts` files). |
 | `packaging` | Linux desktop entry, AppStream metadata, job file type and the AppImage's entry point; the Windows installer (NSIS) and program resources; the HEIC and AVIF plugins of KImageFormats for both packages. |
@@ -218,7 +218,7 @@ See `cropsmith-cli --help`.
 
 Copyright © 2026 Miloslav Brada <email@miloslavbrada.cz>
 
-Cropsmith is free software: you can redistribute it and/or modify it under the terms of the
+Prokrustes is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License as published by the Free Software Foundation, either version 3 of
 the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY;
 see [LICENSE](LICENSE) for the full text.

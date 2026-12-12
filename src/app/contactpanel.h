@@ -10,7 +10,7 @@ class QCheckBox;
 class QLineEdit;
 class QSpinBox;
 
-namespace cs::app {
+namespace pk::app {
 
 class LengthSpinBox;
 
@@ -48,4 +48,4 @@ private:
     QLineEdit *m_title = nullptr;
 };
 
-} // namespace cs::app
+} // namespace pk::app

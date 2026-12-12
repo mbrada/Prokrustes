@@ -22,7 +22,7 @@ class QLabel;
 class QMimeData;
 class QPushButton;
 
-namespace cs::app {
+namespace pk::app {
 
 // One image of the list: what the layouts need to know about it.
 struct ImageEntry
@@ -132,7 +132,7 @@ signals:
     void addRequested();           // the Add button
     // The user changed the list in the list itself: removed images, moved one or dropped
     // files on it. `before` is the list as it was, `text` names the change. After changed().
-    void edited(const cs::app::ImageListState &before, const QString &text);
+    void edited(const pk::app::ImageListState &before, const QString &text);
 
 private:
     int idAt(int index) const;
@@ -154,4 +154,4 @@ private:
     int m_softLimit = 0;
 };
 
-} // namespace cs::app
+} // namespace pk::app

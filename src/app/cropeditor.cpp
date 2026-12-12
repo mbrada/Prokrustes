@@ -13,7 +13,7 @@
 
 #include <algorithm>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 constexpr int kMoveCrop = 16; // beyond the CropEdge flags
@@ -212,4 +212,4 @@ void CropEditor::paintEvent(QPaintEvent *)
     }
 }
 
-} // namespace cs::app
+} // namespace pk::app

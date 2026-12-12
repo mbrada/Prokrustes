@@ -11,13 +11,13 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cs::core {
+namespace pk::core {
 namespace {
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(cs::core::Calibration)
+    Q_DECLARE_TR_FUNCTIONS(pk::core::Calibration)
 };
 
 // Paper kept free around the page, and room for the scale, the title and the text.
@@ -129,4 +129,4 @@ Layout calibrationLayout(QSizeF paperSize)
     return layout;
 }
 
-} // namespace cs::core
+} // namespace pk::core

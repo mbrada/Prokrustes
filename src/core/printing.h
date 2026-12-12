@@ -10,7 +10,7 @@
 #include <QSizeF>
 
 // Printing on a printer, as opposed to writing a PDF.
-namespace cs::core {
+namespace pk::core {
 
 // The margins of a sheet of `orientation` on a printer that cannot print within `hardware`
 // of the paper's edges: on each side the larger of `margin` and the printer's. `hardware`
@@ -29,4 +29,4 @@ double calibrationSquareSide(QSizeF paperSize);
 // error.
 Layout calibrationLayout(QSizeF paperSize);
 
-} // namespace cs::core
+} // namespace pk::core

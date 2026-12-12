@@ -13,7 +13,7 @@
 #include <QSignalBlocker>
 #include <QSpinBox>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 constexpr double kDefaultPosterWidthMm = 841.0; // A0
@@ -263,4 +263,4 @@ std::vector<SettingName> PosterPanel::settingNames() const
     };
 }
 
-} // namespace cs::app
+} // namespace pk::app

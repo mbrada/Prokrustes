@@ -8,14 +8,14 @@ Signs Windows programs with the project's code signing certificate.
 .DESCRIPTION
 Signs with signtool, SHA-256 and a time stamp, which keeps the signatures valid after the
 certificate expires. The certificate, with its private key, is the one in the current user's
-certificate store whose SHA-1 thumbprint $env:CS_SIGN_THUMBPRINT gives: the public half is
-packaging/windows/Cropsmith-code-signing.cer, made by scripts/make-signing-cert.sh.
+certificate store whose SHA-1 thumbprint $env:PK_SIGN_THUMBPRINT gives: the public half is
+packaging/windows/Prokrustes-code-signing.cer, made by scripts/make-signing-cert.sh.
 scripts/windows-installer.ps1 calls it for the programs and the image plugins it builds, and
 makensis for the uninstaller and the installer.
 
 .EXAMPLE
-$env:CS_SIGN_THUMBPRINT = 'F875B99D82809A1CD5AF54CE2C7F6EA302ED5B35'
-scripts\sign-windows.ps1 build\installer\stage\bin\cropsmith.exe
+$env:PK_SIGN_THUMBPRINT = 'F875B99D82809A1CD5AF54CE2C7F6EA302ED5B35'
+scripts\sign-windows.ps1 build\installer\stage\bin\prokrustes.exe
 #>
 param(
     [Parameter(Mandatory, ValueFromRemainingArguments)]
@@ -23,8 +23,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$thumbprint = $env:CS_SIGN_THUMBPRINT
-if (-not $thumbprint) { throw 'CS_SIGN_THUMBPRINT names no certificate to sign with.' }
+$thumbprint = $env:PK_SIGN_THUMBPRINT
+if (-not $thumbprint) { throw 'PK_SIGN_THUMBPRINT names no certificate to sign with.' }
 
 # On PATH in a Visual Studio developer prompt, else the newest Windows SDK's.
 $signtool = (Get-Command signtool -ErrorAction SilentlyContinue).Source
@@ -38,7 +38,7 @@ if (-not $signtool) { throw 'No signtool: install the Windows SDK.' }
 $servers = 'http://timestamp.digicert.com', 'http://timestamp.sectigo.com', 'http://time.certum.pl'
 foreach ($server in $servers) {
     & $signtool sign /sha1 $thumbprint /s My /fd SHA256 /tr $server /td SHA256 `
-        /d Cropsmith /du https://cropsmith.miloslavbrada.cz @Files
+        /d Prokrustes /du https://prokrustes.miloslavbrada.cz @Files
     if ($LASTEXITCODE -eq 0) { exit 0 }
     Write-Warning "Signing with the time stamp of $server failed, exit code $LASTEXITCODE."
 }

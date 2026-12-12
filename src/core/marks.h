@@ -11,7 +11,7 @@
 
 #include <vector>
 
-namespace cs::core {
+namespace pk::core {
 
 // Gap between the bleed (or the trim without one) and a mark, and the full length of
 // a crop mark.
@@ -43,4 +43,4 @@ std::vector<QLineF> cutLines(const std::vector<double> &xs, const std::vector<do
 std::vector<QPointF> registrationMarks(const QRectF &trim, const QMarginsF &room,
                                        const QMarginsF &bleed = {});
 
-} // namespace cs::core
+} // namespace pk::core

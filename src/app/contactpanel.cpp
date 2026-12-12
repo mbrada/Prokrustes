@@ -12,7 +12,7 @@
 #include <QLineEdit>
 #include <QSpinBox>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 constexpr int kMaxCells = 30;
@@ -198,4 +198,4 @@ std::vector<SettingName> ContactPanel::settingNames() const
     };
 }
 
-} // namespace cs::app
+} // namespace pk::app

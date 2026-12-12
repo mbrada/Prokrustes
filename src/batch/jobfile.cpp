@@ -16,15 +16,15 @@
 
 #include <cmath>
 
-namespace cs::batch {
+namespace pk::batch {
 namespace {
 
-const QString kFormat = QStringLiteral("cropsmith-job");
+const QString kFormat = QStringLiteral("prokrustes-job");
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(cs::batch::Job)
+    Q_DECLARE_TR_FUNCTIONS(pk::batch::Job)
 };
 
 const QRectF kWholeImage(0.0, 0.0, 1.0, 1.0);
@@ -127,12 +127,12 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder, Q
         return std::nullopt;
     };
     if (json.value(u"format").toString() != kFormat)
-        return failed(Tr::tr("This is not a Cropsmith job."));
+        return failed(Tr::tr("This is not a Prokrustes job."));
     const QJsonValue version = json.value(u"version");
     if (!version.isDouble() || version.toDouble() < 1.0)
         return failed(Tr::tr("The job has no valid version."));
     if (version.toDouble() > kJobVersion)
-        return failed(Tr::tr("The job needs a newer Cropsmith (format version %1).")
+        return failed(Tr::tr("The job needs a newer Prokrustes (format version %1).")
                           .arg(version.toDouble()));
 
     Job job;
@@ -220,4 +220,4 @@ std::optional<Job> readJobFile(const QString &path, QString *error)
     return jobFromJson(document.object(), QFileInfo(path).absolutePath(), error);
 }
 
-} // namespace cs::batch
+} // namespace pk::batch

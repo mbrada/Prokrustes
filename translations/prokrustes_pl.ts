@@ -2,7 +2,18 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="pl" sourcelanguage="en">
 <context>
-    <name>cs::app::BatchDialog</name>
+    <name>main</name>
+    <message>
+        <source>Print layout studio for posters, photos, grids and contact sheets.</source>
+        <translation>Studio układów do druku: plakaty, zdjęcia, siatki i stykówki.</translation>
+    </message>
+    <message>
+        <source>Images to open, or a job file (.pkjob).</source>
+        <translation>Obrazy do otwarcia lub plik zadania (.pkjob).</translation>
+    </message>
+</context>
+<context>
+    <name>pk::app::BatchDialog</name>
     <message>
         <source>poster</source>
         <translation>plakat</translation>
@@ -84,8 +95,8 @@
         <translation>Rozpocznij</translation>
     </message>
     <message>
-        <source>Cropsmith batch</source>
-        <translation>Cropsmith – przetwarzanie wsadowe</translation>
+        <source>Prokrustes batch</source>
+        <translation>Prokrustes – przetwarzanie wsadowe</translation>
     </message>
     <message>
         <source>Starting…</source>
@@ -189,7 +200,7 @@
     </message>
 </context>
 <context>
-    <name>cs::app::ContactPanel</name>
+    <name>pk::app::ContactPanel</name>
     <message>
         <source>File names under the photos</source>
         <translation>Nazwy plików pod zdjęciami</translation>
@@ -254,7 +265,7 @@
     </message>
 </context>
 <context>
-    <name>cs::app::EditImageDialog</name>
+    <name>pk::app::EditImageDialog</name>
     <message>
         <source>Edit Image</source>
         <translation>Edycja obrazu</translation>
@@ -329,7 +340,7 @@
     </message>
 </context>
 <context>
-    <name>cs::app::GridPanel</name>
+    <name>pk::app::GridPanel</name>
     <message>
         <source>Columns and rows</source>
         <translation>Kolumny i wiersze</translation>
@@ -482,7 +493,7 @@ Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii ci�
     </message>
 </context>
 <context>
-    <name>cs::app::ImageFileDialog</name>
+    <name>pk::app::ImageFileDialog</name>
     <message>
         <source>Open Image</source>
         <translation>Otwórz obraz</translation>
@@ -497,7 +508,7 @@ Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii ci�
     </message>
 </context>
 <context>
-    <name>cs::app::ImageList</name>
+    <name>pk::app::ImageList</name>
     <message>
         <source>Drag images to change their order, or drop files here to add them.</source>
         <translation>Przeciągnij obrazy, aby zmienić ich kolejność, lub upuść tu pliki, aby je dodać.</translation>
@@ -564,7 +575,7 @@ Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii ci�
     </message>
 </context>
 <context>
-    <name>cs::app::ImagePreviewPanel</name>
+    <name>pk::app::ImagePreviewPanel</name>
     <message>
         <source>%1 × %2 mm</source>
         <translation>%1 × %2 mm</translation>
@@ -609,7 +620,7 @@ przy 150 dpi: %5</translation>
     </message>
 </context>
 <context>
-    <name>cs::app::MainWindow</name>
+    <name>pk::app::MainWindow</name>
     <message>
         <source>&amp;File</source>
         <translation>&amp;Plik</translation>
@@ -771,8 +782,8 @@ przy 150 dpi: %5</translation>
         <translation>Pomo&amp;c</translation>
     </message>
     <message>
-        <source>&amp;About Cropsmith</source>
-        <translation>&amp;O programie Cropsmith</translation>
+        <source>&amp;About Prokrustes</source>
+        <translation>&amp;O programie Prokrustes</translation>
     </message>
     <message>
         <source>Custom size</source>
@@ -1039,8 +1050,8 @@ przy 150 dpi: %5</translation>
         <translation>Usunąć ustawienie predefiniowane „%1”?</translation>
     </message>
     <message>
-        <source>%1 — Cropsmith</source>
-        <translation>%1 — Cropsmith</translation>
+        <source>%1 — Prokrustes</source>
+        <translation>%1 — Prokrustes</translation>
     </message>
     <message>
         <source>Open Images</source>
@@ -1121,8 +1132,8 @@ przy 150 dpi: %5</translation>
         <translation>Otwórz zadanie</translation>
     </message>
     <message>
-        <source>Cropsmith jobs (*.%1)</source>
-        <translation>Zadania Cropsmith (*.%1)</translation>
+        <source>Prokrustes jobs (*.%1)</source>
+        <translation>Zadania Prokrustesa (*.%1)</translation>
     </message>
     <message>
         <source>Opened %1</source>
@@ -1137,20 +1148,20 @@ przy 150 dpi: %5</translation>
         <translation>Język</translation>
     </message>
     <message>
-        <source>Cropsmith switches to this language when it starts again.</source>
-        <translation>Cropsmith przełączy się na ten język po ponownym uruchomieniu.</translation>
+        <source>Prokrustes switches to this language when it starts again.</source>
+        <translation>Prokrustes przełączy się na ten język po ponownym uruchomieniu.</translation>
     </message>
     <message>
-        <source>About Cropsmith</source>
-        <translation>O programie Cropsmith</translation>
+        <source>About Prokrustes</source>
+        <translation>O programie Prokrustes</translation>
     </message>
     <message>
-        <source>&lt;h3&gt;Cropsmith %1&lt;/h3&gt;&lt;p&gt;Print layout studio for posters, photos, bleeds and contact sheets.&lt;/p&gt;&lt;p&gt;Copyright © 2026 Miloslav Brada&lt;/p&gt;&lt;p&gt;This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.&lt;/p&gt;&lt;p&gt;It comes with ABSOLUTELY NO WARRANTY. See the &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;GNU General Public License&lt;/a&gt; for details.&lt;/p&gt;</source>
-        <translation>&lt;h3&gt;Cropsmith %1&lt;/h3&gt;&lt;p&gt;Studio układów do druku: plakaty, zdjęcia, spady i stykówki.&lt;/p&gt;&lt;p&gt;Copyright © 2026 Miloslav Brada&lt;/p&gt;&lt;p&gt;Ten program jest wolnym oprogramowaniem: możesz go rozpowszechniać dalej i/lub modyfikować na warunkach Powszechnej Licencji Publicznej GNU, wydanej przez Free Software Foundation – według wersji 3 tej Licencji lub (według twojego wyboru) którejś z późniejszych wersji.&lt;/p&gt;&lt;p&gt;Program jest rozpowszechniany BEZ JAKIEJKOLWIEK GWARANCJI. Szczegóły można znaleźć w &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;Powszechnej Licencji Publicznej GNU&lt;/a&gt;.&lt;/p&gt;</translation>
+        <source>&lt;h3&gt;Prokrustes %1&lt;/h3&gt;&lt;p&gt;Print layout studio for posters, photos, bleeds and contact sheets.&lt;/p&gt;&lt;p&gt;Copyright © 2026 Miloslav Brada&lt;/p&gt;&lt;p&gt;This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.&lt;/p&gt;&lt;p&gt;It comes with ABSOLUTELY NO WARRANTY. See the &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;GNU General Public License&lt;/a&gt; for details.&lt;/p&gt;</source>
+        <translation>&lt;h3&gt;Prokrustes %1&lt;/h3&gt;&lt;p&gt;Studio układów do druku: plakaty, zdjęcia, spady i stykówki.&lt;/p&gt;&lt;p&gt;Copyright © 2026 Miloslav Brada&lt;/p&gt;&lt;p&gt;Ten program jest wolnym oprogramowaniem: możesz go rozpowszechniać dalej i/lub modyfikować na warunkach Powszechnej Licencji Publicznej GNU, wydanej przez Free Software Foundation – według wersji 3 tej Licencji lub (według twojego wyboru) którejś z późniejszych wersji.&lt;/p&gt;&lt;p&gt;Program jest rozpowszechniany BEZ JAKIEJKOLWIEK GWARANCJI. Szczegóły można znaleźć w &lt;a href=&quot;https://www.gnu.org/licenses/gpl-3.0.html&quot;&gt;Powszechnej Licencji Publicznej GNU&lt;/a&gt;.&lt;/p&gt;</translation>
     </message>
 </context>
 <context>
-    <name>cs::app::ModePanel</name>
+    <name>pk::app::ModePanel</name>
     <message>
         <source>Vector drawing, printed at %1 dpi</source>
         <translation>Rysunek wektorowy, drukowany w %1 dpi</translation>
@@ -1211,14 +1222,14 @@ Pominięto część znaczników pasowania: marginesy są zbyt wąskie.</translat
     </message>
 </context>
 <context>
-    <name>cs::app::PagePreview</name>
+    <name>pk::app::PagePreview</name>
     <message>
         <source>Open an image to start (Ctrl+O).</source>
         <translation>Otwórz obraz, aby rozpocząć (Ctrl+O).</translation>
     </message>
 </context>
 <context>
-    <name>cs::app::PhotoPanel</name>
+    <name>pk::app::PhotoPanel</name>
     <message>
         <source>As large as fits</source>
         <translation>Największy możliwy</translation>
@@ -1293,7 +1304,7 @@ Aby wypełnić wydruk, obcięto %1 % obrazu.</translation>
     </message>
 </context>
 <context>
-    <name>cs::app::PosterPanel</name>
+    <name>pk::app::PosterPanel</name>
     <message>
         <source>any</source>
         <translation>dowolnie</translation>
@@ -1402,7 +1413,7 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     </message>
 </context>
 <context>
-    <name>cs::batch::Batch</name>
+    <name>pk::batch::Batch</name>
     <message>
         <source>Prints at %1 dpi, below %2 dpi: it will look soft.</source>
         <translation>Drukowany w rozdzielczości %1 dpi, poniżej %2 dpi: będzie nieostry.</translation>
@@ -1429,18 +1440,18 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     </message>
 </context>
 <context>
-    <name>cs::batch::Job</name>
+    <name>pk::batch::Job</name>
     <message>
-        <source>This is not a Cropsmith job.</source>
-        <translation>To nie jest zadanie Cropsmith.</translation>
+        <source>This is not a Prokrustes job.</source>
+        <translation>To nie jest zadanie Prokrustesa.</translation>
     </message>
     <message>
         <source>The job has no valid version.</source>
         <translation>Zadanie nie ma prawidłowego numeru wersji.</translation>
     </message>
     <message>
-        <source>The job needs a newer Cropsmith (format version %1).</source>
-        <translation>To zadanie wymaga nowszej wersji Cropsmith (wersja formatu %1).</translation>
+        <source>The job needs a newer Prokrustes (format version %1).</source>
+        <translation>To zadanie wymaga nowszej wersji Prokrustesa (wersja formatu %1).</translation>
     </message>
     <message>
         <source>The job has no preset.</source>
@@ -1476,7 +1487,7 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     </message>
 </context>
 <context>
-    <name>cs::batch::PresetStore</name>
+    <name>pk::batch::PresetStore</name>
     <message>
         <source>This is not JSON: %1 at character %2.</source>
         <translation>To nie jest poprawny JSON: %1 (znak %2).</translation>
@@ -1539,7 +1550,7 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     </message>
 </context>
 <context>
-    <name>cs::core</name>
+    <name>pk::core</name>
     <message>
         <source>The paper size must be positive.</source>
         <translation>Rozmiar papieru musi być większy od zera.</translation>
@@ -1550,7 +1561,7 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     </message>
 </context>
 <context>
-    <name>cs::core::Calibration</name>
+    <name>pk::core::Calibration</name>
     <message>
         <source>The paper is too small for a calibration page.</source>
         <translation>Papier jest za mały na stronę kalibracyjną.</translation>
@@ -1573,7 +1584,7 @@ lub 100 % zamiast dopasowania do strony.</translation>
     </message>
 </context>
 <context>
-    <name>cs::core::ContactPlan</name>
+    <name>pk::core::ContactPlan</name>
     <message>
         <source>The cells are too small for captions: use fewer rows or leave the captions out.</source>
         <translation>Komórki są za małe na podpisy: zmniejsz liczbę wierszy lub wyłącz podpisy.</translation>
@@ -1588,7 +1599,7 @@ lub 100 % zamiast dopasowania do strony.</translation>
     </message>
 </context>
 <context>
-    <name>cs::core::GridPlan</name>
+    <name>pk::core::GridPlan</name>
     <message>
         <source>The margins and the bleed leave no room for the grid.</source>
         <translation>Marginesy i spad nie zostawiają miejsca na siatkę.</translation>
@@ -1651,7 +1662,7 @@ lub 100 % zamiast dopasowania do strony.</translation>
     </message>
 </context>
 <context>
-    <name>cs::core::LayoutPreset</name>
+    <name>pk::core::LayoutPreset</name>
     <message>
         <source>must be an object</source>
         <translation>musi być obiektem</translation>
@@ -1705,16 +1716,16 @@ lub 100 % zamiast dopasowania do strony.</translation>
         <translation>Absolutna kolorymetryczna</translation>
     </message>
     <message>
-        <source>This is not a Cropsmith preset.</source>
-        <translation>To nie jest ustawienie predefiniowane Cropsmith.</translation>
+        <source>This is not a Prokrustes preset.</source>
+        <translation>To nie jest ustawienie predefiniowane Prokrustesa.</translation>
     </message>
     <message>
         <source>The preset has no valid version.</source>
         <translation>Ustawienie predefiniowane nie ma prawidłowego numeru wersji.</translation>
     </message>
     <message>
-        <source>The preset needs a newer Cropsmith (format version %1).</source>
-        <translation>To ustawienie predefiniowane wymaga nowszej wersji Cropsmith (wersja formatu %1).</translation>
+        <source>The preset needs a newer Prokrustes (format version %1).</source>
+        <translation>To ustawienie predefiniowane wymaga nowszej wersji Prokrustesa (wersja formatu %1).</translation>
     </message>
     <message>
         <source>The preset has no mode.</source>
@@ -1734,7 +1745,7 @@ lub 100 % zamiast dopasowania do strony.</translation>
     </message>
 </context>
 <context>
-    <name>cs::core::PhotoPlan</name>
+    <name>pk::core::PhotoPlan</name>
     <message>
         <source>The margins and the bleed leave no room for the photo.</source>
         <translation>Marginesy i spad nie zostawiają miejsca na zdjęcie.</translation>
@@ -1765,7 +1776,7 @@ lub 100 % zamiast dopasowania do strony.</translation>
     </message>
 </context>
 <context>
-    <name>cs::core::PosterPlan</name>
+    <name>pk::core::PosterPlan</name>
     <message>
         <source>The margins leave no room for the image on the sheet.</source>
         <translation>Marginesy nie zostawiają na arkuszu miejsca na obraz.</translation>
@@ -1812,7 +1823,7 @@ lub 100 % zamiast dopasowania do strony.</translation>
     </message>
 </context>
 <context>
-    <name>cs::core::SheetRange</name>
+    <name>pk::core::SheetRange</name>
     <message>
         <source>“%1” is not a sheet number.</source>
         <translation>„%1” nie jest numerem arkusza.</translation>
@@ -1839,7 +1850,7 @@ lub 100 % zamiast dopasowania do strony.</translation>
     </message>
 </context>
 <context>
-    <name>cs::render</name>
+    <name>pk::render</name>
     <message>
         <source>ISO Coated v2 (FOGRA39)</source>
         <translation>ISO Coated v2 (FOGRA39)</translation>
@@ -1965,23 +1976,12 @@ lub 100 % zamiast dopasowania do strony.</translation>
         <translation>Nie można wyrenderować strony %1 pliku PDF w rozmiarze %2 × %3 px.</translation>
     </message>
     <message>
-        <source>This build of Cropsmith cannot read PDF files.</source>
-        <translation>Ta wersja Cropsmith nie odczytuje plików PDF.</translation>
+        <source>This build of Prokrustes cannot read PDF files.</source>
+        <translation>Ta wersja Prokrustesa nie odczytuje plików PDF.</translation>
     </message>
     <message>
         <source>%1, page %2</source>
         <translation>%1, strona %2</translation>
-    </message>
-</context>
-<context>
-    <name>main</name>
-    <message>
-        <source>Print layout studio for posters, photos, grids and contact sheets.</source>
-        <translation>Studio układów do druku: plakaty, zdjęcia, siatki i stykówki.</translation>
-    </message>
-    <message>
-        <source>Images to open, or a job file (.csjob).</source>
-        <translation>Obrazy do otwarcia lub plik zadania (.csjob).</translation>
     </message>
 </context>
 </TS>

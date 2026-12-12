@@ -1,5 +1,5 @@
 {
-    "format": "cropsmith-preset",
+    "format": "prokrustes-preset",
     "version": 1,
     "name": "Wall",
     "mode": "grid",

@@ -17,7 +17,7 @@
 
 #include <algorithm>
 
-namespace cs::app {
+namespace pk::app {
 
 namespace {
 
@@ -29,7 +29,7 @@ public:
     explicit ActionIconEngine(const QString &name)
         : m_name(name)
     {
-        QFile file(QStringLiteral(":/cropsmith/icons/actions/%1.svg").arg(name));
+        QFile file(QStringLiteral(":/prokrustes/icons/actions/%1.svg").arg(name));
         if (file.open(QIODevice::ReadOnly))
             m_svg = file.readAll();
         Q_ASSERT_X(!m_svg.isEmpty(), "actionIcon", "no such icon in icons/actions");
@@ -58,7 +58,7 @@ public:
         if (m_svg.isEmpty() || side <= 0)
             return {};
         const QPalette palette = QGuiApplication::palette();
-        const QString key = QStringLiteral("cs-action-icon:%1:%2:%3:%4")
+        const QString key = QStringLiteral("pk-action-icon:%1:%2:%3:%4")
                                 .arg(m_name)
                                 .arg(palette.cacheKey())
                                 .arg(static_cast<int>(mode))
@@ -96,7 +96,7 @@ public:
     }
 
     QIconEngine *clone() const override { return new ActionIconEngine(*this); }
-    QString key() const override { return QStringLiteral("CropsmithActionIcon"); }
+    QString key() const override { return QStringLiteral("ProkrustesActionIcon"); }
     QString iconName() override { return m_name; }
     bool isNull() override { return m_svg.isEmpty(); }
 
@@ -114,4 +114,4 @@ QIcon actionIcon(const QString &name)
     return QIcon(new ActionIconEngine(name));
 }
 
-} // namespace cs::app
+} // namespace pk::app

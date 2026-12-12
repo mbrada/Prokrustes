@@ -12,28 +12,28 @@
 
 #include <algorithm>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 constexpr auto kLanguageKey = "ui/language";
 
 QString translationFile(const QString &code)
 {
-    return QStringLiteral(":/cropsmith/i18n/cropsmith_%1.qm").arg(code);
+    return QStringLiteral(":/prokrustes/i18n/prokrustes_%1.qm").arg(code);
 }
 
 } // namespace
 
 QString applicationId()
 {
-    return QStringLiteral(CROPSMITH_APP_ID);
+    return QStringLiteral(PROKRUSTES_APP_ID);
 }
 
 QIcon applicationIcon()
 {
     QIcon icon;
     for (const int size : {16, 24, 32, 48, 64, 128, 256, 512})
-        icon.addFile(QStringLiteral(":/cropsmith/icons/cropsmith-%1.png").arg(size),
+        icon.addFile(QStringLiteral(":/prokrustes/icons/prokrustes-%1.png").arg(size),
                      QSize(size, size));
     return icon;
 }
@@ -110,4 +110,4 @@ bool installTranslations(const QString &code)
     return true;
 }
 
-} // namespace cs::app
+} // namespace pk::app

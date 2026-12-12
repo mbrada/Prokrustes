@@ -14,7 +14,7 @@
 
 #include <vector>
 
-namespace cs::core {
+namespace pk::core {
 
 // How the cells of a grid are given.
 enum class GridCells {
@@ -134,4 +134,4 @@ int copiesPerImage(const GridPlan &plan, int copies);
 // choosing the orientation of a grid; 1.5 when no photo has one.
 double typicalAspectRatio(const std::vector<GridImage> &images);
 
-} // namespace cs::core
+} // namespace pk::core

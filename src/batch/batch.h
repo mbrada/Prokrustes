@@ -14,7 +14,7 @@
 
 class QPagedPaintDevice;
 
-namespace cs::batch {
+namespace pk::batch {
 
 // An image of a batch: a file and the rotation, crop and tones it gets.
 struct BatchImage
@@ -100,4 +100,4 @@ struct BatchCallbacks
 BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer = nullptr,
                      const BatchCallbacks &callbacks = {});
 
-} // namespace cs::batch
+} // namespace pk::batch

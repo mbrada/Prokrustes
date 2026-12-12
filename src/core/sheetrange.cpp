@@ -10,13 +10,13 @@
 #include <algorithm>
 #include <set>
 
-namespace cs::core {
+namespace pk::core {
 namespace {
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(cs::core::SheetRange)
+    Q_DECLARE_TR_FUNCTIONS(pk::core::SheetRange)
 };
 
 // A sheet number from 1 to `count`, as an index; nullopt with `error` set otherwise.
@@ -141,4 +141,4 @@ QString sheetRangeText(const std::vector<int> &indices)
     return parts.join(QStringLiteral(", "));
 }
 
-} // namespace cs::core
+} // namespace pk::core

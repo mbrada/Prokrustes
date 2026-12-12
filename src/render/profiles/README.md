@@ -15,5 +15,5 @@ copies from the Debian package `icc-profiles-free` 2.4
 | `ISOcoated_v2_bas.ICC` | ISO Coated v2 (basICColor) | FOGRA39: offset, coated paper, ISO 12647-2:2004 |
 | `PSO_Uncoated_ISO12647_bas.ICC` | PSO Uncoated ISO12647 (basICColor) | FOGRA47: offset, uncoated paper |
 
-Cropsmith builds them into the program as Qt resources (`:/cropsmith/profiles/`); see
+Prokrustes builds them into the program as Qt resources (`:/prokrustes/profiles/`); see
 `docs/adr/0003-colour-management.md`.

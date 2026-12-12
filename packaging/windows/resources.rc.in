@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Windows resources of @CS_RC_NAME@.exe, filled in by cs_windows_resources() in the top
+// Windows resources of @PK_RC_NAME@.exe, filled in by pk_windows_resources() in the top
 // CMakeLists.txt: the icon Explorer shows, and the details of its Properties dialog.
 #include <winver.h>
 
-IDI_ICON1 ICON "@CS_RC_ICON@"
+IDI_ICON1 ICON "@PK_RC_ICON@"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
@@ -21,12 +21,12 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "Miloslav Brada"
-            VALUE "FileDescription", "@CS_RC_DESCRIPTION@"
+            VALUE "FileDescription", "@PK_RC_DESCRIPTION@"
             VALUE "FileVersion", "@PROJECT_VERSION@"
-            VALUE "InternalName", "@CS_RC_NAME@"
+            VALUE "InternalName", "@PK_RC_NAME@"
             VALUE "LegalCopyright", "Copyright (C) 2026 Miloslav Brada, GPL-3.0-or-later"
-            VALUE "OriginalFilename", "@CS_RC_NAME@.exe"
-            VALUE "ProductName", "Cropsmith"
+            VALUE "OriginalFilename", "@PK_RC_NAME@.exe"
+            VALUE "ProductName", "Prokrustes"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         END
     END

@@ -23,7 +23,7 @@
 #include <optional>
 #include <vector>
 
-namespace cs::core {
+namespace pk::core {
 
 enum class LayoutMode { Poster, Photo, Grid, Contact };
 
@@ -146,7 +146,7 @@ struct LayoutPreset
 // The newest preset format; presetFromJson() reads it and every older one.
 inline constexpr int kPresetVersion = 1;
 
-// The preset as JSON for a file: {"format": "cropsmith-preset", "version": 1, "mode":
+// The preset as JSON for a file: {"format": "prokrustes-preset", "version": 1, "mode":
 // "poster", "paper": "A4", "margin": "10 mm", ..., "dpi": 300, "poster": {...}}. Lengths
 // are text with a unit, paper of a known size is its key, and only the settings of
 // `preset.mode` appear. Versions that predate "dpi" ignore it and print at 300 dpi, and
@@ -180,4 +180,4 @@ ContactPlan planContactSheet(const LayoutPreset &preset, double aspectRatio);
 Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
                     const QString &folderTitle = {});
 
-} // namespace cs::core
+} // namespace pk::core

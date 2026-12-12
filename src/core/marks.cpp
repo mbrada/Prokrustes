@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace cs::core {
+namespace pk::core {
 
 std::vector<QLineF> cropMarks(const QRectF &trim, const QMarginsF &room, const QMarginsF &bleed)
 {
@@ -85,4 +85,4 @@ std::vector<QPointF> registrationMarks(const QRectF &trim, const QMarginsF &room
     return marks;
 }
 
-} // namespace cs::core
+} // namespace pk::core

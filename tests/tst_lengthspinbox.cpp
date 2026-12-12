@@ -6,9 +6,9 @@
 #include <QSignalSpy>
 #include <QTest>
 
-using cs::app::LengthSpinBox;
-using cs::core::LengthUnit;
-using cs::core::mmToPt;
+using pk::app::LengthSpinBox;
+using pk::core::LengthUnit;
+using pk::core::mmToPt;
 
 class TestLengthSpinBox : public QObject
 {
@@ -82,10 +82,10 @@ void TestLengthSpinBox::rangeFollowsTheUnit()
 void TestLengthSpinBox::formatsSizes()
 {
     const QSizeF size(mmToPt(150.0), mmToPt(100.0));
-    QCOMPARE(cs::app::formatSize(size, LengthUnit::Millimeter), QStringLiteral("150 × 100 mm"));
-    QCOMPARE(cs::app::formatSize(size, LengthUnit::Centimeter), QStringLiteral("15 × 10 cm"));
-    QCOMPARE(cs::app::formatSize(size, LengthUnit::Inch), QStringLiteral("5.91 × 3.94 in"));
-    QCOMPARE(cs::app::formatLength(mmToPt(12.6), LengthUnit::Centimeter),
+    QCOMPARE(pk::app::formatSize(size, LengthUnit::Millimeter), QStringLiteral("150 × 100 mm"));
+    QCOMPARE(pk::app::formatSize(size, LengthUnit::Centimeter), QStringLiteral("15 × 10 cm"));
+    QCOMPARE(pk::app::formatSize(size, LengthUnit::Inch), QStringLiteral("5.91 × 3.94 in"));
+    QCOMPARE(pk::app::formatLength(mmToPt(12.6), LengthUnit::Centimeter),
              QStringLiteral("1.3 cm"));
 }
 

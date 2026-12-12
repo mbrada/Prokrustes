@@ -30,7 +30,7 @@ else()
     set(VCPKG_TARGET_TRIPLET x64-linux-release CACHE STRING "")
 endif()
 
-project(CropsmithImageFormats LANGUAGES C CXX)
+project(ProkrustesImageFormats LANGUAGES C CXX)
 
 include(ExternalProject)
 

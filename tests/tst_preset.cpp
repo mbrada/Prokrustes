@@ -8,7 +8,7 @@
 
 #include <cmath>
 
-using namespace cs::core;
+using namespace pk::core;
 
 namespace {
 
@@ -95,7 +95,7 @@ GridImage photo(double width, double height)
 
 } // namespace
 
-Q_DECLARE_METATYPE(cs::core::LayoutPreset)
+Q_DECLARE_METATYPE(pk::core::LayoutPreset)
 
 class TestPreset : public QObject
 {
@@ -131,10 +131,10 @@ void TestPreset::modeKeys()
 
 void TestPreset::intentKeys()
 {
-    QCOMPARE(cs::core::intentKeys(),
+    QCOMPARE(pk::core::intentKeys(),
              QStringList({QStringLiteral("perceptual"), QStringLiteral("relative"),
                           QStringLiteral("saturation"), QStringLiteral("absolute")}));
-    for (const QString &key : cs::core::intentKeys()) {
+    for (const QString &key : pk::core::intentKeys()) {
         const std::optional<RenderingIntent> intent = intentFromKey(key);
         QVERIFY(intent);
         QCOMPARE(intentKey(*intent), key);
@@ -259,7 +259,7 @@ void TestPreset::writesReadableJson()
     preset.poster.sizing = PosterSizing::Sheets;
     preset.bleed = mmToPt(3.0);
     const QJsonObject expected = json(R"({
-        "format": "cropsmith-preset", "version": 1, "name": "A4 poster 3×3",
+        "format": "prokrustes-preset", "version": 1, "name": "A4 poster 3×3",
         "mode": "poster", "paper": "A4", "orientation": "auto",
         "margin": "10 mm", "bleed": "3 mm",
         "marks": {"cropMarks": true, "guides": true, "labels": true,
@@ -322,7 +322,7 @@ void TestPreset::readsShortPresets()
 {
     QString error;
     const std::optional<LayoutPreset> grid = presetFromJson(
-        json(R"({"format": "cropsmith-preset", "version": 1, "mode": "grid",
+        json(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
                  "paper": "13x18cm", "margin": 5, "bleed": "0.125in",
                  "margins": {"top": "20 mm"},
                  "grid": {"cells": "size", "cell": "9x13cm", "gap": "1 cm"}})"),
@@ -339,7 +339,7 @@ void TestPreset::readsShortPresets()
     QCOMPARE(grid->grid.copies, 1);
     // "rowGap" sets the rows apart from "gap"; "fill" asks for a sheet of each.
     const std::optional<LayoutPreset> labels = presetFromJson(
-        json(R"({"format": "cropsmith-preset", "version": 1, "mode": "grid",
+        json(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
                  "grid": {"gap": "2.54 mm", "rowGap": 0, "copies": "fill"}})"));
     QVERIFY(labels);
     QVERIFY(near(labels->grid.cells.columnGap, mmToPt(2.54)));
@@ -355,7 +355,7 @@ void TestPreset::readsShortPresets()
     QCOMPARE(grid->colour, ColourSettings());
 
     const std::optional<LayoutPreset> photo = presetFromJson(
-        json(R"({"format": "cropsmith-preset", "version": 1, "mode": "photo",
+        json(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
                  "photo": {"align": "Center"}, "poster": {"overlap": "nonsense"},
                  "dpi": 150, "minDpi": 100})"));
     QVERIFY(photo);
@@ -364,7 +364,7 @@ void TestPreset::readsShortPresets()
     QCOMPARE(photo->minimumDpi, 100);
 
     const std::optional<LayoutPreset> press = presetFromJson(
-        json(R"({"format": "cropsmith-preset", "version": 1, "mode": "photo",
+        json(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
                  "colour": {"output": "CMYK", "intent": "saturation"}})"));
     QVERIFY(press);
     QVERIFY(press->colour.cmyk);
@@ -379,90 +379,90 @@ void TestPreset::rejectsBadPresets_data()
     QTest::addColumn<QString>("error");
 
     QTest::newRow("no format") << QByteArray(R"({"version": 1, "mode": "poster"})")
-                               << QStringLiteral("This is not a Cropsmith preset.");
-    QTest::newRow("job file") << QByteArray(R"({"format": "cropsmith-job", "version": 1})")
-                              << QStringLiteral("This is not a Cropsmith preset.");
-    QTest::newRow("no version") << QByteArray(R"({"format": "cropsmith-preset"})")
+                               << QStringLiteral("This is not a Prokrustes preset.");
+    QTest::newRow("job file") << QByteArray(R"({"format": "prokrustes-job", "version": 1})")
+                              << QStringLiteral("This is not a Prokrustes preset.");
+    QTest::newRow("no version") << QByteArray(R"({"format": "prokrustes-preset"})")
                                 << QStringLiteral("The preset has no valid version.");
     QTest::newRow("newer")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 2, "mode": "poster"})")
-        << QStringLiteral("The preset needs a newer Cropsmith (format version 2).");
-    QTest::newRow("no mode") << QByteArray(R"({"format": "cropsmith-preset", "version": 1})")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 2, "mode": "poster"})")
+        << QStringLiteral("The preset needs a newer Prokrustes (format version 2).");
+    QTest::newRow("no mode") << QByteArray(R"({"format": "prokrustes-preset", "version": 1})")
                              << QStringLiteral("The preset has no mode.");
     QTest::newRow("unknown mode")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "collage"})")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "collage"})")
         << QStringLiteral("Invalid preset: \"mode\" must be one of poster, photo, grid, "
                           "contact.");
     QTest::newRow("colour output")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "colour": {"output": "hexachrome"}})")
         << QStringLiteral("Invalid preset: \"colour.output\" must be one of rgb, cmyk.");
     QTest::newRow("intent")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "colour": {"output": "cmyk", "intent": "vivid"}})")
         << QStringLiteral("Invalid preset: \"colour.intent\" must be one of perceptual, "
                           "relative, saturation, absolute.");
     QTest::newRow("colour")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "colour": "cmyk"})")
         << QStringLiteral("Invalid preset: \"colour\" must be an object.");
     QTest::newRow("paper")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "paper": "B5"})")
         << QStringLiteral("Invalid preset: \"paper\" must be a size such as "
                           "\"100 x 150 mm\".");
     QTest::newRow("negative bleed")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "bleed": -3})")
         << QStringLiteral("Invalid preset: \"bleed\" must be a length such as \"10 mm\".");
     QTest::newRow("margin")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "margins": {"left": "wide"}})")
         << QStringLiteral("Invalid preset: \"margins.left\" must be a length such as "
                           "\"10 mm\".");
     QTest::newRow("mark")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "marks": {"guides": "yes"}})")
         << QStringLiteral("Invalid preset: \"marks.guides\" must be true or false.");
     QTest::newRow("columns")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "grid",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
                           "grid": {"columns": 0}})")
         << QStringLiteral("Invalid preset: \"grid.columns\" must be a whole number, 1 or "
                           "more.");
     QTest::newRow("no copies")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "grid",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
                           "grid": {"copies": 0}})")
         << QStringLiteral("Invalid preset: \"grid.copies\" must be a whole number from 1 to "
                           "10000, or \"fill\".");
     QTest::newRow("copies as words")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "grid",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
                           "grid": {"copies": "sheet"}})")
         << QStringLiteral("Invalid preset: \"grid.copies\" must be a whole number from 1 to "
                           "10000, or \"fill\".");
     QTest::newRow("fraction")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "poster": {"rows": 1.5}})")
         << QStringLiteral("Invalid preset: \"poster.rows\" must be a whole number, 0 or "
                           "more.");
     QTest::newRow("dpi too low")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "dpi": 20})")
         << QStringLiteral("Invalid preset: \"dpi\" must be a whole number from 50 to 2400.");
     QTest::newRow("dpi as text")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "dpi": "300"})")
         << QStringLiteral("Invalid preset: \"dpi\" must be a whole number from 50 to 2400.");
     QTest::newRow("minimum dpi too high")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "poster",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "minDpi": 5000})")
         << QStringLiteral("Invalid preset: \"minDpi\" must be a whole number from 50 to "
                           "2400.");
     QTest::newRow("sizing")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "photo",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
                           "photo": {"sizing": "stretch"}})")
         << QStringLiteral("Invalid preset: \"photo.sizing\" must be one of fit, fill, exact.");
     QTest::newRow("mode object")
-        << QByteArray(R"({"format": "cropsmith-preset", "version": 1, "mode": "contact",
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "contact",
                           "contact": []})")
         << QStringLiteral("Invalid preset: \"contact\" must be an object.");
 }

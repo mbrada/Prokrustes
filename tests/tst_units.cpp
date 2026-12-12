@@ -5,7 +5,7 @@
 
 #include <QTest>
 
-using namespace cs::core;
+using namespace pk::core;
 
 class TestUnits : public QObject
 {
@@ -57,7 +57,7 @@ void TestUnits::parseLength()
     QFETCH(bool, valid);
     QFETCH(double, points);
 
-    const std::optional<double> result = cs::core::parseLength(text);
+    const std::optional<double> result = pk::core::parseLength(text);
     QCOMPARE(result.has_value(), valid);
     if (valid)
         QCOMPARE(*result, points);

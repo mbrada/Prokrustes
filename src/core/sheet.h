@@ -8,7 +8,7 @@
 #include <QSizeF>
 #include <QString>
 
-namespace cs::core {
+namespace pk::core {
 
 enum class Orientation { Portrait, Landscape };
 enum class OrientationMode { Auto, Portrait, Landscape };
@@ -48,4 +48,4 @@ auto pickOrientation(OrientationMode mode, MakePlan makePlan, IsBetter isBetter)
     return isBetter(landscape, portrait) ? landscape : portrait;
 }
 
-} // namespace cs::core
+} // namespace pk::core

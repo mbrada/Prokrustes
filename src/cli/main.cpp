@@ -32,7 +32,7 @@
 #include <optional>
 #include <utility>
 
-using namespace cs;
+using namespace pk;
 
 namespace {
 
@@ -47,13 +47,13 @@ QTextStream &out()
 
 int fail(const QString &message)
 {
-    QTextStream(stderr) << "cropsmith-cli: " << message << Qt::endl;
+    QTextStream(stderr) << "prokrustes-cli: " << message << Qt::endl;
     return 1;
 }
 
 void warn(const QString &message)
 {
-    QTextStream(stderr) << "cropsmith-cli: warning: " << message << Qt::endl;
+    QTextStream(stderr) << "prokrustes-cli: warning: " << message << Qt::endl;
 }
 
 QString native(const QString &path)
@@ -267,7 +267,7 @@ struct Options
     QCommandLineOption job = makeOption(
         QStringLiteral("job"),
         QStringLiteral("batch: the images, their crops and the preset of a job file saved in "
-                       "the window (.csjob); --preset replaces its preset."),
+                       "the window (.pkjob); --preset replaces its preset."),
         QStringLiteral("file"));
     QCommandLineOption sheets = makeOption(
         QStringLiteral("sheets"),
@@ -1046,7 +1046,7 @@ std::optional<core::LayoutPreset> findPreset(const QString &text)
     }
     if (const std::optional<batch::StoredPreset> stored = batch::PresetStore().find(text))
         return stored->preset;
-    fail(QStringLiteral("unknown preset: %1; cropsmith-cli presets lists them").arg(text));
+    fail(QStringLiteral("unknown preset: %1; prokrustes-cli presets lists them").arg(text));
     return std::nullopt;
 }
 
@@ -1139,7 +1139,7 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
         return 1;
     if (!hasPreset)
         return fail(QStringLiteral("give a preset with --preset or a job with --job; "
-                                   "cropsmith-cli presets lists the presets"));
+                                   "prokrustes-cli presets lists the presets"));
     // PDF pages exported with a bleed are cut at their trim, as in the window.
     for (const QString &path : expandImages(arguments)) {
         core::ImageAdjust adjust;
@@ -1187,12 +1187,12 @@ int main(int argc, char *argv[])
         qputenv("QT_QPA_PLATFORM", "offscreen");
 #endif
     QGuiApplication app(argc, argv);
-    QGuiApplication::setApplicationName(QStringLiteral("cropsmith-cli"));
-    QGuiApplication::setApplicationVersion(QStringLiteral(CROPSMITH_VERSION));
+    QGuiApplication::setApplicationName(QStringLiteral("prokrustes-cli"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(PROKRUSTES_VERSION));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral(
-        "Cropsmith on the command line.\n\n"
+        "Prokrustes on the command line.\n\n"
         "Commands:\n"
         "  poster   Split an image across several sheets and write a PDF.\n"
         "           Size it with --width or --height, or let --columns and/or --rows\n"
@@ -1239,11 +1239,11 @@ int main(int argc, char *argv[])
     const bool needsImages =
         command != u"batch" && command != u"presets" && command != u"calibration";
     if (!commands.contains(command) || (needsImages && arguments.size() < 2))
-        return fail(QStringLiteral("usage: cropsmith-cli (poster | photo) <image> [options], "
-                                   "cropsmith-cli (grid | contact) <image or folder>... "
-                                   "[options], cropsmith-cli batch (--preset <name> | --job "
+        return fail(QStringLiteral("usage: prokrustes-cli (poster | photo) <image> [options], "
+                                   "prokrustes-cli (grid | contact) <image or folder>... "
+                                   "[options], prokrustes-cli batch (--preset <name> | --job "
                                    "<file>) [<image or folder>...] [-o <folder or file.pdf>], "
-                                   "cropsmith-cli presets, cropsmith-cli calibration "
+                                   "prokrustes-cli presets, prokrustes-cli calibration "
                                    "[--paper <format>] [-o <file.pdf>]; see --help"));
     const bool oneImage = command == u"poster" || command == u"photo";
     if (oneImage && arguments.size() != 2)

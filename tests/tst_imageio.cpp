@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <cstdlib>
 
-using namespace cs::render;
+using namespace pk::render;
 
 class TestImageIo : public QObject
 {
@@ -181,14 +181,14 @@ void TestImageIo::printImagesGetTheirTones()
 {
     const QString first = writeImage(QStringLiteral("tones-a.png"), QSize(20, 10), "png");
     const QString second = writeImage(QStringLiteral("tones-b.png"), QSize(20, 10), "png");
-    cs::core::Layout layout;
-    const cs::render::ImageConversion convert = [](const QImage &image) {
+    pk::core::Layout layout;
+    const pk::render::ImageConversion convert = [](const QImage &image) {
         QImage converted = image.convertToFormat(QImage::Format_RGB32);
         converted.setText(QStringLiteral("converted"), QStringLiteral("yes"));
         return converted;
     };
-    const cs::render::ImageSource images = cs::render::printImages(
-        {first, second}, layout, 300.0, 0, convert, {cs::core::ImageTones{100, 0, 1.0}});
+    const pk::render::ImageSource images = pk::render::printImages(
+        {first, second}, layout, 300.0, 0, convert, {pk::core::ImageTones{100, 0, 1.0}});
     const QImage lighter = images(0);
     QCOMPARE(lighter.pixel(5, 5), qRgb(255, 255, 255));
     QCOMPARE(lighter.text(QStringLiteral("converted")), QStringLiteral("yes"));
@@ -201,7 +201,7 @@ void TestImageIo::printImagesLoadWhatThePrintNeeds()
     const QString small = writeImage(QStringLiteral("b.png"), QSize(400, 200), "png");
     // Image 0 printed 2 x 1 in on two sheets, once whole and once half of it; image 1
     // whole at 1 x 0.5 in.
-    cs::core::Layout layout;
+    pk::core::Layout layout;
     layout.sheets.resize(2);
     layout.sheets[0].placements.push_back({0, QRectF(0, 0, 1, 1), QRectF(0, 0, 144, 72), {}, 0});
     layout.sheets[1].placements.push_back({0, QRectF(0, 0, 0.5, 1), QRectF(0, 0, 144, 144), {}, 0});
@@ -224,7 +224,7 @@ void TestImageIo::printImagesKeepRecentOnes()
 {
     const QString a = writeImage(QStringLiteral("c.png"), QSize(40, 20), "png");
     const QString b = writeImage(QStringLiteral("d.png"), QSize(40, 20), "png");
-    const cs::core::Layout empty;
+    const pk::core::Layout empty;
 
     const ImageSource images = printImages({a, b}, empty, 300.0, 1);
     const qint64 first = images(0).cacheKey();

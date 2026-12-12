@@ -14,13 +14,13 @@
 #
 #   scripts/check.sh [qt68] [sanitize]      with no argument, both
 #
-# CS_QT68_DIR names a Qt 6.8 install to use (default ~/Qt/6.8.3/gcc_64).
+# PK_QT68_DIR names a Qt 6.8 install to use (default ~/Qt/6.8.3/gcc_64).
 # Builds go to build/check-<name> and are reused by later runs.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 qt68_version=6.8.3
-qt68_dir="${CS_QT68_DIR:-$HOME/Qt/$qt68_version/gcc_64}"
+qt68_dir="${PK_QT68_DIR:-$HOME/Qt/$qt68_version/gcc_64}"
 
 export LC_ALL=C.UTF-8
 
@@ -44,17 +44,17 @@ ensure_qt68() {
     [[ -f "$qt68_dir/lib/cmake/Qt6Svg/Qt6SvgConfig.cmake" &&
        -f "$qt68_dir/lib/cmake/Qt6Pdf/Qt6PdfConfig.cmake" &&
        -f "$qt68_dir/lib/cmake/Qt6LinguistTools/Qt6LinguistToolsConfig.cmake" ]] && return
-    if [[ -n "${CS_QT68_DIR:-}" ]]; then
-        echo "error: no Qt with Qt SVG, Qt PDF and Qt Linguist in CS_QT68_DIR=$CS_QT68_DIR" >&2
+    if [[ -n "${PK_QT68_DIR:-}" ]]; then
+        echo "error: no Qt with Qt SVG, Qt PDF and Qt Linguist in PK_QT68_DIR=$PK_QT68_DIR" >&2
         exit 1
     fi
     if ! command -v uvx > /dev/null; then
         echo "error: Qt $qt68_version is not in $qt68_dir and uvx is missing to install it;" >&2
-        echo "       install uv, or point CS_QT68_DIR at a Qt 6.8 for gcc_64" >&2
+        echo "       install uv, or point PK_QT68_DIR at a Qt 6.8 for gcc_64" >&2
         exit 1
     fi
     echo "==> installing Qt $qt68_version into $HOME/Qt"
-    # qtbase holds every module Cropsmith uses but Qt SVG, which draws the icons of the
+    # qtbase holds every module Prokrustes uses but Qt SVG, which draws the icons of the
     # actions and SVG pictures, and Qt PDF, which renders PDF pages; qttools has lrelease
     # for the translations, which needs qtdeclarative, and qttranslations Qt's own. The
     # rest of Qt would add over 1 GB.

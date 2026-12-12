@@ -13,7 +13,7 @@
 #include <cstdlib>
 #include <thread>
 
-using namespace cs;
+using namespace pk;
 using render::ColourConverter;
 using render::CmykSettings;
 using core::RenderingIntent;

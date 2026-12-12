@@ -24,13 +24,13 @@
 #include <set>
 #include <utility>
 
-namespace cs::batch {
+namespace pk::batch {
 namespace {
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(cs::batch::Batch)
+    Q_DECLARE_TR_FUNCTIONS(pk::batch::Batch)
 };
 
 QString folderName(const QString &path)
@@ -332,4 +332,4 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
     return report;
 }
 
-} // namespace cs::batch
+} // namespace pk::batch

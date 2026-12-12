@@ -7,11 +7,11 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-using namespace cs;
+using namespace pk;
 
 namespace {
 
-// The presets Cropsmith comes with.
+// The presets Prokrustes comes with.
 constexpr int kBuiltIn = 9;
 
 QStringList names(const std::vector<batch::StoredPreset> &presets)
@@ -233,16 +233,16 @@ void TestPresetStore::reportsBrokenFiles()
 {
     QTemporaryDir dir;
     writeFile(dir.filePath(QStringLiteral("broken.json")), "{\"format\": ");
-    writeFile(dir.filePath(QStringLiteral("other.json")), "{\"format\": \"cropsmith-job\"}");
+    writeFile(dir.filePath(QStringLiteral("other.json")), "{\"format\": \"prokrustes-job\"}");
     writeFile(dir.filePath(QStringLiteral("unnamed.json")),
-              R"({"format": "cropsmith-preset", "version": 1, "mode": "photo"})");
+              R"({"format": "prokrustes-preset", "version": 1, "mode": "photo"})");
     const batch::PresetStore store(dir.path());
     QStringList problems;
     const std::vector<batch::StoredPreset> presets = store.presets(&problems);
     QCOMPARE(names(presets).mid(kBuiltIn), QStringList(QStringLiteral("unnamed")));
     QCOMPARE(problems.size(), 2);
     QVERIFY2(problems[0].contains(u"broken.json: This is not JSON"), qPrintable(problems[0]));
-    QVERIFY2(problems[1].endsWith(u"other.json: This is not a Cropsmith preset."),
+    QVERIFY2(problems[1].endsWith(u"other.json: This is not a Prokrustes preset."),
              qPrintable(problems[1]));
 }
 

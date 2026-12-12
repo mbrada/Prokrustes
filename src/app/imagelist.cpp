@@ -30,7 +30,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 constexpr int kIconSide = 64;
@@ -498,4 +498,4 @@ void ImageList::updateHeader()
     m_header->setText(text);
 }
 
-} // namespace cs::app
+} // namespace pk::app

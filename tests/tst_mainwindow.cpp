@@ -60,10 +60,10 @@ QString writeSamplePhoto(const QTemporaryDir &dir)
     return image.save(path) ? path : QString();
 }
 
-// Saves a screenshot when CS_TEST_ARTIFACTS names a folder.
+// Saves a screenshot when PK_TEST_ARTIFACTS names a folder.
 void saveScreenshot(QWidget &window, const QString &name)
 {
-    const QString artifacts = qEnvironmentVariable("CS_TEST_ARTIFACTS");
+    const QString artifacts = qEnvironmentVariable("PK_TEST_ARTIFACTS");
     if (artifacts.isEmpty())
         return;
     QTest::qWait(20); // let pending layout requests settle first
@@ -83,7 +83,7 @@ QString summaryText(QObject &window)
 }
 
 // Adds `count` more photos to the window, alternately tall and wide, and waits for them.
-bool addPhotos(cs::app::MainWindow &window, const QTemporaryDir &dir, int count)
+bool addPhotos(pk::app::MainWindow &window, const QTemporaryDir &dir, int count)
 {
     const QColor colours[] = {Qt::darkRed, Qt::darkGreen, Qt::darkBlue, Qt::darkMagenta};
     QStringList paths;
@@ -103,7 +103,7 @@ bool addPhotos(cs::app::MainWindow &window, const QTemporaryDir &dir, int count)
 struct OpenWindow
 {
     QTemporaryDir dir;
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
 
     bool open()
     {
@@ -128,7 +128,7 @@ private slots:
     void initTestCase()
     {
         QVERIFY(m_settingsDir.isValid());
-        QCoreApplication::setOrganizationName(QStringLiteral("CropsmithTests"));
+        QCoreApplication::setOrganizationName(QStringLiteral("ProkrustesTests"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_mainwindow"));
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settingsDir.path());
@@ -179,7 +179,7 @@ void TestMainWindow::opensImageAndPlansPoster()
     const QString path = writeSamplePhoto(dir);
     QVERIFY(!path.isEmpty());
 
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     window.resize(1100, 750);
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));
@@ -200,7 +200,7 @@ void TestMainWindow::fitsPosterToSheets()
     const QString path = writeSamplePhoto(dir);
     QVERIFY(!path.isEmpty());
 
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     window.resize(1100, 750);
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));
@@ -248,7 +248,7 @@ void TestMainWindow::fitsPosterToSheets()
 
 void TestMainWindow::reportsUnreadableImage()
 {
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     QString error;
     QVERIFY(!window.openImage(QStringLiteral("/nonexistent/photo.png"), &error));
     QVERIFY(!error.isEmpty());
@@ -280,8 +280,8 @@ void TestMainWindow::photoModeLaysOutOneSheet()
     const QString text = summaryText(w.window);
     QVERIFY2(text.contains(QStringLiteral("Photo 150 × 100 mm")), qPrintable(text));
     QVERIFY2(text.contains(QStringLiteral("11 % of the image is cut off")), qPrintable(text));
-    const cs::core::Placement &placement = w.window.layout().sheets.front().placements.front();
-    QCOMPARE(qRound(cs::core::ptToMm(placement.trim.width())), 150);
+    const pk::core::Placement &placement = w.window.layout().sheets.front().placements.front();
+    QCOMPARE(qRound(pk::core::ptToMm(placement.trim.width())), 150);
     saveScreenshot(w.window, QStringLiteral("mainwindow-photo.png"));
 
     // Back on the poster tab, the poster comes back.
@@ -294,8 +294,8 @@ void TestMainWindow::customPaperSize()
     OpenWindow w;
     QVERIFY(w.open());
     auto *paper = child<QComboBox>(w.window, "paper");
-    auto *width = child<cs::app::LengthSpinBox>(w.window, "paperWidth");
-    auto *height = child<cs::app::LengthSpinBox>(w.window, "paperHeight");
+    auto *width = child<pk::app::LengthSpinBox>(w.window, "paperWidth");
+    auto *height = child<pk::app::LengthSpinBox>(w.window, "paperHeight");
     QVERIFY(paper && width && height);
     QVERIFY(!width->isVisibleTo(&w.window));
 
@@ -304,35 +304,35 @@ void TestMainWindow::customPaperSize()
     width->setValue(500.0);
     height->setValue(700.0);
     const QSizeF sheet = w.window.layout().sheets.front().size;
-    QCOMPARE(qRound(cs::core::ptToMm(std::min(sheet.width(), sheet.height()))), 500);
-    QCOMPARE(qRound(cs::core::ptToMm(std::max(sheet.width(), sheet.height()))), 700);
+    QCOMPARE(qRound(pk::core::ptToMm(std::min(sheet.width(), sheet.height()))), 500);
+    QCOMPARE(qRound(pk::core::ptToMm(std::max(sheet.width(), sheet.height()))), 700);
 }
 
 void TestMainWindow::unitsChangeOnlyTheDisplay()
 {
     OpenWindow w;
     QVERIFY(w.open());
-    auto *posterWidth = child<cs::app::LengthSpinBox>(w.window, "posterWidth");
+    auto *posterWidth = child<pk::app::LengthSpinBox>(w.window, "posterWidth");
     QVERIFY(posterWidth);
 
-    w.window.setUnit(cs::core::LengthUnit::Centimeter);
+    w.window.setUnit(pk::core::LengthUnit::Centimeter);
     QCOMPARE(posterWidth->suffix(), QStringLiteral(" cm"));
     QCOMPARE(posterWidth->value(), 84.1);
     QVERIFY2(summaryText(w.window).contains(QStringLiteral("Poster 84.1 × 63.1 cm")),
              qPrintable(summaryText(w.window)));
     QCOMPARE(w.window.layout().sheetCount(), 15);
 
-    w.window.setUnit(cs::core::LengthUnit::Millimeter);
+    w.window.setUnit(pk::core::LengthUnit::Millimeter);
     QCOMPARE(posterWidth->value(), 841.0);
 }
 
 void TestMainWindow::remembersSettings()
 {
     {
-        cs::app::MainWindow window;
+        pk::app::MainWindow window;
         child<QComboBox>(window, "paper")->setCurrentIndex(
             child<QComboBox>(window, "paper")->findData(QStringLiteral("A3")));
-        child<cs::app::LengthSpinBox>(window, "margin")->setValue(5.0);
+        child<pk::app::LengthSpinBox>(window, "margin")->setValue(5.0);
         child<QComboBox>(window, "orientation")->setCurrentIndex(2); // landscape
         child<QComboBox>(window, "photoSize")->setCurrentIndex(
             child<QComboBox>(window, "photoSize")->findData(QStringLiteral("13x18cm")));
@@ -346,19 +346,19 @@ void TestMainWindow::remembersSettings()
         colour->setCurrentIndex(colour->findData(QStringLiteral("fogra47")));
         auto *intent = child<QComboBox>(window, "intent");
         intent->setCurrentIndex(
-            intent->findData(static_cast<int>(cs::core::RenderingIntent::Perceptual)));
+            intent->findData(static_cast<int>(pk::core::RenderingIntent::Perceptual)));
         child<QCheckBox>(window, "blackPoint")->setChecked(false);
         child<QTabWidget>(window, "modes")->setCurrentIndex(1);
-        window.setUnit(cs::core::LengthUnit::Centimeter);
+        window.setUnit(pk::core::LengthUnit::Centimeter);
         window.close();
     }
 
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     QCOMPARE(window.currentPanel()->key(), QStringLiteral("photo"));
     QCOMPARE(child<QComboBox>(window, "paper")->currentData().toString(), QStringLiteral("A3"));
-    auto *margin = child<cs::app::LengthSpinBox>(window, "margin");
-    QCOMPARE(margin->unit(), cs::core::LengthUnit::Centimeter);
-    QCOMPARE(margin->points(), cs::core::mmToPt(5.0));
+    auto *margin = child<pk::app::LengthSpinBox>(window, "margin");
+    QCOMPARE(margin->unit(), pk::core::LengthUnit::Centimeter);
+    QCOMPARE(margin->points(), pk::core::mmToPt(5.0));
     QCOMPARE(child<QComboBox>(window, "orientation")->currentIndex(), 2);
     QCOMPARE(child<QComboBox>(window, "photoSize")->currentData().toString(),
              QStringLiteral("13x18cm"));
@@ -367,10 +367,10 @@ void TestMainWindow::remembersSettings()
     QCOMPARE(child<QComboBox>(window, "printDpi")->currentData().toInt(), 0);
     QCOMPARE(child<QSpinBox>(window, "customDpi")->value(), 450);
     QCOMPARE(child<QSpinBox>(window, "minimumDpi")->value(), 120);
-    cs::core::ColourSettings colour;
+    pk::core::ColourSettings colour;
     colour.cmyk = true;
     colour.profile = QStringLiteral("fogra47");
-    colour.intent = cs::core::RenderingIntent::Perceptual;
+    colour.intent = pk::core::RenderingIntent::Perceptual;
     colour.blackPointCompensation = false;
     QCOMPARE(window.colourSettings(), colour);
 }
@@ -385,10 +385,10 @@ void TestMainWindow::rotatesAndCropsTheImage()
     QCOMPARE(w.window.adjust().quarterTurns, 1);
     QVERIFY2(summaryText(w.window).contains(QStringLiteral("Image 1200 × 1600 px")),
              qPrintable(summaryText(w.window)));
-    for (const cs::core::Sheet &sheet : w.window.layout().sheets)
+    for (const pk::core::Sheet &sheet : w.window.layout().sheets)
         QCOMPARE(sheet.placements.front().quarterTurns, 1);
 
-    cs::core::ImageAdjust adjust = w.window.adjust();
+    pk::core::ImageAdjust adjust = w.window.adjust();
     adjust.crop = QRectF(0.0, 0.0, 1.0, 0.5);
     w.window.setAdjust(adjust);
     QVERIFY2(summaryText(w.window).contains(QStringLiteral("Image 1200 × 800 px")),
@@ -397,7 +397,7 @@ void TestMainWindow::rotatesAndCropsTheImage()
     // A new image starts unadjusted.
     const QString path = writeSamplePhoto(w.dir);
     QVERIFY(w.window.openImage(path));
-    QCOMPARE(w.window.adjust(), cs::core::ImageAdjust{});
+    QCOMPARE(w.window.adjust(), pk::core::ImageAdjust{});
 }
 
 void TestMainWindow::bleedAndMarks()
@@ -407,15 +407,15 @@ void TestMainWindow::bleedAndMarks()
     child<QTabWidget>(w.window, "modes")->setCurrentIndex(1);
     auto *size = child<QComboBox>(w.window, "photoSize");
     size->setCurrentIndex(size->findData(QStringLiteral("10x15cm")));
-    auto *bleed = child<cs::app::LengthSpinBox>(w.window, "bleed");
+    auto *bleed = child<pk::app::LengthSpinBox>(w.window, "bleed");
     auto *cropMarks = child<QCheckBox>(w.window, "cropMarks");
     auto *registration = child<QCheckBox>(w.window, "registrationMarks");
     QVERIFY(bleed && cropMarks && registration);
 
     bleed->setValue(3.0);
     registration->setChecked(true);
-    const cs::core::Sheet &sheet = w.window.layout().sheets.front();
-    const double b = cs::core::mmToPt(3.0);
+    const pk::core::Sheet &sheet = w.window.layout().sheets.front();
+    const double b = pk::core::mmToPt(3.0);
     QCOMPARE(sheet.placements.front().bleed, QMarginsF(b, b, b, b));
     QCOMPARE(sheet.registrationMarks.size(), size_t(4));
     QCOMPARE(sheet.cropMarks.size(), size_t(8));
@@ -439,7 +439,7 @@ void TestMainWindow::printResolution()
     auto *dpi = child<QComboBox>(w.window, "printDpi");
     auto *custom = child<QSpinBox>(w.window, "customDpi");
     QVERIFY(dpi && custom);
-    QCOMPARE(dpi->currentData().toInt(), cs::core::kDefaultPrintDpi);
+    QCOMPARE(dpi->currentData().toInt(), pk::core::kDefaultPrintDpi);
     QVERIFY(custom->isHidden());
 
     // 1600 px across a 15 cm print are 271 dpi: more than 200, less than 300.
@@ -464,7 +464,7 @@ void TestMainWindow::printResolution()
     QCOMPARE(w.window.currentPreset().printDpi, 250);
 
     // A preset brings its own resolution: from the list when it is there, else as Custom.
-    cs::core::LayoutPreset preset = cs::batch::builtInPresets().front();
+    pk::core::LayoutPreset preset = pk::batch::builtInPresets().front();
     preset.printDpi = 150;
     w.window.applyPreset(preset);
     QCOMPARE(dpi->currentData().toInt(), 150);
@@ -483,8 +483,8 @@ void TestMainWindow::softImages()
     QVERIFY(w.open());
     auto *minimum = child<QSpinBox>(w.window, "minimumDpi");
     QVERIFY(minimum);
-    QCOMPARE(minimum->value(), cs::core::kDefaultMinimumDpi);
-    auto *view = w.window.findChild<cs::app::ImageListView *>(QStringLiteral("imageList"));
+    QCOMPARE(minimum->value(), pk::core::kDefaultMinimumDpi);
+    auto *view = w.window.findChild<pk::app::ImageListView *>(QStringLiteral("imageList"));
 
     // 1600 px across a 15 cm print are 271 dpi: fine for the default 150 dpi.
     child<QTabWidget>(w.window, "modes")->setCurrentIndex(1);
@@ -538,7 +538,7 @@ void TestMainWindow::softImages()
     QVERIFY(view->item(2)->text().endsWith(QStringLiteral(" px")));
 
     // A preset brings its own minimum.
-    cs::core::LayoutPreset preset = cs::batch::builtInPresets().front();
+    pk::core::LayoutPreset preset = pk::batch::builtInPresets().front();
     preset.minimumDpi = 90;
     w.window.applyPreset(preset);
     QCOMPARE(minimum->value(), 90);
@@ -554,7 +554,7 @@ void TestMainWindow::pdfColour()
     QVERIFY(colour && intent && blackPoint);
 
     // RGB by default, so the conversion settings are off.
-    QCOMPARE(w.window.colourSettings(), cs::core::ColourSettings());
+    QCOMPARE(w.window.colourSettings(), pk::core::ColourSettings());
     QVERIFY(!intent->isEnabled());
     QVERIFY(!blackPoint->isEnabled());
 
@@ -562,15 +562,15 @@ void TestMainWindow::pdfColour()
     QVERIFY(intent->isEnabled());
     QVERIFY(blackPoint->isEnabled());
     QCOMPARE(colour->currentText(), QStringLiteral("CMYK: ISO Coated v2 (FOGRA39)"));
-    const cs::core::LayoutPreset preset = w.window.currentPreset();
+    const pk::core::LayoutPreset preset = w.window.currentPreset();
     QVERIFY(preset.colour.cmyk);
     QCOMPARE(preset.colour.profile, QStringLiteral("fogra39"));
-    QCOMPARE(preset.colour.intent, cs::core::RenderingIntent::RelativeColorimetric);
+    QCOMPARE(preset.colour.intent, pk::core::RenderingIntent::RelativeColorimetric);
     QVERIFY(preset.colour.blackPointCompensation);
 
     // A print shop's profile joins the list, one file at a time.
     const QString profile = w.dir.filePath(QStringLiteral("shop.icc"));
-    QVERIFY(QFile::copy(QStringLiteral(":/cropsmith/profiles/PSO_Uncoated_ISO12647_bas.ICC"),
+    QVERIFY(QFile::copy(QStringLiteral(":/prokrustes/profiles/PSO_Uncoated_ISO12647_bas.ICC"),
                         profile));
     const int entries = colour->count();
     QString error;
@@ -587,14 +587,14 @@ void TestMainWindow::pdfColour()
     QCOMPARE(w.window.colourSettings().profile, profile);
 
     // Presets bring their colour along.
-    cs::core::LayoutPreset rgb = preset;
+    pk::core::LayoutPreset rgb = preset;
     rgb.colour = {};
     w.window.applyPreset(rgb);
     QCOMPARE(colour->currentIndex(), 0);
     QVERIFY(!intent->isEnabled());
-    cs::core::LayoutPreset press = preset;
+    pk::core::LayoutPreset press = preset;
     press.colour.profile = profile;
-    press.colour.intent = cs::core::RenderingIntent::Saturation;
+    press.colour.intent = pk::core::RenderingIntent::Saturation;
     w.window.applyPreset(press);
     QCOMPARE(w.window.colourSettings(), press.colour);
     QCOMPARE(intent->currentText(), QStringLiteral("Saturation"));
@@ -615,13 +615,13 @@ void TestMainWindow::softProof()
     blue.fill(QColor(0, 0, 255));
     const QString path = dir.filePath(QStringLiteral("blue.png"));
     QVERIFY(blue.save(path));
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     window.resize(1100, 750);
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));
     QVERIFY(window.openImage(path));
 
-    auto *preview = window.findChild<cs::app::PagePreview *>();
+    auto *preview = window.findChild<pk::app::PagePreview *>();
     auto *softProof = child<QAction>(window, "softProofAction");
     auto *gamutWarning = child<QAction>(window, "gamutWarningAction");
     QVERIFY(preview && softProof && gamutWarning);
@@ -653,7 +653,7 @@ void TestMainWindow::softProof()
     QCOMPARE(label->text(), QStringLiteral("Soft proof: ISO Coated v2 (FOGRA39)"));
     QCOMPARE(count(qRgb(0, 0, 255)), 0); // duller, as the press prints it
     gamutWarning->setChecked(true);
-    QVERIFY(count(cs::render::kGamutWarningColour) >= screenBlue);
+    QVERIFY(count(pk::render::kGamutWarningColour) >= screenBlue);
     saveScreenshot(window, QStringLiteral("soft-proof.png"));
 
     // Back to RGB: the screen colours again.
@@ -674,13 +674,13 @@ void TestMainWindow::everyImageHasItsOwnAdjustment()
 
     // Added images are read in the background; the first of them becomes current.
     w.window.addImages({tallPath});
-    cs::app::ImageList *list = w.window.imageList();
+    pk::app::ImageList *list = w.window.imageList();
     QCOMPARE(list->count(), 2);
     QCOMPARE(list->currentIndex(), 1);
     QTRY_VERIFY(!list->isLoading());
     QTRY_VERIFY2(summaryText(w.window).contains(QStringLiteral("Image 600 × 900 px")),
                  qPrintable(summaryText(w.window)));
-    QCOMPARE(w.window.windowTitle(), QStringLiteral("tall.png — Cropsmith"));
+    QCOMPARE(w.window.windowTitle(), QStringLiteral("tall.png — Prokrustes"));
 
     w.window.rotate(1);
     QCOMPARE(list->entry(1)->adjust.quarterTurns, 1);
@@ -688,7 +688,7 @@ void TestMainWindow::everyImageHasItsOwnAdjustment()
     QVERIFY(summaryText(w.window).contains(QStringLiteral("Image 900 × 600 px")));
 
     list->setCurrentIndex(0);
-    QCOMPARE(w.window.adjust(), cs::core::ImageAdjust{});
+    QCOMPARE(w.window.adjust(), pk::core::ImageAdjust{});
     QVERIFY(summaryText(w.window).contains(QStringLiteral("Image 1600 × 1200 px")));
     saveScreenshot(w.window, QStringLiteral("mainwindow-images.png"));
 
@@ -706,7 +706,7 @@ void TestMainWindow::editsShowInTheLayout()
     OpenWindow w;
     QVERIFY(w.open());
     QVERIFY(child<QAction>(w.window, "editImageAction"));
-    auto *preview = w.window.findChild<cs::app::PagePreview *>();
+    auto *preview = w.window.findChild<pk::app::PagePreview *>();
     QVERIFY(preview);
     const auto blackPixels = [preview] {
         const QImage shot = preview->grab().toImage().convertToFormat(QImage::Format_RGB32);
@@ -718,7 +718,7 @@ void TestMainWindow::editsShowInTheLayout()
         return n;
     };
     const int before = blackPixels();
-    cs::core::ImageAdjust adjust;
+    pk::core::ImageAdjust adjust;
     adjust.tones.brightness = -100;
     w.window.setAdjust(adjust);
     QTRY_VERIFY(blackPixels() > before + 1000);
@@ -746,13 +746,13 @@ void TestMainWindow::markControlsFollowTheMode()
     cutLines->setChecked(true);
     QVERIFY(!registration->isEnabled());
     QVERIFY(!cutLines->isEnabled());
-    for (const cs::core::Sheet &sheet : w.window.layout().sheets)
+    for (const pk::core::Sheet &sheet : w.window.layout().sheets)
         QVERIFY(sheet.registrationMarks.empty() && sheet.cutLines.empty());
 
     modes->setCurrentIndex(1);
     QVERIFY(registration->isEnabled());
     QVERIFY(cutLines->isEnabled());
-    const cs::core::Sheet &sheet = w.window.layout().sheets.front();
+    const pk::core::Sheet &sheet = w.window.layout().sheets.front();
     QCOMPARE(sheet.cutLines.size(), size_t(4));
 }
 
@@ -762,7 +762,7 @@ void TestMainWindow::stepsThroughTheSheets()
     QVERIFY(w.open());
     auto *sheet = child<QSpinBox>(w.window, "sheet");
     auto *count = child<QLabel>(w.window, "sheetCount");
-    auto *preview = w.window.findChild<cs::app::PagePreview *>();
+    auto *preview = w.window.findChild<pk::app::PagePreview *>();
     QAction *previous = nullptr;
     QAction *next = nullptr;
     for (QAction *action : w.window.findChildren<QAction *>()) {
@@ -797,7 +797,7 @@ void TestMainWindow::choosesSheetsToPrint()
 {
     OpenWindow w;
     QVERIFY(w.open());
-    w.window.applyPreset(cs::batch::builtInPresets().front()); // A4 poster 3 × 3
+    w.window.applyPreset(pk::batch::builtInPresets().front()); // A4 poster 3 × 3
     QCOMPARE(w.window.layout().sheetCount(), 9);
     auto *range = child<QLineEdit>(w.window, "sheetRange");
     QVERIFY(range);
@@ -810,7 +810,7 @@ void TestMainWindow::choosesSheetsToPrint()
 
     // Numbers and the names printed on poster sheets.
     range->setText(QStringLiteral("B3, 1"));
-    std::optional<cs::core::Layout> chosen = w.window.chosenSheets(w.window.layout());
+    std::optional<pk::core::Layout> chosen = w.window.chosenSheets(w.window.layout());
     QVERIFY(chosen);
     QCOMPARE(chosen->sheetCount(), 2);
     QCOMPARE(chosen->sheets[0].name, QStringLiteral("A1"));
@@ -845,7 +845,7 @@ void TestMainWindow::posterAssemblySheet()
 {
     OpenWindow w;
     QVERIFY(w.open());
-    w.window.applyPreset(cs::batch::builtInPresets().front()); // A4 poster 3 × 3
+    w.window.applyPreset(pk::batch::builtInPresets().front()); // A4 poster 3 × 3
     QCOMPARE(w.window.layout().sheetCount(), 9);
     auto *assembly = child<QCheckBox>(w.window, "assemblySheet");
     QVERIFY(assembly);
@@ -863,7 +863,7 @@ void TestMainWindow::posterAssemblySheet()
     // It goes with the preset, and the print field can pick it alone.
     child<QLineEdit>(w.window, "sheetRange")->setText(QStringLiteral("10"));
     QCOMPARE(w.window.chosenSheets(w.window.layout())->sheetCount(), 1);
-    cs::core::LayoutPreset preset = cs::batch::builtInPresets().front();
+    pk::core::LayoutPreset preset = pk::batch::builtInPresets().front();
     w.window.applyPreset(preset);
     QVERIFY(!assembly->isChecked());
     QCOMPARE(w.window.layout().sheetCount(), 9);
@@ -881,7 +881,7 @@ void TestMainWindow::gridPrintsEveryImage()
     QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("grid"));
 
     // Two by two cells share the sheet: five photos need two sheets.
-    const cs::core::Layout &layout = w.window.layout();
+    const pk::core::Layout &layout = w.window.layout();
     QVERIFY2(layout.isValid(), qPrintable(layout.error));
     QCOMPARE(layout.sheetCount(), 2);
     QCOMPARE(layout.sheets[0].placements.size(), size_t(4));
@@ -908,7 +908,7 @@ void TestMainWindow::gridPrintsEveryImage()
 
     // Removing an image takes its cell away.
     w.window.imageList()->setCurrentIndex(0);
-    auto *view = w.window.findChild<cs::app::ImageListView *>(QStringLiteral("imageList"));
+    auto *view = w.window.findChild<pk::app::ImageListView *>(QStringLiteral("imageList"));
     view->clearSelection();
     view->item(0)->setSelected(true);
     w.window.imageList()->removeSelected();
@@ -938,7 +938,7 @@ void TestMainWindow::gridRepeatsImages()
     auto *fill = child<QCheckBox>(w.window, "gridFillSheets");
     fill->setChecked(true);
     QVERIFY(!copies->isEnabled());
-    QCOMPARE(w.window.currentPreset().grid.copies, cs::core::kFillSheet);
+    QCOMPARE(w.window.currentPreset().grid.copies, pk::core::kFillSheet);
     child<QSpinBox>(w.window, "gridColumns")->setValue(3);
     QCOMPARE(w.window.layout().sheetCount(), 2);
     QCOMPARE(w.window.layout().sheets[1].placements.size(), size_t(6));
@@ -946,7 +946,7 @@ void TestMainWindow::gridRepeatsImages()
              qPrintable(summaryText(w.window)));
 
     // A label sheet: the gaps between columns and between rows differ.
-    const std::vector<cs::core::LayoutPreset> presets = cs::batch::builtInPresets();
+    const std::vector<pk::core::LayoutPreset> presets = pk::batch::builtInPresets();
     const auto labels = std::find_if(presets.begin(), presets.end(), [](const auto &preset) {
         return preset.name.contains(QStringLiteral("L7160"));
     });
@@ -954,9 +954,9 @@ void TestMainWindow::gridRepeatsImages()
     fill->setChecked(false);
     w.window.applyPreset(*labels);
     QVERIFY(fill->isChecked());
-    QCOMPARE(child<cs::app::LengthSpinBox>(w.window, "gridGap")->points(),
-             cs::core::mmToPt(2.54));
-    QCOMPARE(child<cs::app::LengthSpinBox>(w.window, "gridRowGap")->points(), 0.0);
+    QCOMPARE(child<pk::app::LengthSpinBox>(w.window, "gridGap")->points(),
+             pk::core::mmToPt(2.54));
+    QCOMPARE(child<pk::app::LengthSpinBox>(w.window, "gridRowGap")->points(), 0.0);
     QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(21));
     saveScreenshot(w.window, QStringLiteral("mainwindow-labels.png"));
 
@@ -972,7 +972,7 @@ void TestMainWindow::gridMixesOrientations()
     QVERIFY(w.open());
     QVERIFY(addPhotos(w.window, w.dir, 3));
     child<QTabWidget>(w.window, "modes")->setCurrentIndex(2);
-    child<cs::app::LengthSpinBox>(w.window, "margin")->setPoints(cs::core::mmToPt(5.0));
+    child<pk::app::LengthSpinBox>(w.window, "margin")->setPoints(pk::core::mmToPt(5.0));
     auto *cells = child<QComboBox>(w.window, "gridCells");
     auto *mixed = child<QCheckBox>(w.window, "gridMixed");
     // Columns and rows share the sheet evenly: there is nothing to mix.
@@ -998,7 +998,7 @@ void TestMainWindow::gridMixesOrientations()
     child<QCheckBox>(w.window, "gridAutoRotate")->setChecked(true);
 
     // A preset brings it back.
-    cs::core::LayoutPreset preset = w.window.currentPreset();
+    pk::core::LayoutPreset preset = w.window.currentPreset();
     mixed->setChecked(false);
     w.window.applyPreset(preset);
     QVERIFY(mixed->isChecked());
@@ -1016,13 +1016,13 @@ void TestMainWindow::contactSheetOfTheImages()
     // An overview is not cut: no bleed and no marks.
     for (const char *name : {"cropMarks", "registrationMarks", "cutLines"})
         QVERIFY(!child<QCheckBox>(w.window, name)->isEnabled());
-    QVERIFY(!child<cs::app::LengthSpinBox>(w.window, "bleed")->isEnabled());
+    QVERIFY(!child<pk::app::LengthSpinBox>(w.window, "bleed")->isEnabled());
 
-    const cs::core::Sheet &sheet = w.window.layout().sheets.front();
+    const pk::core::Sheet &sheet = w.window.layout().sheets.front();
     QCOMPARE(sheet.placements.size(), size_t(3));
     QVERIFY(sheet.cropMarks.empty());
     QStringList texts;
-    for (const cs::core::SheetLabel &label : sheet.labels)
+    for (const pk::core::SheetLabel &label : sheet.labels)
         texts << label.text;
     // The folder's name heads the sheet, the file names stand under the photos.
     QCOMPARE(texts.value(0), QDir(w.dir.path()).dirName());
@@ -1041,9 +1041,9 @@ void TestMainWindow::contactSheetOfTheImages()
 namespace {
 
 // The preset as a file keeps it, without the marks: the window shows only some of them.
-QJsonObject withoutMarks(const cs::core::LayoutPreset &preset)
+QJsonObject withoutMarks(const pk::core::LayoutPreset &preset)
 {
-    QJsonObject json = cs::core::presetToJson(preset);
+    QJsonObject json = pk::core::presetToJson(preset);
     json.remove(QStringLiteral("marks"));
     json.remove(QStringLiteral("name"));
     return json;
@@ -1074,25 +1074,25 @@ void TestMainWindow::appliesBuiltInPresets()
 {
     QTemporaryDir dir;
     const QString path = writeSamplePhoto(dir);
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     window.setPresetFolder(dir.filePath(QStringLiteral("presets")));
     QVERIFY(window.openImage(path));
 
-    for (const cs::core::LayoutPreset &preset : cs::batch::builtInPresets()) {
+    for (const pk::core::LayoutPreset &preset : pk::batch::builtInPresets()) {
         window.applyPreset(preset);
-        QCOMPARE(window.currentPanel()->key(), cs::core::modeKey(preset.mode));
+        QCOMPARE(window.currentPanel()->key(), pk::core::modeKey(preset.mode));
         QCOMPARE(withoutMarks(window.currentPreset()), withoutMarks(preset));
         QVERIFY2(window.layout().isValid(), qPrintable(window.layout().error));
     }
     QCOMPARE(window.layout().sheetCount(), 1); // the contact sheet
 
     // A custom paper size, and one margin for all sides.
-    cs::core::LayoutPreset poster;
-    poster.paperSize = QSizeF(cs::core::mmToPt(300.0), cs::core::mmToPt(400.0));
-    poster.margins = QMarginsF(cs::core::mmToPt(5.0), cs::core::mmToPt(8.0),
-                               cs::core::mmToPt(5.0), cs::core::mmToPt(5.0));
-    poster.poster.sizing = cs::core::PosterSizing::Height;
-    poster.poster.length = cs::core::mmToPt(600.0);
+    pk::core::LayoutPreset poster;
+    poster.paperSize = QSizeF(pk::core::mmToPt(300.0), pk::core::mmToPt(400.0));
+    poster.margins = QMarginsF(pk::core::mmToPt(5.0), pk::core::mmToPt(8.0),
+                               pk::core::mmToPt(5.0), pk::core::mmToPt(5.0));
+    poster.poster.sizing = pk::core::PosterSizing::Height;
+    poster.poster.length = pk::core::mmToPt(600.0);
     poster.marks.cropMarks = false;
     window.applyPreset(poster);
     QCOMPARE(child<QComboBox>(window, "paper")->currentData().toString(),
@@ -1100,9 +1100,9 @@ void TestMainWindow::appliesBuiltInPresets()
     QCOMPARE(child<QDoubleSpinBox>(window, "paperWidth")->value(), 300.0);
     QCOMPARE(child<QDoubleSpinBox>(window, "margin")->value(), 8.0);
     QVERIFY(!child<QCheckBox>(window, "cropMarks")->isChecked());
-    const cs::core::LayoutPreset shown = window.currentPreset();
-    QCOMPARE(shown.poster.sizing, cs::core::PosterSizing::Height);
-    QVERIFY(std::abs(shown.poster.length - cs::core::mmToPt(600.0)) < 0.01);
+    const pk::core::LayoutPreset shown = window.currentPreset();
+    QCOMPARE(shown.poster.sizing, pk::core::PosterSizing::Height);
+    QVERIFY(std::abs(shown.poster.length - pk::core::mmToPt(600.0)) < 0.01);
     QVERIFY(std::abs(window.layout().sheets.front().size.height()
                      - std::max(poster.paperSize.width(), poster.paperSize.height()))
                 < 0.01
@@ -1115,14 +1115,14 @@ void TestMainWindow::savesAndDeletesPresets()
 {
     QTemporaryDir dir;
     const QString path = writeSamplePhoto(dir);
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     window.setPresetFolder(dir.filePath(QStringLiteral("presets")));
     QVERIFY(window.openImage(path));
     QMenu *menu = window.presetMenu();
     QVERIFY(menuAction(menu, QStringLiteral("A4 poster 3×3")));
     QVERIFY(deleteMenu(menu) && !deleteMenu(menu)->isEnabled());
 
-    window.applyPreset(cs::batch::builtInPresets().front());
+    window.applyPreset(pk::batch::builtInPresets().front());
     child<QSpinBox>(window, "sheetsAcross")->setValue(4);
     child<QSpinBox>(window, "sheetsDown")->setValue(1);
     const int sheets = window.layout().sheetCount();
@@ -1156,23 +1156,23 @@ void TestMainWindow::savesAndOpensJobs()
     QTemporaryDir dir;
     const QString first = writeSamplePhoto(dir);
     QVERIFY(QFile::copy(first, dir.filePath(QStringLiteral("second.png"))));
-    const QString jobPath = dir.filePath(QStringLiteral("holiday.csjob"));
+    const QString jobPath = dir.filePath(QStringLiteral("holiday.pkjob"));
     {
-        cs::app::MainWindow window;
+        pk::app::MainWindow window;
         window.addImages({first, dir.filePath(QStringLiteral("second.png"))});
         QTRY_VERIFY(!window.imageList()->isLoading());
         window.imageList()->setCurrentIndex(1);
         window.rotate(1);
-        cs::core::LayoutPreset contact = cs::batch::builtInPresets()[2];
+        pk::core::LayoutPreset contact = pk::batch::builtInPresets()[2];
         contact.contact.title = QStringLiteral("Holiday");
         window.applyPreset(contact);
         QString error;
         QVERIFY2(window.saveJob(jobPath, &error), qPrintable(error));
     }
 
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     QString error;
-    QVERIFY(!window.openJob(dir.filePath(QStringLiteral("missing.csjob")), &error));
+    QVERIFY(!window.openJob(dir.filePath(QStringLiteral("missing.pkjob")), &error));
     QVERIFY(!error.isEmpty());
     QVERIFY2(window.openJob(jobPath, &error), qPrintable(error));
     QCOMPARE(window.imageList()->count(), 2);
@@ -1188,10 +1188,10 @@ void TestMainWindow::savesAndOpensJobs()
 // A drawing of 60 x 40 px as a poster: a photo that small would print soft, a drawing never.
 void TestMainWindow::drawingsPrintSharp()
 {
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     QString error;
     QVERIFY2(window.openImage(QFINDTESTDATA("data/vector/drawing.svg"), &error), qPrintable(error));
-    const cs::app::ImageEntry *entry = window.imageList()->currentEntry();
+    const pk::app::ImageEntry *entry = window.imageList()->currentEntry();
     QVERIFY(entry && entry->vector);
     QCOMPARE(entry->pixels, QSize(60, 40));
     QVERIFY2(summaryText(window).contains(QStringLiteral("Vector drawing, printed at 300 dpi")),
@@ -1207,14 +1207,14 @@ void TestMainWindow::drawingsPrintSharp()
 // job keeps the pages and the crops.
 void TestMainWindow::pdfPagesAreImages()
 {
-    if (!cs::render::canReadPdf())
+    if (!pk::render::canReadPdf())
         QSKIP("built without Qt PDF");
     QTemporaryDir dir;
     const QString pdf = dir.filePath(QStringLiteral("cards.pdf"));
     QVERIFY(QFile::copy(QFINDTESTDATA("data/vector/cards.pdf"), pdf));
-    const QString jobPath = dir.filePath(QStringLiteral("cards.csjob"));
+    const QString jobPath = dir.filePath(QStringLiteral("cards.pkjob"));
     {
-        cs::app::MainWindow window;
+        pk::app::MainWindow window;
         window.resize(1100, 750);
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
@@ -1222,19 +1222,19 @@ void TestMainWindow::pdfPagesAreImages()
         QCOMPARE(window.imageList()->count(), 2);
         QTRY_VERIFY(!window.imageList()->isLoading());
         QCOMPARE(window.imageList()->paths(),
-                 (QStringList{cs::render::pageSource(pdf, 1), cs::render::pageSource(pdf, 2)}));
+                 (QStringList{pk::render::pageSource(pdf, 1), pk::render::pageSource(pdf, 2)}));
         QVERIFY(window.windowTitle().startsWith(QStringLiteral("cards.pdf, page 1")));
         const auto *list = child<QListWidget>(window, "imageList");
         QVERIFY2(list->item(1)->text().startsWith(QStringLiteral("cards.pdf, page 2\n")),
                  qPrintable(list->item(1)->text()));
-        if (cs::render::canWritePageBoxes()) {
+        if (pk::render::canWritePageBoxes()) {
             const QRectF crop = window.imageList()->entry(0)->adjust.crop;
             QVERIFY(qAbs(crop.left() - 8.5 / 257.95) < 1e-3);
             QVERIFY(qAbs(crop.width() - 240.95 / 257.95) < 1e-3);
         }
 
         // Business cards: ten of each page, no warnings about resolution.
-        const std::vector<cs::core::LayoutPreset> presets = cs::batch::builtInPresets();
+        const std::vector<pk::core::LayoutPreset> presets = pk::batch::builtInPresets();
         const auto cards = std::find_if(presets.begin(), presets.end(), [](const auto &preset) {
             return preset.name.contains(QStringLiteral("85×55"));
         });
@@ -1253,16 +1253,16 @@ void TestMainWindow::pdfPagesAreImages()
         QVERIFY2(window.saveJob(jobPath, &error), qPrintable(error));
     }
 
-    const std::optional<cs::batch::Job> job = cs::batch::readJobFile(jobPath);
+    const std::optional<pk::batch::Job> job = pk::batch::readJobFile(jobPath);
     QVERIFY(job);
-    QCOMPARE(job->images[1].path, cs::render::pageSource(pdf, 2));
-    cs::app::MainWindow window;
+    QCOMPARE(job->images[1].path, pk::render::pageSource(pdf, 2));
+    pk::app::MainWindow window;
     QVERIFY(window.openJob(jobPath));
     QCOMPARE(window.imageList()->count(), 2);
     QTRY_VERIFY(!window.imageList()->isLoading());
     QCOMPARE(window.imageList()->entry(0)->adjust, job->images[0].adjust);
     QCOMPARE(window.imageList()->entry(1)->adjust,
-             (cs::core::ImageAdjust{1, QRectF(0.1, 0.1, 0.5, 0.5)}));
+             (pk::core::ImageAdjust{1, QRectF(0.1, 0.1, 0.5, 0.5)}));
 }
 
 // Every change of the images, their edits and the settings is a step of the history, and
@@ -1280,10 +1280,10 @@ void TestMainWindow::undoesAndRedoes()
     QVERIFY(!redo->isEnabled());
     QCOMPARE(redo->text(), QStringLiteral("&Redo"));
 
-    auto *margin = child<cs::app::LengthSpinBox>(w.window, "margin");
+    auto *margin = child<pk::app::LengthSpinBox>(w.window, "margin");
     const double margin0 = margin->points();
-    margin->setPoints(cs::core::mmToPt(15.0));
-    margin->setPoints(cs::core::mmToPt(20.0));
+    margin->setPoints(pk::core::mmToPt(15.0));
+    margin->setPoints(pk::core::mmToPt(20.0));
     QTRY_COMPARE(history->count(), 2);
     QCOMPARE(history->undoText(), QStringLiteral("Margin"));
     w.window.rotate(1);
@@ -1297,15 +1297,15 @@ void TestMainWindow::undoesAndRedoes()
     QCOMPARE(margin->points(), margin0);
     QCOMPARE(w.window.currentPreset().margins.left(), margin0);
     w.window.redo();
-    QCOMPARE(margin->points(), cs::core::mmToPt(20.0));
+    QCOMPARE(margin->points(), pk::core::mmToPt(20.0));
     w.window.redo();
     QCOMPARE(w.window.adjust().quarterTurns, 1);
     QVERIFY(!redo->isEnabled());
 
     // A control back where it was is no step at all.
-    margin->setPoints(cs::core::mmToPt(30.0));
+    margin->setPoints(pk::core::mmToPt(30.0));
     QTRY_COMPARE(history->count(), 4);
-    margin->setPoints(cs::core::mmToPt(20.0));
+    margin->setPoints(pk::core::mmToPt(20.0));
     QTRY_COMPARE(history->count(), 3);
     QCOMPARE(history->undoText(), QStringLiteral("Rotate Right"));
 
@@ -1316,14 +1316,14 @@ void TestMainWindow::undoesAndRedoes()
     QTRY_COMPARE(history->undoText(), QStringLiteral("Mode"));
     auto *cells = child<QComboBox>(w.window, "gridCells");
     const QString cells0 = cells->currentData().toString();
-    const double cellWidth0 = child<cs::app::LengthSpinBox>(w.window, "gridCellWidth")->points();
+    const double cellWidth0 = child<pk::app::LengthSpinBox>(w.window, "gridCellWidth")->points();
     QVERIFY(cells0 != QStringLiteral("85x55mm"));
     cells->setCurrentIndex(cells->findData(QStringLiteral("85x55mm")));
     QTRY_COMPARE(history->count(), 5);
     QCOMPARE(history->undoText(), QStringLiteral("Cells"));
     w.window.undo();
     QCOMPARE(cells->currentData().toString(), cells0);
-    QCOMPARE(child<cs::app::LengthSpinBox>(w.window, "gridCellWidth")->points(), cellWidth0);
+    QCOMPARE(child<pk::app::LengthSpinBox>(w.window, "gridCellWidth")->points(), cellWidth0);
     w.window.undo();
     QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("poster"));
 
@@ -1355,7 +1355,7 @@ void TestMainWindow::undoesImagesOfTheList()
     QUndoStack *history = w.window.undoStack();
     QVERIFY(addPhotos(w.window, w.dir, 2));
     QCOMPARE(history->undoText(), QStringLiteral("Add Images"));
-    cs::app::ImageList *list = w.window.imageList();
+    pk::app::ImageList *list = w.window.imageList();
     const QStringList three = list->paths();
     QCOMPARE(three.size(), 3);
     list->setCurrentIndex(2);
@@ -1397,12 +1397,12 @@ void TestMainWindow::undoesJobsAndPresets()
 {
     QTemporaryDir dir;
     const QString photo = writeSamplePhoto(dir);
-    const QString jobPath = dir.filePath(QStringLiteral("contact.csjob"));
+    const QString jobPath = dir.filePath(QStringLiteral("contact.pkjob"));
     {
-        cs::app::MainWindow window;
+        pk::app::MainWindow window;
         window.addImages({photo, photo});
         QTRY_VERIFY(!window.imageList()->isLoading());
-        cs::core::LayoutPreset contact = cs::batch::builtInPresets()[2];
+        pk::core::LayoutPreset contact = pk::batch::builtInPresets()[2];
         contact.contact.title = QStringLiteral("Holiday");
         window.applyPreset(contact);
         QVERIFY(window.saveJob(jobPath));
@@ -1436,10 +1436,10 @@ void TestMainWindow::undoesJobsAndPresets()
     QVERIFY(QSettings().contains(QStringLiteral("contact/columns")));
     QVERIFY(!QSettings().contains(QStringLiteral("contact/title")));
 
-    const std::vector<cs::core::LayoutPreset> presets = cs::batch::builtInPresets();
+    const std::vector<pk::core::LayoutPreset> presets = pk::batch::builtInPresets();
     w.window.applyPreset(presets[0]);
     QCOMPARE(history->undoText(), QStringLiteral("Preset “%1”").arg(presets[0].name));
-    QCOMPARE(w.window.currentPanel()->key(), cs::core::modeKey(presets[0].mode));
+    QCOMPARE(w.window.currentPanel()->key(), pk::core::modeKey(presets[0].mode));
     w.window.undo();
     QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("contact"));
     QCOMPARE(child<QLineEdit>(w.window, "contactTitle")->text(), QStringLiteral("Trip"));
@@ -1454,15 +1454,15 @@ void TestMainWindow::undoKeysInTheControls()
     w.window.activateWindow();
     QVERIFY(QTest::qWaitForWindowActive(&w.window));
     QUndoStack *history = w.window.undoStack();
-    auto *margin = child<cs::app::LengthSpinBox>(w.window, "margin");
+    auto *margin = child<pk::app::LengthSpinBox>(w.window, "margin");
     const double margin0 = margin->points();
     margin->setFocus();
-    margin->setPoints(cs::core::mmToPt(25.0));
+    margin->setPoints(pk::core::mmToPt(25.0));
     QTRY_COMPARE(history->count(), 2);
     QTest::keyClick(margin, Qt::Key_Z, Qt::ControlModifier);
     QCOMPARE(margin->points(), margin0);
     QTest::keyClick(margin, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
-    QCOMPARE(margin->points(), cs::core::mmToPt(25.0));
+    QCOMPARE(margin->points(), pk::core::mmToPt(25.0));
 
     child<QTabWidget>(w.window, "modes")->setCurrentWidget(child<QWidget>(w.window, "contactPanel"));
     QTRY_COMPARE(history->undoText(), QStringLiteral("Mode"));
@@ -1489,32 +1489,32 @@ QTEST_MAIN(TestMainWindow)
 // desktop file and the icon in packaging/linux.
 void TestMainWindow::applicationIcon()
 {
-    const QIcon icon = cs::app::applicationIcon();
+    const QIcon icon = pk::app::applicationIcon();
     const QList<QSize> sizes = icon.availableSizes();
     for (const int size : {16, 24, 32, 48, 64, 128, 256, 512}) {
-        const QImage image(QStringLiteral(":/cropsmith/icons/cropsmith-%1.png").arg(size));
+        const QImage image(QStringLiteral(":/prokrustes/icons/prokrustes-%1.png").arg(size));
         QCOMPARE(image.size(), QSize(size, size));
         QVERIFY(image.hasAlphaChannel());
         QVERIFY(sizes.contains(QSize(size, size)));
     }
-    QCOMPARE(cs::app::applicationId(), QStringLiteral("cz.miloslavbrada.Cropsmith"));
+    QCOMPARE(pk::app::applicationId(), QStringLiteral("cz.miloslavbrada.Prokrustes"));
 }
 
 // The About box shows the logo, the application icon, in place of the information icon.
 void TestMainWindow::aboutBoxShowsTheLogo()
 {
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));
     child<QAction>(window, "aboutAction")->trigger();
     auto *box = child<QMessageBox>(window, "aboutBox");
     QVERIFY(box);
     QVERIFY(QTest::qWaitForWindowExposed(box));
-    QVERIFY(box->text().contains(QStringLiteral("Cropsmith " CROPSMITH_VERSION)));
+    QVERIFY(box->text().contains(QStringLiteral("Prokrustes " PROKRUSTES_VERSION)));
 
     const QPixmap logo = box->iconPixmap();
     QCOMPARE(logo.deviceIndependentSize(), QSizeF(128, 128));
-    const QImage icon(QStringLiteral(":/cropsmith/icons/cropsmith-%1.png")
+    const QImage icon(QStringLiteral(":/prokrustes/icons/prokrustes-%1.png")
                           .arg(qRound(128 * logo.devicePixelRatio())));
     QCOMPARE(logo.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied),
              icon.convertToFormat(QImage::Format_ARGB32_Premultiplied));
@@ -1527,7 +1527,7 @@ void TestMainWindow::aboutBoxShowsTheLogo()
 // and the controls under the preview keep it from the bottom.
 void TestMainWindow::imageListHasMargins()
 {
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     window.resize(1100, 750);
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));
@@ -1551,7 +1551,7 @@ void TestMainWindow::imageListHasMargins()
 // presets) and the submenu of units do not need one.
 void TestMainWindow::everyActionHasAnIcon()
 {
-    cs::app::MainWindow window;
+    pk::app::MainWindow window;
     QMenu *presets = window.presetMenu();
     QStringList missing;
     int checked = 0;

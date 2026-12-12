@@ -3,7 +3,7 @@
 
 #include "render/pdf_boxes.h"
 
-#ifdef CS_WITH_QPDF
+#ifdef PK_WITH_QPDF
 #include <QCoreApplication>
 #include <QFile>
 #include <QSaveFile>
@@ -19,16 +19,16 @@
 #include <exception>
 #endif
 
-namespace cs::render {
+namespace pk::render {
 
-#ifdef CS_WITH_QPDF
+#ifdef PK_WITH_QPDF
 
 namespace {
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(cs::render)
+    Q_DECLARE_TR_FUNCTIONS(pk::render)
 };
 
 using Rectangle = QPDFObjectHandle::Rectangle;
@@ -228,7 +228,7 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
     return true;
 }
 
-#else // CS_WITH_QPDF
+#else // PK_WITH_QPDF
 
 bool canWritePageBoxes()
 {
@@ -245,6 +245,6 @@ bool writePageBoxes(const QString &, const core::Layout &, QString *, bool)
     return true;
 }
 
-#endif // CS_WITH_QPDF
+#endif // PK_WITH_QPDF
 
-} // namespace cs::render
+} // namespace pk::render

@@ -15,7 +15,7 @@
 
 #include <cmath>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 constexpr int kPreviewSide = 256;
@@ -151,4 +151,4 @@ QString ImageFileDialog::imageNameFilter()
     return tr("Images (%1)").arg(render::imageFilePatterns().join(u' '));
 }
 
-} // namespace cs::app
+} // namespace pk::app

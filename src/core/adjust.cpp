@@ -10,7 +10,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace cs::core {
+namespace pk::core {
 namespace {
 
 // Tolerance for percentages that add up to 100 with rounding.
@@ -255,4 +255,4 @@ std::optional<QRectF> parseCropPercent(QStringView text)
     return crop;
 }
 
-} // namespace cs::core
+} // namespace pk::core

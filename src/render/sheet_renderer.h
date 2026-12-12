@@ -16,7 +16,7 @@
 class QPagedPaintDevice;
 class QPainter;
 
-namespace cs::render {
+namespace pk::render {
 
 // Hands out the image a placement refers to. Any resolution works, because a
 // placement's source is a share of the image, so the screen can use small copies.
@@ -78,4 +78,4 @@ bool exportPdf(const QString &path, const core::Layout &layout, const ImageSourc
                const ColourConverter &cmyk = {}, QString *error = nullptr,
                const SheetProgress &progress = {});
 
-} // namespace cs::render
+} // namespace pk::render

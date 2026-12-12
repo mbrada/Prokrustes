@@ -1,7 +1,7 @@
 {
-  "name": "cropsmith-imageformats",
+  "name": "prokrustes-imageformats",
   "version-string": "6.33.0",
-  "description": "The libraries of the HEIF and AVIF plugins of KImageFormats in Cropsmith's packages: libheif with the libde265 decoder only, libavif with dav1d.",
+  "description": "The libraries of the HEIF and AVIF plugins of KImageFormats in Prokrustes's packages: libheif with the libde265 decoder only, libavif with dav1d.",
   "dependencies": [
     {
       "name": "libheif",

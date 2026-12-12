@@ -14,8 +14,8 @@
 #include <QTest>
 #include <QUrl>
 
-using cs::app::ImageList;
-using cs::app::ImageListView;
+using pk::app::ImageList;
+using pk::app::ImageListView;
 
 class TestImageList : public QObject
 {
@@ -93,7 +93,7 @@ void TestImageList::unreadableFileSaysSo()
 void TestImageList::addLoadedNeedsNoWaiting()
 {
     ImageList list;
-    cs::render::ImagePreview preview;
+    pk::render::ImagePreview preview;
     preview.pixelSize = QSize(4000, 3000);
     preview.thumbnail = QImage(2048, 1536, QImage::Format_RGB32);
     list.addLoaded(QStringLiteral("big.jpg"), preview);
@@ -140,11 +140,11 @@ void TestImageList::keepsAnAdjustmentPerImage()
     ImageList list;
     list.addFiles({a, a});
     QTRY_VERIFY(!list.isLoading());
-    cs::core::ImageAdjust adjust;
+    pk::core::ImageAdjust adjust;
     adjust.quarterTurns = 5;
     list.setAdjust(1, adjust);
     QCOMPARE(list.entry(1)->adjust.quarterTurns, 1);
-    QCOMPARE(list.entry(0)->adjust, cs::core::ImageAdjust{});
+    QCOMPARE(list.entry(0)->adjust, pk::core::ImageAdjust{});
 }
 
 void TestImageList::showsResolutionsAndSoftImages()
@@ -201,7 +201,7 @@ void TestImageList::takesDroppedFilesAndFolders()
                   QUrl(QStringLiteral("https://example.org/photo.jpg"))});
     const QStringList expected{single, folder.filePath(QStringLiteral("img2.png")),
                                folder.filePath(QStringLiteral("img10.png"))};
-    QCOMPARE(cs::app::droppedImageFiles(&mime), expected);
+    QCOMPARE(pk::app::droppedImageFiles(&mime), expected);
 
     // What the view takes is added to the list. (Without a window system, Qt delivers
     // no drop events, so the view's signal stands in for one.)
@@ -229,7 +229,7 @@ void TestImageList::saysWhatTheUserChanged()
     list.moveImage(0, 2);
     QCOMPARE(edited.size(), 1);
     QCOMPARE(edited.last().at(1).toString(), QStringLiteral("Move Image"));
-    auto before = edited.last().at(0).value<cs::app::ImageListState>();
+    auto before = edited.last().at(0).value<pk::app::ImageListState>();
     QCOMPARE(before.images.size(), size_t(3));
     QCOMPARE(before.images.front().entry.path, a);
 
@@ -238,7 +238,7 @@ void TestImageList::saysWhatTheUserChanged()
     QVERIFY(view->model()->moveRow(QModelIndex(), 0, QModelIndex(), 3));
     QCOMPARE(list.paths(), QStringList({c, a, b}));
     QCOMPARE(edited.size(), 2);
-    before = edited.last().at(0).value<cs::app::ImageListState>();
+    before = edited.last().at(0).value<pk::app::ImageListState>();
     QCOMPARE(before.images.front().entry.path, b);
 
     list.setCurrentIndex(1);
@@ -260,7 +260,7 @@ void TestImageList::restoresAState()
     list.addFiles({a, b, c});
     QTRY_VERIFY(!list.isLoading());
     list.setCurrentIndex(1);
-    const cs::app::ImageListState three = list.state();
+    const pk::app::ImageListState three = list.state();
     QCOMPARE(three.images.size(), size_t(3));
     QCOMPARE(three.current, three.images[1].id);
 
@@ -269,14 +269,14 @@ void TestImageList::restoresAState()
     list.setCurrentIndex(0);
     list.removeSelected();
     QCOMPARE(list.paths(), QStringList({a, b}));
-    QVERIFY(!cs::app::sameImages(list.state(), three));
+    QVERIFY(!pk::app::sameImages(list.state(), three));
 
     QSignalSpy changed(&list, &ImageList::changed);
     QSignalSpy current(&list, &ImageList::currentChanged);
     list.restore(three);
     QCOMPARE(list.paths(), QStringList({a, b, c}));
-    QVERIFY(cs::app::sameImages(list.state(), three));
-    QCOMPARE(list.entry(2)->adjust, cs::core::ImageAdjust{});
+    QVERIFY(pk::app::sameImages(list.state(), three));
+    QCOMPARE(list.entry(2)->adjust, pk::core::ImageAdjust{});
     QCOMPARE(list.entry(2)->pixels, QSize(50, 30)); // as read, not read again
     QVERIFY(!list.isLoading());
     QCOMPARE(list.currentIndex(), 1);
@@ -292,7 +292,7 @@ void TestImageList::readsAgainWhatLeftUnread()
     const QString a = writeImage(QStringLiteral("a.png"), QSize(40, 30));
     ImageList list;
     list.addFiles({a});
-    const cs::app::ImageListState added = list.state();
+    const pk::app::ImageListState added = list.state();
     // Under load the reading can end before addFiles() returns, as then() runs at once
     // when it has: then nothing is left unread to take away.
     if (!added.images.front().entry.loading)
@@ -309,19 +309,19 @@ void TestImageList::readsAgainWhatLeftUnread()
 // the page was added keeps that cut.
 void TestImageList::restoreKeepsTheTrimOfAPdfPage()
 {
-    if (!cs::render::canReadPdf() || !cs::render::canWritePageBoxes())
+    if (!pk::render::canReadPdf() || !pk::render::canWritePageBoxes())
         QSKIP("built without Qt PDF or qpdf");
-    const QString page = cs::render::pageSource(QFINDTESTDATA("data/vector/cards.pdf"), 1);
+    const QString page = pk::render::pageSource(QFINDTESTDATA("data/vector/cards.pdf"), 1);
     ImageList list;
     list.addFiles({page});
-    const cs::app::ImageListState added = list.state();
+    const pk::app::ImageListState added = list.state();
     // Rendering a PDF page can take a while when every test runs at once.
     QTRY_VERIFY_WITH_TIMEOUT(!list.isLoading(), 30000);
     const QRectF trim = list.entry(0)->adjust.crop;
     QVERIFY(trim.width() < 0.99);
     list.setAdjust(0, {1, QRectF(0.2, 0.2, 0.5, 0.5)});
     list.restore(added);
-    QCOMPARE(list.entry(0)->adjust, (cs::core::ImageAdjust{0, trim}));
+    QCOMPARE(list.entry(0)->adjust, (pk::core::ImageAdjust{0, trim}));
 }
 
 QTEST_MAIN(TestImageList)

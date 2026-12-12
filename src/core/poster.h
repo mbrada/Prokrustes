@@ -14,7 +14,7 @@
 
 #include <vector>
 
-namespace cs::core {
+namespace pk::core {
 
 // Input for splitting one large image across several sheets. Lengths in points.
 struct PosterSpec
@@ -98,4 +98,4 @@ inline constexpr double kThinStripUsage = 0.25;
 // Assembly label of a sheet: row letters + column number ("A1", "C12", "AA3").
 QString tileLabel(int row, int column);
 
-} // namespace cs::core
+} // namespace pk::core

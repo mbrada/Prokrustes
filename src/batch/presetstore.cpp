@@ -18,13 +18,13 @@
 #include <algorithm>
 #include <utility>
 
-namespace cs::batch {
+namespace pk::batch {
 namespace {
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
 {
-    Q_DECLARE_TR_FUNCTIONS(cs::batch::PresetStore)
+    Q_DECLARE_TR_FUNCTIONS(pk::batch::PresetStore)
 };
 
 const QString kSuffix = QStringLiteral(".json");
@@ -168,11 +168,11 @@ std::vector<core::LayoutPreset> builtInPresets()
 
 QString PresetStore::defaultFolder()
 {
-    const QString chosen = qEnvironmentVariable("CROPSMITH_PRESETS");
+    const QString chosen = qEnvironmentVariable("PROKRUSTES_PRESETS");
     if (!chosen.isEmpty())
         return chosen;
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-           + QStringLiteral("/Cropsmith/presets");
+           + QStringLiteral("/Prokrustes/presets");
 }
 
 PresetStore::PresetStore(QString folder)
@@ -269,4 +269,4 @@ bool PresetStore::remove(QStringView name, QString *error) const
     return true;
 }
 
-} // namespace cs::batch
+} // namespace pk::batch

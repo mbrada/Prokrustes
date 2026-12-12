@@ -12,7 +12,7 @@
 
 #include <optional>
 
-namespace cs::render {
+namespace pk::render {
 
 // The path of a picture names an image file, an SVG drawing, or one page of a PDF file:
 // "poster.pdf#page=2", numbered from 1 to 999999 as in the "#page=" PDF viewers
@@ -100,4 +100,4 @@ bool naturalLess(QStringView a, QStringView b);
 // every repaint.
 QImage makePreviewImage(const QImage &image, int maxSide = 2048);
 
-} // namespace cs::render
+} // namespace pk::render

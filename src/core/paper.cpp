@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cs::core {
+namespace pk::core {
 namespace {
 
 constexpr PaperFormat kFormats[] = {
@@ -92,4 +92,4 @@ std::optional<QSizeF> parsePaperSize(QStringView text)
     return QSizeF(*width, *height);
 }
 
-} // namespace cs::core
+} // namespace pk::core

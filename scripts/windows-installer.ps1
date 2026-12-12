@@ -3,12 +3,12 @@
 
 <#
 .SYNOPSIS
-Builds the Windows installer, Cropsmith-<version>-x64-setup.exe.
+Builds the Windows installer, Prokrustes-<version>-x64-setup.exe.
 
 .DESCRIPTION
 A release build installed into a staging folder together with the MSVC runtime, Qt
 deployed next to the programs by windeployqt, and NSIS packing it all with
-packaging/windows/cropsmith.nsi, plus the list of files its uninstaller removes.
+packaging/windows/prokrustes.nsi, plus the list of files its uninstaller removes.
 
 Run it from a Visual Studio x64 developer prompt. Qt comes from $env:QT_ROOT_DIR (as
 install-qt-action sets it) or the qmake on PATH; give it a Qt with qtimageformats, for
@@ -20,9 +20,9 @@ and AVIF pictures (packaging/kimageformats).
 The translations need Qt's qttools and qttranslations parts.
 
 The version is the tag on HEAD without its "v", else <project version>-<commit>;
-$env:CS_VERSION overrides it.
+$env:PK_VERSION overrides it.
 
-When $env:CS_SIGN_THUMBPRINT names the code signing certificate in the current user's
+When $env:PK_SIGN_THUMBPRINT names the code signing certificate in the current user's
 certificate store, scripts/sign-windows.ps1 signs both programs, the image plugins built
 here, the uninstaller and the installer with it.
 
@@ -87,7 +87,7 @@ if (-not $makensis) { throw 'No makensis: install NSIS from https://nsis.sourcef
 
 $projectVersion = (Select-String -Path (Join-Path $root 'CMakeLists.txt') `
     -Pattern '^\s+VERSION (\d+\.\d+\.\d+)$').Matches[0].Groups[1].Value
-$version = $env:CS_VERSION
+$version = $env:PK_VERSION
 if (-not $version) {
     $tag = Get-Output git -C $root describe --tags --exact-match --match 'v*'
     if ($LASTEXITCODE -eq 0 -and $tag) {
@@ -96,7 +96,7 @@ if (-not $version) {
         $version = "$projectVersion-$(git -C $root rev-parse --short HEAD)"
     }
 }
-Write-Output "Cropsmith $version"
+Write-Output "Prokrustes $version"
 
 Invoke-Checked cmake -S $root -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release `
     -DBUILD_TESTING=OFF "-DCMAKE_PREFIX_PATH=$qtPrefix" @CMakeArgs
@@ -105,7 +105,7 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 Invoke-Checked cmake --install $build --prefix $stage
 $bin = Join-Path $stage 'bin'
 
-# Qt next to the programs, with its own translations in the languages Cropsmith speaks.
+# Qt next to the programs, with its own translations in the languages Prokrustes speaks.
 # Left out: the software OpenGL it never draws with, the shader compilers Windows has, and
 # the Visual C++ Redistributable, as CMake installs its DLLs.
 $options = @('--release', '--translations', 'cs,pl,sk', '--no-opengl-sw',
@@ -113,9 +113,9 @@ $options = @('--release', '--translations', 'cs,pl,sk', '--no-opengl-sw',
 if ((Get-Output $windeployqt --help) -match '--no-system-dxc-compiler') {
     $options += '--no-system-dxc-compiler'
 }
-Invoke-Checked $windeployqt @options (Join-Path $bin 'cropsmith.exe') `
-    (Join-Path $bin 'cropsmith-cli.exe')
-# cropsmith-cli draws without a display, on the offscreen platform windeployqt leaves out.
+Invoke-Checked $windeployqt @options (Join-Path $bin 'prokrustes.exe') `
+    (Join-Path $bin 'prokrustes-cli.exe')
+# prokrustes-cli draws without a display, on the offscreen platform windeployqt leaves out.
 Copy-Item (Join-Path (& $qmake -query QT_INSTALL_PLUGINS) 'platforms\qoffscreen.dll') `
     (Join-Path $bin 'platforms')
 
@@ -130,10 +130,10 @@ foreach ($plugin in $plugins) {
 }
 
 $sign = @()
-if ($env:CS_SIGN_THUMBPRINT) {
+if ($env:PK_SIGN_THUMBPRINT) {
     Invoke-Checked powershell -NoProfile -ExecutionPolicy Bypass `
         -File (Join-Path $PSScriptRoot 'sign-windows.ps1') `
-        (Join-Path $bin 'cropsmith.exe') (Join-Path $bin 'cropsmith-cli.exe') @plugins
+        (Join-Path $bin 'prokrustes.exe') (Join-Path $bin 'prokrustes-cli.exe') @plugins
     $sign = @('/DSIGN') # the uninstaller and the installer, by makensis
 }
 
@@ -148,8 +148,8 @@ $lines = @('; Written by scripts/windows-installer.ps1: what the uninstaller rem
     @($folders | ForEach-Object { "RMDir `"`$INSTDIR\$_`"" })
 [System.IO.File]::WriteAllLines($list, [string[]]$lines, [System.Text.UTF8Encoding]::new($true))
 
-$setup = Join-Path $Output "Cropsmith-$version-x64-setup.exe"
+$setup = Join-Path $Output "Prokrustes-$version-x64-setup.exe"
 Invoke-Checked $makensis /V3 "/DVERSION=$version" "/DPRODUCT_VERSION=$projectVersion" `
     "/DSTAGE=$bin" "/DUNINSTALL_LIST=$list" "/DOUTFILE=$setup" @sign `
-    (Join-Path $root 'packaging\windows\cropsmith.nsi')
+    (Join-Path $root 'packaging\windows\prokrustes.nsi')
 Write-Output $setup

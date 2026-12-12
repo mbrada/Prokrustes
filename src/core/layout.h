@@ -13,7 +13,7 @@
 
 #include <vector>
 
-namespace cs::core {
+namespace pk::core {
 
 // An image, or part of one, on a sheet.
 struct Placement
@@ -87,4 +87,4 @@ struct MarkOptions
     static MarkOptions none() { return {false, false, false, false, false}; }
 };
 
-} // namespace cs::core
+} // namespace pk::core

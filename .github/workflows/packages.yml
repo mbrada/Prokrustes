@@ -75,7 +75,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: 1
         run: |
           unset LD_LIBRARY_PATH QT_PLUGIN_PATH QML2_IMPORT_PATH
-          app=$(echo build/appimage/Cropsmith-*-x86_64.AppImage)
+          app=$(echo build/appimage/Prokrustes-*-x86_64.AppImage)
           plugins=build/appimage/AppDir/usr/plugins
           ls "$plugins/platforms/libqxcb.so" "$plugins/platforms/libqwayland.so" \
              "$plugins/imageformats/libqtiff.so" "$plugins/imageformats/libqwebp.so" \
@@ -99,8 +99,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Cropsmith-AppImage
-          path: build/appimage/Cropsmith-*-x86_64.AppImage
+          name: Prokrustes-AppImage
+          path: build/appimage/Prokrustes-*-x86_64.AppImage
           if-no-files-found: error
 
   windows:
@@ -150,7 +150,7 @@ jobs:
           }
 
       # The project's own certificate signs the programs, the uninstaller and the installer
-      # (packaging/windows/Cropsmith-code-signing.cer; scripts/make-signing-cert.sh put its
+      # (packaging/windows/Prokrustes-code-signing.cer; scripts/make-signing-cert.sh put its
       # key into these secrets). Forks have no key and build unsigned; a release must be signed.
       - name: Signing key
         shell: pwsh
@@ -167,15 +167,15 @@ jobs:
           $key = [Security.Cryptography.X509Certificates.X509Certificate2]::new(
             [Convert]::FromBase64String($env:PFX), $env:PFX_PASSWORD, $flags)
           $published = [Security.Cryptography.X509Certificates.X509Certificate2]::new(
-            (Resolve-Path packaging/windows/Cropsmith-code-signing.cer).Path)
+            (Resolve-Path packaging/windows/Prokrustes-code-signing.cer).Path)
           if ($key.Thumbprint -ne $published.Thumbprint) {
-            throw 'The signing key does not belong to packaging/windows/Cropsmith-code-signing.cer.'
+            throw 'The signing key does not belong to packaging/windows/Prokrustes-code-signing.cer.'
           }
           $store = [Security.Cryptography.X509Certificates.X509Store]::new('My', 'CurrentUser')
           $store.Open('ReadWrite')
           $store.Add($key)
           $store.Close()
-          "CS_SIGN_THUMBPRINT=$($key.Thumbprint)" >> $env:GITHUB_ENV
+          "PK_SIGN_THUMBPRINT=$($key.Thumbprint)" >> $env:GITHUB_ENV
 
       - name: Build the installer
         shell: pwsh
@@ -206,25 +206,25 @@ jobs:
           }
           # A valid signature with a time stamp, by the project's certificate.
           function Test-Signature([string[]]$files) {
-            if (-not $env:CS_SIGN_THUMBPRINT) { return }
+            if (-not $env:PK_SIGN_THUMBPRINT) { return }
             foreach ($file in $files) {
               $signature = Get-AuthenticodeSignature $file
               if ($signature.Status -ne 'Valid' -or
-                  $signature.SignerCertificate.Thumbprint -ne $env:CS_SIGN_THUMBPRINT -or
+                  $signature.SignerCertificate.Thumbprint -ne $env:PK_SIGN_THUMBPRINT -or
                   -not $signature.TimeStamperCertificate) {
                 throw "${file}: signature $($signature.Status), $($signature.StatusMessage)"
               }
               Write-Output "Signed: $file"
             }
           }
-          if ($env:CS_SIGN_THUMBPRINT) {
-            certutil -f -addstore Root packaging\windows\Cropsmith-code-signing.cer | Out-Null
+          if ($env:PK_SIGN_THUMBPRINT) {
+            certutil -f -addstore Root packaging\windows\Prokrustes-code-signing.cer | Out-Null
             if ($LASTEXITCODE) { throw "certutil: exit code $LASTEXITCODE" }
           }
-          $setup = (Get-Item build/installer/Cropsmith-*-x64-setup.exe).FullName
+          $setup = (Get-Item build/installer/Prokrustes-*-x64-setup.exe).FullName
           Test-Signature $setup
-          $dir = 'C:\Cropsmith test'
-          $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Cropsmith'
+          $dir = 'C:\Prokrustes test'
+          $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Prokrustes'
           # NSIS takes /D= last and unquoted.
           $p = Start-Process $setup -ArgumentList "/S /D=$dir" -Wait -PassThru
           if ($p.ExitCode) { throw "setup: exit code $($p.ExitCode)" }
@@ -236,7 +236,7 @@ jobs:
                             'translations\qt_sk.qm', 'vcruntime140.dll', 'LICENSE.txt') {
             if (-not (Test-Path (Join-Path $dir $file))) { throw "not installed: $file" }
           }
-          foreach ($binary in 'cropsmith.exe', 'cropsmith-cli.exe', 'platforms\qwindows.dll',
+          foreach ($binary in 'prokrustes.exe', 'prokrustes-cli.exe', 'platforms\qwindows.dll',
                               'platforms\qoffscreen.dll', 'imageformats\kimg_heif.dll',
                               'imageformats\kimg_avif.dll') {
             $dlls = dumpbin /dependents (Join-Path $dir $binary) |
@@ -249,27 +249,27 @@ jobs:
               }
             }
           }
-          Test-Signature "$dir\cropsmith.exe", "$dir\cropsmith-cli.exe", "$dir\uninstall.exe",
+          Test-Signature "$dir\prokrustes.exe", "$dir\prokrustes-cli.exe", "$dir\uninstall.exe",
             "$dir\imageformats\kimg_heif.dll", "$dir\imageformats\kimg_avif.dll"
-          Invoke-Program "$dir\cropsmith-cli.exe" '--version'
-          Invoke-Program "$dir\cropsmith-cli.exe" "calibration -o `"$PWD\calibration.pdf`""
+          Invoke-Program "$dir\prokrustes-cli.exe" '--version'
+          Invoke-Program "$dir\prokrustes-cli.exe" "calibration -o `"$PWD\calibration.pdf`""
           if (-not (Test-Path calibration.pdf)) { throw 'no calibration.pdf' }
           # Qt PDF and Qt SVG render pictures in the installed program.
-          Invoke-Program "$dir\cropsmith-cli.exe" ("grid tests\data\vector\cards.pdf " +
+          Invoke-Program "$dir\prokrustes-cli.exe" ("grid tests\data\vector\cards.pdf " +
             "tests\data\vector\drawing.svg --cell 85x55mm -o `"$PWD\cards.pdf`"")
           if (-not (Select-String -Quiet '3 photos on 1 sheet, vector' out.txt)) {
             throw 'the PDF and SVG pictures did not print'
           }
           # KImageFormats reads a HEIC photo from a phone and an AVIF picture.
-          Invoke-Program "$dir\cropsmith-cli.exe" ("grid tests\data\phone\photo.heic " +
+          Invoke-Program "$dir\prokrustes-cli.exe" ("grid tests\data\phone\photo.heic " +
             "tests\data\phone\photo.avif --cell 85x55mm -o `"$PWD\phone.pdf`"")
           if (-not (Select-String -Quiet '2 photos on 1 sheet' out.txt)) {
             throw 'the HEIC and AVIF pictures did not print'
           }
           # The window program prints its version instead of showing a message box.
           $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = 1
-          Invoke-Program "$dir\cropsmith.exe" '--version'
-          if (-not (Select-String -Quiet 'Cropsmith' out.txt)) { throw 'no version from cropsmith' }
+          Invoke-Program "$dir\prokrustes.exe" '--version'
+          if (-not (Select-String -Quiet 'Prokrustes' out.txt)) { throw 'no version from prokrustes' }
           # With _?= the uninstaller waits, and stays: it cannot delete itself.
           $p = Start-Process "$dir\uninstall.exe" -ArgumentList "/S _?=$dir" -Wait -PassThru
           if ($p.ExitCode) { throw "uninstall: exit code $($p.ExitCode)" }
@@ -279,8 +279,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Cropsmith-Windows-installer
-          path: build/installer/Cropsmith-*-x64-setup.exe
+          name: Prokrustes-Windows-installer
+          path: build/installer/Prokrustes-*-x64-setup.exe
           if-no-files-found: error
 
   release:
@@ -295,7 +295,7 @@ jobs:
         with:
           sparse-checkout: |
             CHANGELOG.md
-            packaging/windows/Cropsmith-code-signing.cer
+            packaging/windows/Prokrustes-code-signing.cer
             scripts/release-notes.sh
           sparse-checkout-cone-mode: false
 
@@ -313,7 +313,7 @@ jobs:
           notes=$(mktemp -d)/notes.md
           scripts/release-notes.sh "${tag#v}" > "$notes"
           gh release view "$tag" >/dev/null 2>&1 ||
-            gh release create "$tag" --verify-tag --title "Cropsmith ${tag#v}" \
+            gh release create "$tag" --verify-tag --title "Prokrustes ${tag#v}" \
               --notes-file "$notes"
-          gh release upload "$tag" packages/* packaging/windows/Cropsmith-code-signing.cer \
+          gh release upload "$tag" packages/* packaging/windows/Prokrustes-code-signing.cer \
             --clobber

@@ -2,17 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Entry point of the AppImage (scripts/appimage.sh). Starts Cropsmith; with "cli" as
-# the first argument, or through a link to the AppImage named cropsmith-cli, it runs
+# Entry point of the AppImage (scripts/appimage.sh). Starts Prokrustes; with "cli" as
+# the first argument, or through a link to the AppImage named prokrustes-cli, it runs
 # the command line program instead:
-#   Cropsmith-x86_64.AppImage cli poster photo.jpg --width 120cm
-#   ln -s Cropsmith-x86_64.AppImage ~/bin/cropsmith-cli
+#   Prokrustes-x86_64.AppImage cli poster photo.jpg --width 120cm
+#   ln -s Prokrustes-x86_64.AppImage ~/bin/prokrustes-cli
 here=$(dirname "$(readlink -f "$0")")
 if [ "${1-}" = cli ]; then
     shift
-    exec "$here/usr/bin/cropsmith-cli" "$@"
+    exec "$here/usr/bin/prokrustes-cli" "$@"
 fi
 case $(basename "${ARGV0:-$0}") in
-cropsmith-cli*) exec "$here/usr/bin/cropsmith-cli" "$@" ;;
+prokrustes-cli*) exec "$here/usr/bin/prokrustes-cli" "$@" ;;
 esac
-exec "$here/usr/bin/cropsmith" "$@"
+exec "$here/usr/bin/prokrustes" "$@"

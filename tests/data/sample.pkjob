@@ -1,8 +1,8 @@
 {
-    "format": "cropsmith-job",
+    "format": "prokrustes-job",
     "version": 1,
     "preset": {
-        "format": "cropsmith-preset",
+        "format": "prokrustes-preset",
         "version": 1,
         "mode": "photo",
         "paper": "A4",

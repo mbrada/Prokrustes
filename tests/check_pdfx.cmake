@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Checks that a PDF is a CMYK PDF/X-4 as Cropsmith writes it; see
+# Checks that a PDF is a CMYK PDF/X-4 as Prokrustes writes it; see
 # docs/adr/0003-colour-management.md. No free tool validates PDF/X, so this checks what can
 # be checked:
 #

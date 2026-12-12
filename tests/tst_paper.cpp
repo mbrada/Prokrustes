@@ -6,7 +6,7 @@
 
 #include <QTest>
 
-using namespace cs::core;
+using namespace pk::core;
 
 class TestPaper : public QObject
 {

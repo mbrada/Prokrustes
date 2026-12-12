@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cs::core {
+namespace pk::core {
 namespace {
 
 // The printed size of the placement in inches, turned back to lie like the image.
@@ -78,4 +78,4 @@ std::vector<int> softImages(const std::vector<double> &resolutions, int limit)
     return soft;
 }
 
-} // namespace cs::core
+} // namespace pk::core

@@ -9,7 +9,7 @@
 class QComboBox;
 class QFormLayout;
 
-namespace cs::app {
+namespace pk::app {
 
 class LengthSpinBox;
 
@@ -44,4 +44,4 @@ private:
     QComboBox *m_position = nullptr;
 };
 
-} // namespace cs::app
+} // namespace pk::app

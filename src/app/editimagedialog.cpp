@@ -25,7 +25,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 const QRectF kWholeImage(0.0, 0.0, 1.0, 1.0);
@@ -276,4 +276,4 @@ void EditImageDialog::updateShape()
     m_editor->setAspectRatio(m_portraitFrame ? 1.0 / wide : wide);
 }
 
-} // namespace cs::app
+} // namespace pk::app

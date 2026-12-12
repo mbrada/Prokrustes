@@ -14,7 +14,7 @@ class QPushButton;
 class QSlider;
 class QSpinBox;
 
-namespace cs::app {
+namespace pk::app {
 
 class CropEditor;
 
@@ -60,4 +60,4 @@ private:
     QSlider *m_gammaSlider = nullptr;
 };
 
-} // namespace cs::app
+} // namespace pk::app

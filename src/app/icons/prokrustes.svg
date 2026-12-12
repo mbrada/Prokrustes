@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <!-- SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz> -->
   <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-  <!-- The Cropsmith icon: a page on a fan of sheets that bleed past the crop marks.
+  <!-- The Prokrustes icon: a page on a fan of sheets that bleed past the crop marks.
        scripts/make-icons.sh renders the PNGs from it; below 64 px it leaves out the
        group "marks" and crops to the sheets. -->
   <defs>

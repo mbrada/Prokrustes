@@ -74,7 +74,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace cs::app {
+namespace pk::app {
 namespace {
 
 constexpr double kDefaultMarginMm = 10.0;
@@ -142,7 +142,7 @@ QString defaultImageDirectory()
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
-    setWindowTitle(QStringLiteral("Cropsmith"));
+    setWindowTitle(QStringLiteral("Prokrustes"));
 
     // Settings, the sheet as it prints, and the images to print.
     m_images = new ImageList;
@@ -485,7 +485,7 @@ void MainWindow::createActions()
 
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
     QAction *aboutAction =
-        helpMenu->addAction(applicationIcon(), tr("&About Cropsmith"));
+        helpMenu->addAction(applicationIcon(), tr("&About Prokrustes"));
     aboutAction->setObjectName(QStringLiteral("aboutAction"));
     connect(aboutAction, &QAction::triggered, this, &MainWindow::about);
 
@@ -1143,8 +1143,8 @@ void MainWindow::addImages(const QStringList &paths)
 void MainWindow::currentImageChanged()
 {
     const ImageEntry *current = m_images->currentEntry();
-    setWindowTitle(current ? tr("%1 — Cropsmith").arg(render::sourceName(current->path))
-                           : QStringLiteral("Cropsmith"));
+    setWindowTitle(current ? tr("%1 — Prokrustes").arg(render::sourceName(current->path))
+                           : QStringLiteral("Prokrustes"));
     if (!current) {
         m_currentPreview = QImage();
         m_currentPreviewPath.clear();
@@ -1810,7 +1810,7 @@ void MainWindow::openJobDialog()
 {
     const QString path = QFileDialog::getOpenFileName(
         this, tr("Open Job"), m_imageDirectory,
-        tr("Cropsmith jobs (*.%1)").arg(QLatin1StringView(batch::kJobSuffix)));
+        tr("Prokrustes jobs (*.%1)").arg(QLatin1StringView(batch::kJobSuffix)));
     if (path.isEmpty())
         return;
     QString error;
@@ -1830,7 +1830,7 @@ void MainWindow::saveJobDialog()
     const QString suggested =
         first.dir().filePath(first.absoluteDir().dirName() + u'.' + suffix);
     QString path = QFileDialog::getSaveFileName(this, tr("Save Job"), suggested,
-                                                tr("Cropsmith jobs (*.%1)").arg(suffix));
+                                                tr("Prokrustes jobs (*.%1)").arg(suffix));
     if (path.isEmpty())
         return;
     if (!path.endsWith(u'.' + suffix, Qt::CaseInsensitive))
@@ -1858,14 +1858,14 @@ void MainWindow::chooseLanguage(const QString &code)
     // The window keeps its texts until the next start; the message is in the new language.
     static const char *const title = QT_TR_NOOP("Language");
     static const char *const text =
-        QT_TR_NOOP("Cropsmith switches to this language when it starts again.");
+        QT_TR_NOOP("Prokrustes switches to this language when it starts again.");
     const QString language = uiLanguage(code);
     QTranslator translator;
     const bool translated = language != u"en"
-        && translator.load(QStringLiteral(":/cropsmith/i18n/cropsmith_%1.qm").arg(language));
+        && translator.load(QStringLiteral(":/prokrustes/i18n/prokrustes_%1.qm").arg(language));
     const auto inLanguage = [&](const char *source) {
         const QString translation =
-            translated ? translator.translate("cs::app::MainWindow", source) : QString();
+            translated ? translator.translate("pk::app::MainWindow", source) : QString();
         return translation.isEmpty() ? QString::fromUtf8(source) : translation;
     };
     auto *box = new QMessageBox(QMessageBox::Information, inLanguage(title), inLanguage(text),
@@ -1878,8 +1878,8 @@ void MainWindow::chooseLanguage(const QString &code)
 void MainWindow::about()
 {
     auto *box = new QMessageBox(
-        QMessageBox::Information, tr("About Cropsmith"),
-        tr("<h3>Cropsmith %1</h3>"
+        QMessageBox::Information, tr("About Prokrustes"),
+        tr("<h3>Prokrustes %1</h3>"
            "<p>Print layout studio for posters, photos, bleeds and contact sheets.</p>"
            "<p>Copyright © 2026 Miloslav Brada</p>"
            "<p>This program is free software: you can redistribute it and/or modify it "
@@ -1889,7 +1889,7 @@ void MainWindow::about()
            "<p>It comes with ABSOLUTELY NO WARRANTY. See the "
            "<a href=\"https://www.gnu.org/licenses/gpl-3.0.html\">GNU General Public "
            "License</a> for details.</p>")
-            .arg(QStringLiteral(CROPSMITH_VERSION)),
+            .arg(QStringLiteral(PROKRUSTES_VERSION)),
         QMessageBox::Ok, this);
     box->setObjectName(QStringLiteral("aboutBox"));
     box->setAttribute(Qt::WA_DeleteOnClose);
@@ -1901,4 +1901,4 @@ void MainWindow::about()
     box->open();
 }
 
-} // namespace cs::app
+} // namespace pk::app
