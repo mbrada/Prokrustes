@@ -18,6 +18,7 @@
 #include <QTest>
 
 #include <algorithm>
+#include <cstdlib>
 #include <vector>
 
 using namespace pk;
@@ -417,9 +418,29 @@ void TestRender::putsPaperBehindLabelsOnPictures()
     QCOMPARE(whiteShare(QPointF(40, 40)), 0.0); // the picture elsewhere
 }
 
+namespace {
+
+// The rectangle, in points, of the pixels more than 60 levels of gray away from `paper`.
+QRectF inkBounds(const QImage &page, int paper = 255)
+{
+    QRect bounds;
+    for (int y = 0; y < page.height(); ++y) {
+        for (int x = 0; x < page.width(); ++x) {
+            if (std::abs(qGray(page.pixel(x, y)) - paper) > 60)
+                bounds |= QRect(x, y, 1, 1);
+        }
+    }
+    return QRectF(QPointF(bounds.topLeft()) / kPixelsPerPoint,
+                  QSizeF(bounds.size()) / kPixelsPerPoint);
+}
+
+} // namespace
+
+// What the text looks like depends on the fonts at hand, so this checks what holds for
+// any of them.
 void TestRender::drawsTextOverPictures()
 {
-    // Text as large as its box, but never past the picture.
+    // As large as its box, but never past the picture.
     core::Sheet sheet;
     sheet.size = QSizeF(300, 300);
     const QRectF trim(50, 50, 200, 100);
@@ -431,10 +452,13 @@ void TestRender::drawsTextOverPictures()
     wide.clip = trim;
     sheet.texts.push_back(wide);
     QImage page = renderSheet(sheet, solidImage(Qt::white));
-    QVERIFY(hasInk(page, QRectF(55, 60, 30, 80)));
-    QVERIFY(hasInk(page, QRectF(215, 60, 30, 80)));
-    QVERIFY(!hasInk(page, QRectF(0, 40, 48, 120)));
-    QVERIFY(!hasInk(page, QRectF(252, 40, 48, 120)));
+    QRectF ink = inkBounds(page);
+    QVERIFY(!ink.isEmpty());
+    QVERIFY2(trim.adjusted(-0.5, -0.5, 0.5, 0.5).contains(ink),
+             qPrintable(QStringLiteral("%1 %2 %3 %4")
+                            .arg(ink.x()).arg(ink.y()).arg(ink.width()).arg(ink.height())));
+    // Cut off on both sides by the picture's edges.
+    QVERIFY(ink.left() < trim.left() + 5 && ink.right() > trim.right() - 5);
 
     // Turned a quarter, it runs down the picture.
     sheet.placements[0].trim = QRectF(50, 50, 100, 200);
@@ -445,12 +469,12 @@ void TestRender::drawsTextOverPictures()
     turned.clip = sheet.placements[0].trim;
     sheet.texts = {turned};
     page = renderSheet(sheet, solidImage(Qt::white));
-    QVERIFY(hasInk(page, QRectF(80, 62, 40, 25)));
-    QVERIFY(hasInk(page, QRectF(80, 213, 40, 25)));
-    QVERIFY(!hasInk(page, QRectF(52, 60, 25, 180)));
-    QVERIFY(!hasInk(page, QRectF(123, 60, 25, 180)));
+    ink = inkBounds(page);
+    QVERIFY(!ink.isEmpty());
+    QVERIFY(ink.height() > 2.0 * ink.width());
+    QVERIFY(sheet.placements[0].trim.contains(ink));
 
-    // White at 30 % over black lets the picture show through; black on white brings paper.
+    // White at 30 % over black lets the picture show through.
     sheet.placements[0].trim = trim;
     core::PictureText faint = wide;
     faint.size = QSizeF(180, 60);
@@ -459,22 +483,16 @@ void TestRender::drawsTextOverPictures()
     faint.bold = true;
     sheet.texts = {faint};
     page = renderSheet(sheet, solidImage(Qt::black));
-    // Gray levels in an area of the page, given in points.
-    const auto grays = [&](const QRectF &areaPt) {
-        const QRect area = QRectF(areaPt.topLeft() * kPixelsPerPoint,
-                                  areaPt.size() * kPixelsPerPoint)
-                               .toRect();
-        std::vector<int> levels;
-        for (int y = area.top(); y <= area.bottom(); ++y) {
-            for (int x = area.left(); x <= area.right(); ++x)
-                levels.push_back(qGray(page.pixel(x, y)));
+    int lightest = 0;
+    for (int y = 0; y < page.height(); ++y) {
+        for (int x = 0; x < page.width(); ++x) {
+            if (trim.adjusted(1, 1, -1, -1).contains(QPointF(x, y) / kPixelsPerPoint))
+                lightest = std::max(lightest, qGray(page.pixel(x, y)));
         }
-        return levels;
-    };
-    const std::vector<int> faintLevels = grays(QRectF(60, 60, 180, 80));
-    const int lightest = *std::max_element(faintLevels.begin(), faintLevels.end());
-    QVERIFY2(lightest > 50 && lightest < 110, qPrintable(QString::number(lightest)));
+    }
+    QVERIFY2(lightest > 30 && lightest < 120, qPrintable(QString::number(lightest)));
 
+    // Black text on the picture brings paper with it.
     core::PictureText caption = wide;
     caption.text = QStringLiteral("B3");
     caption.size = QSizeF(180, 30);
@@ -482,11 +500,14 @@ void TestRender::drawsTextOverPictures()
     caption.ink = core::TextInk::BlackOnPaper;
     sheet.texts = {caption};
     page = renderSheet(sheet, solidImage(Qt::black));
-    const std::vector<int> captionLevels = grays(QRectF(135, 90, 30, 20));
-    QVERIFY(std::count_if(captionLevels.begin(), captionLevels.end(),
-                          [](int level) { return level > 240; })
-            > 100);
-    QVERIFY(hasInk(page, QRectF(60, 60, 20, 20))); // the picture beside it
+    const QRectF paper = inkBounds(page.copy(QRectF(trim.topLeft() * kPixelsPerPoint,
+                                                    trim.size() * kPixelsPerPoint)
+                                                 .toRect()),
+                                   0);
+    QVERIFY(paper.width() > 5.0 && paper.height() > 5.0);
+    QVERIFY(paper.width() < 150.0);
+    const double middle = trim.width() / 2.0;
+    QVERIFY(paper.left() < middle && paper.right() > middle);
 }
 
 void TestRender::drawsRegistrationMarks()

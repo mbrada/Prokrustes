@@ -6,6 +6,8 @@ find_package(Qt6 REQUIRED COMPONENTS Test)
 function(pk_add_test name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "LIBS")
     qt_add_executable(${name} ${name}.cpp)
+    # A console program on Windows too, so that CTest shows what a failing test printed.
+    set_target_properties(${name} PROPERTIES WIN32_EXECUTABLE FALSE)
     target_link_libraries(${name} PRIVATE Qt6::Test ${ARG_LIBS} pk_project_options)
     add_test(NAME ${name} COMMAND ${name})
     # Tests that need a QGuiApplication run without a display.
