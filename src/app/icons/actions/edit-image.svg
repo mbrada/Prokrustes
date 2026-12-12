@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz> -->
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <path d="M3 5.5h18M3 12h18M3 18.5h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="8" cy="5.5" r="2.4" fill="#42bcd1" stroke="currentColor" stroke-width="1.6"/>
+  <circle cx="16" cy="12" r="2.4" fill="#f0645c" stroke="currentColor" stroke-width="1.6"/>
+  <circle cx="10.5" cy="18.5" r="2.4" fill="#f8b948" stroke="currentColor" stroke-width="1.6"/>
+</svg>

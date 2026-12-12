@@ -7,7 +7,7 @@
 #include "app/application.h"
 #include "app/batchdialog.h"
 #include "app/contactpanel.h"
-#include "app/cropdialog.h"
+#include "app/editimagedialog.h"
 #include "app/gridpanel.h"
 #include "app/imagefiledialog.h"
 #include "app/imagelist.h"
@@ -25,6 +25,7 @@
 #include "render/imageio.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
+#include "render/tones.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -337,14 +338,18 @@ void MainWindow::createActions()
         imageMenu->addAction(actionIcon(QStringLiteral("rotate-right")), tr("Rotate &Right"));
     rotateRight->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
     connect(rotateRight, &QAction::triggered, this, [this] { rotate(1); });
-    QAction *crop = imageMenu->addAction(actionIcon(QStringLiteral("crop")), tr("&Crop…"));
-    crop->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
-    connect(crop, &QAction::triggered, this, &MainWindow::cropImage);
+    QAction *edit =
+        imageMenu->addAction(actionIcon(QStringLiteral("edit-image")), tr("&Edit Image…"));
+    edit->setObjectName(QStringLiteral("editImageAction"));
+    edit->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
+    edit->setToolTip(tr("Crop, straighten, and set brightness, contrast and gamma"));
+    connect(edit, &QAction::triggered, this, &MainWindow::editImage);
     imageMenu->addSeparator();
     QAction *resetAdjust = imageMenu->addAction(actionIcon(QStringLiteral("reset-adjust")),
-                                                tr("Re&set Crop and Rotation"));
+                                                tr("Re&set Edits"));
+    resetAdjust->setToolTip(tr("Back to the image as it is in the file"));
     connect(resetAdjust, &QAction::triggered, this, [this] { setAdjust({}); });
-    m_imageActions = {rotateLeft, rotateRight, crop, resetAdjust};
+    m_imageActions = {rotateLeft, rotateRight, edit, resetAdjust};
 
     m_presetMenu = menuBar()->addMenu(tr("&Presets"));
     m_presetMenu->setObjectName(QStringLiteral("presetMenu"));
@@ -419,7 +424,7 @@ void MainWindow::createActions()
     toolBar->addSeparator();
     toolBar->addAction(rotateLeft);
     toolBar->addAction(rotateRight);
-    toolBar->addAction(crop);
+    toolBar->addAction(edit);
 }
 
 QWidget *MainWindow::createSettingsPanel()
@@ -1082,13 +1087,14 @@ void MainWindow::rotate(int quarterTurns)
     setAdjust(core::turned(adjust(), quarterTurns));
 }
 
-void MainWindow::cropImage()
+void MainWindow::editImage()
 {
     const ImageEntry *current = m_images->currentEntry();
     if (!current || !current->isReady())
         return;
     const QImage image = m_currentPreview.isNull() ? current->thumbnail : m_currentPreview;
-    CropDialog dialog(image, current->adjust, currentPanel()->frameAspect(currentInput()), this);
+    EditImageDialog dialog(image, current->adjust, currentPanel()->frameAspect(currentInput()),
+                           this);
     if (dialog.exec() == QDialog::Accepted)
         setAdjust(dialog.adjust());
 }
@@ -1198,20 +1204,54 @@ bool MainWindow::hasImages() const
 
 render::ImageSource MainWindow::previewImages() const
 {
-    render::ImageSource images;
+    QList<QImage> pictures;
     if (currentPanel()->usesAllImages()) {
-        QList<QImage> thumbnails;
         for (int i = 0; i < m_images->count(); ++i)
-            thumbnails << m_images->entry(i)->thumbnail;
-        images = [thumbnails](int index) { return thumbnails.value(index); };
+            pictures << m_images->entry(i)->thumbnail;
     } else if (const ImageEntry *current = m_images->currentEntry()) {
-        images = render::singleImage(m_currentPreview.isNull() ? current->thumbnail
-                                                               : m_currentPreview);
+        pictures << (m_currentPreview.isNull() ? current->thumbnail : m_currentPreview);
     }
-    if (!images || !m_proof.isValid())
-        return images;
+    if (pictures.isEmpty())
+        return {};
+    const std::vector<core::ImageTones> tones = imageTones();
     // The preview lives in this window, so it never outlives it.
-    return [this, images](int index) { return proofed(images(index)); };
+    return [this, pictures, tones](int index) {
+        QImage picture = pictures.value(index);
+        if (static_cast<size_t>(index) < tones.size())
+            picture = toned(picture, tones[static_cast<size_t>(index)]);
+        return m_proof.isValid() ? proofed(picture) : picture;
+    };
+}
+
+std::vector<core::ImageTones> MainWindow::imageTones() const
+{
+    std::vector<core::ImageTones> tones;
+    if (currentPanel()->usesAllImages()) {
+        for (int i = 0; i < m_images->count(); ++i)
+            tones.push_back(m_images->entry(i)->adjust.tones);
+    } else if (const ImageEntry *current = m_images->currentEntry()) {
+        tones.push_back(current->adjust.tones);
+    }
+    return tones;
+}
+
+QImage MainWindow::toned(const QImage &image, const core::ImageTones &tones) const
+{
+    if (image.isNull() || tones.isNeutral())
+        return image;
+    const QString key = QStringLiteral("%1 %2 %3 %4")
+                            .arg(image.cacheKey())
+                            .arg(tones.brightness)
+                            .arg(tones.contrast)
+                            .arg(tones.gamma);
+    if (const auto found = m_toned.constFind(key); found != m_toned.cend())
+        return *found;
+    // Thumbnails come and go with the list: keep the copies from growing without end.
+    if (m_toned.size() > kMaxProofs)
+        m_toned.clear();
+    const QImage result = render::withTones(image, tones);
+    m_toned.insert(key, result);
+    return result;
 }
 
 QImage MainWindow::proofed(const QImage &image) const
@@ -1233,10 +1273,10 @@ render::ImageSource MainWindow::printImages(const core::Layout &layout,
 {
     const int dpi = printDpi();
     if (currentPanel()->usesAllImages())
-        return render::printImages(m_images->paths(), layout, dpi, 2, convert);
+        return render::printImages(m_images->paths(), layout, dpi, 2, convert, imageTones());
     const ImageEntry *current = m_images->currentEntry();
     return render::printImages(QStringList{current ? current->path : QString()}, layout, dpi, 2,
-                               convert);
+                               convert, imageTones());
 }
 
 void MainWindow::updateLayout()

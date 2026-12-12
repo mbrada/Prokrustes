@@ -265,8 +265,11 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
     }
 
     QStringList paths;
-    for (const BatchImage &image : spec.images)
+    std::vector<core::ImageTones> tones;
+    for (const BatchImage &image : spec.images) {
         paths << image.path;
+        tones.push_back(image.adjust.tones);
+    }
 
     for (const BatchDocument &document : batchDocuments(spec)) {
         const int first = document.images.front();
@@ -281,7 +284,7 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
         // Images that turn out unreadable now leave a blank where they go.
         std::set<int> missing;
         const render::ImageSource load = render::printImages(
-            paths, layout, spec.preset.printDpi, 1, render::cmykConversion(cmyk));
+            paths, layout, spec.preset.printDpi, 1, render::cmykConversion(cmyk), tones);
         const render::ImageSource images = [&](int index) {
             QImage image = load(index);
             if (image.isNull()) {

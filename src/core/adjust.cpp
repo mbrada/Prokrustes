@@ -7,12 +7,19 @@
 #include <QString>
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 
 namespace bb::core {
 namespace {
 
 // Tolerance for percentages that add up to 100 with rounding.
 constexpr double kEpsilon = 1e-9;
+
+// How much smaller than the largest rectangle inside a turned picture the straightened
+// one is: smoothing reads a pixel or so around each point, and the corners of the largest
+// rectangle touch the picture's edges.
+constexpr double kStraightenMargin = 0.005;
 
 // Where a rectangle in 0..1 of an image goes when the image turns one quarter clockwise:
 // the left edge becomes the top edge.
@@ -22,6 +29,23 @@ QRectF turnClockwise(const QRectF &r)
 }
 
 } // namespace
+
+double toneLevel(double level, const ImageTones &tones)
+{
+    double v = std::clamp(level, 0.0, 1.0);
+    const double brightness =
+        std::clamp(tones.brightness, -kMaxToneChange, kMaxToneChange) / double(kMaxToneChange);
+    v = brightness < 0.0 ? v * (1.0 + brightness) : v + (1.0 - v) * brightness;
+    // Contrast is the slope through the middle grey: 0 (all grey) at -1, 1 at 0, upright
+    // (only black and white) at 1. tan(pi / 4) is a hair below 1, so none skips the step.
+    if (tones.contrast != 0) {
+        const double contrast =
+            std::clamp(tones.contrast, -kMaxToneChange, kMaxToneChange) / double(kMaxToneChange);
+        const double slope = std::tan((contrast + 1.0) * std::numbers::pi / 4.0);
+        v = std::clamp((v - 0.5) * slope + 0.5, 0.0, 1.0);
+    }
+    return std::pow(v, 1.0 / std::clamp(tones.gamma, kMinGamma, kMaxGamma));
+}
 
 int normalizedTurns(int turns)
 {
@@ -33,10 +57,49 @@ QSizeF turnedSize(QSizeF size, int quarterTurns)
     return normalizedTurns(quarterTurns) % 2 ? size.transposed() : size;
 }
 
+double straightenScale(QSizeF size, double degrees)
+{
+    if (degrees == 0.0 || size.isEmpty())
+        return 1.0;
+    const double angle = std::abs(degrees) * std::numbers::pi / 180.0;
+    const double c = std::abs(std::cos(angle));
+    const double s = std::abs(std::sin(angle));
+    const double w = size.width();
+    const double h = size.height();
+    // A centred rectangle k * w by k * h, turned, has to stay within w by h.
+    const double k = std::min(w / (w * c + h * s), h / (w * s + h * c));
+    return k * (1.0 - kStraightenMargin);
+}
+
+QSizeF straightenedSize(QSizeF size, double degrees)
+{
+    return size * straightenScale(size, degrees);
+}
+
 QSizeF adjustedSize(QSizeF size, const ImageAdjust &adjust)
 {
-    const QSizeF turned = turnedSize(size, adjust.quarterTurns);
+    const QSizeF turned =
+        turnedSize(straightenedSize(size, adjust.straighten), adjust.quarterTurns);
     return {turned.width() * adjust.crop.width(), turned.height() * adjust.crop.height()};
+}
+
+double rotationDegrees(const ImageAdjust &adjust)
+{
+    double degrees = 90.0 * normalizedTurns(adjust.quarterTurns) + adjust.straighten;
+    while (degrees > 180.0)
+        degrees -= 360.0;
+    while (degrees <= -180.0)
+        degrees += 360.0;
+    return degrees;
+}
+
+ImageAdjust rotatedTo(const ImageAdjust &adjust, double degrees)
+{
+    const int turns = static_cast<int>(std::lround(degrees / 90.0));
+    ImageAdjust result = turned(adjust, turns - adjust.quarterTurns);
+    const double rest = degrees - 90.0 * turns;
+    result.straighten = std::abs(rest) < kEpsilon ? 0.0 : rest;
+    return result;
 }
 
 QRectF storedShare(const QRectF &share, const ImageAdjust &adjust)

@@ -18,6 +18,12 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
 - **Assembly sheet for posters.** An optional last sheet shows the whole poster small, the
   part each sheet carries outlined and named ("B3"), and where neighbours overlap
   (*Assembly sheet* on the Poster tab, `"assemblySheet"` in presets, `--assembly-sheet`).
+- **A simple image editor.** *Edit Image* (formerly *Crop*) turns the picture by any angle in
+  degrees, to straighten a horizon, and sets its brightness, contrast and gamma, seen as they
+  change; the crop keeps the shape of the print as before. A straightened picture is cut to
+  the largest rectangle of its shape, so no corner stays empty. Job files keep the edits
+  (format version 2, used only when a job has them); the command line has `--rotate` with
+  any angle, `--brightness`, `--contrast` and `--gamma`.
 - **Signed Windows installer.** The installer, its uninstaller and both programs are signed
   with the project's own certificate, `BleedBuddy-code-signing.cer`, which comes with the
   release. Added to the computer's trusted root certificates, as the website explains, it

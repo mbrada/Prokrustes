@@ -20,6 +20,7 @@
 #include <QPdfOutputIntent>
 #include <QPdfWriter>
 #include <QStringList>
+#include <QTransform>
 #include <QUrl>
 
 #include <algorithm>
@@ -136,24 +137,50 @@ QPdfOutputIntent outputIntent(const OutputProfile &profile)
     return intent;
 }
 
+// Draws the share `pixels` of the image straightened by `degrees` into `frame`: the image
+// turned about its centre, with the frame as the window onto it.
+void drawStraightened(QPainter &painter, const QRectF &frame, const QImage &image,
+                      const QRectF &pixels, QSizeF straightened, double degrees)
+{
+    // The image's pixels to those of the straightened image.
+    QTransform turn;
+    turn.translate(straightened.width() / 2.0, straightened.height() / 2.0);
+    turn.rotate(degrees);
+    turn.translate(-image.width() / 2.0, -image.height() / 2.0);
+    // Only the part of the image the frame shows, and a pixel around it for smoothing, so
+    // that a PDF holds no more of it than it needs.
+    const QRectF part = turn.inverted()
+                            .mapRect(pixels)
+                            .adjusted(-1.0, -1.0, 1.0, 1.0)
+                            .intersected(QRectF(QPointF(), image.size()));
+    painter.save();
+    painter.setClipRect(frame, Qt::IntersectClip);
+    painter.translate(frame.topLeft());
+    painter.scale(frame.width() / pixels.width(), frame.height() / pixels.height());
+    painter.translate(-pixels.topLeft());
+    painter.setTransform(turn, true);
+    painter.drawImage(part, image, part);
+    painter.restore();
+}
+
 void drawPlacement(QPainter &painter, const core::Placement &placement, const QImage &image)
 {
     const QRectF &share = placement.source;
-    const QRectF pixels(share.x() * image.width(), share.y() * image.height(),
-                        share.width() * image.width(), share.height() * image.height());
+    const QSizeF whole = core::straightenedSize(QSizeF(image.size()), placement.straighten);
+    const QRectF pixels(share.x() * whole.width(), share.y() * whole.height(),
+                        share.width() * whole.width(), share.height() * whole.height());
     const QRectF target = placement.drawn();
     const int turns = core::normalizedTurns(placement.quarterTurns);
-    if (turns == 0) {
-        painter.drawImage(target, image, pixels);
-        return;
-    }
     // Draw upright into a frame turned back by the same amount, then turn it into place.
     const QSizeF size = core::turnedSize(target.size(), turns);
     painter.save();
     painter.translate(target.center());
     painter.rotate(90.0 * turns);
-    painter.drawImage(QRectF(QPointF(-size.width() / 2.0, -size.height() / 2.0), size), image,
-                      pixels);
+    const QRectF frame(QPointF(-size.width() / 2.0, -size.height() / 2.0), size);
+    if (placement.straighten == 0.0)
+        painter.drawImage(frame, image, pixels);
+    else
+        drawStraightened(painter, frame, image, pixels, whole, placement.straighten);
     painter.restore();
 }
 
@@ -162,6 +189,25 @@ void drawPlacement(QPainter &painter, const core::Placement &placement, const QI
 ImageSource singleImage(const QImage &image)
 {
     return [image](int index) { return index == 0 ? image : QImage(); };
+}
+
+QImage straightenedImage(const QImage &image, double degrees)
+{
+    if (image.isNull() || degrees == 0.0)
+        return image;
+    const QSizeF size = core::straightenedSize(QSizeF(image.size()), degrees);
+    QImage result(std::max(1, qRound(size.width())), std::max(1, qRound(size.height())),
+                  image.hasAlphaChannel() ? QImage::Format_ARGB32_Premultiplied
+                                          : QImage::Format_RGB32);
+    result.fill(Qt::white);
+    core::Placement placement;
+    placement.source = QRectF(0.0, 0.0, 1.0, 1.0);
+    placement.trim = QRectF(QPointF(), QSizeF(result.size()));
+    placement.straighten = degrees;
+    QPainter painter(&result);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    drawPlacement(painter, placement, image);
+    return result;
 }
 
 bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images,

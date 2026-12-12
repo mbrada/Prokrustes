@@ -33,6 +33,7 @@ private slots:
     void loadForPrintTurnsTheMinimum();
     void printImagesLoadWhatThePrintNeeds();
     void printImagesKeepRecentOnes();
+    void printImagesGetTheirTones();
     void sortsNamesNaturally();
     void sourcePathsNamePages();
     void svgPrintsSharpAtAnySize();
@@ -168,6 +169,25 @@ void TestImageIo::loadForPrintTurnsTheMinimum()
     const QString path = writeImage(QStringLiteral("rotated-print.jpg"), QSize(400, 200), "jpeg",
                                     QImageIOHandler::TransformationRotate90);
     QCOMPARE(loadImageForPrint(path, QSizeF(150, 100)).size(), QSize(150, 300));
+}
+
+// Each image the tones of its index, before the conversion.
+void TestImageIo::printImagesGetTheirTones()
+{
+    const QString first = writeImage(QStringLiteral("tones-a.png"), QSize(20, 10), "png");
+    const QString second = writeImage(QStringLiteral("tones-b.png"), QSize(20, 10), "png");
+    bb::core::Layout layout;
+    const bb::render::ImageConversion convert = [](const QImage &image) {
+        QImage converted = image.convertToFormat(QImage::Format_RGB32);
+        converted.setText(QStringLiteral("converted"), QStringLiteral("yes"));
+        return converted;
+    };
+    const bb::render::ImageSource images = bb::render::printImages(
+        {first, second}, layout, 300.0, 0, convert, {bb::core::ImageTones{100, 0, 1.0}});
+    const QImage lighter = images(0);
+    QCOMPARE(lighter.pixel(5, 5), qRgb(255, 255, 255));
+    QCOMPARE(lighter.text(QStringLiteral("converted")), QStringLiteral("yes"));
+    QCOMPARE(images(1).pixel(5, 5), qRgb(0x1d, 0x4e, 0x89));
 }
 
 void TestImageIo::printImagesLoadWhatThePrintNeeds()

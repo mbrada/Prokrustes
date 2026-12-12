@@ -148,6 +148,7 @@ private slots:
     void pdfColour();
     void softProof();
     void everyImageHasItsOwnAdjustment();
+    void editsShowInTheLayout();
     void markControlsFollowTheMode();
     void stepsThroughTheSheets();
     void choosesSheetsToPrint();
@@ -690,6 +691,39 @@ void TestMainWindow::everyImageHasItsOwnAdjustment()
     QCOMPARE(list->count(), 1);
     list->clear();
     QVERIFY(w.window.layout().sheets.empty());
+}
+
+// Straightening keeps fewer pixels, which the summary counts, and the preview shows the
+// tones.
+void TestMainWindow::editsShowInTheLayout()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QVERIFY(child<QAction>(w.window, "editImageAction"));
+    auto *preview = w.window.findChild<bb::app::PagePreview *>();
+    QVERIFY(preview);
+    const auto blackPixels = [preview] {
+        const QImage shot = preview->grab().toImage().convertToFormat(QImage::Format_RGB32);
+        int n = 0;
+        for (int y = 0; y < shot.height(); ++y) {
+            for (int x = 0; x < shot.width(); ++x)
+                n += shot.pixel(x, y) == qRgb(0, 0, 0);
+        }
+        return n;
+    };
+    const int before = blackPixels();
+    bb::core::ImageAdjust adjust;
+    adjust.tones.brightness = -100;
+    w.window.setAdjust(adjust);
+    QTRY_VERIFY(blackPixels() > before + 1000);
+
+    QVERIFY(summaryText(w.window).contains(QStringLiteral("Image 1600 × 1200 px")));
+    adjust = {};
+    adjust.straighten = 10.0;
+    w.window.setAdjust(adjust);
+    QTRY_VERIFY2(summaryText(w.window).contains(QStringLiteral("Image 1309 × 982 px")),
+                 qPrintable(summaryText(w.window)));
+    saveScreenshot(w.window, QStringLiteral("mainwindow-straightened.png"));
 }
 
 void TestMainWindow::markControlsFollowTheMode()

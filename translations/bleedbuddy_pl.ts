@@ -254,10 +254,10 @@
     </message>
 </context>
 <context>
-    <name>bb::app::CropDialog</name>
+    <name>bb::app::EditImageDialog</name>
     <message>
-        <source>Crop and Rotate</source>
-        <translation>Kadrowanie i obrót</translation>
+        <source>Edit Image</source>
+        <translation>Edycja obrazu</translation>
     </message>
     <message>
         <source>Rotate &amp;Left</source>
@@ -266,6 +266,18 @@
     <message>
         <source>Rotate &amp;Right</source>
         <translation>Obróć w &amp;prawo</translation>
+    </message>
+    <message>
+        <source>Clockwise degrees. Beyond quarter turns, the picture turns up to 45 degrees either way to straighten it, and is cut to the largest rectangle of its shape, so no corner stays empty.</source>
+        <translation>Stopnie zgodnie z ruchem wskazówek zegara. Poza obrotami o 90° obraz obraca się o maksymalnie 45° w każdą stronę, aby go wyprostować, i jest przycinany do największego prostokąta o jego kształcie, tak aby żaden róg nie pozostał pusty.</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Obrót</translation>
+    </message>
+    <message>
+        <source>&amp;Angle:</source>
+        <translation>&amp;Kąt:</translation>
     </message>
     <message>
         <source>&amp;Keep the shape of the print</source>
@@ -284,8 +296,36 @@
         <translation>Przełącza wydruk między orientacją pionową a poziomą.</translation>
     </message>
     <message>
+        <source>Crop</source>
+        <translation>Kadrowanie</translation>
+    </message>
+    <message>
+        <source>Above 1 lightens the middle tones, below 1 darkens them; black and white stay.</source>
+        <translation>Powyżej 1 rozjaśnia półtony, poniżej 1 je przyciemnia; czerń i biel pozostają bez zmian.</translation>
+    </message>
+    <message>
+        <source>Tones</source>
+        <translation>Tony</translation>
+    </message>
+    <message>
+        <source>&amp;Brightness:</source>
+        <translation>&amp;Jasność:</translation>
+    </message>
+    <message>
+        <source>&amp;Contrast:</source>
+        <translation>K&amp;ontrast:</translation>
+    </message>
+    <message>
+        <source>&amp;Gamma:</source>
+        <translation>&amp;Gamma:</translation>
+    </message>
+    <message>
         <source>Re&amp;set</source>
         <translation>&amp;Resetuj</translation>
+    </message>
+    <message>
+        <source>Back to the image as it is in the file.</source>
+        <translation>Powrót do obrazu w postaci zapisanej w pliku.</translation>
     </message>
 </context>
 <context>
@@ -613,12 +653,20 @@ przy 150 dpi: %5</translation>
         <translation>Obróć w &amp;prawo</translation>
     </message>
     <message>
-        <source>&amp;Crop…</source>
-        <translation>&amp;Kadruj…</translation>
+        <source>&amp;Edit Image…</source>
+        <translation>&amp;Edytuj obraz…</translation>
     </message>
     <message>
-        <source>Re&amp;set Crop and Rotation</source>
-        <translation>&amp;Resetuj kadrowanie i obrót</translation>
+        <source>Crop, straighten, and set brightness, contrast and gamma</source>
+        <translation>Kadrowanie, prostowanie oraz jasność, kontrast i gamma</translation>
+    </message>
+    <message>
+        <source>Re&amp;set Edits</source>
+        <translation>&amp;Resetuj zmiany</translation>
+    </message>
+    <message>
+        <source>Back to the image as it is in the file</source>
+        <translation>Powrót do obrazu w postaci zapisanej w pliku</translation>
     </message>
     <message>
         <source>&amp;Presets</source>
@@ -1345,12 +1393,16 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
         <translation>Obraz nr %1 w zadaniu nie ma prawidłowego numeru strony.</translation>
     </message>
     <message>
-        <source>Image %1 of the job turns by 90, 180 or 270 degrees only.</source>
-        <translation>Obraz nr %1 w zadaniu można obracać tylko o 90, 180 lub 270 stopni.</translation>
+        <source>The rotation of image %1 of the job is no number of degrees.</source>
+        <translation>Obrót obrazu nr %1 w zadaniu nie jest liczbą stopni.</translation>
     </message>
     <message>
         <source>The crop of image %1 of the job leaves the image.</source>
         <translation>Kadr obrazu nr %1 w zadaniu wychodzi poza obraz.</translation>
+    </message>
+    <message>
+        <source>The brightness, contrast or gamma of image %1 of the job is out of range.</source>
+        <translation>Jasność, kontrast lub gamma obrazu nr %1 w zadaniu jest poza zakresem.</translation>
     </message>
     <message>
         <source>This is not JSON: %1 at character %2.</source>

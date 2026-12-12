@@ -306,8 +306,8 @@ Layout posterLayout(const PosterPlan &plan, const MarkOptions &marks, const Imag
         sheet.size = plan.sheetSize;
         sheet.name = tileLabel(tile.row, tile.column);
         const QRectF share = shareOf(tile.source.marginsAdded(bleed));
-        sheet.placements.push_back(
-            {0, storedShare(share, adjust), tile.target, bleed, adjust.quarterTurns});
+        sheet.placements.push_back({0, storedShare(share, adjust), tile.target, bleed,
+                                    adjust.quarterTurns, adjust.straighten});
         sheet.trimBox = tile.target;
         sheet.bleedBox = tile.target.marginsAdded(bleed);
         if (marks.cropMarks)
@@ -360,7 +360,7 @@ Sheet posterAssemblySheet(const PosterPlan &plan, const ImageAdjust &adjust)
                        shown.width(), shown.height());
     const PosterShares shareOf(plan, adjust);
     sheet.placements.push_back({0, storedShare(shareOf(QRectF(QPointF(), poster)), adjust), frame,
-                                {}, adjust.quarterTurns});
+                                {}, adjust.quarterTurns, adjust.straighten});
 
     const auto onSheet = [&](const QRectF &r) {
         return QRectF(frame.x() + r.x() * scale, frame.y() + r.y() * scale, r.width() * scale,

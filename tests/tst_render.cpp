@@ -7,6 +7,7 @@
 #include "core/units.h"
 #include "render/pdf_boxes.h"
 #include "render/sheet_renderer.h"
+#include "render/tones.h"
 
 #include <QFile>
 #include <QPainter>
@@ -141,6 +142,9 @@ private slots:
     void drawsTurnedPlacements_data();
     void drawsTurnedPlacements();
     void drawsIntoTheBleed();
+    void drawsStraightenedPlacements();
+    void straightenedImageIsDrawnTheSameWay();
+    void tonesChangeThePixels();
     void drawsCutLines();
     void fitsLabelsIntoTheirBoxes();
     void putsPaperBehindLabelsOnPictures();
@@ -242,6 +246,93 @@ void TestRender::drawsTurnedPlacements()
              QColor(Qt::white));
     QCOMPARE(QColor(page.pixel(toPixel(QPointF(trim.center().x(), trim.bottom() + 5)))),
              QColor(Qt::white));
+}
+
+namespace {
+
+// 300 x 200 px in quarters: red at the top left, green at the top right, blue at the
+// bottom left and yellow at the bottom right.
+QImage quarters()
+{
+    QImage image(300, 200, QImage::Format_RGB32);
+    QPainter painter(&image);
+    painter.fillRect(0, 0, 150, 100, Qt::red);
+    painter.fillRect(150, 0, 150, 100, Qt::green);
+    painter.fillRect(0, 100, 150, 100, Qt::blue);
+    painter.fillRect(150, 100, 150, 100, Qt::yellow);
+    return image;
+}
+
+} // namespace
+
+// Straightened clockwise, the picture fills its frame to the corners, and the line
+// between the quarters leans: right at the top, left at the bottom.
+void TestRender::drawsStraightenedPlacements()
+{
+    core::Sheet sheet;
+    sheet.size = QSizeF(300, 200);
+    core::Placement placement;
+    placement.source = QRectF(0.0, 0.0, 1.0, 1.0);
+    placement.trim = QRectF(0, 0, 300, 200);
+    placement.straighten = 10.0;
+    sheet.placements.push_back(placement);
+    QImage out(300, 200, QImage::Format_RGB32);
+    out.fill(Qt::white);
+    QPainter painter(&out);
+    QVERIFY(render::paintSheet(painter, sheet, render::singleImage(quarters())));
+    painter.end();
+
+    for (const QPoint corner : {QPoint(0, 0), QPoint(299, 0), QPoint(0, 199), QPoint(299, 199)})
+        QVERIFY2(out.pixel(corner) != qRgb(255, 255, 255), qPrintable(QStringLiteral("%1, %2")
+                                                                       .arg(corner.x())
+                                                                       .arg(corner.y())));
+    QCOMPARE(out.pixel(5, 5), qRgb(255, 0, 0));
+    QCOMPARE(out.pixel(294, 194), qRgb(255, 255, 0));
+    QCOMPARE(out.pixel(155, 5), qRgb(255, 0, 0));
+    QCOMPARE(out.pixel(145, 194), qRgb(255, 255, 0));
+}
+
+void TestRender::straightenedImageIsDrawnTheSameWay()
+{
+    const QImage image = quarters();
+    QCOMPARE(render::straightenedImage(image, 0.0).cacheKey(), image.cacheKey());
+    const QImage straightened = render::straightenedImage(image, 10.0);
+    const QSizeF size = core::straightenedSize(QSizeF(image.size()), 10.0);
+    QCOMPARE(straightened.size(), QSize(qRound(size.width()), qRound(size.height())));
+    QCOMPARE(straightened.pixel(3, 3), qRgb(255, 0, 0));
+    QCOMPARE(straightened.pixel(straightened.width() / 2 + 5, 3), qRgb(255, 0, 0));
+}
+
+void TestRender::tonesChangeThePixels()
+{
+    QImage rgb(2, 1, QImage::Format_RGB32);
+    rgb.setPixel(0, 0, qRgb(64, 128, 192));
+    rgb.setPixel(1, 0, qRgb(0, 0, 0));
+    QCOMPARE(render::withTones(rgb, {}).cacheKey(), rgb.cacheKey());
+    QCOMPARE(render::withTones(rgb, {100, 0, 1.0}).pixel(0, 0), qRgb(255, 255, 255));
+    const QImage gamma = render::withTones(rgb, {0, 0, 2.0});
+    QCOMPARE(gamma.pixel(0, 0), qRgb(128, 181, 221));
+    QCOMPARE(gamma.pixel(1, 0), qRgb(0, 0, 0));
+
+    // The alpha stays as it is.
+    QImage alpha(1, 1, QImage::Format_ARGB32);
+    alpha.setPixel(0, 0, qRgba(100, 100, 100, 77));
+    const QImage darker = render::withTones(alpha, {-100, 0, 1.0});
+    QCOMPARE(qAlpha(darker.pixel(0, 0)), 77);
+    QCOMPARE(qRed(darker.pixel(0, 0)), 0);
+
+    // Grey stays grey; CMYK changes in the light its inks leave, so white has no ink.
+    QImage grey(1, 1, QImage::Format_Grayscale8);
+    grey.fill(QColor(100, 100, 100));
+    const QImage black = render::withTones(grey, {-100, 0, 1.0});
+    QCOMPARE(black.format(), QImage::Format_Grayscale8);
+    QCOMPARE(qGray(black.pixel(0, 0)), 0);
+    QImage cmyk(1, 1, QImage::Format_CMYK8888);
+    cmyk.fill(QColor::fromCmyk(50, 100, 150, 200));
+    const QImage paper = render::withTones(cmyk, {100, 0, 1.0});
+    QCOMPARE(paper.format(), QImage::Format_CMYK8888);
+    for (int i = 0; i < 4; ++i)
+        QCOMPARE(int(paper.constScanLine(0)[i]), 0);
 }
 
 void TestRender::drawsIntoTheBleed()

@@ -3,6 +3,7 @@
 
 #include "core/resolution.h"
 
+#include "core/adjust.h"
 #include "core/units.h"
 
 #include <algorithm>
@@ -23,16 +24,20 @@ QSizeF inchesAsLoaded(const Placement &placement)
 double placementDpi(const Placement &placement, QSizeF imageSize)
 {
     const QSizeF inches = inchesAsLoaded(placement);
-    const double across = placement.source.width() * imageSize.width() / inches.width();
-    const double down = placement.source.height() * imageSize.height() / inches.height();
+    // The source is a share of the straightened image, smaller than the image.
+    const QSizeF pixels = straightenedSize(imageSize, placement.straighten);
+    const double across = placement.source.width() * pixels.width() / inches.width();
+    const double down = placement.source.height() * pixels.height() / inches.height();
     return std::min(across, down);
 }
 
 QSizeF pixelsNeeded(const Placement &placement, double dpi)
 {
     const QSizeF inches = inchesAsLoaded(placement);
-    return QSizeF(inches.width() * dpi / placement.source.width(),
-                  inches.height() * dpi / placement.source.height());
+    const QSizeF straightened(inches.width() * dpi / placement.source.width(),
+                              inches.height() * dpi / placement.source.height());
+    // Straightening keeps the image's shape, so the straightened size tells it.
+    return straightened / straightenScale(straightened, placement.straighten);
 }
 
 std::vector<double> imageResolutions(const Layout &layout, const std::vector<QSizeF> &imageSizes)

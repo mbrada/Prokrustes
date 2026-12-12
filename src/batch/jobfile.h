@@ -14,22 +14,26 @@
 
 namespace bb::batch {
 
-// A print job to come back to: the images with their turns and crops, and the preset.
+// A print job to come back to: the images with their adjustments, and the preset.
 struct Job
 {
     core::LayoutPreset preset;
     std::vector<BatchImage> images; // absolute paths
 };
 
-inline constexpr int kJobVersion = 1;
+// The newest format version this BleedBuddy reads. Version 2 added rotations other than
+// quarter turns and the tones; a job that uses neither is written as version 1, which
+// BleedBuddy 0.1 opens.
+inline constexpr int kJobVersion = 2;
 inline constexpr char kJobSuffix[] = "bbjob";
 
-// {"format": "bleedbuddy-job", "version": 1, "preset": {...}, "images": [{"path":
-// "photos/a.jpg", "rotate": 90, "crop": {"left": 0.1, "top": 0, "width": 0.8, "height": 1}},
-// {"path": "cards.pdf", "page": 2}]}.
+// {"format": "bleedbuddy-job", "version": 2, "preset": {...}, "images": [{"path":
+// "photos/a.jpg", "rotate": 92.5, "crop": {"left": 0.1, "top": 0, "width": 0.8, "height": 1},
+// "brightness": 10, "contrast": -5, "gamma": 1.2}, {"path": "cards.pdf", "page": 2}]}.
 // Paths are relative to `folder`, the job file's, with '/' between names, so the job
-// moves with its photos; turns and crop appear only when they change something, the page
-// of a PDF (from 1) only for a path that names one (render::splitSource()).
+// moves with its photos. "rotate" is clockwise degrees: the quarter turns and the
+// straightening. Rotation, crop and tones appear only when they change something, the
+// page of a PDF (from 1) only for a path that names one (render::splitSource()).
 QJsonObject jobToJson(const Job &job, const QString &folder);
 
 // A job as jobToJson() writes it, with relative paths taken from `folder`. nullopt, with

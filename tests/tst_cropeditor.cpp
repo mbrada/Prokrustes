@@ -1,15 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "app/cropdialog.h"
 #include "app/cropeditor.h"
+#include "app/editimagedialog.h"
 
 #include <QCheckBox>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QPushButton>
+#include <QSlider>
+#include <QSpinBox>
 #include <QTest>
 
-using bb::app::CropDialog;
+using bb::app::EditImageDialog;
 using bb::app::CropEditor;
 
 namespace {
@@ -49,6 +52,7 @@ private slots:
     void dragCornerKeepsTheShape();
     void shapeFitsInsideTheCrop();
     void dialogTurnsImageAndCrop();
+    void dialogStraightensAndTones();
     void dialogKeepsThePrintShape();
 };
 
@@ -127,7 +131,7 @@ void TestCropEditor::dialogTurnsImageAndCrop()
 {
     bb::core::ImageAdjust adjust;
     adjust.crop = QRectF(0.0, 0.0, 0.5, 1.0); // left half
-    CropDialog dialog(wideImage(), adjust, 0.0);
+    EditImageDialog dialog(wideImage(), adjust, 0.0);
     QVERIFY(!dialog.findChild<QCheckBox *>(QStringLiteral("keepShape"))->isEnabled());
 
     dialog.findChild<QPushButton *>(QStringLiteral("rotateRight"))->click();
@@ -141,10 +145,52 @@ void TestCropEditor::dialogTurnsImageAndCrop()
     QCOMPARE(dialog.adjust(), adjust);
 }
 
+void TestCropEditor::dialogStraightensAndTones()
+{
+    using bb::core::ImageAdjust;
+    using bb::core::ImageTones;
+    EditImageDialog dialog(wideImage(), {}, 0.0);
+    auto *rotation = dialog.findChild<QDoubleSpinBox *>(QStringLiteral("rotation"));
+    QVERIFY(rotation);
+    rotation->setValue(100.0);
+    QCOMPARE(dialog.adjust().quarterTurns, 1);
+    QVERIFY(qAbs(dialog.adjust().straighten - 10.0) < kTolerance);
+    dialog.findChild<QPushButton *>(QStringLiteral("rotateRight"))->click();
+    QCOMPARE(dialog.adjust().quarterTurns, 2);
+    QVERIFY(qAbs(dialog.adjust().straighten - 10.0) < kTolerance);
+    QVERIFY(qAbs(rotation->value() + 170.0) < kTolerance);
+
+    auto *brightness = dialog.findChild<QSpinBox *>(QStringLiteral("brightness"));
+    auto *brightnessSlider = dialog.findChild<QSlider *>(QStringLiteral("brightnessSlider"));
+    brightnessSlider->setValue(30);
+    QCOMPARE(brightness->value(), 30);
+    dialog.findChild<QSpinBox *>(QStringLiteral("contrast"))->setValue(-20);
+    QCOMPARE(dialog.findChild<QSlider *>(QStringLiteral("contrastSlider"))->value(), -20);
+    dialog.findChild<QSlider *>(QStringLiteral("gammaSlider"))->setValue(100);
+    QCOMPARE(dialog.findChild<QDoubleSpinBox *>(QStringLiteral("gamma"))->value(), 5.0);
+    QCOMPARE(dialog.adjust().tones, (ImageTones{30, -20, 5.0}));
+    dialog.resize(900, 520);
+    saveScreenshot(dialog, QStringLiteral("editimagedialog.png"));
+
+    dialog.findChild<QPushButton *>(QStringLiteral("reset"))->click();
+    QCOMPARE(dialog.adjust(), ImageAdjust{});
+    QCOMPARE(brightnessSlider->value(), 0);
+    QCOMPARE(rotation->value(), 0.0);
+
+    // An edited image opens with its edits.
+    ImageAdjust edited;
+    edited.straighten = -2.5;
+    edited.tones = {10, 5, 0.8};
+    EditImageDialog again(wideImage(), edited, 0.0);
+    QCOMPARE(again.adjust(), edited);
+    QCOMPARE(again.findChild<QSlider *>(QStringLiteral("brightnessSlider"))->value(), 10);
+    QCOMPARE(again.findChild<QSlider *>(QStringLiteral("gammaSlider"))->value(), -14);
+}
+
 void TestCropEditor::dialogKeepsThePrintShape()
 {
     // A 10 x 15 cm print of the 2:1 image: the crop starts at 3:2, landscape.
-    CropDialog dialog(wideImage(), {}, 2.0 / 3.0);
+    EditImageDialog dialog(wideImage(), {}, 2.0 / 3.0);
     dialog.resize(700, 500);
     auto *keepShape = dialog.findChild<QCheckBox *>(QStringLiteral("keepShape"));
     QVERIFY(keepShape->isChecked());

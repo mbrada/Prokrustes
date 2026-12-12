@@ -37,6 +37,7 @@ private slots:
     void writesRelativePaths();
     void roundTripsThroughAFile();
     void movesWithItsPhotos();
+    void keepsStraighteningAndTones();
     void rejectsBadJobs_data();
     void rejectsBadJobs();
     void reportsUnreadableFiles();
@@ -96,6 +97,36 @@ void TestJobFile::movesWithItsPhotos()
     QCOMPARE(moved->images[1].path, QDir(second.path()).filePath(QStringLiteral("b.png")));
 }
 
+// Version 2: any rotation, written as the quarter turns plus the straightening, and the
+// tones; a job without them stays version 1.
+void TestJobFile::keepsStraighteningAndTones()
+{
+    const QString folder = QDir::tempPath();
+    batch::Job job = sampleJob(folder);
+    core::ImageAdjust &adjust = job.images[0].adjust;
+    adjust.quarterTurns = 1;
+    adjust.straighten = 2.5;
+    adjust.tones = {10, -5, 1.2};
+    job.images[1].adjust.straighten = -3.0;
+
+    const QJsonObject json = batch::jobToJson(job, folder);
+    QCOMPARE(json.value(u"version").toInt(), 2);
+    const QJsonArray images = json.value(u"images").toArray();
+    const QJsonObject first = images[0].toObject();
+    QCOMPARE(first.value(u"rotate").toDouble(), 92.5);
+    QCOMPARE(first.value(u"brightness").toInt(), 10);
+    QCOMPARE(first.value(u"contrast").toInt(), -5);
+    QCOMPARE(first.value(u"gamma").toDouble(), 1.2);
+    QCOMPARE(images[1].toObject().value(u"rotate").toDouble(), -3.0);
+    QVERIFY(!images[1].toObject().contains(u"brightness"));
+
+    QString error;
+    const std::optional<batch::Job> read = batch::jobFromJson(json, folder, &error);
+    QVERIFY2(read, qPrintable(error));
+    QCOMPARE(read->images[0].adjust, adjust);
+    QCOMPARE(read->images[1].adjust, job.images[1].adjust);
+}
+
 void TestJobFile::rejectsBadJobs_data()
 {
     QTest::addColumn<QByteArray>("text");
@@ -123,8 +154,18 @@ void TestJobFile::rejectsBadJobs_data()
         << QStringLiteral("Image 2 of the job has no path.");
     QTest::newRow("rotate")
         << QByteArray(R"({"format": "bleedbuddy-job", "version": 1, )" + preset
-                      + R"(, "images": [{"path": "a.jpg", "rotate": 45}]})")
-        << QStringLiteral("Image 1 of the job turns by 90, 180 or 270 degrees only.");
+                      + R"(, "images": [{"path": "a.jpg", "rotate": "left"}]})")
+        << QStringLiteral("The rotation of image 1 of the job is no number of degrees.");
+    QTest::newRow("brightness")
+        << QByteArray(R"({"format": "bleedbuddy-job", "version": 2, )" + preset
+                      + R"(, "images": [{"path": "a.jpg", "brightness": 101}]})")
+        << QStringLiteral("The brightness, contrast or gamma of image 1 of the job is out of "
+                          "range.");
+    QTest::newRow("gamma")
+        << QByteArray(R"({"format": "bleedbuddy-job", "version": 2, )" + preset
+                      + R"(, "images": [{"path": "a.jpg", "gamma": 0}]})")
+        << QStringLiteral("The brightness, contrast or gamma of image 1 of the job is out of "
+                          "range.");
     QTest::newRow("page")
         << QByteArray(R"({"format": "bleedbuddy-job", "version": 1, )" + preset
                       + R"(, "images": [{"path": "a.pdf", "page": 0}]})")

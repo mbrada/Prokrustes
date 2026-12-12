@@ -76,7 +76,7 @@ bb_add_cli_test(cli_custom_paper poster --columns 2 --paper 300x200mm --margin 5
 bb_add_cli_test(cli_poster_crop poster --crop 0,0,50,100 --columns 1 --rows 1
     EXPECT "190 .+ 253 mm on A4 portrait: 1 .+ 1 = 1 sheets")
 bb_add_cli_test(cli_rejects_bad_crop poster --crop 50,0,60,100 --columns 1 WILL_FAIL)
-bb_add_cli_test(cli_rejects_bad_rotate poster --rotate 45 --columns 1 WILL_FAIL)
+bb_add_cli_test(cli_rejects_bad_rotate poster --rotate left --columns 1 WILL_FAIL)
 bb_add_cli_test(cli_rejects_photo_option poster --size 100x150mm --columns 1 WILL_FAIL)
 
 bb_add_cli_test(cli_photo_fit photo
@@ -85,6 +85,11 @@ bb_add_cli_test(cli_photo_size photo --size 100x150mm
     EXPECT "150 .+ 100 mm on A4 portrait, 51 dpi")
 bb_add_cli_test(cli_photo_turned photo --size 100x150mm --rotate 90
     EXPECT "100 .+ 150 mm on A4 portrait")
+# Straightened by 1.5 degrees, 300 x 200 px keep 287 x 192 px of the same shape.
+bb_add_cli_test(cli_photo_edited photo --rotate 1.5 --brightness 20 --contrast -10 --gamma 1.3
+    EXPECT "277 .+ 185 mm on A4 landscape, 26 dpi")
+bb_add_cli_test(cli_rejects_bad_brightness photo --brightness 150 WILL_FAIL)
+bb_add_cli_test(cli_rejects_bad_gamma photo --gamma 0 WILL_FAIL)
 bb_add_cli_test(cli_photo_fill photo --fill --orientation portrait
     EXPECT "note: 54 % of the image is cut off")
 bb_add_cli_test(cli_rejects_poster_option photo --columns 2 WILL_FAIL)

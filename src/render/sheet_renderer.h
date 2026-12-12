@@ -26,6 +26,11 @@ using ImageSource = std::function<QImage(int index)>;
 // The image for index 0 and nothing else: posters and single photos.
 ImageSource singleImage(const QImage &image);
 
+// `image` straightened by `degrees` the way placements draw it, at the size
+// core::straightenedSize() gives, for showing it whole; printing turns the image as it
+// draws instead.
+QImage straightenedImage(const QImage &image, double degrees);
+
 // The colours of everything on a sheet besides the pictures.
 struct SheetColours
 {

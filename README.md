@@ -37,11 +37,14 @@ Screenshots and an overview are on the website,
   bleed starts cut at its TrimBox, so the cut lands on its trim and the bleed comes from the
   artwork beyond it.
 - **Batch processing** — named presets and built-in ones; batches to a PDF per image, one PDF
-  or the printer, in the background; job files that keep the images, their crops and the
+  or the printer, in the background; job files that keep the images, their edits and the
   settings.
 - **Smart scaling & cropping** — fit, fill and exact print sizes such as 10 × 15 cm (in mm, cm
-  or inches), rotation, and a non-destructive crop editor that keeps the shape of the print;
-  photo and custom paper sizes.
+  or inches); photo and custom paper sizes.
+- **A simple image editor** — crop to the shape of the print, rotate by any angle in degrees to
+  straighten a horizon (the picture is cut to the largest rectangle of its shape, so no corner
+  stays empty), and set brightness, contrast and gamma, seen as you change them. The file
+  stays as it is: the edits go into the layout and job files.
 - **Direct print & PDF export** — RGB PDFs, or CMYK PDF/X-4 for a press with built-in FOGRA39
   and FOGRA47 profiles or a print shop's, marks in registration colour, and a soft proof with
   gamut warning. Printing at actual size within the printer's margins on each side, and a
@@ -149,6 +152,7 @@ bleedbuddy-cli poster photo.jpg --width 200cm --min-dpi 60  # and no warning abo
 bleedbuddy-cli photo photo.jpg                          # as large as fits on A4
 bleedbuddy-cli photo photo.jpg --size 100x150mm --paper 10x15cm --margin 0
 bleedbuddy-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
+bleedbuddy-cli photo photo.jpg --rotate -1.5 --brightness 10 --contrast 15 --gamma 1.2
 bleedbuddy-cli grid holidays/ --cell 9x13cm --bleed 2mm --gap 4mm   # as many as fit per sheet
 bleedbuddy-cli grid a.jpg b.jpg c.jpg --columns 2 --rows 2 --cut-lines
 bleedbuddy-cli grid card.png --cell 85x55mm --margin 5mm --copies fill  # business cards
@@ -167,6 +171,9 @@ bleedbuddy-cli calibration --paper A4 -o calibration.pdf  # a 100 mm square to m
 
 Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--paper` takes a
 format name or any size such as `300x200mm`; `--crop` is x, y, width and height in percent.
+`--rotate` takes any clockwise degrees: quarter turns, and up to 45 degrees either way beyond
+them to straighten the picture. `--brightness` and `--contrast` take -100 to 100, `--gamma`
+0.2 to 5; they apply to every image of the command.
 `grid` and `contact` take several images, and a folder stands for the images in it. A PDF
 stands for each of its pages and `file.pdf#page=2` for one; PDF pages and SVG drawings are
 rendered as large as the print resolution needs (up to 256 megapixels), so they never print

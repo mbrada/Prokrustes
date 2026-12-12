@@ -20,6 +20,7 @@
 #include <QStringList>
 
 #include <optional>
+#include <vector>
 
 class QAction;
 class QActionGroup;
@@ -119,7 +120,7 @@ private:
     void addImagesDialog();
     QStringList chooseImages(const QString &title);
     void currentImageChanged();
-    void cropImage();
+    void editImage();
     void exportPdf();
     void print();
     void printCalibrationPage();
@@ -153,6 +154,9 @@ private:
     // Images for the preview: thumbnails, or the current image larger; as they print in
     // CMYK when the soft proof is on.
     render::ImageSource previewImages() const;
+    // The tones of the images the current mode prints, by the index its layout uses.
+    std::vector<core::ImageTones> imageTones() const;
+    QImage toned(const QImage &image, const core::ImageTones &tones) const;
     QImage proofed(const QImage &image) const;
     // Image files for export and printing, loaded as large as `layout` needs and passed
     // through `convert`.
@@ -190,6 +194,7 @@ private:
     QAction *m_gamutWarningAction = nullptr;
     render::ColourConverter m_proof; // valid while the preview shows a soft proof
     mutable QHash<qint64, QImage> m_proofs; // by the cache key of the image proofed
+    mutable QHash<QString, QImage> m_toned; // by the cache key of the image and the tones
     QTabWidget *m_modes = nullptr;
     QList<ModePanel *> m_panels;
     QSpinBox *m_sheet = nullptr;

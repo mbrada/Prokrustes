@@ -254,10 +254,10 @@
     </message>
 </context>
 <context>
-    <name>bb::app::CropDialog</name>
+    <name>bb::app::EditImageDialog</name>
     <message>
-        <source>Crop and Rotate</source>
-        <translation>Oříznout a otočit</translation>
+        <source>Edit Image</source>
+        <translation>Upravit obrázek</translation>
     </message>
     <message>
         <source>Rotate &amp;Left</source>
@@ -266,6 +266,18 @@
     <message>
         <source>Rotate &amp;Right</source>
         <translation>Otočit do&amp;prava</translation>
+    </message>
+    <message>
+        <source>Clockwise degrees. Beyond quarter turns, the picture turns up to 45 degrees either way to straighten it, and is cut to the largest rectangle of its shape, so no corner stays empty.</source>
+        <translation>Stupně po směru hodinových ručiček. Nad rámec otočení o 90° se obrázek kvůli narovnání otočí až o 45° na kteroukoli stranu a ořízne se na největší obdélník svého tvaru, aby žádný roh nezůstal prázdný.</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Otočení</translation>
+    </message>
+    <message>
+        <source>&amp;Angle:</source>
+        <translation>Ú&amp;hel:</translation>
     </message>
     <message>
         <source>&amp;Keep the shape of the print</source>
@@ -284,8 +296,36 @@
         <translation>Přepne výtisk mezi orientací na výšku a na šířku.</translation>
     </message>
     <message>
+        <source>Crop</source>
+        <translation>Ořez</translation>
+    </message>
+    <message>
+        <source>Above 1 lightens the middle tones, below 1 darkens them; black and white stay.</source>
+        <translation>Nad 1 zesvětlí střední tóny, pod 1 je ztmaví; černá a bílá zůstanou.</translation>
+    </message>
+    <message>
+        <source>Tones</source>
+        <translation>Tóny</translation>
+    </message>
+    <message>
+        <source>&amp;Brightness:</source>
+        <translation>&amp;Jas:</translation>
+    </message>
+    <message>
+        <source>&amp;Contrast:</source>
+        <translation>&amp;Kontrast:</translation>
+    </message>
+    <message>
+        <source>&amp;Gamma:</source>
+        <translation>&amp;Gama:</translation>
+    </message>
+    <message>
         <source>Re&amp;set</source>
         <translation>Obno&amp;vit</translation>
+    </message>
+    <message>
+        <source>Back to the image as it is in the file.</source>
+        <translation>Zpět k obrázku, jak je uložený v souboru.</translation>
     </message>
 </context>
 <context>
@@ -613,12 +653,20 @@ při 150 dpi: %5</translation>
         <translation>Otočit do&amp;prava</translation>
     </message>
     <message>
-        <source>&amp;Crop…</source>
-        <translation>&amp;Oříznout…</translation>
+        <source>&amp;Edit Image…</source>
+        <translation>&amp;Upravit obrázek…</translation>
     </message>
     <message>
-        <source>Re&amp;set Crop and Rotation</source>
-        <translation>&amp;Vrátit ořez a otočení</translation>
+        <source>Crop, straighten, and set brightness, contrast and gamma</source>
+        <translation>Oříznout, narovnat a nastavit jas, kontrast a gamu</translation>
+    </message>
+    <message>
+        <source>Re&amp;set Edits</source>
+        <translation>&amp;Vrátit úpravy</translation>
+    </message>
+    <message>
+        <source>Back to the image as it is in the file</source>
+        <translation>Zpět k obrázku, jak je uložený v souboru</translation>
     </message>
     <message>
         <source>&amp;Presets</source>
@@ -1345,12 +1393,16 @@ Poslední řada je vysoká jen %1.%2</translation>
         <translation>Obrázek %1 v úloze nemá platné číslo strany.</translation>
     </message>
     <message>
-        <source>Image %1 of the job turns by 90, 180 or 270 degrees only.</source>
-        <translation>Obrázek %1 v úloze lze otočit jen o 90, 180 nebo 270 stupňů.</translation>
+        <source>The rotation of image %1 of the job is no number of degrees.</source>
+        <translation>Otočení obrázku %1 v úloze není číslo ve stupních.</translation>
     </message>
     <message>
         <source>The crop of image %1 of the job leaves the image.</source>
         <translation>Ořez obrázku %1 v úloze sahá mimo obrázek.</translation>
+    </message>
+    <message>
+        <source>The brightness, contrast or gamma of image %1 of the job is out of range.</source>
+        <translation>Jas, kontrast nebo gama obrázku %1 v úloze jsou mimo rozsah.</translation>
     </message>
     <message>
         <source>This is not JSON: %1 at character %2.</source>

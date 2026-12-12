@@ -7,8 +7,8 @@ add_library(bleedbuddy_ui STATIC
     application.cpp application.h
     batchdialog.cpp batchdialog.h
     contactpanel.cpp contactpanel.h
-    cropdialog.cpp cropdialog.h
     cropeditor.cpp cropeditor.h
+    editimagedialog.cpp editimagedialog.h
     gridpanel.cpp gridpanel.h
     imagefiledialog.cpp imagefiledialog.h
     imagelist.cpp imagelist.h
@@ -33,7 +33,7 @@ qt_add_resources(bleedbuddy_ui "icons"
 
 # The icons of the actions, SVG drawn in the colours of the palette (actionicon.cpp).
 set(bb_action_icons
-    add-images batch calibration crop delete-preset export-pdf gamut-warning next-sheet
+    add-images batch calibration crop delete-preset edit-image export-pdf gamut-warning next-sheet
     open-images open-job previous-sheet print quit remove-images reset-adjust rotate-left
     rotate-right save-job save-preset soft-proof)
 list(TRANSFORM bb_action_icons PREPEND icons/actions/)

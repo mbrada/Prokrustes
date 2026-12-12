@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "core/adjust.h"
 #include "core/resolution.h"
 #include "core/units.h"
 
@@ -28,6 +29,7 @@ private slots:
     void dpiOfAWholeImage();
     void dpiCountsTheShareAndBleed();
     void dpiOfATurnedImage();
+    void dpiOfAStraightenedImage();
     void pixelsNeededMatchTheDpi();
     void resolutionOfEachImage();
     void softLimitAndImages();
@@ -55,6 +57,20 @@ void TestResolution::dpiOfATurnedImage()
     // A 600 x 1200 px portrait image turned onto the 4 x 2 inch landscape trim.
     QVERIFY(qAbs(placementDpi(wholeImage(1), QSizeF(600, 1200)) - 300.0) < kTolerance);
     QVERIFY(qAbs(placementDpi(wholeImage(3), QSizeF(600, 1200)) - 300.0) < kTolerance);
+}
+
+// The source is a share of the straightened image, which keeps fewer pixels.
+void TestResolution::dpiOfAStraightenedImage()
+{
+    Placement placement = wholeImage();
+    placement.straighten = 10.0;
+    const QSizeF image(1200, 600);
+    QVERIFY(qAbs(placementDpi(placement, image) - 300.0 * straightenScale(image, 10.0))
+            < kTolerance);
+    const QSizeF needed = pixelsNeeded(placement, 300.0);
+    QVERIFY(needed.width() > 1200.0);
+    QVERIFY(qAbs(needed.width() / needed.height() - 2.0) < kTolerance);
+    QVERIFY(qAbs(placementDpi(placement, needed) - 300.0) < kTolerance);
 }
 
 void TestResolution::pixelsNeededMatchTheDpi()

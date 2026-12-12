@@ -52,32 +52,68 @@ std::optional<QRectF> cropFromJson(const QJsonValue &value)
     return rect;
 }
 
+// The tones of a job's image into `tones`; false when one is no number or out of range.
+bool readTones(const QJsonObject &entry, core::ImageTones &tones)
+{
+    const auto change = [&](const char *key, int &value) {
+        const QJsonValue json = entry.value(QLatin1StringView(key));
+        if (json.isUndefined())
+            return true;
+        const double number = json.toDouble(1000.0);
+        if (number != std::floor(number) || std::abs(number) > core::kMaxToneChange)
+            return false;
+        value = static_cast<int>(number);
+        return true;
+    };
+    if (!change("brightness", tones.brightness) || !change("contrast", tones.contrast))
+        return false;
+    const QJsonValue gamma = entry.value(u"gamma");
+    if (gamma.isUndefined())
+        return true;
+    const double value = gamma.toDouble(0.0);
+    if (!(value >= core::kMinGamma && value <= core::kMaxGamma))
+        return false;
+    tones.gamma = value;
+    return true;
+}
+
 } // namespace
 
 QJsonObject jobToJson(const Job &job, const QString &folder)
 {
     const QDir dir(folder);
     QJsonArray images;
+    int version = 1;
     for (const BatchImage &image : job.images) {
+        const core::ImageAdjust &adjust = image.adjust;
         QJsonObject entry;
         const render::SourceFile source = render::splitSource(image.path);
         entry[u"path"] = QDir::fromNativeSeparators(dir.relativeFilePath(source.file));
         if (source.page > 0)
             entry[u"page"] = source.page;
-        if (image.adjust.quarterTurns != 0)
-            entry[u"rotate"] = 90 * image.adjust.quarterTurns;
-        if (image.adjust.crop != kWholeImage) {
-            const QRectF &crop = image.adjust.crop;
+        if (adjust.quarterTurns != 0 || adjust.straighten != 0.0)
+            entry[u"rotate"] = 90 * core::normalizedTurns(adjust.quarterTurns) + adjust.straighten;
+        if (adjust.crop != kWholeImage) {
+            const QRectF &crop = adjust.crop;
             entry[u"crop"] = QJsonObject{{QStringLiteral("left"), crop.left()},
                                          {QStringLiteral("top"), crop.top()},
                                          {QStringLiteral("width"), crop.width()},
                                          {QStringLiteral("height"), crop.height()}};
         }
+        const core::ImageTones &tones = adjust.tones;
+        if (tones.brightness != 0)
+            entry[u"brightness"] = tones.brightness;
+        if (tones.contrast != 0)
+            entry[u"contrast"] = tones.contrast;
+        if (tones.gamma != 1.0)
+            entry[u"gamma"] = tones.gamma;
+        if (adjust.straighten != 0.0 || !tones.isNeutral())
+            version = 2;
         images.append(entry);
     }
     QJsonObject json;
     json[u"format"] = kFormat;
-    json[u"version"] = kJobVersion;
+    json[u"version"] = version;
     json[u"preset"] = core::presetToJson(job.preset);
     json[u"images"] = images;
     return json;
@@ -129,11 +165,12 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder, Q
             image.path = render::pageSource(image.path, static_cast<int>(page));
         }
         if (entry.contains(u"rotate")) {
-            const double degrees = entry.value(u"rotate").toDouble(0.5);
-            if (degrees != std::floor(degrees) || static_cast<int>(degrees) % 90 != 0)
-                return failed(Tr::tr("Image %1 of the job turns by 90, 180 or 270 degrees only.")
+            const QJsonValue degrees = entry.value(u"rotate");
+            if (!degrees.isDouble() || !std::isfinite(degrees.toDouble()))
+                return failed(Tr::tr("The rotation of image %1 of the job is no number of "
+                                     "degrees.")
                                   .arg(number));
-            image.adjust.quarterTurns = core::normalizedTurns(static_cast<int>(degrees) / 90);
+            image.adjust = core::rotatedTo(image.adjust, degrees.toDouble());
         }
         if (entry.contains(u"crop")) {
             const std::optional<QRectF> crop = cropFromJson(entry.value(u"crop"));
@@ -141,6 +178,10 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder, Q
                 return failed(Tr::tr("The crop of image %1 of the job leaves the image.").arg(number));
             image.adjust.crop = *crop;
         }
+        if (!readTones(entry, image.adjust.tones))
+            return failed(Tr::tr("The brightness, contrast or gamma of image %1 of the job is "
+                                 "out of range.")
+                              .arg(number));
         job.images.push_back(image);
     }
     return job;

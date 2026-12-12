@@ -375,7 +375,8 @@ Layout gridLayout(const GridPlan &plan, const std::vector<GridImage> &images,
             const QRectF share = bleedShare(fill.share, fill.trim.size(), bleed,
                                             uncroppedArea(adjust));
             sheet.placements.push_back({(first + index) / each, storedShare(share, adjust),
-                                        fill.trim, bleed, adjust.quarterTurns});
+                                        fill.trim, bleed, adjust.quarterTurns,
+                                        adjust.straighten});
         }
         addMarks(sheet, plan, occupied, marks);
         layout.sheets.push_back(std::move(sheet));

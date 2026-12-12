@@ -16,7 +16,7 @@ class QPagedPaintDevice;
 
 namespace bb::batch {
 
-// An image of a batch: a file and the turns and crop it gets.
+// An image of a batch: a file and the rotation, crop and tones it gets.
 struct BatchImage
 {
     QString path; // a page of a PDF as "poster.pdf#page=2" (render::splitSource())

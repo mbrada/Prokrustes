@@ -112,13 +112,29 @@ struct Options
         QStringLiteral("mode"), QStringLiteral("auto"));
     QCommandLineOption rotate = makeOption(
         QStringLiteral("rotate"),
-        QStringLiteral("Turn the image clockwise first: 90, 180 or 270 (-90 works too)."),
+        QStringLiteral("Turn the image clockwise first, e.g. 90, -90 or 1.5: by quarter turns, "
+                       "and up to 45 degrees either way beyond them, which straightens it "
+                       "and cuts it to the largest rectangle of its shape."),
         QStringLiteral("degrees"));
     QCommandLineOption crop = makeOption(
         QStringLiteral("crop"),
         QStringLiteral("Use only part of the (turned) image: x,y,width,height in percent, "
                        "e.g. 10,0,80,100."),
         QStringLiteral("x,y,w,h"));
+    QCommandLineOption brightness = makeOption(
+        QStringLiteral("brightness"),
+        QStringLiteral("Make the pictures lighter or darker: -100 to 100 (default 0)."),
+        QStringLiteral("change"), QStringLiteral("0"));
+    QCommandLineOption contrast = makeOption(
+        QStringLiteral("contrast"),
+        QStringLiteral("Give the pictures stronger or flatter contrast: -100 to 100 "
+                       "(default 0)."),
+        QStringLiteral("change"), QStringLiteral("0"));
+    QCommandLineOption gamma = makeOption(
+        QStringLiteral("gamma"),
+        QStringLiteral("Lighten (above 1) or darken (below 1) the middle tones: 0.2 to 5 "
+                       "(default 1)."),
+        QStringLiteral("value"), QStringLiteral("1"));
     QCommandLineOption noMarks = makeOption(
         QStringLiteral("no-marks"), QStringLiteral("Leave out crop marks, guides and labels."));
     QCommandLineOption bleed = makeOption(
@@ -262,7 +278,8 @@ struct Options
 
     QList<QCommandLineOption> all() const
     {
-        return {output, paper,  margin, orientation, rotate, crop,  noMarks, bleed, dpi,
+        return {output, paper,  margin, orientation, rotate, crop, brightness, contrast, gamma,
+                noMarks, bleed, dpi,
                 minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
                 registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, title,
@@ -461,8 +478,8 @@ struct Job
     double aspectRatio() const { return adjustedPixels.width() / adjustedPixels.height(); }
 };
 
-// The adjustment of the image at `path`: --rotate and --crop, and without --crop the
-// trim of a PDF page exported with a bleed, so that it is cut there.
+// The adjustment of the image at `path`: --rotate, --crop and the tones, and without --crop
+// the trim of a PDF page exported with a bleed, so that it is cut there.
 core::ImageAdjust adjustFor(const Job &job, const QString &path)
 {
     if (job.cropGiven)
@@ -470,9 +487,34 @@ core::ImageAdjust adjustFor(const Job &job, const QString &path)
     const std::optional<QRectF> trim = render::sourceTrim(path);
     if (!trim)
         return job.adjust;
-    core::ImageAdjust trimmed;
+    core::ImageAdjust trimmed = job.adjust;
+    trimmed.quarterTurns = 0;
     trimmed.crop = *trim;
     return core::turned(trimmed, job.adjust.quarterTurns);
+}
+
+// Reads --brightness, --contrast and --gamma into `tones`; false after reporting an error.
+bool readTones(const QCommandLineParser &parser, const Options &options, core::ImageTones &tones)
+{
+    for (const auto &[option, value] : {std::pair{&options.brightness, &tones.brightness},
+                                        std::pair{&options.contrast, &tones.contrast}}) {
+        bool ok = false;
+        const int change = parser.value(*option).toInt(&ok);
+        if (!ok || std::abs(change) > core::kMaxToneChange) {
+            fail(QStringLiteral("%1 takes -100 to 100: %2")
+                     .arg(optionName(*option), parser.value(*option)));
+            return false;
+        }
+        *value = change;
+    }
+    bool ok = false;
+    const double gamma = parser.value(options.gamma).toDouble(&ok);
+    if (!ok || !(gamma >= core::kMinGamma && gamma <= core::kMaxGamma)) {
+        fail(QStringLiteral("--gamma takes 0.2 to 5: %1").arg(parser.value(options.gamma)));
+        return false;
+    }
+    tones.gamma = gamma;
+    return true;
 }
 
 // Reads the shared options and, for a poster or a photo, the image; nullopt after
@@ -511,13 +553,13 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
 
     if (parser.isSet(options.rotate)) {
         bool ok = false;
-        const int degrees = parser.value(options.rotate).toInt(&ok);
-        if (!ok || degrees % 90 != 0) {
-            fail(QStringLiteral("--rotate takes 90, 180 or 270: %1")
+        const double degrees = parser.value(options.rotate).toDouble(&ok);
+        if (!ok || !std::isfinite(degrees)) {
+            fail(QStringLiteral("--rotate takes degrees, e.g. 90 or -1.5: %1")
                      .arg(parser.value(options.rotate)));
             return std::nullopt;
         }
-        job.adjust.quarterTurns = core::normalizedTurns(degrees / 90);
+        job.adjust = core::rotatedTo(job.adjust, degrees);
     }
     if (parser.isSet(options.crop)) {
         const std::optional<QRectF> crop = core::parseCropPercent(parser.value(options.crop));
@@ -529,6 +571,8 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         job.adjust.crop = *crop;
         job.cropGiven = true;
     }
+    if (!readTones(parser, options, job.adjust.tones))
+        return std::nullopt;
     const auto bleed = lengthValue(parser, options.bleed);
     if (!bleed)
         return std::nullopt;
@@ -597,8 +641,11 @@ bool write(const Job &job, const core::Layout &whole)
         fail(error);
         return false;
     }
+    // Every picture gets the tones of the command line.
     const render::ImageSource images = render::printImages(
-        job.imagePaths, layout, job.preset.printDpi, 2, render::cmykConversion(*cmyk));
+        job.imagePaths, layout, job.preset.printDpi, 2, render::cmykConversion(*cmyk),
+        std::vector<core::ImageTones>(static_cast<size_t>(job.imagePaths.size()),
+                                      job.adjust.tones));
     if (!render::exportPdf(job.output, layout, images, *cmyk, &error)) {
         fail(QStringLiteral("cannot write %1: %2").arg(native(job.output), error));
         return false;
@@ -1203,7 +1250,7 @@ int main(int argc, char *argv[])
         // The preset decides the sheet; only where the PDFs go is up to the command line.
         for (const QCommandLineOption *option :
              {&options.paper, &options.margin, &options.orientation, &options.rotate,
-              &options.crop}) {
+              &options.crop, &options.brightness, &options.contrast, &options.gamma}) {
             if (parser.isSet(*option))
                 return fail(QStringLiteral("%1 does not apply to batch: the preset decides")
                                 .arg(optionName(*option)));

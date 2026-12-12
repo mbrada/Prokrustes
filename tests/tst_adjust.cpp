@@ -6,6 +6,10 @@
 
 #include <QTest>
 
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
 using namespace bb::core;
 
 namespace {
@@ -33,6 +37,11 @@ class TestAdjust : public QObject
 private slots:
     void normalisesTurns();
     void sizeAfterAdjustment();
+    void tonesChangeTheLevels();
+    void straighteningKeepsTheShape();
+    void straightenedPictureStaysInside();
+    void sizeAfterStraightening();
+    void rotationSplitsIntoTurnsAndStraightening();
     void storedShareUndoesTurns_data();
     void storedShareUndoesTurns();
     void storedShareUndoesCrop();
@@ -50,6 +59,117 @@ private slots:
     void fitsRectInBox();
     void fillShareCutsOverflowEvenly();
 };
+
+void TestAdjust::tonesChangeTheLevels()
+{
+    for (const double level : {0.0, 0.25, 0.5, 1.0})
+        QVERIFY(qAbs(toneLevel(level, {}) - level) < kTolerance);
+
+    // Brightness moves a level towards white or black by its share.
+    QCOMPARE(toneLevel(0.3, {100, 0, 1.0}), 1.0);
+    QCOMPARE(toneLevel(0.7, {-100, 0, 1.0}), 0.0);
+    QVERIFY(qAbs(toneLevel(0.5, {50, 0, 1.0}) - 0.75) < kTolerance);
+    QVERIFY(qAbs(toneLevel(0.5, {-50, 0, 1.0}) - 0.25) < kTolerance);
+
+    // Contrast spreads the levels from the middle grey, which stays, or draws them in.
+    QVERIFY(qAbs(toneLevel(0.5, {0, 60, 1.0}) - 0.5) < kTolerance);
+    QVERIFY(toneLevel(0.6, {0, 50, 1.0}) > 0.7);
+    QVERIFY(toneLevel(0.4, {0, 50, 1.0}) < 0.3);
+    QVERIFY(qAbs(toneLevel(0.9, {0, -100, 1.0}) - 0.5) < kTolerance);
+    QCOMPARE(toneLevel(0.51, {0, 100, 1.0}), 1.0);
+    QCOMPARE(toneLevel(0.49, {0, 100, 1.0}), 0.0);
+
+    // Gamma bends the middle tones and keeps black and white.
+    QVERIFY(qAbs(toneLevel(0.25, {0, 0, 2.0}) - 0.5) < kTolerance);
+    QVERIFY(qAbs(toneLevel(0.25, {0, 0, 0.5}) - 0.0625) < kTolerance);
+    QCOMPARE(toneLevel(0.0, {0, 0, 2.0}), 0.0);
+    QCOMPARE(toneLevel(1.0, {0, 0, 0.5}), 1.0);
+
+    // Values beyond the ranges count as their ends.
+    QCOMPARE(toneLevel(0.25, {0, 0, 100.0}), toneLevel(0.25, {0, 0, kMaxGamma}));
+    QCOMPARE(toneLevel(0.25, {300, 0, 1.0}), 1.0);
+    QVERIFY(ImageTones{}.isNeutral());
+    QVERIFY(!ImageTones({0, 0, 1.1}).isNeutral());
+}
+
+void TestAdjust::straighteningKeepsTheShape()
+{
+    QCOMPARE(straightenScale(QSizeF(300, 200), 0.0), 1.0);
+    for (const double degrees : {-30.0, -1.5, 0.1, 10.0, 45.0}) {
+        const QSizeF size = straightenedSize(QSizeF(300, 200), degrees);
+        QVERIFY(qAbs(size.width() / size.height() - 1.5) < kTolerance);
+        QVERIFY(size.width() < 300.0);
+    }
+    // A square at 45 degrees: a diamond with the square of half its area inside, a hair less.
+    QVERIFY(qAbs(straightenScale(QSizeF(100, 100), 45.0) - 0.995 / std::sqrt(2.0)) < kTolerance);
+    QCOMPARE(straightenScale(QSizeF(300, 200), 7.0), straightenScale(QSizeF(300, 200), -7.0));
+}
+
+// The straightened rectangle, turned back by the angle, stays just inside the image.
+void TestAdjust::straightenedPictureStaysInside()
+{
+    const QSizeF image(300, 200);
+    for (const double degrees : {-30.0, -1.5, 0.1, 10.0, 45.0}) {
+        const QSizeF size = straightenedSize(image, degrees);
+        const double angle = degrees * std::numbers::pi / 180.0;
+        double reach = 0.0; // how far the corners go, 1 at the image's edge
+        for (const int sx : {-1, 1}) {
+            for (const int sy : {-1, 1}) {
+                const double x = sx * size.width() / 2.0;
+                const double y = sy * size.height() / 2.0;
+                const double ix = x * std::cos(angle) + y * std::sin(angle);
+                const double iy = -x * std::sin(angle) + y * std::cos(angle);
+                reach = std::max({reach, std::abs(ix) / (image.width() / 2.0),
+                                  std::abs(iy) / (image.height() / 2.0)});
+            }
+        }
+        QVERIFY2(reach < 1.0 && reach > 0.99, qPrintable(QString::number(reach)));
+    }
+}
+
+void TestAdjust::sizeAfterStraightening()
+{
+    ImageAdjust adjust;
+    adjust.quarterTurns = 1;
+    adjust.crop = QRectF(0.0, 0.0, 0.5, 1.0);
+    adjust.straighten = 10.0;
+    const double k = straightenScale(QSizeF(300, 200), 10.0);
+    const QSizeF size = adjustedSize(QSizeF(300, 200), adjust);
+    QVERIFY(qAbs(size.width() - 100.0 * k) < kTolerance);
+    QVERIFY(qAbs(size.height() - 300.0 * k) < kTolerance);
+}
+
+void TestAdjust::rotationSplitsIntoTurnsAndStraightening()
+{
+    ImageAdjust adjust;
+    adjust.crop = QRectF(0.0, 0.0, 0.5, 1.0); // the left half
+    const ImageAdjust rotated = rotatedTo(adjust, 92.5);
+    QCOMPARE(rotated.quarterTurns, 1);
+    QCOMPARE(rotated.straighten, 2.5);
+    // Turned clockwise, the left half is the top half.
+    QVERIFY2(same(rotated.crop, QRectF(0.0, 0.0, 1.0, 0.5)), qPrintable(describe(rotated.crop)));
+    QCOMPARE(rotationDegrees(rotated), 92.5);
+
+    const ImageAdjust back = rotatedTo(rotated, -3.0);
+    QCOMPARE(back.quarterTurns, 0);
+    QCOMPARE(back.straighten, -3.0);
+    QVERIFY(same(back.crop, adjust.crop));
+
+    QCOMPARE(rotatedTo({}, 270.0).quarterTurns, 3);
+    QCOMPARE(rotatedTo({}, 270.0).straighten, 0.0);
+    QCOMPARE(rotationDegrees(rotatedTo({}, 270.0)), -90.0);
+    QCOMPARE(rotationDegrees(rotatedTo({}, 180.0)), 180.0);
+    QCOMPARE(rotatedTo({}, -136.0).quarterTurns, 2);
+    QCOMPARE(rotatedTo({}, -136.0).straighten, 44.0);
+
+    // Quarter turns keep the straightening and the tones.
+    ImageAdjust edited;
+    edited.straighten = 4.0;
+    edited.tones.brightness = 20;
+    const ImageAdjust turnedOnce = turned(edited, 1);
+    QCOMPARE(turnedOnce.straighten, 4.0);
+    QCOMPARE(turnedOnce.tones, edited.tones);
+}
 
 void TestAdjust::normalisesTurns()
 {

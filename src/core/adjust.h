@@ -12,12 +12,42 @@
 
 namespace bb::core {
 
+// How light the picture is: brightness, contrast and gamma, applied to its pixels when
+// it is loaded, before any conversion to CMYK. The default changes nothing.
+struct ImageTones
+{
+    int brightness = 0; // -kMaxToneChange (darker) to kMaxToneChange (lighter)
+    int contrast = 0;   // -kMaxToneChange (flatter) to kMaxToneChange (stronger)
+    double gamma = 1.0; // kMinGamma to kMaxGamma: above 1 lightens the middle tones
+
+    bool isNeutral() const { return *this == ImageTones{}; }
+    bool operator==(const ImageTones &) const = default;
+};
+
+inline constexpr int kMaxToneChange = 100;
+inline constexpr double kMinGamma = 0.2;
+inline constexpr double kMaxGamma = 5.0;
+
+// The level (0 black to 1 white) that `level` of one colour channel becomes: first the
+// brightness moves it towards black or white, then the contrast spreads the levels from
+// the middle grey or draws them in, then the gamma bends the middle tones.
+double toneLevel(double level, const ImageTones &tones);
+
+// Straightening turns a picture by at most this many degrees either way; turns of 90
+// degrees do the rest.
+inline constexpr double kMaxStraighten = 45.0;
+
 // Changes to a source image that never touch the file. They apply after the EXIF
-// orientation: first the turns, then the crop.
+// orientation: first the straightening, then the turns, then the crop.
 struct ImageAdjust
 {
     int quarterTurns = 0;            // clockwise, 0 to 3
     QRectF crop{0.0, 0.0, 1.0, 1.0}; // kept part of the turned image, in 0..1
+    // Clockwise degrees, -kMaxStraighten to kMaxStraighten, that straighten the picture:
+    // turned about its centre and cut to the largest rectangle of its shape inside, so
+    // that no corner is left empty.
+    double straighten = 0.0;
+    ImageTones tones{};
 
     bool operator==(const ImageAdjust &) const = default;
 };
@@ -28,11 +58,28 @@ int normalizedTurns(int turns);
 // A size after quarter turns: width and height swap on odd counts.
 QSizeF turnedSize(QSizeF size, int quarterTurns);
 
+// The share of its width and height an image of the shape of `size` keeps when
+// straightened by `degrees`: the largest rectangle of that shape inside it turned, made a
+// hair smaller so that smoothing never reaches past the picture's edge. 1 without a turn.
+double straightenScale(QSizeF size, double degrees);
+
+// The size of the image after straightening by `degrees`, in the unit of `size`.
+QSizeF straightenedSize(QSizeF size, double degrees);
+
 // The size of the image after the adjustment, in the unit of `size` (usually pixels).
 QSizeF adjustedSize(QSizeF size, const ImageAdjust &adjust);
 
-// The part of the stored image that `share` (in 0..1 of the adjusted image) shows.
+// The part of the straightened image (the stored image without straightening) that
+// `share` (in 0..1 of the adjusted image) shows.
 QRectF storedShare(const QRectF &share, const ImageAdjust &adjust);
+
+// The whole rotation of the adjustment in clockwise degrees, more than -180 and at most
+// 180: its quarter turns and its straightening.
+double rotationDegrees(const ImageAdjust &adjust);
+
+// The adjustment turned to `degrees` clockwise in all: the nearest quarter turns and the
+// rest as straightening. The crop turns with the quarter turns, as with turned().
+ImageAdjust rotatedTo(const ImageAdjust &adjust, double degrees);
 
 // The adjustment with the image turned `turns` more quarters clockwise. The crop turns
 // with it, so the same part of the picture stays selected.

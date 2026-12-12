@@ -332,6 +332,22 @@ features.
       packages render a PDF page and an SVG in their CI check. Later: a page's own crop
       marks and bleed boxes beyond the TrimBox, and rendering only the visible share of a
       very large poster per sheet.
+- [x] **Simple image editor** (the user's request, 2026-12-12): rotation by any angle in degrees,
+      and brightness, contrast and gamma. `ImageAdjust` gained `straighten` (-45 to 45
+      degrees; quarter turns do the rest, `rotatedTo()` splits a whole rotation) and
+      `ImageTones`. Straightening comes first: the picture turns about its centre and is cut
+      to the largest rectangle of its shape (`straightenScale()`, a hair smaller so that
+      smoothing stays inside), so the existing shares, crops and bleeds stay in 0..1 of that
+      rectangle. Placements carry the angle like the turns, and the renderer turns the image
+      as it draws, clipped to the frame, with only the part it shows; `placementDpi()` and
+      `pixelsNeeded()` count the smaller rectangle. Tones are a lookup table from
+      `toneLevel()` (brightness, then contrast about the middle grey, then gamma), applied in
+      the `ImageSource` (`printImages()`, the preview) before any CMYK conversion; CMYK
+      pictures change in the light their inks leave. *Edit Image* (the crop dialog renamed
+      `EditImageDialog`) shows the picture straightened and toned as the controls move. Job
+      files write `"rotate"` as quarter turns plus straightening and the tones, and are
+      version 2 only when they use them; the command line takes `--rotate` with any angle,
+      `--brightness`, `--contrast` and `--gamma`.
 - [ ] **Undo and redo** with `QUndoStack`: crops, turns, adding, removing and reordering images,
       and settings changes.
 - [ ] **HEIC and AVIF** from phones: bundle KImageFormats (LGPL) with libheif and libavif in the
