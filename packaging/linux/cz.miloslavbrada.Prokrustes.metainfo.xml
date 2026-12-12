@@ -60,6 +60,16 @@
 
   <!-- Newest first, in step with CHANGELOG.md. -->
   <releases>
+    <release version="0.4.0" date="2026-12-12">
+      <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.4.0</url>
+      <description>
+        <p>
+          Both sides of the paper and text on the photos: business cards and postcards with a
+          back that lands behind its front, captions with the file name, the day a photo was
+          taken or your own text, and a watermark across proofs.
+        </p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-12">
       <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.3.0</url>
       <description>

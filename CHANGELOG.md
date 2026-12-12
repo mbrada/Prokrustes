@@ -4,7 +4,11 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
-## Unreleased
+## 0.4.0 — 2026-12-12
+
+Both sides of the paper and text on the photos: business cards and postcards with a back that
+lands behind its front, captions with the file name, the day a photo was taken or your own
+text, and a watermark across proofs.
 
 - **Backs for two-sided printing.** *Backs* on the Grid tab, or `--backs` on the command
   line, prints a back behind every photo of a grid on the other side of the paper: the last

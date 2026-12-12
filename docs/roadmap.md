@@ -461,3 +461,6 @@ features.
       name photos whose files have no date. On the command line: `--caption`,
       `--caption-text`, `--caption-at`, `--caption-size`, `--caption-colour`,
       `--watermark`, `--watermark-colour` and `--watermark-opacity`.
+- [x] **Release `v0.4.0`** (the user's request, 2026-12-12): backs for duplex printing and the
+      text and watermark. Version 0.4.0 in CMake, its section in `CHANGELOG.md` and its
+      release in the AppStream metadata; the website's download links point at it.
