@@ -57,9 +57,16 @@ chmod +x BleedBuddy-*-x86_64.AppImage
 ln -s "$PWD"/BleedBuddy-*-x86_64.AppImage ~/.local/bin/bleedbuddy-cli
 ```
 
-Every push to `main` builds one too, kept for a while as an artifact of the
+On Windows (10 or newer, 64-bit), run `BleedBuddy-<version>-x64-setup.exe` from the same
+page. It installs both programs for all users, with a Start menu entry, an optional desktop
+shortcut and the `.bbjob` job file type, and lists BleedBuddy under *Open with* for pictures;
+*Apps* in Settings uninstalls it. The installer is not signed yet, so SmartScreen may warn
+first (*More info*, *Run anyway*). `bleedbuddy-cli.exe` is in the installation folder,
+`C:\Program Files\BleedBuddy`. `/S` installs silently, and `/D=<folder>`, as the last
+argument, installs elsewhere.
+
+Every push to `main` builds both too, kept for a while as artifacts of the
 [Packages workflow](https://github.com/mbrada/BleedBuddy/actions/workflows/packages.yml).
-A Windows installer is planned.
 
 ## Building
 
@@ -97,7 +104,9 @@ aqtinstall when missing, and under AddressSanitizer and UBSan, with warnings as 
 Windows builds use the same presets from a Visual Studio developer prompt, with Qt installed
 by the Qt Online Installer or `aqtinstall`, and lcms2 and qpdf from [vcpkg](https://vcpkg.io): set
 `CMAKE_TOOLCHAIN_FILE` to vcpkg's `scripts/buildsystems/vcpkg.cmake` and it installs what
-`vcpkg.json` lists while CMake configures.
+`vcpkg.json` lists while CMake configures. `scripts/windows-installer.ps1` builds the
+installer there, with windeployqt and [NSIS](https://nsis.sourceforge.io); see its help
+(`Get-Help scripts\windows-installer.ps1`).
 
 ## Command line
 
@@ -143,8 +152,8 @@ See `bleedbuddy-cli --help`.
 | `src/app` | Qt Widgets application (`bleedbuddy`). |
 | `src/cli` | Command-line tool (`bleedbuddy-cli`). |
 | `tests` | Qt Test unit and smoke tests. |
-| `packaging` | Linux desktop entry, AppStream metadata, job file type and the AppImage's entry point. |
-| `scripts` | `check.sh`: the checks to run before a push; `appimage.sh`; `make-icons.sh` renders the icon. |
+| `packaging` | Linux desktop entry, AppStream metadata, job file type and the AppImage's entry point; the Windows installer (NSIS) and program resources. |
+| `scripts` | `check.sh`: the checks to run before a push; `appimage.sh` and `windows-installer.ps1` build the packages; `make-icons.sh` renders the icon. |
 | `docs` | Roadmap; architecture decisions in `docs/adr`. |
 
 ## License

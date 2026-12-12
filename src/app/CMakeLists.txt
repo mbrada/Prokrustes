@@ -36,5 +36,6 @@ target_link_libraries(bleedbuddy_ui
 
 qt_add_executable(bleedbuddy WIN32 main.cpp)
 target_link_libraries(bleedbuddy PRIVATE BleedBuddy::Ui bb_project_options)
+bb_windows_resources(bleedbuddy "BleedBuddy print layout studio")
 
 install(TARGETS bleedbuddy RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

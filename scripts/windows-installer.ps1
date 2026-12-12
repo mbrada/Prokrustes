@@ -1,0 +1,121 @@
+# SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+<#
+.SYNOPSIS
+Builds the Windows installer, BleedBuddy-<version>-x64-setup.exe.
+
+.DESCRIPTION
+A release build installed into a staging folder together with the MSVC runtime, Qt
+deployed next to the programs by windeployqt, and NSIS packing it all with
+packaging/windows/bleedbuddy.nsi, plus the list of files its uninstaller removes.
+
+Run it from a Visual Studio x64 developer prompt. Qt comes from $env:QT_ROOT_DIR (as
+install-qt-action sets it) or the qmake on PATH; give it a Qt with qtimageformats, for
+TIFF and WebP pictures. makensis comes from PATH or the folder NSIS installs into.
+lcms2 and qpdf come from vcpkg: set CMAKE_TOOLCHAIN_FILE to vcpkg's toolchain file.
+
+The version is the tag on HEAD without its "v", else <project version>-<commit>;
+$env:BB_VERSION overrides it.
+
+.PARAMETER Output
+Folder for the installer, build\installer by default.
+
+.PARAMETER CMakeArgs
+More arguments for configuring, such as '-DVCPKG_TARGET_TRIPLET=x64-windows-static-md'.
+
+.EXAMPLE
+scripts\windows-installer.ps1 -CMakeArgs '-DVCPKG_TARGET_TRIPLET=x64-windows-static-md'
+#>
+param(
+    [string]$Output = '',
+    [string[]]$CMakeArgs = @()
+)
+$ErrorActionPreference = 'Stop'
+
+# Runs a program and stops when it fails.
+function Invoke-Checked {
+    $program, $arguments = $args
+    & $program @arguments
+    if ($LASTEXITCODE -ne 0) { throw "$program failed with exit code $LASTEXITCODE" }
+}
+
+# Runs a program for its output, stderr included, as text; Windows PowerShell would stop
+# at the first line on stderr. $LASTEXITCODE tells how it ended.
+function Get-Output {
+    $ErrorActionPreference = 'Continue'
+    $program, $arguments = $args
+    & $program @arguments 2>&1 | ForEach-Object { "$_" }
+}
+
+$root = Split-Path -Parent $PSScriptRoot
+if (-not $Output) { $Output = Join-Path $root 'build\installer' }
+New-Item -ItemType Directory -Force $Output | Out-Null
+$Output = (Resolve-Path $Output).Path
+$build = Join-Path $root 'build\installer-release'
+$stage = Join-Path $Output 'stage'
+
+$qmake = if ($env:QT_ROOT_DIR) { Join-Path $env:QT_ROOT_DIR 'bin\qmake.exe' }
+         else { (Get-Command qmake -ErrorAction SilentlyContinue).Source }
+if (-not $qmake -or -not (Test-Path $qmake)) {
+    throw "No qmake: set QT_ROOT_DIR or put Qt's bin folder on PATH."
+}
+$qtPrefix = & $qmake -query QT_INSTALL_PREFIX
+$windeployqt = Join-Path (& $qmake -query QT_INSTALL_BINS) 'windeployqt.exe'
+Write-Output "Qt $(& $qmake -query QT_VERSION) from $qtPrefix"
+
+$makensis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+if (-not $makensis) {
+    $makensis = @(${env:ProgramFiles(x86)}, $env:ProgramFiles) |
+        ForEach-Object { Join-Path $_ 'NSIS\makensis.exe' } |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $makensis) { throw 'No makensis: install NSIS from https://nsis.sourceforge.io.' }
+
+$projectVersion = (Select-String -Path (Join-Path $root 'CMakeLists.txt') `
+    -Pattern '^\s+VERSION (\d+\.\d+\.\d+)$').Matches[0].Groups[1].Value
+$version = $env:BB_VERSION
+if (-not $version) {
+    $tag = Get-Output git -C $root describe --tags --exact-match --match 'v*'
+    if ($LASTEXITCODE -eq 0 -and $tag) {
+        $version = $tag.Substring(1)
+    } else {
+        $version = "$projectVersion-$(git -C $root rev-parse --short HEAD)"
+    }
+}
+Write-Output "BleedBuddy $version"
+
+Invoke-Checked cmake -S $root -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+    -DBUILD_TESTING=OFF "-DCMAKE_PREFIX_PATH=$qtPrefix" @CMakeArgs
+Invoke-Checked cmake --build $build
+if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+Invoke-Checked cmake --install $build --prefix $stage
+$bin = Join-Path $stage 'bin'
+
+# Qt next to the programs. Left out: Qt's own translations, as BleedBuddy speaks English
+# only so far, the software OpenGL it never draws with, the shader compilers Windows
+# has, and the Visual C++ Redistributable, as CMake installs its DLLs.
+$options = @('--release', '--no-translations', '--no-opengl-sw', '--no-system-d3d-compiler',
+             '--no-compiler-runtime')
+if ((Get-Output $windeployqt --help) -match '--no-system-dxc-compiler') {
+    $options += '--no-system-dxc-compiler'
+}
+Invoke-Checked $windeployqt @options (Join-Path $bin 'bleedbuddy.exe') `
+    (Join-Path $bin 'bleedbuddy-cli.exe')
+
+# What the uninstaller removes: every file installed, then the folders, deepest first.
+$files = Get-ChildItem -Recurse -File $bin | ForEach-Object { $_.FullName.Substring($bin.Length + 1) }
+$folders = Get-ChildItem -Recurse -Directory $bin |
+    ForEach-Object { $_.FullName.Substring($bin.Length + 1) } |
+    Sort-Object -Property Length -Descending
+$list = Join-Path $Output 'uninstall-files.nsh'
+$lines = @('; Written by scripts/windows-installer.ps1: what the uninstaller removes.') +
+    @($files | ForEach-Object { "Delete `"`$INSTDIR\$_`"" }) +
+    @($folders | ForEach-Object { "RMDir `"`$INSTDIR\$_`"" })
+[System.IO.File]::WriteAllLines($list, [string[]]$lines, [System.Text.UTF8Encoding]::new($true))
+
+$setup = Join-Path $Output "BleedBuddy-$version-x64-setup.exe"
+Invoke-Checked $makensis /V3 "/DVERSION=$version" "/DPRODUCT_VERSION=$projectVersion" `
+    "/DSTAGE=$bin" "/DUNINSTALL_LIST=$list" "/DOUTFILE=$setup" `
+    (Join-Path $root 'packaging\windows\bleedbuddy.nsi')
+Write-Output $setup

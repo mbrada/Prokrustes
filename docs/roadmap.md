@@ -195,7 +195,16 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 
 ## Phase 6: packaging and translations (ongoing)
 
-- [ ] Windows: `windeployqt` and an installer (Inno Setup or WiX), built by CI.
+- [x] Windows: `windeployqt` and an installer (Inno Setup or WiX), built by CI. NSIS instead,
+      as the user chose (2026-12-12): `scripts/windows-installer.ps1` installs a release build
+      with the MSVC runtime (`InstallRequiredSystemLibraries`) into a staging folder, deploys
+      Qt with windeployqt and packs it with `packaging/windows/bleedbuddy.nsi`, English and
+      Czech: all users, Program Files, Start menu, optional desktop shortcut and `.bbjob`
+      type, *Open with* for pictures, Apps & features entry; an update first runs the old
+      uninstaller, and the uninstaller removes only the files listed when it was built. The
+      programs carry the icon and version details (`packaging/windows/resources.rc.in`).
+      CI (`packages.yml`) installs it silently, checks every imported DLL, runs both
+      programs and uninstalls it; a tag puts it on the release next to the AppImage.
 - [x] Linux: AppImage or Flatpak with a `.desktop` file and an icon. An AppImage, built by
       `scripts/appimage.sh` with linuxdeploy and its Qt plugin, on Ubuntu 22.04 in CI
       (`packages.yml`) with Qt 6.12, its Wayland plugin and TIFF and WebP; every push to `main`

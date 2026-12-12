@@ -39,6 +39,19 @@ else()
     target_compile_options(bb_project_options INTERFACE -Wall -Wextra -Wpedantic)
 endif()
 
+# The icon and the version details of a Windows program (packaging/windows/resources.rc.in).
+function(bb_windows_resources target description)
+    if(NOT WIN32)
+        return()
+    endif()
+    set(BB_RC_NAME ${target})
+    set(BB_RC_DESCRIPTION "${description}")
+    set(BB_RC_ICON ${PROJECT_SOURCE_DIR}/src/app/icons/bleedbuddy.ico)
+    configure_file(${PROJECT_SOURCE_DIR}/packaging/windows/resources.rc.in
+        ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc @ONLY)
+    target_sources(${target} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc)
+endfunction()
+
 add_subdirectory(src/core)
 add_subdirectory(src/render)
 add_subdirectory(src/batch)
@@ -46,6 +59,12 @@ add_subdirectory(src/app)
 add_subdirectory(src/cli)
 if(UNIX AND NOT APPLE)
     add_subdirectory(packaging/linux)
+endif()
+if(MSVC)
+    # The C++ runtime goes next to the programs, which then run without the Visual C++
+    # Redistributable installed; scripts/windows-installer.ps1 packs them with Qt.
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ${CMAKE_INSTALL_BINDIR})
+    include(InstallRequiredSystemLibraries)
 endif()
 
 if(BUILD_TESTING)

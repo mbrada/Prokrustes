@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Builds the packages: the Linux AppImage. Every push to main keeps it as a workflow
-# artifact; a tag v<version> also puts it on the GitHub release of that tag, which it
-# creates when there is none yet.
+# Builds the packages: the Linux AppImage and the Windows installer. Every push to main
+# keeps them as workflow artifacts; a tag v<version> also puts them on the GitHub release
+# of that tag, which it creates when there is none yet.
 name: Packages
 
 on:
@@ -24,8 +24,6 @@ jobs:
     # An AppImage needs the glibc it was built with or a newer one, so this is the
     # oldest Ubuntu GitHub offers: it runs on Ubuntu 22.04, Debian 12 and newer.
     runs-on: ubuntu-22.04
-    permissions:
-      contents: write # the release, for tags
     steps:
       - uses: actions/checkout@v7
 
@@ -73,12 +71,126 @@ jobs:
           path: build/appimage/BleedBuddy-*-x86_64.AppImage
           if-no-files-found: error
 
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: lukka/get-cmake@v4.5.1
+
+      # The newest Qt aqtinstall can read on Windows (see ci.yml); qtimageformats for TIFF
+      # and WebP pictures.
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.10.*"
+          arch: win64_msvc2022_64
+          modules: qtimageformats
+          cache: true
+
+      # cl.exe, and dumpbin for the check below.
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      # vcpkg builds lcms2 and qpdf, statically; the packages CI built are kept between runs.
+      - name: Restore vcpkg packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+          restore-keys: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-
+
+      - name: Use vcpkg
+        shell: pwsh
+        run: |
+          $cache = "${{ github.workspace }}/vcpkg-cache"
+          New-Item -ItemType Directory -Force $cache | Out-Null
+          "CMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" >> $env:GITHUB_ENV
+          "VCPKG_BINARY_SOURCES=clear;files,$cache,readwrite" >> $env:GITHUB_ENV
+
+      - name: NSIS
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and
+              -not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis --yes --no-progress
+          }
+
+      - name: Build the installer
+        shell: pwsh
+        run: scripts/windows-installer.ps1 -CMakeArgs '-DVCPKG_TARGET_TRIPLET=x64-windows-static-md'
+
+      # A silent install into a folder with a space in its name; every DLL the programs
+      # and the platform plugin import is there or part of Windows; both programs run from
+      # there; a silent uninstall leaves nothing behind.
+      - name: Try the installer
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $setup = (Get-Item build/installer/BleedBuddy-*-x64-setup.exe).FullName
+          $dir = 'C:\BleedBuddy test'
+          $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BleedBuddy'
+          # NSIS takes /D= last and unquoted.
+          $p = Start-Process $setup -ArgumentList "/S /D=$dir" -Wait -PassThru
+          if ($p.ExitCode) { throw "setup: exit code $($p.ExitCode)" }
+          Get-ItemProperty $key | Format-List DisplayName, DisplayVersion, InstallLocation, EstimatedSize
+          foreach ($file in 'platforms\qwindows.dll', 'imageformats\qtiff.dll',
+                            'imageformats\qwebp.dll', 'vcruntime140.dll', 'LICENSE.txt') {
+            if (-not (Test-Path (Join-Path $dir $file))) { throw "not installed: $file" }
+          }
+          foreach ($binary in 'bleedbuddy.exe', 'bleedbuddy-cli.exe', 'platforms\qwindows.dll') {
+            $dlls = dumpbin /dependents (Join-Path $dir $binary) |
+              Select-String '^\s+(\S+\.dll)$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+            foreach ($dll in $dlls) {
+              if ($dll -like 'api-ms-win-*' -or $dll -like 'ext-ms-*') { continue }
+              if (-not (Test-Path (Join-Path $dir $dll)) -and
+                  -not (Test-Path (Join-Path $env:WINDIR "System32\$dll"))) {
+                throw "$binary needs $dll"
+              }
+            }
+          }
+          & "$dir\bleedbuddy-cli.exe" --version
+          & "$dir\bleedbuddy-cli.exe" calibration -o calibration.pdf
+          if ($LASTEXITCODE) { throw "bleedbuddy-cli: exit code $LASTEXITCODE" }
+          # The window program prints its version instead of showing a message box.
+          $env:QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES = 1
+          $p = Start-Process "$dir\bleedbuddy.exe" -ArgumentList '--version' -Wait -PassThru `
+            -NoNewWindow -RedirectStandardOutput gui-version.txt
+          Get-Content gui-version.txt
+          if ($p.ExitCode -or -not (Select-String -Quiet 'BleedBuddy' gui-version.txt)) {
+            throw "bleedbuddy: exit code $($p.ExitCode)"
+          }
+          # With _?= the uninstaller waits, and stays: it cannot delete itself.
+          $p = Start-Process "$dir\uninstall.exe" -ArgumentList "/S _?=$dir" -Wait -PassThru
+          if ($p.ExitCode) { throw "uninstall: exit code $($p.ExitCode)" }
+          $left = Get-ChildItem -Recurse $dir | Where-Object Name -ne 'uninstall.exe'
+          if ($left) { $left.FullName; throw 'files left after uninstalling' }
+          if (Test-Path $key) { throw 'uninstall key left' }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BleedBuddy-Windows-installer
+          path: build/installer/BleedBuddy-*-x64-setup.exe
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: github.ref_type == 'tag'
+    needs: [appimage, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+
       - name: Release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           tag=$GITHUB_REF_NAME
           gh release view "$tag" >/dev/null 2>&1 ||
             gh release create "$tag" --verify-tag --title "BleedBuddy ${tag#v}" --generate-notes
-          gh release upload "$tag" build/appimage/BleedBuddy-*-x86_64.AppImage --clobber
+          gh release upload "$tag" packages/* --clobber
