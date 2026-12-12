@@ -37,7 +37,7 @@ jobs:
             os: ubuntu-latest
             qt: "6.12.*"
             arch: linux_gcc_64
-            cmake_args: -DBB_WITH_QTPDF=OFF
+            cmake_args: -DCS_WITH_QTPDF=OFF
           # aqtinstall 3.3 cannot read the Windows repository layout of Qt 6.11 and
           # later yet; move up once a release can.
           - name: Windows MSVC, Qt 6.10

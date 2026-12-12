@@ -100,8 +100,8 @@ Requirements: a C++20 compiler, CMake 3.25+, Ninja, Qt 6.8 or newer
 (Core, Gui, Widgets, PrintSupport, Concurrent, Svg, Test), lcms2 2.8 or newer, which converts
 pictures to CMYK ([ADR 0003](docs/adr/0003-colour-management.md)), and qpdf 10.6 or newer, which
 writes exact trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md);
-configure with `-DBB_WITH_QPDF=OFF` to build without it). Qt PDF renders PDF pages used as
-pictures (configure with `-DBB_WITH_QTPDF=OFF` to build without; SVG drawings still work).
+configure with `-DCS_WITH_QPDF=OFF` to build without it). Qt PDF renders PDF pages used as
+pictures (configure with `-DCS_WITH_QTPDF=OFF` to build without; SVG drawings still work).
 The translations need Qt Linguist (LinguistTools); without it the build warns and the
 program speaks English only.
 

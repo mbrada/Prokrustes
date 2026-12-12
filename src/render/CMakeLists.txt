@@ -58,7 +58,7 @@ if(CS_WITH_QPDF)
     if(NOT qpdf_FOUND AND NOT QPDF_FOUND)
         message(FATAL_ERROR "qpdf was not found. Install it (Debian, Ubuntu: libqpdf-dev; "
                             "Windows: vcpkg with this project's vcpkg.json) or configure "
-                            "with -DBB_WITH_QPDF=OFF to write PDFs without bleed boxes.")
+                            "with -DCS_WITH_QPDF=OFF to write PDFs without bleed boxes.")
     endif()
     # Debian's qpdf provides a shared qpdf::libqpdf; vcpkg's static build may name its
     # target either way.

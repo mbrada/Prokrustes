@@ -35,7 +35,7 @@ if(CS_WITH_QTPDF)
     if(NOT Qt6Pdf_FOUND)
         message(FATAL_ERROR "Qt PDF was not found. Install it (Debian, Ubuntu: qt6-pdf-dev; "
                             "Qt's installer or aqtinstall: the qtpdf module) or configure "
-                            "with -DBB_WITH_QTPDF=OFF to build without PDF sources.")
+                            "with -DCS_WITH_QTPDF=OFF to build without PDF sources.")
     endif()
 endif()
 
