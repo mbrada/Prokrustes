@@ -51,7 +51,8 @@ void setBoxes(QPDFPageObjectHelper &page, const core::Sheet &sheet)
     QPDFObjectHandle object = page.getObjectHandle();
     PageSpace space;
     space.top = page.getMediaBox().getArrayAsRectangle().ury;
-    if (const QPDFObjectHandle unit = object.getKey("/UserUnit"); unit.isNumber())
+    // Not const: qpdf before 11 has no const accessors.
+    if (QPDFObjectHandle unit = object.getKey("/UserUnit"); unit.isNumber())
         space.userUnit = unit.getNumericValue();
 
     const QRectF whole(QPointF(0.0, 0.0), sheet.size);
@@ -75,7 +76,7 @@ void setBoxes(QPDFPageObjectHelper &page, const core::Sheet &sheet)
 // every page starts by selecting "/CSp"; in the CMYK colour model nothing paints in it.
 void useCmykForRgb(QPDFPageObjectHelper &page)
 {
-    const QPDFObjectHandle resources = page.getAttribute("/Resources", false);
+    QPDFObjectHandle resources = page.getAttribute("/Resources", false);
     if (!resources.isDictionary())
         return;
     QPDFObjectHandle spaces = resources.getKey("/ColorSpace");
@@ -131,7 +132,8 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
         QPDFWriter writer(pdf);
         writer.setOutputMemory();
         writer.write();
-        const std::shared_ptr<Buffer> buffer = writer.getBufferSharedPointer();
+        // A std::shared_ptr, or a PointerHolder before qpdf 11.
+        const auto buffer = writer.getBufferSharedPointer();
 
         QSaveFile out(path);
         if (!out.open(QIODevice::WriteOnly))
