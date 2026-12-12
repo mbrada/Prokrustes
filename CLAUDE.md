@@ -14,6 +14,12 @@ Tests run with `QT_QPA_PLATFORM=offscreen`. Set `BB_TEST_ARTIFACTS=<dir>` to sav
 of the main window from `tst_mainwindow`. Check PDF output with `pdfinfo`, `qpdf --check` and
 `pdftoppm -png` when rendering changes.
 
+Packages: `scripts/appimage.sh` builds the Linux AppImage, and `.github/workflows/packages.yml`
+does so on Ubuntu 22.04 for every push and puts it on the release of a `v*` tag.
+`packaging/linux` holds the desktop entry, AppStream metadata and job file type, named by the
+application id `cz.miloslavbrada.BleedBuddy`. After editing `src/app/icons/bleedbuddy.svg`,
+run `scripts/make-icons.sh` and commit the PNGs.
+
 ## Git and CI
 
 `origin` is the public repository github.com/mbrada/BleedBuddy. Push `main` after every merge.

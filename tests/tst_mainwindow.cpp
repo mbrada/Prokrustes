@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "app/application.h"
 #include "app/imagelist.h"
 #include "app/lengthspinbox.h"
 #include "app/mainwindow.h"
@@ -143,6 +144,7 @@ private slots:
     void appliesBuiltInPresets();
     void savesAndDeletesPresets();
     void savesAndOpensJobs();
+    void applicationIcon();
 };
 
 void TestMainWindow::opensImageAndPlansPoster()
@@ -887,4 +889,19 @@ void TestMainWindow::savesAndOpensJobs()
 }
 
 QTEST_MAIN(TestMainWindow)
+// Every size of the icon is built in and drawn at that size, and the id names the
+// desktop file and the icon in packaging/linux.
+void TestMainWindow::applicationIcon()
+{
+    const QIcon icon = bb::app::applicationIcon();
+    const QList<QSize> sizes = icon.availableSizes();
+    for (const int size : {16, 24, 32, 48, 64, 128, 256, 512}) {
+        const QImage image(QStringLiteral(":/bleedbuddy/icons/bleedbuddy-%1.png").arg(size));
+        QCOMPARE(image.size(), QSize(size, size));
+        QVERIFY(image.hasAlphaChannel());
+        QVERIFY(sizes.contains(QSize(size, size)));
+    }
+    QCOMPARE(bb::app::applicationId(), QStringLiteral("cz.miloslavbrada.BleedBuddy"));
+}
+
 #include "tst_mainwindow.moc"

@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Desktop Entry]
+Type=Application
+Name=BleedBuddy
+GenericName=Print Layout
+Comment=Lay out posters, photos, grids and contact sheets for print, with bleeds and crop marks
+Exec=bleedbuddy %F
+Icon=cz.miloslavbrada.BleedBuddy
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;Qt;
+Keywords=poster;tiling;print;bleed;crop marks;contact sheet;photo grid;PDF;CMYK;
+MimeType=image/jpeg;image/png;image/tiff;image/webp;image/bmp;application/x-bleedbuddy-job;
+StartupWMClass=BleedBuddy

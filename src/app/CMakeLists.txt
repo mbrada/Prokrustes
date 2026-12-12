@@ -3,6 +3,7 @@
 
 # The UI lives in a library so tests can drive it; main.cpp stays thin.
 add_library(bleedbuddy_ui STATIC
+    application.cpp application.h
     batchdialog.cpp batchdialog.h
     contactpanel.cpp contactpanel.h
     cropdialog.cpp cropdialog.h
@@ -19,6 +20,15 @@ add_library(bleedbuddy_ui STATIC
     printing.cpp printing.h
 )
 add_library(BleedBuddy::Ui ALIAS bleedbuddy_ui)
+
+# The window icon; scripts/make-icons.sh renders the PNGs from icons/bleedbuddy.svg.
+set(bb_icons ${BB_ICON_SIZES})
+list(TRANSFORM bb_icons PREPEND icons/bleedbuddy-)
+list(TRANSFORM bb_icons APPEND .png)
+qt_add_resources(bleedbuddy_ui "icons"
+    PREFIX "/bleedbuddy/icons"
+    BASE icons
+    FILES ${bb_icons})
 
 target_link_libraries(bleedbuddy_ui
     PUBLIC BleedBuddy::Batch Qt6::Widgets Qt6::PrintSupport Qt6::Concurrent

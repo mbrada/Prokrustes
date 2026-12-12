@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz> -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- BleedBuddy job files (src/batch/jobfile.h), so a file manager opens them in BleedBuddy. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-bleedbuddy-job">
+    <comment>BleedBuddy job</comment>
+    <sub-class-of type="application/json"/>
+    <icon name="cz.miloslavbrada.BleedBuddy"/>
+    <glob pattern="*.bbjob"/>
+  </mime-type>
+</mime-info>

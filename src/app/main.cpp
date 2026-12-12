@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "app/application.h"
 #include "app/mainwindow.h"
 
 #include <QApplication>
@@ -14,7 +15,8 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName(QStringLiteral("BleedBuddy"));
     QApplication::setApplicationName(QStringLiteral("BleedBuddy"));
     QApplication::setApplicationVersion(QStringLiteral(BLEEDBUDDY_VERSION));
-    QApplication::setDesktopFileName(QStringLiteral("bleedbuddy"));
+    QApplication::setDesktopFileName(bb::app::applicationId());
+    QApplication::setWindowIcon(bb::app::applicationIcon());
 
     QCommandLineParser parser;
     parser.setApplicationDescription(

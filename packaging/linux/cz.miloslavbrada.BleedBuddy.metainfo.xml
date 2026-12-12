@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz> -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- AppStream metadata for software centres. AppStream wants the metadata itself under a
+     permissive licence, hence CC0 here and GPL for the program. -->
+<component type="desktop-application">
+  <id>cz.miloslavbrada.BleedBuddy</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>BleedBuddy</name>
+  <summary>Lay out posters, photos and contact sheets for print</summary>
+  <developer id="cz.miloslavbrada">
+    <name>Miloslav Brada</name>
+  </developer>
+
+  <description>
+    <p>
+      BleedBuddy is a print layout studio for the jobs between a photo printer and DTP
+      software: posters tiled across ordinary sheets, single photos at an exact size, photo
+      grids and contact sheets, with bleeds, crop marks and registration marks.
+    </p>
+    <ul>
+      <li>Posters over several sheets, with overlap guides and sheet labels for gluing</li>
+      <li>Photos at exact print sizes, with fit, fill, rotation and a crop editor</li>
+      <li>Photo grids and contact sheets with shared crop marks and captions</li>
+      <li>Exact bleed, trim and media boxes in the PDF</li>
+      <li>CMYK PDF/X-4 for a print shop, with built-in FOGRA39 and FOGRA47 profiles or the
+        shop's own, and a soft proof with gamut warning</li>
+      <li>Printing at actual size, presets, batches and job files</li>
+      <li>bleedbuddy-cli for the same layouts from the command line</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">cz.miloslavbrada.BleedBuddy.desktop</launchable>
+  <url type="homepage">https://bleedbuddy.miloslavbrada.cz/</url>
+  <url type="bugtracker">https://github.com/mbrada/BleedBuddy/issues</url>
+  <url type="vcs-browser">https://github.com/mbrada/BleedBuddy</url>
+
+  <provides>
+    <binary>bleedbuddy</binary>
+    <binary>bleedbuddy-cli</binary>
+    <mediatype>application/x-bleedbuddy-job</mediatype>
+  </provides>
+  <categories>
+    <category>Graphics</category>
+  </categories>
+  <keywords>
+    <keyword>poster</keyword>
+    <keyword>bleed</keyword>
+    <keyword>crop marks</keyword>
+    <keyword>contact sheet</keyword>
+    <keyword>PDF/X</keyword>
+  </keywords>
+  <content_rating type="oars-1.1"/>
+</component>

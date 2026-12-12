@@ -42,11 +42,30 @@ Screenshots and an overview are on the website,
   default: larger photos are reduced to it, so a PDF stays as small as the print allows)*
 - **Cross-platform** — native on Linux and Windows.
 
+## Installing
+
+On Linux, the AppImage runs without installing, on x86-64 systems from Ubuntu 22.04 and
+Debian 12 on: download `BleedBuddy-<version>-x86_64.AppImage` from
+[Releases](https://github.com/mbrada/BleedBuddy/releases), make it executable and start it.
+With `cli` as its first argument it runs the command line program, and so does a link to it
+named `bleedbuddy-cli`:
+
+```sh
+chmod +x BleedBuddy-*-x86_64.AppImage
+./BleedBuddy-*-x86_64.AppImage                                  # the window
+./BleedBuddy-*-x86_64.AppImage cli photo photo.jpg -o photo.pdf
+ln -s "$PWD"/BleedBuddy-*-x86_64.AppImage ~/.local/bin/bleedbuddy-cli
+```
+
+Every push to `main` builds one too, kept for a while as an artifact of the
+[Packages workflow](https://github.com/mbrada/BleedBuddy/actions/workflows/packages.yml).
+A Windows installer is planned.
+
 ## Building
 
 Requirements: a C++20 compiler, CMake 3.25+, Ninja, Qt 6.8 or newer
 (Core, Gui, Widgets, PrintSupport, Concurrent, Test), lcms2 2.8 or newer, which converts
-pictures to CMYK ([ADR 0003](docs/adr/0003-colour-management.md)), and qpdf 11 or newer, which
+pictures to CMYK ([ADR 0003](docs/adr/0003-colour-management.md)), and qpdf 10.6 or newer, which
 writes exact trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md);
 configure with `-DBB_WITH_QPDF=OFF` to build without it).
 
@@ -66,7 +85,10 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-Run the app with `build/debug/src/app/bleedbuddy [image]`.
+Run the app with `build/debug/src/app/bleedbuddy [image]`. On Linux,
+`cmake --install build/release --prefix ~/.local` (after a release build) installs both
+programs with a menu entry, the icon and the job file type, and `scripts/appimage.sh` builds
+the AppImage from a Qt given by `QMAKE`; see the comment at its top.
 
 Before sending a change, `scripts/check.sh` (Linux) builds and tests it as CI does: with
 Qt 6.8, which it installs into `~/Qt` through [uv](https://docs.astral.sh/uv/) and
@@ -121,7 +143,8 @@ See `bleedbuddy-cli --help`.
 | `src/app` | Qt Widgets application (`bleedbuddy`). |
 | `src/cli` | Command-line tool (`bleedbuddy-cli`). |
 | `tests` | Qt Test unit and smoke tests. |
-| `scripts` | `check.sh`: the checks to run before a push. |
+| `packaging` | Linux desktop entry, AppStream metadata, job file type and the AppImage's entry point. |
+| `scripts` | `check.sh`: the checks to run before a push; `appimage.sh`; `make-icons.sh` renders the icon. |
 | `docs` | Roadmap; architecture decisions in `docs/adr`. |
 
 ## License

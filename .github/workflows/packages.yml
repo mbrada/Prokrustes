@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Builds the packages: the Linux AppImage. Every push to main keeps it as a workflow
+# artifact; a tag v<version> also puts it on the GitHub release of that tag, which it
+# creates when there is none yet.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  appimage:
+    name: Linux AppImage
+    # An AppImage needs the glibc it was built with or a newer one, so this is the
+    # oldest Ubuntu GitHub offers: it runs on Ubuntu 22.04, Debian 12 and newer.
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write # the release, for tags
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: lukka/get-cmake@v4.5.1
+
+      # qtwayland for Wayland sessions, whose window decorations need qtsvg;
+      # qtimageformats for TIFF and WebP pictures.
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.12.*"
+          arch: linux_gcc_64
+          archives: qtbase icu qtwayland qtsvg
+          modules: qtimageformats
+          cache: true
+
+      - name: Libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libqpdf-dev liblcms2-dev poppler-utils \
+            libwayland-client0 libwayland-cursor0 libwayland-egl1
+
+      - name: Build the AppImage
+        run: scripts/appimage.sh build/appimage
+
+      # Both programs start from the AppImage and find their Qt plugins, and the
+      # command line one writes a PDF without a display.
+      - name: Try the AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          app=$(echo build/appimage/BleedBuddy-*-x86_64.AppImage)
+          plugins=build/appimage/AppDir/usr/plugins
+          ls "$plugins/platforms/libqxcb.so" "$plugins/platforms/libqwayland.so" \
+             "$plugins/imageformats/libqtiff.so" "$plugins/imageformats/libqwebp.so"
+          QT_QPA_PLATFORM=offscreen "$app" --version
+          "$app" cli --version
+          "$app" cli calibration -o calibration.pdf
+          pdfinfo calibration.pdf
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BleedBuddy-AppImage
+          path: build/appimage/BleedBuddy-*-x86_64.AppImage
+          if-no-files-found: error
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$GITHUB_REF_NAME
+          gh release view "$tag" >/dev/null 2>&1 ||
+            gh release create "$tag" --verify-tag --title "BleedBuddy ${tag#v}" --generate-notes
+          gh release upload "$tag" build/appimage/BleedBuddy-*-x86_64.AppImage --clobber

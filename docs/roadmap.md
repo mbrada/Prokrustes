@@ -196,7 +196,16 @@ Every step is one commit with tests; the build and `ctest` stay green on Linux a
 ## Phase 6: packaging and translations (ongoing)
 
 - [ ] Windows: `windeployqt` and an installer (Inno Setup or WiX), built by CI.
-- [ ] Linux: AppImage or Flatpak with a `.desktop` file and an icon.
+- [x] Linux: AppImage or Flatpak with a `.desktop` file and an icon. An AppImage, built by
+      `scripts/appimage.sh` with linuxdeploy and its Qt plugin, on Ubuntu 22.04 in CI
+      (`packages.yml`) with Qt 6.12, its Wayland plugin and TIFF and WebP; every push to `main`
+      keeps it as an artifact, a tag `v*` puts it on the release. `cli` as the first argument,
+      or a link named `bleedbuddy-cli`, runs the command line program. The icon (a page on a
+      fan of sheets bleeding past crop marks) is `src/app/icons/bleedbuddy.svg`, rendered to
+      PNGs by `scripts/make-icons.sh`, also the window icon. `cmake --install` puts the desktop
+      entry, the icon, AppStream metadata and the job file type under the prefix; the
+      application id is `cz.miloslavbrada.BleedBuddy`. qpdf 10.6 without a CMake package is
+      found through pkg-config.
 - [ ] Translations with `qt_add_translations`, Czech first; UI strings already go through `tr()`.
 - [ ] Very large sources: tiled loading with libvips (LGPL-2.1+) only if `QImage` memory use
       becomes a real problem (20 000 × 15 000 px is about 1.2 GB).

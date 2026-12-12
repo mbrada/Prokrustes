@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz> -->
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <!-- The BleedBuddy icon: a page on a fan of sheets that bleed past the crop marks.
+       scripts/make-icons.sh renders the PNGs from it; below 64 px it leaves out the
+       group "marks" and crops to the sheets. -->
+  <defs>
+    <linearGradient id="cool" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#42bcd1"/><stop offset="1" stop-color="#358ec6"/>
+    </linearGradient>
+    <linearGradient id="warm" x1="0" y1="0.2" x2="1" y2="0.8">
+      <stop offset="0" stop-color="#fa7469"/><stop offset="0.5" stop-color="#f8b948"/>
+      <stop offset="1" stop-color="#fbd74d"/>
+    </linearGradient>
+    <linearGradient id="coral" x1="0" y1="1" x2="0.6" y2="0">
+      <stop offset="0" stop-color="#f25f7a"/><stop offset="1" stop-color="#fa7469"/>
+    </linearGradient>
+  </defs>
+  <g id="sheets">
+    <rect x="62" y="48" width="160" height="178" rx="14" fill="#254564" transform="rotate(12 142 137)"/>
+    <rect x="62" y="30" width="160" height="178" rx="14" fill="url(#warm)" transform="rotate(9 142 119)"/>
+    <rect x="34" y="42" width="160" height="178" rx="14" fill="url(#cool)" transform="rotate(-13 114 131)"/>
+    <rect x="44" y="56" width="150" height="172" rx="14" fill="url(#coral)" transform="rotate(-5 119 142)"/>
+    <rect x="48" y="36" width="140" height="150" rx="14" fill="#42bcd1"/>
+    <rect x="92" y="84" width="124" height="140" rx="14" fill="#254564"/>
+  </g>
+  <g id="page" stroke="#213c59" stroke-width="6" stroke-linejoin="round">
+    <path d="M76 54h78l38 38v100a13 13 0 0 1-13 13h-104a13 13 0 0 1-13-13v-125a13 13 0 0 1 13-13z" fill="#fff"/>
+    <path d="M154 54v28a10 10 0 0 0 10 10h28z" fill="#fa7469"/>
+  </g>
+  <g fill="#213c59">
+    <ellipse cx="104" cy="124" rx="6" ry="8"/>
+    <ellipse cx="150" cy="124" rx="6" ry="8"/>
+  </g>
+  <path d="M110 150q17 15 34 0" fill="none" stroke="#213c59" stroke-width="6" stroke-linecap="round"/>
+  <g id="marks" fill="none" stroke="#213c59" stroke-width="2.4" stroke-linecap="round">
+    <path d="M36 6v14M6 36h14M220 6v14M236 36h14M36 250v-14M6 220h14M220 250v-14M236 220h14"/>
+    <circle cx="128" cy="12" r="5"/><path d="M128 3v18M119 12h18"/>
+    <circle cx="128" cy="244" r="5"/><path d="M128 235v18M119 244h18"/>
+    <circle cx="12" cy="128" r="5"/><path d="M3 128h18M12 119v18"/>
+    <circle cx="244" cy="128" r="5"/><path d="M235 128h18M244 119v18"/>
+  </g>
+</svg>

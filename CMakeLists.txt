@@ -23,10 +23,16 @@ include(CTest)
 # afterwards. See docs/adr/0002-pdf-page-boxes.md.
 option(BB_WITH_QPDF "Write exact MediaBox, TrimBox and BleedBox into PDFs (needs qpdf)" ON)
 
+# Names the desktop file, the icon and the AppStream metadata on Linux (packaging/linux).
+set(BB_APP_ID cz.miloslavbrada.BleedBuddy)
+# The PNG icons in src/app/icons, rendered by scripts/make-icons.sh.
+set(BB_ICON_SIZES 16 24 32 48 64 128 256 512)
+
 # Settings shared by every BleedBuddy target.
 add_library(bb_project_options INTERFACE)
 target_compile_definitions(bb_project_options INTERFACE
-    BLEEDBUDDY_VERSION="${PROJECT_VERSION}")
+    BLEEDBUDDY_VERSION="${PROJECT_VERSION}"
+    BLEEDBUDDY_APP_ID="${BB_APP_ID}")
 if(MSVC)
     target_compile_options(bb_project_options INTERFACE /W4 /utf-8)
 else()
@@ -38,6 +44,9 @@ add_subdirectory(src/render)
 add_subdirectory(src/batch)
 add_subdirectory(src/app)
 add_subdirectory(src/cli)
+if(UNIX AND NOT APPLE)
+    add_subdirectory(packaging/linux)
+endif()
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

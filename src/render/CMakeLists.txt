@@ -41,13 +41,23 @@ endif()
 if(BB_WITH_QPDF)
     find_package(qpdf CONFIG QUIET)
     if(NOT qpdf_FOUND)
+        # qpdf before 11 (Ubuntu 22.04, where the AppImage is built) has no CMake
+        # package, only a pkg-config file.
+        find_package(PkgConfig QUIET)
+        if(PkgConfig_FOUND)
+            pkg_check_modules(QPDF QUIET IMPORTED_TARGET libqpdf>=10.6)
+        endif()
+    endif()
+    if(NOT qpdf_FOUND AND NOT QPDF_FOUND)
         message(FATAL_ERROR "qpdf was not found. Install it (Debian, Ubuntu: libqpdf-dev; "
                             "Windows: vcpkg with this project's vcpkg.json) or configure "
                             "with -DBB_WITH_QPDF=OFF to write PDFs without bleed boxes.")
     endif()
     # Debian's qpdf provides a shared qpdf::libqpdf; vcpkg's static build may name its
     # target either way.
-    if(TARGET qpdf::libqpdf)
+    if(NOT qpdf_FOUND)
+        set(qpdf_target PkgConfig::QPDF)
+    elseif(TARGET qpdf::libqpdf)
         set(qpdf_target qpdf::libqpdf)
     else()
         set(qpdf_target qpdf::libqpdf_static)
