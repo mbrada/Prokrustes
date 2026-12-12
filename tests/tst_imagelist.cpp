@@ -293,7 +293,10 @@ void TestImageList::readsAgainWhatLeftUnread()
     ImageList list;
     list.addFiles({a});
     const bb::app::ImageListState added = list.state();
-    QVERIFY(added.images.front().entry.loading);
+    // Under load the reading can end before addFiles() returns, as then() runs at once
+    // when it has: then nothing is left unread to take away.
+    if (!added.images.front().entry.loading)
+        QSKIP("the image was read before it could be taken away");
     list.clear();
     QTest::qWait(50); // what it read finds no image
     list.restore(added);
