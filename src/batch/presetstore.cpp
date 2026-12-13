@@ -163,6 +163,17 @@ std::vector<core::LayoutPreset> builtInPresets()
                              QSizeF(mmToPt(215.9), mmToPt(279.4)), core::inToPt(0.125),
                              QSizeF(core::inToPt(2.625), core::inToPt(1.0)),
                              core::inToPt(0.125)));
+
+    // A5 pages saddle stitched, each half of an A4 sheet whole: at their size in a PDF, a
+    // little smaller to clear the printer's margins when printed. Nothing to trim, so no
+    // crop marks; the fold marks show where room is left.
+    core::LayoutPreset booklet;
+    booklet.name = Tr::tr("A5 booklet on A4");
+    booklet.mode = core::LayoutMode::Booklet;
+    booklet.paperSize = a4;
+    booklet.margins = QMarginsF();
+    booklet.marks.cropMarks = false;
+    presets.push_back(booklet);
     return presets;
 }
 

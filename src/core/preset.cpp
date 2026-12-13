@@ -38,6 +38,7 @@ constexpr Choice<LayoutMode> kModes[] = {
     {"photo", LayoutMode::Photo},
     {"grid", LayoutMode::Grid},
     {"contact", LayoutMode::Contact},
+    {"booklet", LayoutMode::Booklet},
 };
 
 constexpr Choice<OrientationMode> kOrientations[] = {
@@ -90,6 +91,11 @@ constexpr Choice<BackImages> kBackImages[] = {
 constexpr Choice<DuplexFlip> kDuplexFlips[] = {
     {"long-edge", DuplexFlip::LongEdge},
     {"short-edge", DuplexFlip::ShortEdge},
+};
+
+constexpr Choice<Binding> kBindings[] = {
+    {"saddle", Binding::SaddleStitch},
+    {"signatures", Binding::Signatures},
 };
 
 constexpr Choice<CaptionContent> kCaptionContents[] = {
@@ -266,6 +272,15 @@ QJsonObject modeToJson(const LayoutPreset &preset)
         if (!preset.contact.title.isEmpty())
             json[u"title"] = preset.contact.title;
         break;
+    case LayoutMode::Booklet: {
+        const BookletSettings &booklet = preset.booklet;
+        json[u"binding"] = keyOf<Binding>(kBindings, booklet.binding);
+        if (booklet.binding == Binding::Signatures)
+            json[u"sheetsPerSignature"] = booklet.sheetsPerSignature;
+        if (booklet.paperThickness != 0.0)
+            json[u"paperThickness"] = lengthText(booklet.paperThickness);
+        break;
+    }
     }
     return json;
 }
@@ -507,6 +522,14 @@ void readMode(const Reader &json, LayoutPreset &preset)
         reader.text("title", preset.contact.title);
         break;
     }
+    case LayoutMode::Booklet: {
+        const Reader reader = json.nested("booklet");
+        BookletSettings &booklet = preset.booklet;
+        reader.choice<Binding>("binding", kBindings, booklet.binding);
+        reader.count("sheetsPerSignature", booklet.sheetsPerSignature, 1, kMaxSheetsPerSignature);
+        reader.length("paperThickness", booklet.paperThickness, 0.0, kMaxPaperThickness);
+        break;
+    }
     }
 }
 
@@ -582,6 +605,21 @@ std::optional<DuplexFlip> duplexFlipFromKey(QStringView key)
 QStringList duplexFlipKeys()
 {
     return keysOf<DuplexFlip>(kDuplexFlips);
+}
+
+QString bindingKey(Binding binding)
+{
+    return keyOf<Binding>(kBindings, binding);
+}
+
+std::optional<Binding> bindingFromKey(QStringView key)
+{
+    return valueOf<Binding>(kBindings, key);
+}
+
+QStringList bindingKeys()
+{
+    return keysOf<Binding>(kBindings);
 }
 
 QString captionContentKey(CaptionContent content)
@@ -720,7 +758,7 @@ QStringList modeKeys()
 
 bool usesAllImages(LayoutMode mode)
 {
-    return mode == LayoutMode::Grid || mode == LayoutMode::Contact;
+    return mode == LayoutMode::Grid || mode == LayoutMode::Contact || mode == LayoutMode::Booklet;
 }
 
 bool checksResolution(LayoutMode mode)
@@ -780,6 +818,8 @@ MarkSupport markSupport(LayoutMode mode)
         return {true, true, false, false};
     case LayoutMode::Contact:
         return {false, false, false, false};
+    case LayoutMode::Booklet:
+        return {true, true, true, false};
     case LayoutMode::Photo:
     case LayoutMode::Grid:
         break;
@@ -1011,6 +1051,39 @@ ContactPlan planContactSheet(const LayoutPreset &preset, double aspectRatio)
     return planContactSheet(spec, aspectRatio);
 }
 
+BookletPlan planBooklet(const LayoutPreset &preset, int pageCount, double aspectRatio)
+{
+    BookletSpec spec;
+    spec.paperSize = preset.paperSize;
+    spec.margins = preset.margins;
+    spec.orientation = preset.orientation;
+    spec.binding = preset.booklet.binding;
+    spec.sheetsPerSignature = preset.booklet.sheetsPerSignature;
+    spec.paperThickness = preset.booklet.paperThickness;
+    spec.bleed = preset.bleed;
+    spec.markRoom = bookletMarkRoom(preset.marks);
+    return planBooklet(spec, pageCount, aspectRatio);
+}
+
+std::optional<DuplexFlip> presetDuplex(const LayoutPreset &preset, double aspectRatio)
+{
+    switch (preset.mode) {
+    case LayoutMode::Grid:
+        if (preset.grid.backs.isOn())
+            return preset.grid.backs.flip;
+        break;
+    case LayoutMode::Booklet:
+        if (const BookletPlan plan = planBooklet(preset, 1, aspectRatio); plan.isValid())
+            return plan.flip();
+        break;
+    case LayoutMode::Poster:
+    case LayoutMode::Photo:
+    case LayoutMode::Contact:
+        break;
+    }
+    return std::nullopt;
+}
+
 namespace {
 
 Layout layoutWithoutText(const LayoutPreset &preset, const std::vector<GridImage> &images,
@@ -1039,6 +1112,10 @@ Layout layoutWithoutText(const LayoutPreset &preset, const std::vector<GridImage
         const QString title = preset.contact.title.isEmpty() ? folderTitle : preset.contact.title;
         return contactLayout(planContactSheet(preset, typicalAspectRatio(images)), images, title);
     }
+    case LayoutMode::Booklet:
+        return bookletLayout(planBooklet(preset, static_cast<int>(images.size()),
+                                         typicalAspectRatio(images)),
+                             images, preset.marks);
     }
     return {};
 }

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "core/booklet.h"
 #include "core/contact.h"
 #include "core/grid.h"
 #include "core/layout.h"
@@ -26,16 +27,16 @@
 
 namespace pk::core {
 
-enum class LayoutMode { Poster, Photo, Grid, Contact };
+enum class LayoutMode { Poster, Photo, Grid, Contact, Booklet };
 
-// "poster", "photo", "grid", "contact": the commands of the command line, the keys of the
-// window's settings and of preset files.
+// "poster", "photo", "grid", "contact", "booklet": the commands of the command line, the keys
+// of the window's settings and of preset files.
 QString modeKey(LayoutMode mode);
 std::optional<LayoutMode> modeFromKey(QStringView key);
 QStringList modeKeys();
 
-// True for the modes that lay out all images together (grid, contact sheet); posters and
-// photos lay out each image on its own sheets.
+// True for the modes that lay out all images together (grid, contact sheet, booklet);
+// posters and photos lay out each image on its own sheets.
 bool usesAllImages(LayoutMode mode);
 
 // True for the modes whose pictures are prints in their own right, so that a soft one
@@ -61,6 +62,11 @@ QStringList backImagesKeys(); // without "none"
 QString duplexFlipKey(DuplexFlip flip);
 std::optional<DuplexFlip> duplexFlipFromKey(QStringView key);
 QStringList duplexFlipKeys();
+
+// "saddle" and "signatures": a booklet's binding, for preset files and the command line.
+QString bindingKey(Binding binding);
+std::optional<Binding> bindingFromKey(QStringView key);
+QStringList bindingKeys();
 
 // "name", "date", "name-date" and "text" (and "none"), "white", "black" and
 // "black-on-white", and "top-left", "top", …, "bottom-right": for preset files and the
@@ -111,6 +117,8 @@ inline constexpr double kMaxGridGap = mmToPt(100.0);
 inline constexpr double kMaxContactGap = mmToPt(50.0);
 inline constexpr int kMaxCopies = 999;
 inline constexpr double kMaxBackOffset = mmToPt(20.0); // right or down, and left or up
+inline constexpr int kMaxSheetsPerSignature = 16;      // 64 pages; at least 1
+inline constexpr double kMaxPaperThickness = mmToPt(1.0); // thicker than any card
 
 // Whether `value` lies from `minimum` to `maximum`, a little beyond them included, which
 // conversions between units leave.
@@ -177,6 +185,14 @@ struct GridSettings
     BackSettings backs; // for printing both sides
 };
 
+// A booklet of every image as its pages in order (core/booklet.h).
+struct BookletSettings
+{
+    Binding binding = Binding::SaddleStitch;
+    int sheetsPerSignature = kDefaultSheetsPerSignature; // for Binding::Signatures
+    double paperThickness = 0.0; // for creep; 0 for none
+};
+
 struct ContactSettings
 {
     CellSettings cells{GridCells::Count, 4, 5, {mmToPt(90.0), mmToPt(130.0)}, mmToPt(5.0),
@@ -210,6 +226,7 @@ struct LayoutPreset
     PhotoSettings photo;
     GridSettings grid;
     ContactSettings contact;
+    BookletSettings booklet;
 };
 
 // The newest preset format; presetFromJson() reads it and every older one.
@@ -234,6 +251,9 @@ inline constexpr int kPresetVersion = 1;
 // "black" or "black-on-white"} and "watermark": {"text": "PROOF", "colour": "white" or
 // "black", "opacity": 30 (percent)}, each only when it is on; versions that predate them
 // print the pictures without.
+// A booklet has "binding": "saddle" or "signatures", "sheetsPerSignature" for signatures,
+// and "paperThickness" (a length) when its creep is not 0; versions that predate booklets
+// refuse the mode.
 QJsonObject presetToJson(const LayoutPreset &preset);
 
 // A preset from JSON as presetToJson() writes it. Missing values keep their defaults, so
@@ -249,18 +269,26 @@ PosterPlan planPoster(const LayoutPreset &preset, double aspectRatio);
 PhotoPlan planPhoto(const LayoutPreset &preset, double aspectRatio);
 GridPlan planGrid(const LayoutPreset &preset, double aspectRatio);
 ContactPlan planContactSheet(const LayoutPreset &preset, double aspectRatio);
+// A booklet of `pageCount` pages, the first of them of `aspectRatio`.
+BookletPlan planBooklet(const LayoutPreset &preset, int pageCount, double aspectRatio);
 
-// The layout of a preset: every image for a grid or a contact sheet, the first one for a
-// poster or a photo (Placement::image is then 0). A contact sheet shows the captions the
-// images carry and the preset's title, or `folderTitle` when it has none. Photos and grids
-// get the preset's text (addPictureText()), contact sheets its watermark alone
-// (modeText()).
+// How the paper turns over between the two sides of the sheets of `preset`, as the layout's
+// Layout::duplex will say, for setting up a printer before laying out: a grid's backs' edge,
+// a booklet's (bookletFlip()) for pages whose first has `aspectRatio`; nullopt for one side.
+std::optional<DuplexFlip> presetDuplex(const LayoutPreset &preset, double aspectRatio);
+
+// The layout of a preset: every image for a grid, a contact sheet or a booklet, the first
+// one for a poster or a photo (Placement::image is then 0). A contact sheet shows the
+// captions the images carry and the preset's title, or `folderTitle` when it has none. Photos
+// and grids get the preset's text (addPictureText()), contact sheets and booklets its
+// watermark alone (modeText()).
 Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
                     const QString &folderTitle = {});
 
 // Whether a mode prints captions on its pictures (photos and grids) and a watermark
-// (contact sheets too, which have captions of their own under the pictures); posters,
-// whose sheets each hold a part of one picture, print neither.
+// (contact sheets too, which have captions of their own under the pictures, and booklets,
+// whose pages are a document's and get no captions); posters, whose sheets each hold a part
+// of one picture, print neither.
 bool printsCaptions(LayoutMode mode);
 bool printsWatermark(LayoutMode mode);
 // `text` without what `mode` does not print.
@@ -276,7 +304,8 @@ std::vector<int> undatedImages(const Layout &layout, const std::vector<GridImage
 
 // Which of the mark settings every mode shares a mode uses. Posters have neither
 // registration marks nor cut lines: their guides line the sheets up and the overlap is cut
-// by eye. Contact sheets, an overview, are not cut: no bleed and no marks.
+// by eye. Contact sheets, an overview, are not cut: no bleed and no marks. Booklets have no
+// cut lines: they are trimmed folded and stitched, through every sheet at once.
 struct MarkSupport
 {
     bool bleed = true;

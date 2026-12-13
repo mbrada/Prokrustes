@@ -6,6 +6,7 @@ add_library(prokrustes_ui STATIC
     actionicon.cpp actionicon.h
     application.cpp application.h
     batchdialog.cpp batchdialog.h
+    bookletpanel.cpp bookletpanel.h
     contactpanel.cpp contactpanel.h
     cropeditor.cpp cropeditor.h
     editimagedialog.cpp editimagedialog.h

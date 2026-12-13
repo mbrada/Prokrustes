@@ -6,6 +6,7 @@
 #include "app/actionicon.h"
 #include "app/application.h"
 #include "app/batchdialog.h"
+#include "app/bookletpanel.h"
 #include "app/contactpanel.h"
 #include "app/editimagedialog.h"
 #include "app/gridpanel.h"
@@ -639,7 +640,8 @@ QWidget *MainWindow::createSettingsPanel()
     m_modes->setObjectName(QStringLiteral("modes"));
     m_modes->setDocumentMode(true);
     m_modes->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
-    m_panels = {new PosterPanel, new PhotoPanel, new GridPanel, new ContactPanel};
+    m_panels = {new PosterPanel, new PhotoPanel, new GridPanel, new ContactPanel,
+                new BookletPanel};
     for (ModePanel *panel : m_panels) {
         panel->setObjectName(panel->key() + QStringLiteral("Panel"));
         m_modes->addTab(panel, panel->title());

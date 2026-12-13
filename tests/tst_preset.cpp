@@ -78,6 +78,11 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
     case LayoutMode::Contact:
         return sameCells(a.contact.cells, b.contact.cells)
                && a.contact.captions == b.contact.captions && a.contact.title == b.contact.title;
+    case LayoutMode::Booklet:
+        return a.booklet.binding == b.booklet.binding
+               && (a.booklet.binding != Binding::Signatures
+                   || a.booklet.sheetsPerSignature == b.booklet.sheetsPerSignature)
+               && near(a.booklet.paperThickness, b.booklet.paperThickness);
     }
     return false;
 }
@@ -126,23 +131,28 @@ private slots:
 
 void TestPreset::modeKeys()
 {
-    for (LayoutMode mode :
-         {LayoutMode::Poster, LayoutMode::Photo, LayoutMode::Grid, LayoutMode::Contact}) {
+    for (LayoutMode mode : {LayoutMode::Poster, LayoutMode::Photo, LayoutMode::Grid,
+                            LayoutMode::Contact, LayoutMode::Booklet}) {
         QCOMPARE(modeFromKey(modeKey(mode)).value(), mode);
     }
     QCOMPARE(modeKey(LayoutMode::Contact), QStringLiteral("contact"));
+    QCOMPARE(modeKey(LayoutMode::Booklet), QStringLiteral("booklet"));
     QVERIFY(!modeFromKey(u"collage"));
     QVERIFY(!usesAllImages(LayoutMode::Poster));
     QVERIFY(!usesAllImages(LayoutMode::Photo));
     QVERIFY(usesAllImages(LayoutMode::Grid));
     QVERIFY(usesAllImages(LayoutMode::Contact));
+    // A booklet's pages are every image in order, and they print as themselves.
+    QVERIFY(usesAllImages(LayoutMode::Booklet));
+    QVERIFY(checksResolution(LayoutMode::Booklet));
 }
 
 void TestPreset::otherKeys()
 {
     QCOMPARE(pk::core::modeKeys(),
              QStringList({QStringLiteral("poster"), QStringLiteral("photo"),
-                          QStringLiteral("grid"), QStringLiteral("contact")}));
+                          QStringLiteral("grid"), QStringLiteral("contact"),
+                          QStringLiteral("booklet")}));
     QCOMPARE(orientationKeys(), QStringList({QStringLiteral("auto"), QStringLiteral("portrait"),
                                              QStringLiteral("landscape")}));
     for (const QString &key : orientationKeys())
@@ -160,6 +170,11 @@ void TestPreset::otherKeys()
     QCOMPARE(backImagesKeys(), QStringList({QStringLiteral("last"), QStringLiteral("pairs")}));
     QCOMPARE(duplexFlipKeys(),
              QStringList({QStringLiteral("long-edge"), QStringLiteral("short-edge")}));
+    QCOMPARE(bindingKeys(), QStringList({QStringLiteral("saddle"), QStringLiteral("signatures")}));
+    for (const QString &key : bindingKeys())
+        QCOMPARE(bindingKey(bindingFromKey(key).value()), key);
+    QVERIFY(bindingFromKey(u"Signatures") == Binding::Signatures);
+    QVERIFY(!bindingFromKey(u"spiral"));
     // Every position of a photo or a caption, the middle of the sheet too.
     QCOMPARE(alignmentKeys().size(), 9);
     for (const QString &key : alignmentKeys())
@@ -208,6 +223,11 @@ void TestPreset::undatedImagesAndMarks()
     QVERIFY(!markSupport(LayoutMode::Contact).cropMarks);
     QVERIFY(!markSupport(LayoutMode::Contact).bleed);
     QVERIFY(markSupport(LayoutMode::Grid).registrationMarks);
+    // Booklets are trimmed folded and stitched: no cut lines across the sheets.
+    QVERIFY(markSupport(LayoutMode::Booklet).bleed);
+    QVERIFY(markSupport(LayoutMode::Booklet).cropMarks);
+    QVERIFY(markSupport(LayoutMode::Booklet).registrationMarks);
+    QVERIFY(!markSupport(LayoutMode::Booklet).cutLines);
 
     // A grid's marks go where its cells leave room inside the margins: three columns of
     // three photos leave none, cells of 50 × 70 mm plenty.
@@ -285,6 +305,17 @@ void TestPreset::limits()
     QVERIFY2(read, qPrintable(error));
     QCOMPARE(read->grid.copies, kMaxCopies);
     QCOMPARE(read->grid.cells.columns, kMaxGridCells);
+
+    LayoutPreset booklet;
+    booklet.mode = LayoutMode::Booklet;
+    QVERIFY(booklet.booklet.sheetsPerSignature <= kMaxSheetsPerSignature);
+    booklet.booklet.binding = Binding::Signatures;
+    booklet.booklet.sheetsPerSignature = kMaxSheetsPerSignature;
+    booklet.booklet.paperThickness = kMaxPaperThickness;
+    const std::optional<LayoutPreset> thick = presetFromJson(presetToJson(booklet), &error);
+    QVERIFY2(thick, qPrintable(error));
+    QCOMPARE(thick->booklet.sheetsPerSignature, kMaxSheetsPerSignature);
+    QVERIFY(near(thick->booklet.paperThickness, kMaxPaperThickness));
 }
 
 void TestPreset::intentKeys()
@@ -410,6 +441,20 @@ void TestPreset::roundTrips_data()
     proofs.text.watermark.ink = TextInk::Black;
     proofs.text.watermark.opacity = 45;
     QTest::newRow("grid text") << proofs;
+
+    LayoutPreset saddle;
+    saddle.mode = LayoutMode::Booklet;
+    QTest::newRow("booklet") << saddle;
+
+    LayoutPreset sewn;
+    sewn.mode = LayoutMode::Booklet;
+    sewn.booklet.binding = Binding::Signatures;
+    sewn.booklet.sheetsPerSignature = 5;
+    sewn.booklet.paperThickness = mmToPt(0.12);
+    sewn.bleed = mmToPt(3.0);
+    sewn.marks.registrationMarks = true;
+    sewn.text.watermark.text = QStringLiteral("PROOF");
+    QTest::newRow("booklet signatures") << sewn;
 
     LayoutPreset contact;
     contact.mode = LayoutMode::Contact;
@@ -624,7 +669,7 @@ void TestPreset::rejectsBadPresets_data()
     QTest::newRow("unknown mode")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "collage"})")
         << QStringLiteral("Invalid preset: \"mode\" must be one of poster, photo, grid, "
-                          "contact.");
+                          "contact, booklet.");
     QTest::newRow("colour output")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "colour": {"output": "hexachrome"}})")
@@ -779,6 +824,26 @@ void TestPreset::rejectsBadPresets_data()
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "contact",
                           "contact": []})")
         << QStringLiteral("Invalid preset: \"contact\" must be an object.");
+    QTest::newRow("binding")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "booklet",
+                          "booklet": {"binding": "spiral"}})")
+        << QStringLiteral("Invalid preset: \"booklet.binding\" must be one of saddle, "
+                          "signatures.");
+    QTest::newRow("empty signatures")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "booklet",
+                          "booklet": {"binding": "signatures", "sheetsPerSignature": 0}})")
+        << QStringLiteral("Invalid preset: \"booklet.sheetsPerSignature\" must be a whole "
+                          "number from 1 to 16.");
+    QTest::newRow("thick signatures")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "booklet",
+                          "booklet": {"binding": "signatures", "sheetsPerSignature": 17}})")
+        << QStringLiteral("Invalid preset: \"booklet.sheetsPerSignature\" must be a whole "
+                          "number from 1 to 16.");
+    QTest::newRow("thick paper")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "booklet",
+                          "booklet": {"paperThickness": "2 mm"}})")
+        << QStringLiteral("Invalid preset: \"booklet.paperThickness\" must be a length from "
+                          "0 mm to 1 mm.");
 }
 
 void TestPreset::rejectsBadPresets()
@@ -898,6 +963,24 @@ void TestPreset::laysOutEachMode()
         texts << label.text;
     QVERIFY(texts.contains(QStringLiteral("Chosen")));
     QVERIFY(!texts.contains(QStringLiteral("Holiday")));
+
+    // Five pages and three blanks before the last on two sheets, each with its back.
+    preset.mode = LayoutMode::Booklet;
+    layout = presetLayout(preset, images);
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    QCOMPARE(layout.sheetCount(), 4);
+    QCOMPARE(layout.duplex, std::optional(DuplexFlip::ShortEdge));
+    QVERIFY(layout.sheets[1].back);
+    // The last page outside, as the back cover.
+    QCOMPARE(layout.sheets[0].placements.size(), size_t(2));
+    QCOMPARE(layout.sheets[0].placements[0].image, 4);
+    QCOMPARE(layout.sheets[0].placements[1].image, 0);
+    QCOMPARE(planBooklet(preset, 5, 1.0).blankPages(), 3);
+    // Crop marks take room beside the pages: all of them fit.
+    QVERIFY(!missingMarks(layout, preset.marks, preset.mode).cropMarks);
+    preset.booklet.binding = Binding::Signatures;
+    preset.booklet.sheetsPerSignature = 1;
+    QCOMPARE(planBooklet(preset, 5, 1.0).signatureCount(), 2);
 }
 
 void TestPreset::layoutNeedsAnImage()
@@ -909,7 +992,8 @@ void TestPreset::layoutNeedsAnImage()
     QVERIFY(!presetLayout(preset, {}).isValid());
 }
 
-// Photos and grids print all of the text, contact sheets the watermark alone, posters none.
+// Photos and grids print all of the text, contact sheets and booklets the watermark alone,
+// posters none.
 void TestPreset::layoutsPrintText()
 {
     LayoutPreset preset;
@@ -930,7 +1014,10 @@ void TestPreset::layoutsPrintText()
     QCOMPARE(texts(LayoutMode::Photo), QStringList({"PROOF", "first.jpg"}));
     QCOMPARE(texts(LayoutMode::Grid), QStringList({"PROOF", "first.jpg", "PROOF", "second.jpg"}));
     QCOMPARE(texts(LayoutMode::Contact), QStringList({"PROOF", "PROOF"}));
+    QCOMPARE(texts(LayoutMode::Booklet), QStringList({"PROOF", "PROOF"}));
     QCOMPARE(texts(LayoutMode::Poster), QStringList());
+    QVERIFY(!printsCaptions(LayoutMode::Booklet));
+    QVERIFY(printsWatermark(LayoutMode::Booklet));
     QVERIFY(printsCaptions(LayoutMode::Grid));
     QVERIFY(!printsCaptions(LayoutMode::Contact));
     QVERIFY(printsWatermark(LayoutMode::Contact));

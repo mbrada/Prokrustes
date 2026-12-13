@@ -36,6 +36,7 @@ class TestJobFile : public QObject
 private slots:
     void writesRelativePaths();
     void roundTripsThroughAFile();
+    void keepsABooklet();
     void movesWithItsPhotos();
     void keepsStraighteningAndTones();
     void rejectsBadJobs_data();
@@ -81,6 +82,30 @@ void TestJobFile::roundTripsThroughAFile()
         QCOMPARE(read->images[i].path, job.images[i].path);
         QCOMPARE(read->images[i].adjust, job.images[i].adjust);
     }
+}
+
+void TestJobFile::keepsABooklet()
+{
+    // The pages of a PDF in signatures with creep, as the window saves them.
+    QTemporaryDir dir;
+    batch::Job job;
+    job.preset.mode = core::LayoutMode::Booklet;
+    job.preset.booklet.binding = core::Binding::Signatures;
+    job.preset.booklet.sheetsPerSignature = 3;
+    job.preset.booklet.paperThickness = core::mmToPt(0.1);
+    for (int page = 1; page <= 3; ++page)
+        job.images.push_back({dir.filePath(QStringLiteral("zine.pdf#page=%1").arg(page)), {}});
+    const QString path = dir.filePath(QStringLiteral("zine.pkjob"));
+    QString error;
+    QVERIFY2(batch::writeJobFile(path, job, &error), qPrintable(error));
+    const std::optional<batch::Job> read = batch::readJobFile(path, &error);
+    QVERIFY2(read, qPrintable(error));
+    QCOMPARE(read->preset.mode, core::LayoutMode::Booklet);
+    QCOMPARE(read->preset.booklet.binding, core::Binding::Signatures);
+    QCOMPARE(read->preset.booklet.sheetsPerSignature, 3);
+    QVERIFY(qAbs(read->preset.booklet.paperThickness - core::mmToPt(0.1)) < 1e-9);
+    QCOMPARE(read->images.size(), size_t(3));
+    QCOMPARE(read->images[2].path, job.images[2].path);
 }
 
 void TestJobFile::movesWithItsPhotos()

@@ -92,6 +92,17 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
             report.problems.push_back({document.output, layout.error});
             layout.sheets.clear();
         }
+        // Pages a booklet prints smaller than the others, as their shapes differ.
+        if (preset.mode == core::LayoutMode::Booklet && layout.isValid()) {
+            const core::BookletPlan plan = core::planBooklet(
+                preset, static_cast<int>(images.size()), core::typicalAspectRatio(images));
+            for (int page : core::pagesOfAnotherShape(plan, images)) {
+                const int index = document.images[static_cast<size_t>(page)];
+                report.notes.push_back({spec.images[static_cast<size_t>(index)].path,
+                                        Tr::tr("Its shape differs from the booklet's pages, so "
+                                               "it prints smaller, with paper beside it.")});
+            }
+        }
         // The layout numbers the images of the document; make them the batch's.
         for (core::Sheet &sheet : layout.sheets) {
             for (core::Placement &placement : sheet.placements)
@@ -161,6 +172,14 @@ core::GridImage layoutImage(const core::LayoutPreset &preset, const BatchImage &
     if (core::showsDateTaken(preset.mode, preset.text))
         grid.taken = render::photoTakenOn(image.path);
     return grid;
+}
+
+std::optional<core::DuplexFlip> batchDuplex(const BatchSpec &spec)
+{
+    double aspectRatio = core::typicalAspectRatio({});
+    if (spec.preset.mode == core::LayoutMode::Booklet && !spec.images.empty())
+        aspectRatio = core::typicalAspectRatio({layoutImage(spec.preset, spec.images.front())});
+    return core::presetDuplex(spec.preset, aspectRatio);
 }
 
 QString folderName(const QString &path)

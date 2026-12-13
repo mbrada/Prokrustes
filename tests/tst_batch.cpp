@@ -86,6 +86,7 @@ private slots:
     void combinesEverySheet();
     void gridOfEveryImage();
     void gridWithBacks();
+    void bookletOfEveryImage();
     void printsOnAPagedDevice();
     void followsThePrintResolution();
     void namesSoftImages();
@@ -326,6 +327,45 @@ void TestBatch::gridWithBacks()
     QVERIFY(pdf.open(QIODevice::ReadOnly));
     if (render::canWritePageBoxes())
         QVERIFY(pdf.readAll().contains("/Duplex /DuplexFlipLongEdge"));
+}
+
+void TestBatch::bookletOfEveryImage()
+{
+    // Five A5 pages and a photo lying across in one booklet: three blanks before the last.
+    QTemporaryDir dir;
+    QVERIFY(QDir(dir.path()).mkdir(QStringLiteral("Zine")));
+    batch::BatchSpec spec;
+    spec.preset = preset("a5-booklet-on-a4");
+    for (int i = 0; i < 4; ++i) {
+        spec.images.push_back(
+            {writePhoto(dir, QStringLiteral("Zine/p%1.png").arg(i), 297, 420), {}});
+    }
+    spec.images.push_back({writePhoto(dir, QStringLiteral("Zine/across.png"), 420, 297), {}});
+    spec.target = dir.path();
+    // The printer turns the paper over on the short edge of the landscape sheets.
+    QCOMPARE(batch::batchDuplex(spec), std::optional(core::DuplexFlip::ShortEdge));
+    QCOMPARE(batch::batchDocuments(spec).size(), size_t(1));
+
+    const batch::BatchReport report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QCOMPARE(fileNames(report.outputs), QStringList(QStringLiteral("Zine-booklet.pdf")));
+    QCOMPARE(report.images, 5);
+    QCOMPARE(report.sheets, 4); // two sheets, each followed by its back
+    QCOMPARE(report.notes.size(), size_t(1));
+    QCOMPARE(QFileInfo(report.notes[0].path).fileName(), QStringLiteral("across.png"));
+    QVERIFY(report.notes[0].message.contains(QStringLiteral("shape")));
+    QFile pdf(report.outputs.value(0));
+    QVERIFY(pdf.open(QIODevice::ReadOnly));
+    if (render::canWritePageBoxes())
+        QVERIFY(pdf.readAll().contains("/Duplex /DuplexFlipShortEdge"));
+
+    // Other modes print on both sides only with backs.
+    spec.preset = preset("a4-poster-3x3");
+    QVERIFY(!batch::batchDuplex(spec));
+    spec.preset.mode = core::LayoutMode::Grid;
+    spec.preset.grid.backs.images = core::BackImages::Pairs;
+    spec.preset.grid.backs.flip = core::DuplexFlip::ShortEdge;
+    QCOMPARE(batch::batchDuplex(spec), std::optional(core::DuplexFlip::ShortEdge));
 }
 
 void TestBatch::printsOnAPagedDevice()

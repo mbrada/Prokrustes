@@ -475,3 +475,39 @@ features.
 - [x] **Release `v0.5.0`** (the user's request, 2026-12-13): very large pictures read in parts.
       Version 0.5.0 in CMake, its section in `CHANGELOG.md` and its release in the AppStream
       metadata; the website's download links point at it.
+- [x] **Booklet mode** (the user's request, 2026-12-13): pages imposed for folding and binding,
+      a fifth mode, `booklet`, whose pages are every image of the list in order
+      (`usesAllImages()`), PDF pages and drawings included.
+      Done in `core/booklet`: `bookletPages()` makes the pages up to whole sheets of four with
+      blanks before the last page, which stays the back cover (a single page is the front
+      cover alone); `imposeBooklet()` nests the sheets of each signature (`Binding`: one
+      signature of every sheet for a saddle stitch, or `sheetsPerSignature` each, the last
+      with only the sheets its pages need), the outermost carrying the signature's first two
+      and last two pages; `bookletCreep()` moves the pages of the sheet `depth` sheets inside
+      its signature's outermost one toward the fold by `depth` × the paper thickness, derived
+      in its comment from each sheet wrapping one thickness per sheet inside it, so that
+      every page keeps its distance from the trimmed face. `planBooklet()` sizes the page as
+      large as half the sheet holds inside the margins (the wider of left and right, none at
+      the fold), the bleed (none at the fold) and room for crop or registration marks
+      (`bookletMarkRoom()`, 6.5 mm, since pages filling their half would leave none), with
+      the first page's shape, against the fold and centred down; Auto takes the orientation
+      with the larger page. `bookletLayout()` fits each page whole and centred into it,
+      moved by its creep and cut off at the fold, bleeding on its outer edges only; crop
+      marks, registration marks and the trim box go round the two pages of a side as one
+      piece, fold marks (`Sheet::guides`) at both ends of the fold on the front. Each sheet
+      is followed by its back (`backSheet()`), each back page `behind()` the page it backs,
+      turned over on `bookletFlip()`: the edge on which `turnsSideways()`, the short edge of
+      a landscape sheet, which `Layout::duplex` gives the printer. `pagesOfAnotherShape()`
+      names pages that print smaller than the page. No cut lines (`markSupport()`), and the
+      watermark but no captions (`modeText()`), as the pages are a document's.
+      `BookletSettings` (`"booklet": {"binding": "saddle"` or `"signatures"`,
+      `"sheetsPerSignature"` for signatures, `"paperThickness"` when not 0`}`), limits
+      `kMaxSheetsPerSignature` (16) and `kMaxPaperThickness` (1 mm); `core::presetDuplex()`
+      and `batch::batchDuplex()` tell the batch's printer dialog how the paper turns over
+      before laying out. The Booklet tab (`BookletPanel`: binding, sheets per signature,
+      paper thickness in millimetres, "None" for no creep), `prokrustes-cli booklet` with
+      `--binding`, `--sheets-per-signature` and `--paper-thickness`, batch notes for pages of
+      another shape, and the built-in preset "A5 booklet on A4" (no margins and no crop
+      marks: A5 pages at their size). Pages are fitted, never filled or turned; right to
+      left binding, a page size of one's own and sheets of more than two pages a side
+      (quarto and up) are left for later.

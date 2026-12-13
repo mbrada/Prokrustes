@@ -37,6 +37,10 @@ Screenshots and an overview are on the website,
   card's PDF. Each back lands behind its front whether the printer turns the paper over on
   its long or its short edge, reads upright when the card is turned over, and can be moved a
   little for a printer that prints the second side off. PDFs ask viewers to print both sides.
+- **Booklets** — the pages of a PDF, or any pictures, imposed for folding and binding: two
+  pages to each side of a sheet, printed on both sides, saddle stitched or in signatures for
+  sewing, with blank pages before the back cover where the pages do not fill the sheets and
+  creep made up for, so that every page keeps its margin once the booklet is trimmed.
 - **Captions and watermarks** — a line on every photo with its file name, the day it was
   taken (read from the camera's EXIF data, HEIC and AVIF included) or your own text such as a
   copyright, in a corner or the middle of an edge, upright on the photo even where it is
@@ -183,6 +187,8 @@ prokrustes-cli grid a.png b.png logo.png --cell 85x55mm --copies fill --backs la
 prokrustes-cli grid holidays/ --cell 10x15cm --caption date      # the day each was taken
 prokrustes-cli photo photo.jpg --caption-text "© 2026 Jan Novák" --caption-colour black-on-white
 prokrustes-cli contact shoot/ --watermark PROOF --watermark-opacity 20   # proofs to choose from
+prokrustes-cli booklet zine.pdf --margin 0 --no-marks           # A5 pages on A4, both sides
+prokrustes-cli booklet novel.pdf --binding signatures --paper-thickness 0.1mm  # sewn, 16 pages each
 prokrustes-cli poster design.pdf#page=2 --width 120cm   # page 2 of a PDF, sharp at any size
 prokrustes-cli batch --preset labels-63-5x38-1-mm-avery-l7160-herma-4677 label.png -o labels.pdf
 prokrustes-cli contact holidays/ --columns 5 --rows 6                # an overview with captions

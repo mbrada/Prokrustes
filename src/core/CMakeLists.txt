@@ -4,6 +4,7 @@
 # Layout math only. Links Qt6::Core and nothing that paints: keep it that way.
 add_library(prokrustes_core STATIC
     adjust.cpp adjust.h
+    booklet.cpp booklet.h
     contact.cpp contact.h
     duplex.cpp duplex.h
     fit.cpp fit.h

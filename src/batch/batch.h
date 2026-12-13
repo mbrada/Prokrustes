@@ -26,7 +26,7 @@ struct BatchImage
 };
 
 enum class BatchOutput {
-    PdfFiles,    // a PDF for each image, in a folder; a grid or a contact sheet makes one
+    PdfFiles,    // a PDF for each image, in a folder; a grid, contact sheet or booklet one
     CombinedPdf, // every sheet in one PDF
     Printer,
 };
@@ -79,6 +79,11 @@ QString documentBaseName(const QStringList &paths, core::LayoutMode mode);
 // otherwise: kDefaultNameTemplate with documentBaseName(), "holiday-contact.pdf". The
 // window, the command line and batches name their files so.
 QString documentName(const QStringList &paths, const core::LayoutPreset &preset);
+
+// How a printer turns the paper over between the sides of the batch's sheets
+// (core::presetDuplex()), a booklet's page shape read from its first image; nullopt for one
+// side.
+std::optional<core::DuplexFlip> batchDuplex(const BatchSpec &spec);
 
 // A PDF, or the print job, of a batch.
 struct BatchDocument

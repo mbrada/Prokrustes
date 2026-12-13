@@ -12,7 +12,7 @@ using namespace pk;
 namespace {
 
 // The presets Prokrustes comes with.
-constexpr int kBuiltIn = 9;
+constexpr int kBuiltIn = 10;
 
 QStringList names(const std::vector<batch::StoredPreset> &presets)
 {
@@ -87,6 +87,20 @@ void TestPresetStore::builtInPresetsLayOut()
     QCOMPARE(core::presetLayout(presets[1], images).sheets[0].size,
              QSizeF(core::mmToPt(150.0), core::mmToPt(100.0)));
     QCOMPARE(presets[2].mode, core::LayoutMode::Contact);
+
+    // A5 pages fill the halves of A4 at their size, printed on both sides.
+    const core::LayoutPreset &booklet = presets.back();
+    QCOMPARE(booklet.mode, core::LayoutMode::Booklet);
+    QCOMPARE(batch::presetKey(booklet.name), QStringLiteral("a5-booklet-on-a4"));
+    const std::vector<core::GridImage> pages(6,
+                                             core::GridImage{QSizeF(1485, 2100), {}, {}, {}, {}});
+    const core::Layout layout = core::presetLayout(booklet, pages);
+    QCOMPARE(layout.sheetCount(), 4);
+    QCOMPARE(layout.duplex, std::optional(core::DuplexFlip::ShortEdge));
+    const QRectF page = layout.sheets[0].placements[0].trim;
+    QVERIFY(qAbs(page.width() - core::mmToPt(148.5)) < 0.01);
+    QVERIFY(qAbs(page.height() - core::mmToPt(210.0)) < 0.01);
+    QVERIFY(core::missingMarks(layout, booklet.marks, booklet.mode).cropMarks == false);
 }
 
 void TestPresetStore::repeatsFillSheets_data()

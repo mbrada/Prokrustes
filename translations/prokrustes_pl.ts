@@ -31,6 +31,10 @@
         <translation>stykówka</translation>
     </message>
     <message>
+        <source>booklet</source>
+        <translation>broszura</translation>
+    </message>
+    <message>
         <source>Batch</source>
         <translation>Przetwarzanie wsadowe</translation>
     </message>
@@ -51,12 +55,12 @@
         <translation>Drukarka</translation>
     </message>
     <message>
-        <source>Posters and photos make a PDF for each image; a grid or a contact sheet makes one for all of them.</source>
-        <translation>Plakaty i zdjęcia tworzą osobny plik PDF dla każdego obrazu; siatka lub stykówka tworzy jeden wspólny plik dla wszystkich.</translation>
+        <source>Posters and photos make a PDF for each image; a grid, a contact sheet or a booklet makes one for all of them.</source>
+        <translation>Plakaty i zdjęcia tworzą osobny plik PDF dla każdego obrazu; siatka, stykówka lub broszura tworzy jeden wspólny plik dla wszystkich.</translation>
     </message>
     <message>
-        <source>{name}: the image&apos;s file name; {folder}: its folder; {mode}: poster, photo, grid or contact; {preset}: the preset; {n}: the image&apos;s number.</source>
-        <translation>{name}: nazwa pliku obrazu; {folder}: nazwa jego folderu; {mode}: tryb (poster, photo, grid lub contact); {preset}: ustawienie predefiniowane; {n}: numer obrazu.</translation>
+        <source>{name}: the image&apos;s file name; {folder}: its folder; {mode}: poster, photo, grid, contact or booklet; {preset}: the preset; {n}: the image&apos;s number.</source>
+        <translation>{name}: nazwa pliku obrazu; {folder}: nazwa jego folderu; {mode}: tryb (poster, photo, grid, contact lub booklet); {preset}: ustawienie predefiniowane; {n}: numer obrazu.</translation>
     </message>
     <message>
         <source>Images:</source>
@@ -205,6 +209,123 @@
     <message>
         <source>PDF documents (*.pdf)</source>
         <translation>Dokumenty PDF (*.pdf)</translation>
+    </message>
+</context>
+<context>
+    <name>pk::app::BookletPanel</name>
+    <message>
+        <source>Saddle stitch</source>
+        <translation>Oprawa zeszytowa</translation>
+    </message>
+    <message>
+        <source>Signatures</source>
+        <translation>Składki</translation>
+    </message>
+    <message>
+        <source>Saddle stitch nests every sheet in the next and staples them through the fold. Signatures are sections of a few sheets, each folded on its own and stacked in order, for sewing or glueing into a thicker book.</source>
+        <translation>Oprawa zeszytowa wkłada wszystkie arkusze jeden w drugi i zszywa je drutem w zgięciu. Składki to części po kilka arkuszy, każda złożona osobno i ułożone po kolei, do szycia lub klejenia grubszej książki.</translation>
+    </message>
+    <message>
+        <source>Sheets folded together into each signature, four pages each; the last signature has only the sheets its pages need.</source>
+        <translation>Arkusze złożone razem w jedną składkę, po cztery strony każdy; ostatnia składka ma tylko tyle arkuszy, ile potrzebują jej strony.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Brak</translation>
+    </message>
+    <message>
+        <source>For creep: folded sheets stick out past the ones around them, so the pages of each sheet move toward the fold by this much for every sheet outside it, and every page keeps its outer margin once the edge is trimmed. Office paper of 80 g/m² is about 0.1 mm.</source>
+        <translation>Na wypychanie: złożone arkusze wystają poza arkusze wokół nich, więc strony każdego arkusza przesuwają się w stronę zgięcia o tę wartość za każdy arkusz, który go otacza, i po obcięciu krawędzi każda strona zachowuje swój zewnętrzny margines. Papier biurowy 80 g/m² ma około 0,1 mm.</translation>
+    </message>
+    <message>
+        <source>Binding:</source>
+        <translation>Oprawa:</translation>
+    </message>
+    <message>
+        <source>Sheets per signature:</source>
+        <translation>Arkuszy w składce:</translation>
+    </message>
+    <message>
+        <source>Paper thickness:</source>
+        <translation>Grubość papieru:</translation>
+    </message>
+    <message>
+        <source>Booklet</source>
+        <translation>Broszura</translation>
+    </message>
+    <message>
+        <source>Automatic (largest pages)</source>
+        <translation>Automatyczna (największe strony)</translation>
+    </message>
+    <message>
+        <source>portrait</source>
+        <translation>pionowym</translation>
+    </message>
+    <message>
+        <source>landscape</source>
+        <translation>poziomym</translation>
+    </message>
+    <message>
+        <source>Pages %1, two on each side of a %2 sheet</source>
+        <translation>Strony %1, po dwie z każdej strony na arkuszu %2</translation>
+    </message>
+    <message>
+        <source>, %1 dpi or finer</source>
+        <translation>, co najmniej %1 dpi</translation>
+    </message>
+    <message>
+        <source>%1 pages</source>
+        <translation>Strony: %1</translation>
+    </message>
+    <message>
+        <source> on 1 sheet</source>
+        <translation> na 1 arkuszu</translation>
+    </message>
+    <message>
+        <source> on %1 sheets</source>
+        <translation> na %1 arkuszach</translation>
+    </message>
+    <message>
+        <source>, 1 signature</source>
+        <translation>, 1 składka</translation>
+    </message>
+    <message>
+        <source>, %1 signatures</source>
+        <translation>, składki: %1</translation>
+    </message>
+    <message>
+        <source>, both sides turned on the short edge</source>
+        <translation>, dwustronnie z odwracaniem wzdłuż krótszej krawędzi</translation>
+    </message>
+    <message>
+        <source>, both sides turned on the long edge</source>
+        <translation>, dwustronnie z odwracaniem wzdłuż dłuższej krawędzi</translation>
+    </message>
+    <message>
+        <source>; 1 blank page before the last</source>
+        <translation>; 1 pusta strona przed ostatnią</translation>
+    </message>
+    <message>
+        <source>; %1 blank pages before the last</source>
+        <translation>; puste strony przed ostatnią: %1</translation>
+    </message>
+    <message>
+        <source>
+For creep, the pages of the innermost sheets move %1 mm toward the fold.</source>
+        <translation>
+Ze względu na wypychanie strony najbardziej wewnętrznych arkuszy przesuwają się o %1 mm w stronę zgięcia.</translation>
+    </message>
+    <message>
+        <source>
+1 page has another shape than the first and prints smaller, with paper beside it.</source>
+        <translation>
+1 strona ma inny kształt niż pierwsza, więc drukuje się mniejsza, z papierem obok.</translation>
+    </message>
+    <message>
+        <source>
+%1 pages have another shape than the first and print smaller, with paper beside them.</source>
+        <translation>
+Strony o innym kształcie niż pierwsza drukują się mniejsze, z papierem obok: %1.</translation>
     </message>
 </context>
 <context>
@@ -1626,6 +1747,10 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
 <context>
     <name>pk::batch::Batch</name>
     <message>
+        <source>Its shape differs from the booklet&apos;s pages, so it prints smaller, with paper beside it.</source>
+        <translation>Ma inny kształt niż strony broszury, więc drukuje się mniejszy, z papierem obok.</translation>
+    </message>
+    <message>
         <source>Its file does not say when it was taken, so its caption leaves the date out.</source>
         <translation>Plik nie podaje daty wykonania, więc podpis pomija datę.</translation>
     </message>
@@ -1744,6 +1869,10 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
         <translation>Etykiety 2,625×1 in (Avery 5160)</translation>
     </message>
     <message>
+        <source>A5 booklet on A4</source>
+        <translation>Broszura A5 na A4</translation>
+    </message>
+    <message>
         <source>A preset needs a name with a letter or a digit.</source>
         <translation>Nazwa ustawienia predefiniowanego musi zawierać literę lub cyfrę.</translation>
     </message>
@@ -1773,6 +1902,41 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     <message>
         <source>Margins cannot be negative.</source>
         <translation>Marginesy nie mogą być ujemne.</translation>
+    </message>
+</context>
+<context>
+    <name>pk::core::BookletPlan</name>
+    <message>
+        <source>The margins, the bleed and the marks leave no room for the pages.</source>
+        <translation>Marginesy, spad i znaczniki nie zostawiają miejsca na strony.</translation>
+    </message>
+    <message>
+        <source>The margins leave no room for the pages on the sheet.</source>
+        <translation>Marginesy nie zostawiają na arkuszu miejsca na strony.</translation>
+    </message>
+    <message>
+        <source>There are no pages to place.</source>
+        <translation>Brak stron do rozmieszczenia.</translation>
+    </message>
+    <message>
+        <source>The image aspect ratio must be positive.</source>
+        <translation>Współczynnik proporcji obrazu musi być większy od zera.</translation>
+    </message>
+    <message>
+        <source>The bleed cannot be negative.</source>
+        <translation>Spad nie może być ujemny.</translation>
+    </message>
+    <message>
+        <source>A signature needs at least one sheet.</source>
+        <translation>Składka potrzebuje co najmniej jednego arkusza.</translation>
+    </message>
+    <message>
+        <source>The paper thickness cannot be negative.</source>
+        <translation>Grubość papieru nie może być ujemna.</translation>
+    </message>
+    <message>
+        <source>The creep would move the pages of the inner sheets half their width into the fold: the paper is too thick for so many sheets in one fold.</source>
+        <translation>Wypychanie przesunęłoby strony wewnętrznych arkuszy o połowę ich szerokości w zgięcie: papier jest za gruby na tyle arkuszy w jednym zgięciu.</translation>
     </message>
 </context>
 <context>

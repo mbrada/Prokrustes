@@ -6,6 +6,21 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
 
 ## Unreleased
 
+- **Booklets.** A fifth tab, Booklet, makes every image of the list a page of a booklet, in
+  order, PDF pages included: two pages to each side of a sheet, each sheet followed by its
+  back, for printing on both sides and folding down the middle. The printer is set to turn
+  the paper over on the short edge of the landscape sheets, so that both sides come out
+  upright. Saddle stitched, every sheet nested in the next, or in signatures of a few sheets
+  each for sewing or glueing; blank pages that make up the last sheet go before the last
+  page, so that it stays the back cover. A paper thickness moves the pages of the inner
+  sheets toward the fold for creep, so that every page keeps its outer margin once the edge
+  is trimmed. Pages are as large as half the sheet holds inside the margins, against the
+  fold, so A5 pages print on A4 at their size without margins; crop marks go round both
+  pages of a side, with room kept for them, and fold marks at the ends of the fold. The
+  summary says how many pages, sheets and signatures there are, how the paper turns over,
+  where the blanks go and which pages have another shape than the first. The built-in preset
+  "A5 booklet on A4", `prokrustes-cli booklet` with `--binding`, `--sheets-per-signature` and
+  `--paper-thickness`, and batches, which make one booklet of all their images.
 - **Memory of the preview.** The soft proof and the tones of the preview no longer keep a
   copy of every picture they were shown on: switching between photos in the Poster or Photo
   tab with the soft proof on took about 11 MB more each time, up to several gigabytes; the

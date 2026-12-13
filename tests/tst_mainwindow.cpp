@@ -160,6 +160,8 @@ private slots:
     void gridPrintsBacks();
     void printsTextOnPictures();
     void contactSheetOfTheImages();
+    void bookletOfTheImages();
+    void remembersBookletSettings();
     void appliesBuiltInPresets();
     void showsEveryPresetPosition();
     void savesAndDeletesPresets();
@@ -1237,6 +1239,118 @@ void TestMainWindow::contactSheetOfTheImages()
     QCOMPARE(w.window.layout().sheets.front().labels.size(), size_t(2));
 }
 
+void TestMainWindow::bookletOfTheImages()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QVERIFY(addPhotos(w.window, w.dir, 4));
+    auto *modes = child<QTabWidget>(w.window, "modes");
+    QCOMPARE(modes->count(), 5);
+    QCOMPARE(modes->tabText(4), QStringLiteral("Booklet"));
+    modes->setCurrentWidget(child<QWidget>(w.window, "bookletPanel"));
+    QCOMPARE(w.window.currentPanel()->key(), QStringLiteral("booklet"));
+    QVERIFY(w.window.currentPanel()->usesAllImages());
+    QUndoStack *history = w.window.undoStack();
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Mode"));
+
+    // Trimmed folded and stitched: no cut lines across the sheets.
+    QVERIFY(child<QCheckBox>(w.window, "cropMarks")->isEnabled());
+    QVERIFY(child<QCheckBox>(w.window, "registrationMarks")->isEnabled());
+    QVERIFY(!child<QCheckBox>(w.window, "cutLines")->isEnabled());
+    QVERIFY(child<pk::app::LengthSpinBox>(w.window, "bleed")->isEnabled());
+
+    // Five pages and three blanks before the last on two sheets, each followed by its back.
+    pk::core::Layout layout = w.window.layout();
+    QCOMPARE(layout.sheetCount(), 4);
+    QCOMPARE(layout.duplex, std::optional(pk::core::DuplexFlip::ShortEdge));
+    QVERIFY(layout.sheets[1].back);
+    QCOMPARE(layout.sheets[0].placements.size(), size_t(2));
+    QCOMPARE(layout.sheets[0].placements[0].image, 4); // the back cover
+    QCOMPARE(layout.sheets[0].placements[1].image, 0); // the front cover
+    QString summary = summaryText(w.window);
+    QVERIFY2(summary.contains(QStringLiteral("two on each side of a landscape sheet")),
+             qPrintable(summary));
+    QVERIFY2(summary.contains(QStringLiteral("8 pages on 2 sheets, both sides turned on the "
+                                             "short edge; 3 blank pages before the last")),
+             qPrintable(summary));
+    // The sample is 4:3, the photos after it 2:3 and 3:2.
+    QVERIFY2(summary.contains(QStringLiteral("4 pages have another shape than the first")),
+             qPrintable(summary));
+    QVERIFY(!summary.contains(QStringLiteral("crop marks")));
+    auto *sheetCount = child<QLabel>(w.window, "sheetCount");
+    QCOMPARE(sheetCount->text(), QStringLiteral("of 4"));
+    child<QSpinBox>(w.window, "sheet")->setValue(2);
+    QCOMPARE(sheetCount->text(), QStringLiteral("of 4, the back"));
+    saveScreenshot(w.window, QStringLiteral("mainwindow-booklet.png"));
+
+    // Creep for paper 0.2 mm thick: the inner sheet's pages move toward the fold.
+    auto *thickness = child<QDoubleSpinBox>(w.window, "bookletThickness");
+    QCOMPARE(thickness->text(), QStringLiteral("None"));
+    thickness->setValue(0.2);
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Paper thickness"));
+    summary = summaryText(w.window);
+    QVERIFY2(summary.contains(QStringLiteral("For creep, the pages of the innermost sheets move "
+                                             "0.20 mm toward the fold.")),
+             qPrintable(summary));
+    QVERIFY(std::abs(w.window.currentPreset().booklet.paperThickness - pk::core::mmToPt(0.2))
+            < 1e-9);
+
+    // Signatures of one sheet each, which no creep reaches.
+    auto *binding = child<QComboBox>(w.window, "bookletBinding");
+    auto *sheets = child<QSpinBox>(w.window, "bookletSheets");
+    QVERIFY(!sheets->isVisibleTo(&w.window));
+    binding->setCurrentIndex(binding->findData(QStringLiteral("signatures")));
+    QVERIFY(sheets->isVisibleTo(&w.window));
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Binding"));
+    sheets->setValue(1);
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Sheets per signature"));
+    summary = summaryText(w.window);
+    QVERIFY2(summary.contains(QStringLiteral("8 pages on 2 sheets, 2 signatures")),
+             qPrintable(summary));
+    QVERIFY(!summary.contains(QStringLiteral("creep")));
+    const pk::core::BookletSettings booklet = w.window.currentPreset().booklet;
+    QCOMPARE(booklet.binding, pk::core::Binding::Signatures);
+    QCOMPARE(booklet.sheetsPerSignature, 1);
+
+    // Each change was a step of its own, named after its control.
+    w.window.undo();
+    QCOMPARE(sheets->value(), pk::core::kDefaultSheetsPerSignature);
+    QCOMPARE(history->undoText(), QStringLiteral("Binding"));
+    w.window.undo();
+    QCOMPARE(binding->currentData().toString(), QStringLiteral("saddle"));
+    QCOMPARE(history->undoText(), QStringLiteral("Paper thickness"));
+
+    // Presets bring the booklet's settings along.
+    pk::core::LayoutPreset preset = pk::batch::builtInPresets().back();
+    QCOMPARE(preset.mode, pk::core::LayoutMode::Booklet);
+    preset.booklet.binding = pk::core::Binding::Signatures;
+    preset.booklet.sheetsPerSignature = 3;
+    w.window.applyPreset(preset);
+    QCOMPARE(binding->currentData().toString(), QStringLiteral("signatures"));
+    QCOMPARE(sheets->value(), 3);
+    QCOMPARE(thickness->value(), 0.0);
+    QVERIFY(!child<QCheckBox>(w.window, "cropMarks")->isChecked());
+}
+
+void TestMainWindow::remembersBookletSettings()
+{
+    {
+        pk::app::MainWindow window;
+        auto *binding = child<QComboBox>(window, "bookletBinding");
+        binding->setCurrentIndex(binding->findData(QStringLiteral("signatures")));
+        child<QSpinBox>(window, "bookletSheets")->setValue(6);
+        child<QDoubleSpinBox>(window, "bookletThickness")->setValue(0.12);
+        child<QTabWidget>(window, "modes")->setCurrentIndex(4);
+        window.close();
+    }
+    pk::app::MainWindow window;
+    QCOMPARE(window.currentPanel()->key(), QStringLiteral("booklet"));
+    QCOMPARE(child<QComboBox>(window, "bookletBinding")->currentData().toString(),
+             QStringLiteral("signatures"));
+    QCOMPARE(child<QSpinBox>(window, "bookletSheets")->value(), 6);
+    QCOMPARE(child<QDoubleSpinBox>(window, "bookletThickness")->value(), 0.12);
+}
+
 namespace {
 
 // The preset as a file keeps it, without the marks: the window shows only some of them.
@@ -1283,7 +1397,9 @@ void TestMainWindow::appliesBuiltInPresets()
         QCOMPARE(withoutMarks(window.currentPreset()), withoutMarks(preset));
         QVERIFY2(window.layout().isValid(), qPrintable(window.layout().error));
     }
-    QCOMPARE(window.layout().sheetCount(), 1); // the contact sheet
+    // The last, an A5 booklet: one page, the front cover, and three blanks on a sheet and
+    // its back.
+    QCOMPARE(window.layout().sheetCount(), 2);
 
     // A custom paper size, and one margin for all sides.
     pk::core::LayoutPreset poster;

@@ -42,6 +42,8 @@ QString modeName(core::LayoutMode mode)
         return BatchDialog::tr("grid");
     case core::LayoutMode::Contact:
         return BatchDialog::tr("contact sheet");
+    case core::LayoutMode::Booklet:
+        return BatchDialog::tr("booklet");
     }
     return {};
 }
@@ -92,8 +94,8 @@ BatchDialog::BatchDialog(std::vector<batch::BatchImage> images, const core::Layo
     m_output->addItem(tr("PDF files in a folder"), static_cast<int>(batch::BatchOutput::PdfFiles));
     m_output->addItem(tr("One PDF"), static_cast<int>(batch::BatchOutput::CombinedPdf));
     m_output->addItem(tr("Printer"), static_cast<int>(batch::BatchOutput::Printer));
-    m_output->setToolTip(tr("Posters and photos make a PDF for each image; a grid or a "
-                            "contact sheet makes one for all of them."));
+    m_output->setToolTip(tr("Posters and photos make a PDF for each image; a grid, a contact "
+                            "sheet or a booklet makes one for all of them."));
 
     m_folder = new QLineEdit(settings.value(QStringLiteral("batch/folder"), folder).toString());
     m_folder->setObjectName(QStringLiteral("batchFolder"));
@@ -106,8 +108,8 @@ BatchDialog::BatchDialog(std::vector<batch::BatchImage> images, const core::Layo
                                    .toString());
     m_template->setObjectName(QStringLiteral("batchTemplate"));
     m_template->setToolTip(tr("{name}: the image's file name; {folder}: its folder; {mode}: "
-                              "poster, photo, grid or contact; {preset}: the preset; {n}: the "
-                              "image's number."));
+                              "poster, photo, grid, contact or booklet; {preset}: the preset; "
+                              "{n}: the image's number."));
 
     m_file = new QLineEdit(QDir(folder).filePath(QDir(folder).dirName() + QStringLiteral(".pdf")));
     m_file->setObjectName(QStringLiteral("batchFile"));
@@ -199,11 +201,8 @@ void BatchDialog::start()
     if (m_running.output == batch::BatchOutput::Printer) {
         m_printer = std::make_unique<QPrinter>(QPrinter::HighResolution);
         m_printer->setDocName(tr("Prokrustes batch"));
-        const core::GridSettings &grid = m_running.preset.grid;
-        std::optional<core::DuplexFlip> duplex;
-        if (m_running.preset.mode == core::LayoutMode::Grid && grid.backs.isOn())
-            duplex = grid.backs.flip;
-        if (!askForPrinter(*m_printer, this, tr("Print"), m_running.preset.paperSize, duplex)) {
+        if (!askForPrinter(*m_printer, this, tr("Print"), m_running.preset.paperSize,
+                           batch::batchDuplex(m_running))) {
             m_printer.reset();
             return;
         }

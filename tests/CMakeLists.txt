@@ -22,6 +22,7 @@ pk_add_test(tst_paper LIBS Prokrustes::Core)
 pk_add_test(tst_photo LIBS Prokrustes::Core)
 pk_add_test(tst_grid LIBS Prokrustes::Core)
 pk_add_test(tst_duplex LIBS Prokrustes::Core)
+pk_add_test(tst_booklet LIBS Prokrustes::Core)
 pk_add_test(tst_text LIBS Prokrustes::Core)
 pk_add_test(tst_contact LIBS Prokrustes::Core)
 pk_add_test(tst_resolution LIBS Prokrustes::Core)
@@ -242,6 +243,33 @@ pk_add_cli_test(cli_rejects_caption_for_contact contact --caption name WILL_FAIL
 pk_add_cli_test(cli_rejects_watermark_for_poster poster --watermark PROOF --columns 1 WILL_FAIL)
 pk_add_cli_test(cli_grid_skips_unreadable grid --cell 9x13cm ${CMAKE_CURRENT_LIST_FILE}
     EXPECT "cannot open .+ its cell stays empty")
+# Booklets: six 3:2 pages and two blanks before the last on two sheets, each with its back;
+# the crop marks take 6.5 mm beside the pages inside the 10 mm margins.
+pk_add_cli_test(cli_booklet booklet ${sample} ${sample} ${sample} ${sample} ${sample}
+    EXPECT "8 pages of 132 .+ 88 mm on A4 landscape: 2 sheets, both sides turned on the short edge, [0-9]+ dpi or finer -> .+note: 2 blank pages go before the last page")
+pk_add_cli_test(cli_booklet_signatures booklet --binding Signatures --sheets-per-signature 1
+                --bleed 3mm --registration-marks --watermark PROOF
+                ${sample} ${sample} ${sample} ${sample} ${sample} ${sample} ${sample}
+    EXPECT "8 pages of .+ on A4 landscape: 2 sheets, 2 signatures, both sides turned on the short edge")
+pk_add_cli_test(cli_booklet_creep booklet --paper-thickness 0.1mm --no-marks
+                ${sample} ${sample} ${sample} ${sample} ${sample} ${sample} ${sample}
+    EXPECT "note: for creep, the pages of the innermost sheets move 0.10 mm toward the fold")
+pk_add_cli_test(cli_booklet_upright booklet --orientation portrait ${sample}
+    EXPECT "4 pages of .+ on A4 portrait: 1 sheet, both sides turned on the long edge")
+pk_add_cli_test(cli_booklet_skips_unreadable booklet ${CMAKE_CURRENT_LIST_FILE}
+    EXPECT "cannot open .+ its page stays blank")
+pk_add_cli_test(cli_rejects_signature_sheets_alone booklet --sheets-per-signature 2
+    EXPECT "--sheets-per-signature applies to signatures: add --binding signatures")
+pk_add_cli_test(cli_rejects_too_many_signature_sheets booklet --binding signatures
+                --sheets-per-signature 17
+    EXPECT "--sheets-per-signature needs a whole number from 1 to 16")
+pk_add_cli_test(cli_rejects_bad_binding booklet --binding spiral
+    EXPECT "--binding takes saddle or signatures: spiral")
+pk_add_cli_test(cli_rejects_thick_paper booklet --paper-thickness 2mm
+    EXPECT "--paper-thickness takes a length from 0 to 1 mm")
+pk_add_cli_test(cli_rejects_binding_for_grid grid --binding saddle WILL_FAIL)
+pk_add_cli_test(cli_rejects_cut_lines_for_booklet booklet --cut-lines WILL_FAIL)
+pk_add_cli_test(cli_rejects_caption_for_booklet booklet --caption name WILL_FAIL)
 pk_add_cli_test(cli_rejects_gap_inside_bleed grid --cell 9x13cm --bleed 3mm --gap 2mm WILL_FAIL)
 pk_add_cli_test(cli_rejects_cell_and_columns grid --cell 9x13cm --columns 2 WILL_FAIL)
 pk_add_cli_test(cli_rejects_grid_option_for_photo photo --cell 9x13cm WILL_FAIL)
@@ -293,6 +321,9 @@ if(PK_WITH_QTPDF)
     pk_add_vector_test(cli_poster_pdf_first_page poster ${vector}/cards.pdf --columns 2
         EXPECT "note: .+cards.pdf has 2 pages; this prints the first")
     pk_add_vector_test(cli_rejects_missing_pdf_page photo "${vector}/cards.pdf#page=3" WILL_FAIL)
+    # The card's two pages as a booklet: the covers outside, two blanks inside.
+    pk_add_vector_test(cli_booklet_pdf booklet ${vector}/cards.pdf
+        EXPECT "4 pages of .+ on A4 landscape: 1 sheet, both sides turned on the short edge, vector -> .+note: 2 blank pages go before the last page")
 endif()
 
 # batch: -o ends in .pdf, so every sheet goes into that one file.
@@ -314,6 +345,9 @@ pk_add_cli_test(cli_batch_soft batch --preset 10x15-cm-borderless --min-dpi 200
     EXPECT "warning: .+sample.png: Prints at [0-9]+ dpi, below 200 dpi: it will look soft.")
 pk_add_cli_test(cli_batch_cmyk batch --preset a4-contact-sheet --cmyk
     EXPECT "1 image with A4 contact sheet: 1 sheet in 1 PDF")
+# Every image a page of one booklet; its sheets printed on both sides are two each.
+pk_add_cli_test(cli_batch_booklet batch --preset a5-booklet-on-a4 ${sample} ${sample}
+    EXPECT "3 images with A5 booklet on A4: 2 sheets in 1 PDF")
 pk_add_cli_test(cli_rejects_unknown_preset batch --preset nonsense WILL_FAIL)
 pk_add_cli_test(cli_rejects_batch_without_preset batch WILL_FAIL)
 pk_add_cli_test(cli_rejects_paper_for_batch batch --preset a4-poster-3x3 --paper A3 WILL_FAIL)
@@ -355,7 +389,8 @@ set_tests_properties(cli_presets PROPERTIES
 find_program(QPDF_EXECUTABLE qpdf)
 if(QPDF_EXECUTABLE)
     foreach(source cli_photo_bleed cli_poster_bleed cli_grid_cell cli_grid_backs
-                   cli_contact_folder cli_batch_builtin cli_batch_job cli_calibration)
+                   cli_contact_folder cli_batch_builtin cli_batch_job cli_calibration
+                   cli_booklet_signatures)
         set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdf)
         add_test(NAME pdf_check_${source}
             COMMAND ${QPDF_EXECUTABLE} --check ${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf)
@@ -385,6 +420,13 @@ if(QPDF_EXECUTABLE)
     set_tests_properties(pdf_pages_cli_grid_backs PROPERTIES
         FIXTURES_REQUIRED cli_grid_backs_pdf
         PASS_REGULAR_EXPRESSION "^2[\r\n]")
+    # Two sheets of a booklet and their backs.
+    set_tests_properties(cli_booklet PROPERTIES FIXTURES_SETUP cli_booklet_pdf)
+    add_test(NAME pdf_pages_cli_booklet
+        COMMAND ${QPDF_EXECUTABLE} --show-npages ${CMAKE_CURRENT_BINARY_DIR}/cli_booklet.pdf)
+    set_tests_properties(pdf_pages_cli_booklet PROPERTIES
+        FIXTURES_REQUIRED cli_booklet_pdf
+        PASS_REGULAR_EXPRESSION "^4[\r\n]")
     # --sheets writes those sheets alone.
     set_tests_properties(cli_poster_sheets PROPERTIES FIXTURES_SETUP cli_poster_sheets_pdf)
     add_test(NAME pdf_pages_cli_poster_sheets

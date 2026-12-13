@@ -31,6 +31,10 @@
         <translation>kontaktný hárok</translation>
     </message>
     <message>
+        <source>booklet</source>
+        <translation>brožúra</translation>
+    </message>
+    <message>
         <source>Batch</source>
         <translation>Dávkové spracovanie</translation>
     </message>
@@ -51,12 +55,12 @@
         <translation>Tlačiareň</translation>
     </message>
     <message>
-        <source>Posters and photos make a PDF for each image; a grid or a contact sheet makes one for all of them.</source>
-        <translation>Plagáty a fotky vytvoria pre každý obrázok samostatný súbor PDF; mriežka alebo kontaktný hárok vytvorí jeden spoločný pre všetky.</translation>
+        <source>Posters and photos make a PDF for each image; a grid, a contact sheet or a booklet makes one for all of them.</source>
+        <translation>Plagáty a fotky vytvoria pre každý obrázok samostatný súbor PDF; mriežka, kontaktný hárok alebo brožúra vytvorí jeden spoločný pre všetky.</translation>
     </message>
     <message>
-        <source>{name}: the image&apos;s file name; {folder}: its folder; {mode}: poster, photo, grid or contact; {preset}: the preset; {n}: the image&apos;s number.</source>
-        <translation>{name}: názov súboru obrázka; {folder}: jeho priečinok; {mode}: poster, photo, grid alebo contact; {preset}: predvoľba; {n}: poradové číslo obrázka.</translation>
+        <source>{name}: the image&apos;s file name; {folder}: its folder; {mode}: poster, photo, grid, contact or booklet; {preset}: the preset; {n}: the image&apos;s number.</source>
+        <translation>{name}: názov súboru obrázka; {folder}: jeho priečinok; {mode}: poster, photo, grid, contact alebo booklet; {preset}: predvoľba; {n}: poradové číslo obrázka.</translation>
     </message>
     <message>
         <source>Images:</source>
@@ -205,6 +209,123 @@
     <message>
         <source>PDF documents (*.pdf)</source>
         <translation>Dokumenty PDF (*.pdf)</translation>
+    </message>
+</context>
+<context>
+    <name>pk::app::BookletPanel</name>
+    <message>
+        <source>Saddle stitch</source>
+        <translation>Zošitová väzba</translation>
+    </message>
+    <message>
+        <source>Signatures</source>
+        <translation>Zložky</translation>
+    </message>
+    <message>
+        <source>Saddle stitch nests every sheet in the next and staples them through the fold. Signatures are sections of a few sheets, each folded on its own and stacked in order, for sewing or glueing into a thicker book.</source>
+        <translation>Zošitová väzba vloží všetky hárky do seba a zošije ich drôtom v prehybe. Zložky sú časti po niekoľkých hárkoch, každá zložená samostatne a zoradené za sebou, na šitie alebo lepenie hrubšej knihy.</translation>
+    </message>
+    <message>
+        <source>Sheets folded together into each signature, four pages each; the last signature has only the sheets its pages need.</source>
+        <translation>Hárky zložené spolu do jednej zložky, každý so štyrmi stranami; posledná zložka má len toľko hárkov, koľko potrebujú jej strany.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Žiadna</translation>
+    </message>
+    <message>
+        <source>For creep: folded sheets stick out past the ones around them, so the pages of each sheet move toward the fold by this much for every sheet outside it, and every page keeps its outer margin once the edge is trimmed. Office paper of 80 g/m² is about 0.1 mm.</source>
+        <translation>Na vyrovnanie posunu: zložené hárky vyčnievajú za hárky okolo seba, preto sa strany každého hárka posunú k prehybu o túto hodnotu za každý hárok, ktorý ho obklopuje, a po orezaní okraja si každá strana zachová svoj vonkajší okraj. Kancelársky papier 80 g/m² má asi 0,1 mm.</translation>
+    </message>
+    <message>
+        <source>Binding:</source>
+        <translation>Väzba:</translation>
+    </message>
+    <message>
+        <source>Sheets per signature:</source>
+        <translation>Hárkov v zložke:</translation>
+    </message>
+    <message>
+        <source>Paper thickness:</source>
+        <translation>Hrúbka papiera:</translation>
+    </message>
+    <message>
+        <source>Booklet</source>
+        <translation>Brožúra</translation>
+    </message>
+    <message>
+        <source>Automatic (largest pages)</source>
+        <translation>Automaticky (najväčšie strany)</translation>
+    </message>
+    <message>
+        <source>portrait</source>
+        <translation>na výšku</translation>
+    </message>
+    <message>
+        <source>landscape</source>
+        <translation>na šírku</translation>
+    </message>
+    <message>
+        <source>Pages %1, two on each side of a %2 sheet</source>
+        <translation>Strany %1, po dve na líci aj rube hárka %2</translation>
+    </message>
+    <message>
+        <source>, %1 dpi or finer</source>
+        <translation>, aspoň %1 dpi</translation>
+    </message>
+    <message>
+        <source>%1 pages</source>
+        <translation>Strany: %1</translation>
+    </message>
+    <message>
+        <source> on 1 sheet</source>
+        <translation> na 1 hárku</translation>
+    </message>
+    <message>
+        <source> on %1 sheets</source>
+        <translation> na %1 hárkoch</translation>
+    </message>
+    <message>
+        <source>, 1 signature</source>
+        <translation>, 1 zložka</translation>
+    </message>
+    <message>
+        <source>, %1 signatures</source>
+        <translation>, zložky: %1</translation>
+    </message>
+    <message>
+        <source>, both sides turned on the short edge</source>
+        <translation>, obojstranne s prevracaním cez kratšiu stranu</translation>
+    </message>
+    <message>
+        <source>, both sides turned on the long edge</source>
+        <translation>, obojstranne s prevracaním cez dlhšiu stranu</translation>
+    </message>
+    <message>
+        <source>; 1 blank page before the last</source>
+        <translation>; 1 prázdna strana pred poslednou</translation>
+    </message>
+    <message>
+        <source>; %1 blank pages before the last</source>
+        <translation>; prázdne strany pred poslednou: %1</translation>
+    </message>
+    <message>
+        <source>
+For creep, the pages of the innermost sheets move %1 mm toward the fold.</source>
+        <translation>
+Kvôli posunu sa strany najvnútornejších hárkov posunú k prehybu o %1 mm.</translation>
+    </message>
+    <message>
+        <source>
+1 page has another shape than the first and prints smaller, with paper beside it.</source>
+        <translation>
+1 strana má iný tvar ako prvá, a preto sa vytlačí menšia, s papierom vedľa seba.</translation>
+    </message>
+    <message>
+        <source>
+%1 pages have another shape than the first and print smaller, with paper beside them.</source>
+        <translation>
+Strany s iným tvarom ako prvá sa vytlačia menšie, s papierom vedľa seba: %1.</translation>
     </message>
 </context>
 <context>
@@ -1626,6 +1747,10 @@ Posledný rad je vysoký len %1.%2</translation>
 <context>
     <name>pk::batch::Batch</name>
     <message>
+        <source>Its shape differs from the booklet&apos;s pages, so it prints smaller, with paper beside it.</source>
+        <translation>Má iný tvar ako strany brožúry, a preto sa vytlačí menší, s papierom vedľa seba.</translation>
+    </message>
+    <message>
         <source>Its file does not say when it was taken, so its caption leaves the date out.</source>
         <translation>Súbor neuvádza dátum odfotenia, popis ho preto vynechá.</translation>
     </message>
@@ -1744,6 +1869,10 @@ Posledný rad je vysoký len %1.%2</translation>
         <translation>Štítky 2,625×1 in (Avery 5160)</translation>
     </message>
     <message>
+        <source>A5 booklet on A4</source>
+        <translation>Brožúra A5 na A4</translation>
+    </message>
+    <message>
         <source>A preset needs a name with a letter or a digit.</source>
         <translation>Názov predvoľby musí obsahovať písmeno alebo číslicu.</translation>
     </message>
@@ -1773,6 +1902,41 @@ Posledný rad je vysoký len %1.%2</translation>
     <message>
         <source>Margins cannot be negative.</source>
         <translation>Okraje nemôžu byť záporné.</translation>
+    </message>
+</context>
+<context>
+    <name>pk::core::BookletPlan</name>
+    <message>
+        <source>The margins, the bleed and the marks leave no room for the pages.</source>
+        <translation>Okraje, spadávka a značky nenechávajú miesto na strany.</translation>
+    </message>
+    <message>
+        <source>The margins leave no room for the pages on the sheet.</source>
+        <translation>Okraje nenechávajú na hárku miesto na strany.</translation>
+    </message>
+    <message>
+        <source>There are no pages to place.</source>
+        <translation>Nie sú žiadne strany na umiestnenie.</translation>
+    </message>
+    <message>
+        <source>The image aspect ratio must be positive.</source>
+        <translation>Pomer strán obrázka musí byť kladný.</translation>
+    </message>
+    <message>
+        <source>The bleed cannot be negative.</source>
+        <translation>Spadávka nemôže byť záporná.</translation>
+    </message>
+    <message>
+        <source>A signature needs at least one sheet.</source>
+        <translation>Zložka potrebuje aspoň jeden hárok.</translation>
+    </message>
+    <message>
+        <source>The paper thickness cannot be negative.</source>
+        <translation>Hrúbka papiera nemôže byť záporná.</translation>
+    </message>
+    <message>
+        <source>The creep would move the pages of the inner sheets half their width into the fold: the paper is too thick for so many sheets in one fold.</source>
+        <translation>Posun by zasunul strany vnútorných hárkov do prehybu o polovicu ich šírky: papier je na toľko hárkov v jednom prehybe príliš hrubý.</translation>
     </message>
 </context>
 <context>

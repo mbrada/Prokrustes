@@ -98,7 +98,8 @@ struct Options
     QCommandLineOption output{
         {QStringLiteral("o"), QStringLiteral("output")},
         QStringLiteral("Output PDF (default: <image name>-<command>.pdf in the current folder, "
-                       "for grid and contact of several images <folder name>-<command>.pdf). "
+                       "for grid, contact and booklet of several images <folder name>-"
+                       "<command>.pdf, or for the pages of one PDF its name). "
                        "batch: a folder for a PDF per image, or a .pdf for all sheets in one "
                        "(default: the current folder)."),
         QStringLiteral("file")};
@@ -115,7 +116,7 @@ struct Options
         QStringLiteral("orientation"),
         QStringLiteral("portrait, landscape or auto (default): for posters the fewest "
                        "sheets, or with --columns/--rows the largest poster; for photos the "
-                       "largest print."),
+                       "largest print; for booklets the largest pages."),
         QStringLiteral("mode"), QStringLiteral("auto"));
     QCommandLineOption rotate = makeOption(
         QStringLiteral("rotate"),
@@ -143,15 +144,17 @@ struct Options
                        "(default 1)."),
         QStringLiteral("value"), QStringLiteral("1"));
     QCommandLineOption noMarks = makeOption(
-        QStringLiteral("no-marks"), QStringLiteral("Leave out crop marks, guides and labels."));
+        QStringLiteral("no-marks"),
+        QStringLiteral("Leave out crop marks, guides and labels, and the fold marks of "
+                       "booklets."));
     QCommandLineOption bleed = makeOption(
         QStringLiteral("bleed"),
-        QStringLiteral("Picture past the cut on every side (posters: outer edges), e.g. 3mm "
-                       "(default 0)."),
+        QStringLiteral("Picture past the cut on every side (posters: outer edges; booklets: "
+                       "all but the fold), e.g. 3mm (default 0)."),
         QStringLiteral("length"), QStringLiteral("0"));
     QCommandLineOption registrationMarks = makeOption(
         QStringLiteral("registration-marks"),
-        QStringLiteral("photo, grid: add registration marks for a printing press."));
+        QStringLiteral("photo, grid, booklet: add registration marks for a printing press."));
     QCommandLineOption cutLines = makeOption(
         QStringLiteral("cut-lines"),
         QStringLiteral("photo, grid: draw thin lines where to cut, for scissors or a "
@@ -164,7 +167,8 @@ struct Options
         QStringLiteral("dpi"), QStringLiteral("300"));
     QCommandLineOption minDpi = makeOption(
         QStringLiteral("min-dpi"),
-        QStringLiteral("poster, photo, grid, batch: warn about images that print below this "
+        QStringLiteral("poster, photo, grid, booklet, batch: warn about images that print "
+                       "below this "
                        "resolution, 50 to 2400, as they will look soft (default 150; the print "
                        "resolution when that is lower). batch: replaces the preset's."),
         QStringLiteral("dpi"), QStringLiteral("150"));
@@ -276,6 +280,28 @@ struct Options
         QStringLiteral("grid: move the backs right and down, as seen on the back, for a "
                        "printer that prints the second side off, e.g. 0.5mm,-1mm."),
         QStringLiteral("x,y"));
+    // booklet
+    QCommandLineOption binding = makeOption(
+        QStringLiteral("binding"),
+        QStringLiteral("booklet: saddle (default), every sheet nested in the next and "
+                       "stitched in the fold, or signatures, sections of a few sheets folded "
+                       "one by one and stacked, for sewing or glueing."),
+        QStringLiteral("binding"));
+    QCommandLineOption sheetsPerSignature = makeOption(
+        QStringLiteral("sheets-per-signature"),
+        QStringLiteral("booklet: sheets in each signature, 1 to %1 (default %2, %3 pages); "
+                       "the last signature has only the sheets its pages need.")
+            .arg(core::kMaxSheetsPerSignature)
+            .arg(core::kDefaultSheetsPerSignature)
+            .arg(4 * core::kDefaultSheetsPerSignature),
+        QStringLiteral("count"));
+    QCommandLineOption paperThickness = makeOption(
+        QStringLiteral("paper-thickness"),
+        QStringLiteral("booklet: the paper's thickness for creep, up to 1mm, e.g. 0.1mm: the "
+                       "pages of each sheet move toward the fold by it for every sheet outside "
+                       "them, so that every page keeps its outer margin once the face is "
+                       "trimmed (default 0, none)."),
+        QStringLiteral("length"));
     QCommandLineOption title = makeOption(
         QStringLiteral("title"),
         QStringLiteral("contact: text in the header (default: the folder's name)."),
@@ -310,18 +336,18 @@ struct Options
         QStringLiteral("colour"));
     QCommandLineOption watermark = makeOption(
         QStringLiteral("watermark"),
-        QStringLiteral("photo, grid, contact: large text across every photo, corner to "
-                       "corner, such as PROOF."),
+        QStringLiteral("photo, grid, contact, booklet: large text across every photo, corner "
+                       "to corner, such as PROOF."),
         QStringLiteral("text"));
     QCommandLineOption watermarkColour = makeOption(
         QStringLiteral("watermark-colour"),
-        QStringLiteral("photo, grid, contact: %1 (default white).")
+        QStringLiteral("photo, grid, contact, booklet: %1 (default white).")
             .arg(alternatives(core::watermarkInkKeys())),
         QStringLiteral("colour"));
     QCommandLineOption watermarkOpacity = makeOption(
         QStringLiteral("watermark-opacity"),
-        QStringLiteral("photo, grid, contact: how much the watermark covers the photo, 5 to "
-                       "100 percent (default 30)."),
+        QStringLiteral("photo, grid, contact, booklet: how much the watermark covers the "
+                       "photo, 5 to 100 percent (default 30)."),
         QStringLiteral("percent"));
     // batch
     QCommandLineOption preset = makeOption(
@@ -336,8 +362,8 @@ struct Options
         QStringLiteral("file"));
     QCommandLineOption sheets = makeOption(
         QStringLiteral("sheets"),
-        QStringLiteral("poster, photo, grid, contact: write only these sheets, e.g. 1-3,5 or "
-                       "a poster sheet's name such as B3 (default: all)."),
+        QStringLiteral("poster, photo, grid, contact, booklet: write only these sheets, e.g. "
+                       "1-3,5 or a poster sheet's name such as B3 (default: all)."),
         QStringLiteral("list"));
     QCommandLineOption names = makeOption(
         QStringLiteral("names"),
@@ -353,7 +379,8 @@ struct Options
                 minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
                 registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, mixed,
-                backs, flip, backOffset, title, noCaptions, caption, captionText, captionAt,
+                backs, flip, backOffset, binding, sheetsPerSignature, paperThickness, title,
+                noCaptions, caption, captionText, captionAt,
                 captionSize, captionColour, watermark, watermarkColour, watermarkOpacity,
                 preset, job, names};
     }
@@ -365,6 +392,7 @@ struct Options
         const QString photo = core::modeKey(core::LayoutMode::Photo);
         const QString grid = core::modeKey(core::LayoutMode::Grid);
         const QString contact = core::modeKey(core::LayoutMode::Contact);
+        const QString booklet = core::modeKey(core::LayoutMode::Booklet);
         const QString batch = QStringLiteral("batch");
         return {
             {width, {poster}},
@@ -376,11 +404,11 @@ struct Options
             {size, {photo}},
             {fill, {photo}},
             {align, {photo}},
-            {bleed, {poster, photo, grid}},
-            {minDpi, {poster, photo, grid, batch}},
-            {sheets, {poster, photo, grid, contact}},
-            {noMarks, {poster, photo, grid}},
-            {registrationMarks, {photo, grid}},
+            {bleed, {poster, photo, grid, booklet}},
+            {minDpi, {poster, photo, grid, booklet, batch}},
+            {sheets, {poster, photo, grid, contact, booklet}},
+            {noMarks, {poster, photo, grid, booklet}},
+            {registrationMarks, {photo, grid, booklet}},
             {cutLines, {photo, grid}},
             {cell, {grid, contact}},
             {gap, {grid, contact}},
@@ -392,6 +420,9 @@ struct Options
             {backs, {grid}},
             {flip, {grid}},
             {backOffset, {grid}},
+            {binding, {booklet}},
+            {sheetsPerSignature, {booklet}},
+            {paperThickness, {booklet}},
             {title, {contact}},
             {noCaptions, {contact}},
             {caption, {photo, grid}},
@@ -399,9 +430,9 @@ struct Options
             {captionAt, {photo, grid}},
             {captionSize, {photo, grid}},
             {captionColour, {photo, grid}},
-            {watermark, {photo, grid, contact}},
-            {watermarkColour, {photo, grid, contact}},
-            {watermarkOpacity, {photo, grid, contact}},
+            {watermark, {photo, grid, contact, booklet}},
+            {watermarkColour, {photo, grid, contact, booklet}},
+            {watermarkOpacity, {photo, grid, contact, booklet}},
             {preset, {batch}},
             {job, {batch}},
             {names, {batch}},
@@ -1208,13 +1239,16 @@ std::optional<core::BackSettings> backsValue(const QCommandLineParser &parser,
     return backs;
 }
 
-// The photos of a grid or a contact sheet, read from their files as batches read them; a
-// file that cannot be read leaves its cell empty. Empty after reporting an error when no
-// file can be read.
+// The photos of a grid or a contact sheet, or the pages of a booklet, read from their files
+// as batches read them; a file that cannot be read leaves its cell or page empty. Empty
+// after reporting an error when no file can be read.
 std::vector<core::GridImage> readGridImages(const Job &job)
 {
     std::vector<core::GridImage> images;
     int readable = 0;
+    const QString place = job.preset.mode == core::LayoutMode::Booklet
+                              ? QStringLiteral("its page stays blank")
+                              : QStringLiteral("its cell stays empty");
     for (const QString &path : job.imagePaths) {
         QString error;
         core::GridImage image =
@@ -1222,8 +1256,7 @@ std::vector<core::GridImage> readGridImages(const Job &job)
         if (image.size.isValid()) {
             ++readable;
         } else {
-            warn(QStringLiteral("cannot open %1: %2; its cell stays empty")
-                     .arg(native(path), error));
+            warn(QStringLiteral("cannot open %1: %2; %3").arg(native(path), error, place));
         }
         images.push_back(std::move(image));
     }
@@ -1356,6 +1389,101 @@ int runContact(const QCommandLineParser &parser, const Options &options, Job job
                       counted(layout.sheetCount(), "sheet", "sheets"), native(job.output))
           << Qt::endl;
     noteSheets(job, layout);
+    return 0;
+}
+
+// Reads --binding, --sheets-per-signature and --paper-thickness into `booklet`; false after
+// reporting an error, such as signatures' sheets without signatures.
+bool readBooklet(const QCommandLineParser &parser, const Options &options,
+                 core::BookletSettings &booklet)
+{
+    if (parser.isSet(options.binding)) {
+        const std::optional<core::Binding> binding =
+            core::bindingFromKey(parser.value(options.binding));
+        if (!binding) {
+            fail(QStringLiteral("--binding takes %1: %2")
+                     .arg(alternatives(core::bindingKeys()), parser.value(options.binding)));
+            return false;
+        }
+        booklet.binding = *binding;
+    }
+    if (parser.isSet(options.sheetsPerSignature)) {
+        if (booklet.binding != core::Binding::Signatures) {
+            fail(QStringLiteral("--sheets-per-signature applies to signatures: add --binding "
+                                "signatures"));
+            return false;
+        }
+        const std::optional<int> sheets =
+            countValue(parser, options.sheetsPerSignature, core::kMaxSheetsPerSignature);
+        if (!sheets)
+            return false;
+        booklet.sheetsPerSignature = *sheets;
+    }
+    if (parser.isSet(options.paperThickness)) {
+        const std::optional<double> thickness =
+            lengthValue(parser, options.paperThickness, 0.0, core::kMaxPaperThickness);
+        if (!thickness)
+            return false;
+        booklet.paperThickness = *thickness;
+    }
+    return true;
+}
+
+int runBooklet(const QCommandLineParser &parser, const Options &options, Job job)
+{
+    core::BookletSettings &booklet = job.preset.booklet;
+    if (!readBooklet(parser, options, booklet))
+        return 1;
+    const std::vector<core::GridImage> images = readGridImages(job);
+    if (images.empty())
+        return 1;
+
+    const core::BookletPlan plan = core::planBooklet(job.preset, static_cast<int>(images.size()),
+                                                     core::typicalAspectRatio(images));
+    if (!plan.isValid())
+        return fail(plan.error);
+    const core::Layout layout = core::presetLayout(job.preset, images);
+    if (!layout.isValid())
+        return fail(layout.error);
+    if (!write(job, layout))
+        return 1;
+
+    const std::vector<double> dpi = core::imageResolutions(layout, images);
+    const double lowest = core::lowestResolution(dpi);
+    const QString sharpness = lowest > 0.0
+                                  ? QStringLiteral("%1 dpi or finer").arg(lowest, 0, 'f', 0)
+                                  : QStringLiteral("vector");
+    QString sheets = counted(plan.sheetCount(), "sheet", "sheets");
+    if (booklet.binding == core::Binding::Signatures)
+        sheets += QStringLiteral(", ") + counted(plan.signatureCount(), "signature", "signatures");
+    const QString edge = plan.flip() == core::DuplexFlip::ShortEdge ? QStringLiteral("short edge")
+                                                                    : QStringLiteral("long edge");
+    out() << QStringLiteral("%1 pages of %2 × %3 mm on %4 %5: %6, both sides turned on the %7, "
+                            "%8 -> %9")
+                 .arg(plan.pageCount())
+                 .arg(mm(plan.pageSize.width()), mm(plan.pageSize.height()),
+                      paperName(job.preset.paperSize), orientationName(plan.orientation), sheets,
+                      edge, sharpness, native(job.output))
+          << Qt::endl;
+    if (const int blanks = plan.blankPages(); blanks > 0) {
+        out() << QStringLiteral("note: %1 before the last page")
+                     .arg(counted(blanks, "blank page goes", "blank pages go"))
+              << Qt::endl;
+    }
+    if (const double creep = plan.largestCreep(); creep > 0.0) {
+        out() << QStringLiteral("note: for creep, the pages of the innermost sheets move %1 mm "
+                                "toward the fold")
+                     .arg(core::ptToMm(creep), 0, 'f', 2)
+              << Qt::endl;
+    }
+    for (int index : core::pagesOfAnotherShape(plan, images)) {
+        warn(QStringLiteral("%1 has another shape than the first page, so it prints smaller, "
+                            "with paper beside it")
+                 .arg(native(job.imagePaths[index])));
+    }
+    noteSheets(job, layout);
+    warnAboutSoftImages(job, dpi);
+    noteMissingMarks(layout, job.preset);
     return 0;
 }
 
@@ -1533,14 +1661,18 @@ int main(int argc, char *argv[])
         "           size as often as it fits.\n"
         "  contact  An overview of images or of a folder: small photos with their file\n"
         "           names, and a header with the folder and the page number.\n"
+        "  booklet  Pages for a folded booklet: every image, SVG or PDF page in order, two\n"
+        "           to each side of a sheet, printed on both sides; saddle stitched, or\n"
+        "           in signatures (--binding signatures); blank pages before the last.\n"
+        "           --paper-thickness moves the pages of inner sheets for creep.\n"
         "  batch    Lay out many images with one preset (--preset) or a job file (--job):\n"
         "           a PDF for each in the folder -o names, or one PDF when -o ends in .pdf.\n"
         "  presets  List the built-in and the saved presets.\n"
         "  calibration\n"
         "           A page with a 100 mm square that shows whether a printer prints at\n"
         "           actual size: print it at 100 % and measure it. Takes --paper and -o.\n\n"
-        "Options marked with commands belong to those only. grid and contact take\n"
-        "several images; a folder stands for the images in it. A PDF stands for each\n"
+        "Options marked with commands belong to those only. grid, contact and booklet\n"
+        "take several images; a folder stands for the images in it. A PDF stands for each\n"
         "of its pages, cards.pdf#page=2 for one; PDF pages and SVG drawings print sharp\n"
         "at any size. PDFs are RGB unless --cmyk or --profile asks for CMYK (PDF/X-4)\n"
         "for a press.\n"
@@ -1548,11 +1680,11 @@ int main(int argc, char *argv[])
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addPositionalArgument(QStringLiteral("command"),
-                                 QStringLiteral("poster, photo, grid, contact, batch, presets or "
-                                                "calibration."));
+                                 QStringLiteral("poster, photo, grid, contact, booklet, batch, "
+                                                "presets or calibration."));
     parser.addPositionalArgument(QStringLiteral("image"),
-                                 QStringLiteral("Source image, SVG drawing or PDF; grid and "
-                                                "contact take several, or folders."),
+                                 QStringLiteral("Source image, SVG drawing or PDF; grid, contact "
+                                                "and booklet take several, or folders."),
                                  QStringLiteral("image..."));
 
     const Options options;
@@ -1569,7 +1701,8 @@ int main(int argc, char *argv[])
     const bool needsImages = mode.has_value();
     if (!commands.contains(command) || (needsImages && arguments.size() < 2))
         return fail(QStringLiteral("usage: prokrustes-cli (poster | photo) <image> [options], "
-                                   "prokrustes-cli (grid | contact) <image or folder>... "
+                                   "prokrustes-cli (grid | contact | booklet) <image or "
+                                   "folder>... "
                                    "[options], prokrustes-cli batch (--preset <name> | --job "
                                    "<file>) [<image or folder>...] [-o <folder or file.pdf>], "
                                    "prokrustes-cli presets, prokrustes-cli calibration "
@@ -1618,6 +1751,8 @@ int main(int argc, char *argv[])
         return runGrid(parser, options, *job);
     case core::LayoutMode::Contact:
         return runContact(parser, options, *job);
+    case core::LayoutMode::Booklet:
+        return runBooklet(parser, options, *job);
     }
     return 1;
 }
