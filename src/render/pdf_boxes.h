@@ -4,11 +4,13 @@
 #pragma once
 
 #include "core/layout.h"
+#include "render/vectorpicture.h"
 
 #include <QRectF>
 #include <QString>
 
 #include <optional>
+#include <vector>
 
 namespace pk::render {
 
@@ -24,9 +26,11 @@ bool canWritePageBoxes();
 // so a PDF/X file for a press holds no RGB at all (docs/adr/0003-colour-management.md).
 // An RGB PDF of a layout printed on both sides (Layout::duplex) asks viewers to print it
 // so, turning the paper over on the layout's edge (/Duplex, PDF 1.7).
+// The pages of PDF files in `pdfPages` go under what QPdfWriter drew on their sheets, as
+// vectors (render/pdf_pages.h).
 // Without qpdf it leaves the file as it is and succeeds.
 bool writePageBoxes(const QString &path, const core::Layout &layout, QString *error = nullptr,
-                    bool cmyk = false);
+                    bool cmyk = false, const std::vector<PlacedPdfPage> &pdfPages = {});
 
 // The TrimBox of page `page` (from 1) of the PDF file at `path`: where a document exported
 // with a bleed is cut. As a share (0..1, y down) of the page as it is shown and rendered,

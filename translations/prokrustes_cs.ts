@@ -2398,5 +2398,9 @@ nebo 100 % místo přizpůsobení stránce.</translation>
         <source>The part asked for lies outside the picture.</source>
         <translation>Požadovaná část leží mimo obrázek.</translation>
     </message>
+    <message>
+        <source>Cannot place %1 into the PDF: %2</source>
+        <translation>Nelze vložit %1 do PDF: %2</translation>
+    </message>
 </context>
 </TS>

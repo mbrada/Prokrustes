@@ -4,9 +4,13 @@
 #include "render/printimages.h"
 
 #include "core/resolution.h"
+#include "render/drawing.h"
 #include "render/imageio.h"
 #include "render/imageregion.h"
+#include "render/pdf_pages.h"
 #include "render/tones.h"
+
+#include <QFileInfo>
 
 #include <algorithm>
 #include <cmath>
@@ -71,14 +75,26 @@ struct CachedPart
     double scale = 1.0; // of the part against the picture's own pixels
 };
 
+// Whether a size qpdf gives for a PDF page is the one Qt PDF gives, to the precision Qt
+// PDF reads it with.
+bool sameSize(QSizeF a, QSizeF b)
+{
+    const auto near = [](double x, double y) {
+        return std::abs(x - y) <= std::max(0.01, 1e-4 * std::max(x, y));
+    };
+    return near(a.width(), b.width()) && near(a.height(), b.height());
+}
+
 // What is known of a picture file.
 struct PictureFile
 {
     QSize size;          // as shown; invalid when it cannot be read
     bool large = false;  // too large to read whole at the size the layout needs
+    // A drawing that the output may keep as vectors; its parts carry no pixels.
+    std::shared_ptr<const VectorPicture> vector;
 };
 
-struct PrintImageCache
+struct PrintImageCache : std::enable_shared_from_this<PrintImageCache>
 {
     QStringList paths;
     std::vector<QSizeF> needed; // by index, as large as the largest placement needs
@@ -98,7 +114,9 @@ struct PrintImageCache
         if (!known) {
             known.emplace();
             const QString &path = paths[index];
-            if (!isVectorSource(path) && readsRegions(path)) {
+            if (isVectorSource(path)) {
+                known->vector = vectorPicture(index);
+            } else if (readsRegions(path)) {
                 known->size = readImageSize(path);
                 const double scale = scaleFor(needed[static_cast<size_t>(index)], known->size);
                 known->large = known->size.isValid()
@@ -108,12 +126,63 @@ struct PrintImageCache
         return *known;
     }
 
+    // The drawing at `index` as vectors, when the output may keep them: in RGB (no
+    // conversion) and without tones, which only pixels can take; an SVG drawing only when
+    // Qt SVG draws all of it as vectors (svgNeedsPixels()), a PDF page only when qpdf reads
+    // it as Qt PDF does. Null for the drawings rendered as pictures.
+    std::shared_ptr<const VectorPicture> vectorPicture(int index)
+    {
+        if (convert
+            || (static_cast<size_t>(index) < tones.size()
+                && !tones[static_cast<size_t>(index)].isNeutral()))
+            return nullptr;
+        const SourceFile source = splitSource(paths[index]);
+        const bool pdf = QFileInfo(source.file).suffix().compare(u"pdf", Qt::CaseInsensitive) == 0;
+        const int page = pdf ? std::max(source.page, 1) : 0;
+        const Drawing drawing = loadDrawing(source.file, std::max(page, 1));
+        if (!drawing.isValid() || (!pdf && svgNeedsPixels(source.file)))
+            return nullptr;
+        if (pdf) {
+            const std::optional<QSizeF> shown = pdfPageSize(source.file, page);
+            if (!shown || !sameSize(*shown, drawing.size))
+                return nullptr;
+        }
+        auto picture = std::make_shared<VectorPicture>();
+        picture->file = source.file;
+        picture->page = page;
+        picture->size = drawing.size;
+        picture->raster = [cache = weak_from_this(), index] {
+            const std::shared_ptr<PrintImageCache> owner = cache.lock();
+            return owner ? owner->raster(index) : QImage();
+        };
+        return picture;
+    }
+
     PicturePart part(const core::Placement &placement)
     {
         const int index = placement.image;
         if (index < 0 || index >= paths.size())
             return {};
         const std::lock_guard lock(mutex);
+        if (const PictureFile &picture = file(index); picture.vector)
+            return {QImage(), QRectF(0.0, 0.0, 1.0, 1.0), picture.vector};
+        return pixels(placement);
+    }
+
+    // A drawing rendered whole, for outputs that cannot keep its vectors.
+    QImage raster(int index)
+    {
+        core::Placement whole;
+        whole.image = index;
+        whole.source = QRectF(0.0, 0.0, 1.0, 1.0);
+        const std::lock_guard lock(mutex);
+        return pixels(whole).image;
+    }
+
+    // The pixels a placement shows, from the cache or read; the mutex is locked.
+    PicturePart pixels(const core::Placement &placement)
+    {
+        const int index = placement.image;
         const PictureFile &picture = file(index);
         // A large picture at the scale this placement needs; others at the largest one.
         const double scale = picture.large

@@ -4,12 +4,15 @@
 #include "render/pdf_boxes.h"
 
 #ifdef PK_WITH_QPDF
+#include "render/pdf_pages.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QScopeGuard>
 #include <QTemporaryFile>
+#include <QTransform>
 
 #include <qpdf/QPDF.hh>
 #include <qpdf/QPDFObjectHandle.hh>
@@ -17,7 +20,6 @@
 #include <qpdf/QPDFPageObjectHelper.hh>
 #include <qpdf/QPDFWriter.hh>
 
-#include <algorithm>
 #include <exception>
 #endif
 
@@ -35,17 +37,6 @@ struct Tr
 
 using Rectangle = QPDFObjectHandle::Rectangle;
 
-// A file name as qpdf opens it: on Windows in UTF-8, which it turns into the wide name,
-// elsewhere in the bytes of the local encoding.
-QByteArray qpdfFileName(const QString &path)
-{
-#ifdef Q_OS_WIN
-    return QDir::toNativeSeparators(path).toUtf8();
-#else
-    return QFile::encodeName(path);
-#endif
-}
-
 // Sheet coordinates (points, y down from the top-left corner) in the PDF's user space.
 // QPdfWriter flips y against the height of the MediaBox it wrote, which is rounded to
 // whole points, so the sheet lies between `top - height` and `top`, not from 0.
@@ -59,17 +50,27 @@ struct PageSpace
         return {r.left() / userUnit, top - r.bottom() / userUnit, r.right() / userUnit,
                 top - r.top() / userUnit};
     }
+
+    QTransform toUser() const
+    {
+        return QTransform(1.0 / userUnit, 0.0, 0.0, -1.0 / userUnit, 0.0, top);
+    }
 };
 
-void setBoxes(QPDFPageObjectHelper &page, const core::Sheet &sheet)
+// The page's space as QPdfWriter wrote it, before its boxes change.
+PageSpace pageSpace(QPDFPageObjectHelper &page)
 {
-    QPDFObjectHandle object = page.getObjectHandle();
     PageSpace space;
     space.top = page.getMediaBox().getArrayAsRectangle().ury;
     // Not const: qpdf before 11 has no const accessors.
-    if (QPDFObjectHandle unit = object.getKey("/UserUnit"); unit.isNumber())
+    if (QPDFObjectHandle unit = page.getObjectHandle().getKey("/UserUnit"); unit.isNumber())
         space.userUnit = unit.getNumericValue();
+    return space;
+}
 
+void setBoxes(QPDFPageObjectHelper &page, const core::Sheet &sheet, const PageSpace &space)
+{
+    QPDFObjectHandle object = page.getObjectHandle();
     const QRectF whole(QPointF(0.0, 0.0), sheet.size);
     const Rectangle media = space.map(whole);
     object.replaceKey("/MediaBox", QPDFObjectHandle::newArray(media));
@@ -119,14 +120,6 @@ void setDuplex(QPDF &pdf, QPDFWriter &writer, core::DuplexFlip flip)
                                               : "/DuplexFlipShortEdge"));
     root.replaceKey("/ViewerPreferences", preferences);
     writer.setMinimumPDFVersion("1.7");
-}
-
-// A box of a page as a rectangle in user space, whichever corners the PDF gives.
-QRectF boxRect(QPDFObjectHandle box)
-{
-    const Rectangle r = box.getArrayAsRectangle();
-    return QRectF(QPointF(std::min(r.llx, r.urx), std::min(r.lly, r.ury)),
-                  QPointF(std::max(r.llx, r.urx), std::max(r.lly, r.ury)));
 }
 
 // `share` (0..1, y down) of a page turned `degrees` clockwise, as it is shown.
@@ -179,15 +172,11 @@ std::optional<QRectF> pdfTrimShare(const QString &path, int page)
         // Not const: qpdf before 11 has no const accessors.
         QPDFObjectHandle object = helper.getObjectHandle();
         QPDFObjectHandle trimBox = object.getKey("/TrimBox");
-        QPDFObjectHandle mediaBox = helper.getAttribute("/MediaBox", false);
-        if (!trimBox.isRectangle() || !mediaBox.isRectangle())
+        if (!trimBox.isRectangle())
             return std::nullopt;
         // What is shown, and rendered: the CropBox within the MediaBox.
-        QRectF shown = boxRect(mediaBox);
-        if (QPDFObjectHandle cropBox = helper.getAttribute("/CropBox", false);
-            cropBox.isRectangle())
-            shown = shown.intersected(boxRect(cropBox));
-        const QRectF trim = boxRect(trimBox).intersected(shown);
+        const QRectF shown = pdfShownBox(helper);
+        const QRectF trim = pdfBoxRect(trimBox).intersected(shown);
         if (shown.isEmpty() || trim.isEmpty())
             return std::nullopt;
         // User space has y up; shares have it down from the top.
@@ -197,16 +186,14 @@ std::optional<QRectF> pdfTrimShare(const QString &path, int page)
         constexpr double kWhole = 1e-4;
         if (share.width() > 1.0 - kWhole && share.height() > 1.0 - kWhole)
             return std::nullopt;
-        int degrees = 0;
-        if (QPDFObjectHandle rotate = helper.getAttribute("/Rotate", false); rotate.isInteger())
-            degrees = static_cast<int>(rotate.getIntValue());
-        return turnedShare(share, degrees);
+        return turnedShare(share, pdfPageRotation(helper));
     } catch (const std::exception &) {
         return std::nullopt;
     }
 }
 
-bool writePageBoxes(const QString &path, const core::Layout &layout, QString *error, bool cmyk)
+bool writePageBoxes(const QString &path, const core::Layout &layout, QString *error, bool cmyk,
+                    const std::vector<PlacedPdfPage> &pdfPages)
 {
     const auto fail = [error](const QString &message) {
         if (error)
@@ -239,10 +226,19 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
             return fail(Tr::tr("The PDF has %1 pages instead of %2.")
                             .arg(pages.size())
                             .arg(layout.sheets.size()));
+        std::vector<std::vector<const PlacedPdfPage *>> placed(pages.size());
+        for (const PlacedPdfPage &page : pdfPages) {
+            if (page.sheet >= 0 && static_cast<size_t>(page.sheet) < placed.size())
+                placed[static_cast<size_t>(page.sheet)].push_back(&page);
+        }
+        // The files of the pages placed stay open until the writer below has finished.
+        PdfPageUnderlay underlay(pdf);
         for (size_t i = 0; i < pages.size(); ++i) {
-            setBoxes(pages[i], layout.sheets[i]);
+            const PageSpace space = pageSpace(pages[i]);
+            setBoxes(pages[i], layout.sheets[i], space);
             if (cmyk)
                 useCmykForRgb(pages[i]);
+            underlay.place(pages[i], space.toUser(), placed[i]);
         }
 
         QPDFWriter writer(pdf, to.constData());
@@ -250,6 +246,8 @@ bool writePageBoxes(const QString &path, const core::Layout &layout, QString *er
         if (layout.duplex && !cmyk)
             setDuplex(pdf, writer, *layout.duplex);
         writer.write();
+    } catch (const PdfPageError &e) {
+        return fail(QString::fromUtf8(e.what()));
     } catch (const std::exception &e) {
         return fail(Tr::tr("Cannot set the page boxes: %1").arg(QString::fromUtf8(e.what())));
     }
@@ -275,7 +273,8 @@ std::optional<QRectF> pdfTrimShare(const QString &, int)
     return std::nullopt;
 }
 
-bool writePageBoxes(const QString &, const core::Layout &, QString *, bool)
+bool writePageBoxes(const QString &, const core::Layout &, QString *, bool,
+                    const std::vector<PlacedPdfPage> &)
 {
     return true;
 }

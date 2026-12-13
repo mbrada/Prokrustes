@@ -29,8 +29,11 @@ inline constexpr qint64 kWholePictureBytes = qint64(256) * 1024 * 1024;
 // gets its whole picture. The last `cached` pictures or parts stay in memory for further
 // sheets. A file that cannot be read gives a null image. Each image gets the tones of its
 // index in `tones` (withTones()), when there is one, and then `convert`, when given; the
-// cache keeps the result. Copies of the source share the cache and may be called from any
-// thread.
+// cache keeps the result. A drawing comes as a VectorPicture without pixels where the output
+// may keep its vectors: without `convert` and with neutral tones, an SVG drawing only when
+// Qt SVG draws all of it as vectors (svgNeedsPixels()), a PDF page only when this build has
+// qpdf to place it; its VectorPicture::raster renders it through the cache.
+// Copies of the source share the cache and may be called from any thread.
 PartSource printImages(const QStringList &paths, const core::Layout &layout, double dpi,
                        int cached = 2, const ImageConversion &convert = {},
                        const std::vector<core::ImageTones> &tones = {},

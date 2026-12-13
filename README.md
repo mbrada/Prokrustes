@@ -47,10 +47,10 @@ Screenshots and an overview are on the website,
   turned to fit its cell; and a watermark such as PROOF across every photo, corner to corner,
   half seen through. In a PDF for a press the text is black ink alone.
 - **PDF and SVG as sources** — a poster from Canva, Inkscape or any PDF tiled sharp at any
-  size, business cards from a PDF that already has its bleed: drawings are rendered at the
-  print resolution, each page of a PDF is an image of its own, and a page exported with a
-  bleed starts cut at its TrimBox, so the cut lands on its trim and the bleed comes from the
-  artwork beyond it.
+  size, business cards from a PDF that already has its bleed: drawings go into PDFs as
+  vectors ([ADR 0005](docs/adr/0005-vector-sources.md)), each page of a PDF is an image of
+  its own, and a page exported with a bleed starts cut at its TrimBox, so the cut lands on its
+  trim and the bleed comes from the artwork beyond it.
 - **Photos straight from a phone** — HEIC from iPhones and AVIF besides JPEG, PNG, TIFF and
   WebP, turned the way they were taken and in their own colours. The packages bring the
   plugins of KImageFormats that read them.
@@ -113,9 +113,10 @@ Every push to `main` builds both too, kept for a while as artifacts of the
 Requirements: a C++20 compiler, CMake 3.25+, Ninja, Qt 6.8 or newer
 (Core, Gui, Widgets, PrintSupport, Concurrent, Svg, Test), lcms2 2.8 or newer, which converts
 pictures to CMYK ([ADR 0003](docs/adr/0003-colour-management.md)), and qpdf 10.6 or newer, which
-writes exact trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md);
-configure with `-DPK_WITH_QPDF=OFF` to build without it). libpng and libtiff read parts of
-large PNG and TIFF pictures without decoding them whole. Qt PDF renders PDF pages used as
+writes exact trim and bleed boxes into PDFs ([ADR 0002](docs/adr/0002-pdf-page-boxes.md))
+and places PDF pages into them as vectors (configure with `-DPK_WITH_QPDF=OFF` to build
+without it). libpng and libtiff read parts of large PNG and TIFF pictures without decoding
+them whole; zlib reads compressed SVG drawings. Qt PDF renders PDF pages used as
 pictures (configure with `-DPK_WITH_QTPDF=OFF` to build without; SVG drawings still work).
 The translations need Qt Linguist (LinguistTools); without it the build warns and the
 program speaks English only.
@@ -207,9 +208,11 @@ format name or any size such as `300x200mm`; `--crop` is x, y, width and height 
 them to straighten the picture. `--brightness` and `--contrast` take -100 to 100, `--gamma`
 0.2 to 5; they apply to every image of the command.
 `grid` and `contact` take several images, and a folder stands for the images in it. A PDF
-stands for each of its pages and `file.pdf#page=2` for one; PDF pages and SVG drawings are
-rendered as large as the print resolution needs (up to 256 megapixels), so they never print
-soft, and a page exported with a bleed is cut at its TrimBox unless `--crop` says otherwise.
+stands for each of its pages and `file.pdf#page=2` for one; PDF pages and SVG drawings go
+into the PDF as vectors, so they never print soft (in a CMYK PDF, with tones changed, or for
+an SVG drawing with filters, masks or transparency, they are rendered as large as the print
+resolution needs, up to 256 megapixels), and a page exported with a bleed is cut at its
+TrimBox unless `--crop` says otherwise.
 Photos are
 loaded only as large as the print resolution needs: 300 dpi, or what `--dpi` or the preset
 says (50 to 2400); a smaller photo is used as it is. A photo that prints below 150 dpi, or

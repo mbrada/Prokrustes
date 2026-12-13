@@ -355,7 +355,7 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
             paths, layout, spec.preset.printDpi, 1, render::cmykConversion(cmyk), tones);
         const render::PartSource images = [&](const core::Placement &placement) {
             render::PicturePart part = load(placement);
-            if (part.image.isNull()) {
+            if (part.isNull()) {
                 if (missing.insert(placement.image).second) {
                     report.problems.push_back(
                         {paths[placement.image], Tr::tr("The image cannot be read.")});

@@ -51,6 +51,15 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   nine positions a preset file can name, and the Photo tab and the caption list show all
   nine too, so a preset's position is no longer left out. Preset files take "fill" for the
   copies in any case.
+- **Drawings stay sharp.** SVG drawings and pages of PDF files now go into PDFs as vectors
+  instead of pictures rendered at the print resolution: a poster from a logo, or a sheet of
+  business cards from a print-ready PDF, keeps its text and lines sharp at any size, and the
+  file is a fraction of the size (a 3 m poster from a business card's PDF: 170 KB instead of
+  7 MB). Crop marks, cut lines, captions and the watermark stay on top, and crops, bleeds and
+  turns work as before. SVG drawings print as vectors on printers too. Drawings are still
+  rendered as before in CMYK PDFs for a press, with brightness, contrast or gamma changed,
+  for SVG drawings with filters, masks, patterns or transparency, and for PDF pages sent to a
+  printer.
 
 ## 0.5.0 — 2026-12-13
 

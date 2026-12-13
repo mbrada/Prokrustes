@@ -9,9 +9,11 @@ add_library(prokrustes_render STATIC
     imageio.cpp imageio.h
     imageregion.cpp imageregion.h
     pdf_boxes.cpp pdf_boxes.h
+    pdf_pages.cpp pdf_pages.h
     printimages.cpp printimages.h
     sheet_renderer.cpp sheet_renderer.h
     tones.cpp tones.h
+    vectorpicture.cpp vectorpicture.h
 )
 add_library(Prokrustes::Render ALIAS prokrustes_render)
 
@@ -29,6 +31,10 @@ if(NOT PNG_FOUND OR NOT TIFF_FOUND)
                         "vcpkg.json).")
 endif()
 target_link_libraries(prokrustes_render PRIVATE PNG::PNG TIFF::TIFF)
+# zlib reads compressed SVG drawings (.svgz) to see whether they can print as vectors
+# (vectorpicture.cpp); libpng needs it anyway.
+find_package(ZLIB REQUIRED)
+target_link_libraries(prokrustes_render PRIVATE ZLIB::ZLIB)
 
 if(PK_WITH_QTPDF)
     target_link_libraries(prokrustes_render PRIVATE Qt6::Pdf)

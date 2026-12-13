@@ -37,6 +37,9 @@ find_package(TIFF REQUIRED)
 pk_add_test(tst_imageregion LIBS Prokrustes::Render PNG::PNG TIFF::TIFF)
 pk_add_test(tst_exif LIBS Prokrustes::Render)
 pk_add_test(tst_colour LIBS Prokrustes::Render)
+# Compresses an SVG drawing with zlib, as .svgz files are.
+find_package(ZLIB REQUIRED)
+pk_add_test(tst_vectors LIBS Prokrustes::Batch Qt6::PrintSupport ZLIB::ZLIB)
 pk_add_test(tst_presetstore LIBS Prokrustes::Batch)
 pk_add_test(tst_batch LIBS Prokrustes::Batch)
 pk_add_test(tst_jobfile LIBS Prokrustes::Batch)
@@ -414,6 +417,19 @@ if(QPDF_EXECUTABLE)
             FIXTURES_REQUIRED cli_grid_pdf_pdf
             PASS_REGULAR_EXPRESSION "^2[\r\n]")
     endif()
+    # Drawings stay vectors: an SVG drawn by Qt SVG, pages of a PDF as form XObjects.
+    set(vector_outputs cli_poster_svg)
+    if(PK_WITH_QTPDF)
+        list(APPEND vector_outputs cli_grid_pdf cli_grid_pdf_backs cli_photo_pdf_page)
+    endif()
+    foreach(source IN LISTS vector_outputs)
+        set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdf)
+        add_test(NAME pdf_check_${source}
+            COMMAND ${QPDF_EXECUTABLE} --check ${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf)
+        set_tests_properties(pdf_check_${source} PROPERTIES
+            FIXTURES_REQUIRED ${source}_pdf
+            PASS_REGULAR_EXPRESSION "No syntax or stream encoding errors")
+    endforeach()
     # A sheet of cards and its back; the fixture is the one of the check above.
     add_test(NAME pdf_pages_cli_grid_backs
         COMMAND ${QPDF_EXECUTABLE} --show-npages ${CMAKE_CURRENT_BINARY_DIR}/cli_grid_backs.pdf)

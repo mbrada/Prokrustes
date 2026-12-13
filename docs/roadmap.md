@@ -511,3 +511,33 @@ features.
       marks: A5 pages at their size). Pages are fitted, never filled or turned; right to
       left binding, a page size of one's own and sheets of more than two pages a side
       (quarto and up) are left for later.
+- [x] **Vectors of PDF and SVG sources** (the later extension of *PDF and SVG as sources*): a
+      drawing stays vectors in the output instead of being rendered at the print resolution,
+      so a poster from a logo or a sheet of cards from a print-ready PDF is sharp at any
+      size and the files stay small. See `docs/adr/0005-vector-sources.md`.
+      Done: `PicturePart::vector` carries a `VectorPicture` (file, page, natural size, and
+      `raster` for outputs that need pixels, rendered through `printImages()`'s cache), which
+      `printImages()` hands out for a drawing in RGB with neutral tones. The renderer maps it
+      onto the sheet with `pictureTransform()`, the geometry raster pictures are drawn with,
+      so crops, bleeds, turns and straightening need nothing of their own. SVG drawings are
+      drawn with Qt SVG on any painter (`drawSvgPicture()`): RGB PDFs and printers. PDF pages
+      in RGB PDFs are recorded by `exportPdf()` (`PlacedPdfPage`) and put under each sheet's
+      content by `writePageBoxes()` with qpdf (`render/pdf_pages`): a form XObject of the page
+      with its CropBox as the bounding box (qpdf's default, the TrimBox, would cut off the
+      bleed), one per page however often it is placed, drawn clipped to the drawn rectangle
+      on white by a matrix from `pdfPageTransform()` (its CropBox turned by `/Rotate`) and
+      `pictureTransform()`, before Qt's content, so marks and text stay on top; annotations
+      are flattened into the page first, as Qt PDF renders them. Rendered as before: CMYK
+      PDFs, tones that are not neutral, SVG drawings with filters, masks, patterns or an
+      opacity below 1 (Qt SVG paints them through images of the device's resolution, which it
+      drops past 256 MB; `svgNeedsPixels()` reads the drawing's text, `.svgz` through zlib),
+      PDF pages on printers, PDF pages without qpdf, and pages qpdf reads at another size than
+      Qt PDF. Batches and the command line got vectors without changes of their own; batches
+      ask `PicturePart::isNull()` for pictures that cannot be read. A 3 m poster from the test
+      card takes 170 KB instead of 7 MB. `tst_vectors` compares the vector and raster output
+      of the same layouts rendered by Qt PDF (at most 0.4 % of the pixels differ, at
+      anti-aliased edges), plain, cropped with a bleed, turned and straightened, for an SVG
+      drawing, the card cut at its TrimBox, a page with a CropBox and `/Rotate 270`, and
+      one with an annotation.
+      The summaries still say "printed at 300 dpi" for drawings, which holds for those
+      rendered.

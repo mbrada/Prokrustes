@@ -14,10 +14,12 @@
 namespace pk::render {
 
 // Drawings as pictures: pages of PDF files and SVG files. They have no pixels of their
-// own, so they are rendered as large as the print needs and stay sharp at any size.
+// own, so they are rendered as large as the print needs and stay sharp at any size, where
+// the output does not keep them as vectors (render/vectorpicture.h).
 
 // Drawings are rendered at most this large: 256 megapixels, 1 GiB in memory, enough for a
-// poster of 1.8 m² at 300 dpi. A larger print gets a lower resolution.
+// poster of 1.8 m² at 300 dpi. A larger print gets a lower resolution. Drawings printed as
+// vectors are not rendered, and have no such limit.
 inline constexpr double kMaxDrawingPixels = 256.0 * 1024 * 1024;
 
 // Whether this build reads PDF files: that needs Qt PDF (the PK_WITH_QTPDF option).

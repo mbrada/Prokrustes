@@ -2398,5 +2398,9 @@ lub 100 % zamiast dopasowania do strony.</translation>
         <source>The part asked for lies outside the picture.</source>
         <translation>Żądana część leży poza obrazem.</translation>
     </message>
+    <message>
+        <source>Cannot place %1 into the PDF: %2</source>
+        <translation>Nie można umieścić %1 w pliku PDF: %2</translation>
+    </message>
 </context>
 </TS>

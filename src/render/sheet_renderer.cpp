@@ -24,6 +24,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <vector>
 
 namespace pk::render {
 namespace {
@@ -277,8 +278,15 @@ QImage straightenedImage(const QImage &image, double degrees)
     return result;
 }
 
-bool paintSheet(QPainter &painter, const core::Sheet &sheet, const PartSource &parts,
-                const SheetColours &colours)
+namespace {
+
+// Receives the pages of PDF files that the output puts into the PDF itself (exportPdf()).
+using PdfPageSink = std::function<void(const PlacedPdfPage &page)>;
+
+// paintSheet(), handing pages of PDF files to `pdfPages` when given, instead of rendering
+// them.
+bool paintSheetWith(QPainter &painter, const core::Sheet &sheet, const PartSource &parts,
+                    const SheetColours &colours, const PdfPageSink &pdfPages)
 {
     bool complete = true;
     painter.save();
@@ -286,7 +294,22 @@ bool paintSheet(QPainter &painter, const core::Sheet &sheet, const PartSource &p
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
 
     for (const core::Placement &placement : sheet.placements) {
-        const PicturePart part = parts ? parts(placement) : PicturePart{};
+        PicturePart part = parts ? parts(placement) : PicturePart{};
+        if (part.vector) {
+            const VectorPicture &picture = *part.vector;
+            if (!picture.isPdfPage()) {
+                complete = drawSvgPicture(painter, placement, picture, colours.paper) && complete;
+                continue;
+            }
+            if (pdfPages) {
+                pdfPages({0, picture.file, picture.page, picture.size, placement.drawn(),
+                          pictureTransform(placement, picture.size)});
+                continue;
+            }
+            // Qt cannot paint the vectors of a PDF page: rendered, for printers.
+            part.image = picture.raster ? picture.raster() : QImage();
+            part.share = QRectF(0.0, 0.0, 1.0, 1.0);
+        }
         if (part.image.isNull() || part.share.isEmpty()) {
             complete = false;
             continue;
@@ -302,6 +325,14 @@ bool paintSheet(QPainter &painter, const core::Sheet &sheet, const PartSource &p
 
     painter.restore();
     return complete;
+}
+
+} // namespace
+
+bool paintSheet(QPainter &painter, const core::Sheet &sheet, const PartSource &parts,
+                const SheetColours &colours)
+{
+    return paintSheetWith(painter, sheet, parts, colours, {});
 }
 
 bool paintSheet(QPainter &painter, const core::Sheet &sheet, const ImageSource &images,
@@ -332,9 +363,12 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
     return renderLayout(device, layout, wholePictures(images), error, progress, colours);
 }
 
-bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
-                  const PartSource &parts, QString *error, const SheetProgress &progress,
-                  const SheetColours &colours)
+namespace {
+
+// renderLayout(), collecting the pages of PDF files in `pdfPages` when given.
+bool renderSheets(QPagedPaintDevice &device, const core::Layout &layout, const PartSource &parts,
+                  QString *error, const SheetProgress &progress, const SheetColours &colours,
+                  std::vector<PlacedPdfPage> *pdfPages)
 {
     const auto fail = [error](const QString &message) {
         if (error)
@@ -378,12 +412,28 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
         }
         painter.resetTransform();
         painter.scale(scaleX, scaleY);
-        if (!paintSheet(painter, sheet, parts, colours))
+        PdfPageSink sink;
+        if (pdfPages) {
+            sink = [pdfPages, i](const PlacedPdfPage &page) {
+                pdfPages->push_back(page);
+                pdfPages->back().sheet = i;
+            };
+        }
+        if (!paintSheetWith(painter, sheet, parts, colours, sink))
             return abort(Tr::tr("An image for sheet %1 is missing.").arg(i + 1));
     }
     if (!painter.end())
         return fail(Tr::tr("Writing to the output device failed."));
     return true;
+}
+
+} // namespace
+
+bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
+                  const PartSource &parts, QString *error, const SheetProgress &progress,
+                  const SheetColours &colours)
+{
+    return renderSheets(device, layout, parts, error, progress, colours, nullptr);
 }
 
 bool exportPdf(const QString &path, const core::Layout &layout, const ImageSource &images,
@@ -396,14 +446,22 @@ bool exportPdf(const QString &path, const core::Layout &layout, const PartSource
                const ColourConverter &cmyk, QString *error, const SheetProgress &progress)
 {
     const bool isCmyk = cmyk.isValid();
-    // Pictures already in the output profile come back from toCmyk() as they are.
+    // Pictures already in the output profile come back from toCmyk() as they are. PDF/X
+    // stays raster: drawings are rendered and converted like any other picture.
     const PartSource pictures =
         isCmyk ? PartSource([parts, cmyk](const core::Placement &placement) {
             PicturePart part = parts ? parts(placement) : PicturePart{};
+            if (part.vector) {
+                part.image = part.vector->raster ? part.vector->raster() : QImage();
+                part.share = QRectF(0.0, 0.0, 1.0, 1.0);
+                part.vector.reset();
+            }
             part.image = cmyk.toCmyk(part.image);
             return part;
         })
                : parts;
+    // An RGB PDF keeps the vectors of PDF pages: qpdf puts them in once Qt has written it.
+    std::vector<PlacedPdfPage> pdfPages;
     bool rendered = false;
     {
         // The writer finishes the file when it goes out of scope.
@@ -416,14 +474,15 @@ bool exportPdf(const QString &path, const core::Layout &layout, const PartSource
             writer.setColorModel(QPdfWriter::ColorModel::CMYK);
             writer.setOutputIntent(outputIntent(cmyk.settings().profile));
         }
-        rendered = renderLayout(writer, layout, pictures, error, progress,
-                                isCmyk ? SheetColours::cmyk() : SheetColours::rgb());
+        rendered = renderSheets(writer, layout, pictures, error, progress,
+                                isCmyk ? SheetColours::cmyk() : SheetColours::rgb(),
+                                !isCmyk && canWritePageBoxes() ? &pdfPages : nullptr);
     }
-    if (!rendered) {
+    if (!rendered || !writePageBoxes(path, layout, error, isCmyk, pdfPages)) {
         QFile::remove(path);
         return false;
     }
-    return writePageBoxes(path, layout, error, isCmyk);
+    return true;
 }
 
 } // namespace pk::render

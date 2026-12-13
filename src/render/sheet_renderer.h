@@ -5,6 +5,7 @@
 
 #include "core/layout.h"
 #include "render/colour.h"
+#include "render/vectorpicture.h"
 
 #include <QColor>
 #include <QImage>
@@ -13,6 +14,7 @@
 #include <QString>
 
 #include <functional>
+#include <memory>
 
 class QPagedPaintDevice;
 class QPainter;
@@ -29,16 +31,23 @@ ImageSource singleImage(const QImage &image);
 
 // Part of a picture for drawing: `image` shows the share `share` (0..1) of the whole
 // picture as stored, at any resolution. A source of whole pictures leaves the share whole.
+// A drawing comes as `vector` instead, without pixels: the renderer draws an SVG drawing
+// as vectors on any painter, and a PDF page in RGB PDFs (exportPdf()); elsewhere it
+// renders the drawing with VectorPicture::raster.
 struct PicturePart
 {
     QImage image;
     QRectF share = QRectF(0.0, 0.0, 1.0, 1.0);
+    std::shared_ptr<const VectorPicture> vector = nullptr;
+
+    // Whether there is nothing to draw: neither pixels nor a drawing.
+    bool isNull() const { return image.isNull() && !vector; }
 };
 
 // Hands out what a placement shows: its whole picture, or a part of it that holds at
 // least Placement::source, with a pixel or two around it for smoothing; the whole picture
 // for a straightened placement. Printing reads only such a part of a large picture
-// (printImages()). A null image leaves the placement empty.
+// (printImages()). A null part (PicturePart::isNull()) leaves the placement empty.
 using PartSource = std::function<PicturePart(const core::Placement &placement)>;
 
 // Each placement's whole picture from `images`.
@@ -95,9 +104,11 @@ bool renderLayout(QPagedPaintDevice &device, const core::Layout &layout,
 // Writes the layout as a PDF with exact page, trim and bleed boxes (writePageBoxes()).
 // With a valid `cmyk` converter (pdfConverter()) the PDF is PDF/X-4 for a press: pictures
 // in the converter's CMYK, its profile as the output intent, and marks in registration
-// colour. Pictures the image source hands out in RGB are converted sheet by sheet;
-// printImages() with cmykConversion() converts each only once. Without, it is an RGB PDF.
-// A file left unfinished is removed.
+// colour. Pictures the image source hands out in RGB are converted sheet by sheet, drawings
+// rendered first; printImages() with cmykConversion() converts each only once. Without, it
+// is an RGB PDF, in which drawings stay vectors: SVG drawings as Qt SVG draws them, and
+// pages of PDF files as form XObjects that qpdf puts under the rest of the sheet (without
+// qpdf they are rendered). A file left unfinished is removed.
 bool exportPdf(const QString &path, const core::Layout &layout, const PartSource &parts,
                const ColourConverter &cmyk = {}, QString *error = nullptr,
                const SheetProgress &progress = {});
