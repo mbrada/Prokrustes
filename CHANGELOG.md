@@ -23,8 +23,9 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   registration marks too.
 - **The same file names everywhere.** A PDF is named the same way by the window, the command
   line and batches: after the picture, or for a grid or contact sheet of several pictures
-  after their folder. The command line used to name a grid of several files after the
-  first one, and batches named a grid of one picture after its folder.
+  after their folder, or after the PDF they are pages of. The command line used to name a
+  grid of several files after the first one, and batches named a grid of one picture after
+  its folder.
 - **The same limits and keys everywhere.** The window, the command line and preset files now
   take the same range for every setting (core/preset.h): up to 50 columns or rows in a grid,
   30 on a contact sheet, 50 sheets across or down for a poster, 999 copies, margins up to

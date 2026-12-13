@@ -59,7 +59,8 @@ struct BatchSpec
 
 // The file name of an output of BatchOutput::PdfFiles. In the template, {name} is `name`
 // (documentBaseName(): the image's file name without its suffix and with a PDF page's
-// number after a dash, or for a grid or a contact sheet of several images the folder's),
+// number after a dash, or for a grid or a contact sheet of several images the folder's or
+// the PDF's they are pages of),
 // {folder} the name of the image's folder, {mode} the preset's mode
 // ("poster"), {preset} the preset's key ("a4-poster-3x3"), or the mode when it has no
 // name, and {n} `number` padded with zeros to the width of `count`. Characters that do
@@ -69,8 +70,9 @@ QString outputName(const QString &nameTemplate, const QString &name, const QStri
 
 // What a document of the pictures at `paths` laid out in `mode` is named after: for a
 // layout of several pictures together (core::usesAllImages()) the name of the folder the
-// first one is in (folderName()), otherwise the first picture's name without its suffix
-// and with a PDF page's number after a dash ("cards-2", render::sourceBaseName()).
+// first one is in (folderName()), or of the PDF when they are all pages of one, otherwise
+// the first picture's name without its suffix and with a PDF page's number after a dash
+// ("cards-2", render::sourceBaseName()).
 QString documentBaseName(const QStringList &paths, core::LayoutMode mode);
 
 // The file name a PDF of the pictures at `paths` laid out with `preset` gets unless told

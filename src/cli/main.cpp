@@ -17,7 +17,6 @@
 #include "core/text.h"
 #include "core/units.h"
 #include "render/colour.h"
-#include "render/exif.h"
 #include "render/imageio.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"

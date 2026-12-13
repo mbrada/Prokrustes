@@ -215,9 +215,15 @@ QString documentBaseName(const QStringList &paths, core::LayoutMode mode)
 {
     if (paths.isEmpty())
         return {};
-    if (core::usesAllImages(mode) && paths.size() > 1)
-        return folderName(paths.constFirst());
-    return render::sourceBaseName(paths.constFirst());
+    if (!core::usesAllImages(mode) || paths.size() == 1)
+        return render::sourceBaseName(paths.constFirst());
+    // The pages of one PDF are named after it.
+    const QString file = render::splitSource(paths.constFirst()).file;
+    const bool onePdf = std::all_of(paths.cbegin(), paths.cend(), [&file](const QString &path) {
+        const render::SourceFile source = render::splitSource(path);
+        return source.page > 0 && source.file == file;
+    });
+    return onePdf ? QFileInfo(file).completeBaseName() : folderName(paths.constFirst());
 }
 
 QString documentName(const QStringList &paths, const core::LayoutPreset &preset)

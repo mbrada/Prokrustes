@@ -19,6 +19,7 @@ private slots:
     void switchingUnitsKeepsTheLength();
     void userEditsBecomePoints();
     void rangeFollowsTheUnit();
+    void staysWithinTheRangeInPoints();
     void formatsSizes();
 };
 
@@ -90,4 +91,18 @@ void TestLengthSpinBox::formatsSizes()
 }
 
 QTEST_MAIN(TestLengthSpinBox)
+void TestLengthSpinBox::staysWithinTheRangeInPoints()
+{
+    // In inches the box shows 100 mm as 3.94 in, which is 100.076 mm: the length stops at
+    // 100 mm, which a preset file can hold, and at 10 mm below.
+    LengthSpinBox box;
+    box.setUnit(LengthUnit::Inch);
+    box.setPointRange(mmToPt(10.0), mmToPt(100.0));
+    box.setPoints(mmToPt(50.0));
+    box.setValue(box.maximum());
+    QCOMPARE(box.points(), mmToPt(100.0));
+    box.setValue(box.minimum());
+    QCOMPARE(box.points(), mmToPt(10.0));
+}
+
 #include "tst_lengthspinbox.moc"

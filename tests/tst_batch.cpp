@@ -165,9 +165,15 @@ void TestBatch::namesDocuments()
     QCOMPARE(batch::documentName({a}, poster), QStringLiteral("a-poster.pdf"));
     QCOMPARE(batch::documentName({a, b}, grid), QStringLiteral("Holiday-grid.pdf"));
     QCOMPARE(batch::documentName({a}, grid), QStringLiteral("a-grid.pdf"));
-    // A page of a PDF with its number.
+    // A page of a PDF with its number; a grid of the pages of one PDF after it.
     QCOMPARE(batch::documentName({QStringLiteral("/cards.pdf#page=2")}, poster),
              QStringLiteral("cards-2-poster.pdf"));
+    QCOMPARE(batch::documentName({QStringLiteral("/print/cards.pdf#page=1"),
+                                  QStringLiteral("/print/cards.pdf#page=2")},
+                                 grid),
+             QStringLiteral("cards-grid.pdf"));
+    QCOMPARE(batch::documentName({QStringLiteral("/print/cards.pdf#page=1"), b}, grid),
+             QStringLiteral("print-grid.pdf"));
     QCOMPARE(batch::documentBaseName({a, b}, core::LayoutMode::Contact), QStringLiteral("Holiday"));
     QCOMPARE(batch::documentBaseName({}, core::LayoutMode::Contact), QString());
 }

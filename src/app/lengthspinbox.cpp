@@ -99,7 +99,10 @@ LengthSpinBox::LengthSpinBox(QWidget *parent)
     connect(this, &QDoubleSpinBox::valueChanged, this, [this](double value) {
         if (m_showing)
             return;
-        m_points = core::toPoints(value, m_unit);
+        // The box rounds its range to the decimals it shows, 100 mm to 3.94 in: the length
+        // stays within the range in points, which presets and the command line share.
+        m_points = std::clamp(core::toPoints(value, m_unit), m_minimum,
+                              std::max(m_minimum, m_maximum));
         emit pointsChanged(m_points);
     });
     showPoints();
