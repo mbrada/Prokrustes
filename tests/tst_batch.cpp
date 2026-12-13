@@ -399,16 +399,19 @@ void TestBatch::bookletOfEveryImage()
     QCOMPARE(report.notes.size(), size_t(1));
     QCOMPARE(QFileInfo(report.notes[0].path).fileName(), QStringLiteral("across.png"));
     QVERIFY(report.notes[0].message.contains(QStringLiteral("shape")));
-    QFile pdf(report.outputs.value(0));
-    QVERIFY(pdf.open(QIODevice::ReadOnly));
-    if (render::canWritePageBoxes())
-        QVERIFY(pdf.readAll().contains("/Duplex /DuplexFlipShortEdge"));
+    {
+        QFile pdf(report.outputs.value(0));
+        QVERIFY(pdf.open(QIODevice::ReadOnly));
+        if (render::canWritePageBoxes())
+            QVERIFY(pdf.readAll().contains("/Duplex /DuplexFlipShortEdge"));
+    } // closed, so that Windows lets the next batch replace the file
 
     // A6 pages on A4 folded twice: one sheet and its back, and how to fold it.
     spec.preset = preset("a6-booklet-quarto-on-a4");
     QCOMPARE(batch::batchDuplex(spec), std::optional(core::DuplexFlip::LongEdge));
     const batch::BatchReport quarto = batch::runBatch(spec);
-    QVERIFY(quarto.succeeded());
+    QVERIFY2(quarto.succeeded(),
+             qPrintable(quarto.problems.empty() ? QString() : quarto.problems[0].message));
     QCOMPARE(quarto.sheets, 2);
     QCOMPARE(quarto.notes.size(), size_t(2));
     QCOMPARE(quarto.notes[1].path, quarto.outputs.value(0));
