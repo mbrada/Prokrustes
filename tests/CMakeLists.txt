@@ -279,6 +279,9 @@ pk_add_cli_test(cli_rejects_preset_without_fields grid --fields a4-poster-3x3 WI
 pk_add_cli_test(cli_rejects_data_for_poster poster --columns 2 --data ${variable}/guests.csv
     WILL_FAIL)
 pk_add_cli_test(cli_rejects_fields_for_contact contact --fields ${variable}/badges.json WILL_FAIL)
+pk_add_cli_test(cli_rejects_data_for_booklet_batch batch --preset a5-booklet-on-a4
+                --data ${variable}/guests.csv ${sample}
+    EXPECT "--data does not apply to a booklet preset")
 # Named after the data file, as the window and batches name such PDFs.
 add_test(NAME cli_grid_data_default_name
     COMMAND prokrustes-cli grid ${sample} --data ${variable}/guests.csv

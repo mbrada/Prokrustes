@@ -1685,6 +1685,11 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
     if (!hasPreset)
         return fail(QStringLiteral("give a preset with --preset or a job with --job; "
                                    "prokrustes-cli presets lists the presets"));
+    // As grid and photo take --data and the other commands refuse it.
+    if (parser.isSet(options.data) && !core::printsFields(spec.preset.mode))
+        return fail(QStringLiteral("--data does not apply to a %1 preset: only grid and photo "
+                                   "presets print a piece for each row")
+                        .arg(core::modeKey(spec.preset.mode)));
     // PDF pages exported with a bleed are cut at their trim, as in the window.
     for (const QString &path : expandImages(arguments)) {
         core::ImageAdjust adjust;
