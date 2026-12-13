@@ -859,6 +859,9 @@ void TestMainWindow::posterAssemblySheet()
     QCOMPARE(w.window.layout().sheets.back().labels.size(), size_t(10));
     QVERIFY2(summaryText(w.window).contains(QStringLiteral("An assembly sheet comes last.")),
              qPrintable(summaryText(w.window)));
+    // The overview has no piece to cut, so it lacks no crop marks.
+    QVERIFY2(!summaryText(w.window).contains(QStringLiteral("crop marks are left out")),
+             qPrintable(summaryText(w.window)));
     QVERIFY(w.window.currentPreset().poster.assemblySheet);
     child<QSpinBox>(w.window, "sheet")->setValue(10);
     saveScreenshot(w.window, QStringLiteral("mainwindow-assembly.png"));

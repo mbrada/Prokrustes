@@ -15,6 +15,12 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   printer cannot print on the way each sheet lies, where a landscape sheet could lose a strip
   on a printer with a wider margin at one end of the paper; and starts from the printer used
   last and remembers it, as printing from the window does.
+- **The same warnings everywhere.** The command line now says, as the window's summary
+  does, when the margins leave out crop or registration marks and when `--sheets` parts a
+  sheet from its back; batches list photos whose captions leave the date out and marks left
+  out under "Worth knowing". The summary no longer says that crop marks are left out when a
+  poster has an assembly sheet, which has no piece to cut, and says so for a grid's
+  registration marks too.
 - **The same limits and keys everywhere.** The window, the command line and preset files now
   take the same range for every setting (core/preset.h): up to 50 columns or rows in a grid,
   30 on a contact sheet, 50 sheets across or down for a poster, 999 copies, margins up to

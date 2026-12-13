@@ -11,6 +11,7 @@
 #include <QLatin1StringView>
 
 #include <cmath>
+#include <set>
 #include <span>
 #include <utility>
 
@@ -751,6 +752,75 @@ bool showsDateTaken(LayoutMode mode, const TextSettings &text)
 {
     const CaptionContent content = modeText(mode, text).caption.content;
     return content == CaptionContent::DateTaken || content == CaptionContent::NameAndDate;
+}
+
+std::vector<int> undatedImages(const Layout &layout, const std::vector<GridImage> &images,
+                               LayoutMode mode, const TextSettings &text)
+{
+    if (!showsDateTaken(mode, text))
+        return {};
+    std::set<int> undated;
+    for (const Sheet &sheet : layout.sheets) {
+        if (sheet.back)
+            continue;
+        for (const Placement &placement : sheet.placements) {
+            if (placement.image >= 0 && placement.image < static_cast<int>(images.size())
+                && !images[static_cast<size_t>(placement.image)].taken.isValid()) {
+                undated.insert(placement.image);
+            }
+        }
+    }
+    return {undated.begin(), undated.end()};
+}
+
+MarkSupport markSupport(LayoutMode mode)
+{
+    switch (mode) {
+    case LayoutMode::Poster:
+        return {true, true, false, false};
+    case LayoutMode::Contact:
+        return {false, false, false, false};
+    case LayoutMode::Photo:
+    case LayoutMode::Grid:
+        break;
+    }
+    return {};
+}
+
+MissingMarks missingMarks(const Layout &layout, const MarkOptions &marks, LayoutMode mode)
+{
+    constexpr size_t kAllCropMarks = 8;         // two at each corner of a piece
+    constexpr size_t kAllRegistrationMarks = 4; // one on each side
+    const MarkSupport support = markSupport(mode);
+    MissingMarks missing;
+    for (const Sheet &sheet : layout.sheets) {
+        // A back repeats its front's marks; a sheet without pictures has none to mark.
+        if (sheet.back || sheet.placements.empty())
+            continue;
+        if (marks.cropMarks && support.cropMarks) {
+            if (mode == LayoutMode::Grid)
+                missing.cropMarks |= sheet.cropMarks.empty();
+            else if (!sheet.trimBox.isEmpty()) // not a poster's assembly sheet
+                missing.cropMarks |= sheet.cropMarks.size() < kAllCropMarks;
+        }
+        if (marks.registrationMarks && support.registrationMarks)
+            missing.registrationMarks |= sheet.registrationMarks.size() < kAllRegistrationMarks;
+    }
+    return missing;
+}
+
+QStringList missingMarksNotes(const MissingMarks &missing, LayoutMode mode)
+{
+    QStringList notes;
+    if (missing.cropMarks && mode == LayoutMode::Grid)
+        notes << Tr::tr("The grid leaves no room for crop marks in the margins: try cut lines.");
+    else if (missing.cropMarks)
+        notes << Tr::tr("Some crop marks are left out: the margins are too narrow.");
+    if (missing.registrationMarks && mode == LayoutMode::Grid)
+        notes << Tr::tr("The grid leaves no room for registration marks in the margins.");
+    else if (missing.registrationMarks)
+        notes << Tr::tr("Some registration marks are left out: the margins are too narrow.");
+    return notes;
 }
 
 QJsonObject presetToJson(const LayoutPreset &preset)

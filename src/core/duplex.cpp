@@ -35,6 +35,14 @@ DuplexImages duplexImages(int count, BackImages images)
     return result;
 }
 
+bool lastBackMissing(int count, BackImages images)
+{
+    if (images == BackImages::None)
+        return false;
+    const DuplexImages sides = duplexImages(count, images);
+    return !sides.backs.empty() && sides.backs.back() < 0;
+}
+
 bool turnsSideways(QSizeF sheetSize, DuplexFlip flip)
 {
     const bool upright = sheetSize.width() <= sheetSize.height();

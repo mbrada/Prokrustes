@@ -193,6 +193,14 @@ pk_add_cli_test(cli_grid_backs grid --cell 85x55mm --margin 5mm --copies fill --
     EXPECT "2 .+ 5 cells of 85 .+ 55 mm on A4 portrait: 1 photo, 10 copies each, on 1 sheet with backs \\(short edge\\)")
 pk_add_cli_test(cli_grid_pairs_warns grid --columns 2 --rows 1 --backs pairs ${sample} ${sample}
     EXPECT "warning: the last image has no back")
+# The warnings of the window's summary: a sheet chosen without its back, marks without room.
+pk_add_cli_test(cli_grid_backs_unpaired grid --columns 2 --rows 1 --backs last --sheets 1
+                ${sample} ${sample}
+    EXPECT "warning: sheet 1 goes without its other side")
+pk_add_cli_test(cli_grid_no_room_for_marks grid --columns 2 --rows 1 ${sample}
+    EXPECT "note: the grid leaves no room for crop marks in the margins: try --cut-lines")
+pk_add_cli_test(cli_photo_no_room_for_marks photo --margin 2mm --registration-marks
+    EXPECT "note: some registration marks are left out")
 pk_add_cli_test(cli_rejects_backs_alone grid --backs last WILL_FAIL)
 pk_add_cli_test(cli_rejects_bad_backs grid --backs first ${sample} WILL_FAIL)
 pk_add_cli_test(cli_rejects_flip_without_backs grid --flip short-edge ${sample} WILL_FAIL)

@@ -44,7 +44,12 @@ struct PhotoPlan
     double bleed = 0.0;
 
     bool isValid() const { return error.isEmpty(); }
+    // The share of the image cut off to fill the frame, 0..1.
+    double cutShare() const { return 1.0 - share.width() * share.height(); }
 };
+
+// A share of the image cut off (PhotoPlan::cutShare()) worth naming: half a percent.
+inline constexpr double kNoticeableCut = 0.005;
 
 // Places a photo whose aspect ratio (width / height, after any ImageAdjust) is given.
 // With OrientationMode::Auto the orientation that prints more of the image larger

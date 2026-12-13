@@ -88,6 +88,7 @@ private slots:
     void printsOnAPagedDevice();
     void followsThePrintResolution();
     void namesSoftImages();
+    void notesWhatTheWindowSays();
     void drawingsNeverPrintSoft();
     void writesCmykPdfs();
     void stopsWhenCancelled();
@@ -388,6 +389,29 @@ void TestBatch::namesSoftImages()
     report = batch::runBatch(spec);
     QVERIFY(report.succeeded());
     QVERIFY(report.softImages.empty());
+}
+
+void TestBatch::notesWhatTheWindowSays()
+{
+    // Captions with the day taken on PNGs that do not say it, and a grid without margins
+    // for its crop marks: worth knowing, not a problem.
+    QTemporaryDir dir;
+    batch::BatchSpec spec;
+    spec.preset.mode = core::LayoutMode::Grid;
+    spec.preset.grid.cells.rows = 1; // two columns, which the two photos fill
+    spec.preset.text.caption.content = core::CaptionContent::DateTaken;
+    for (const char *name : {"a.png", "b.png"})
+        spec.images.push_back({writePhoto(dir, QString::fromLatin1(name), 300, 200), {}});
+    spec.output = batch::BatchOutput::CombinedPdf;
+    spec.target = dir.filePath(QStringLiteral("grid.pdf"));
+    const batch::BatchReport report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QCOMPARE(report.notes.size(), size_t(3));
+    QCOMPARE(QFileInfo(report.notes[0].path).fileName(), QStringLiteral("a.png"));
+    QVERIFY(report.notes[0].message.contains(QStringLiteral("caption leaves the date out")));
+    QCOMPARE(QFileInfo(report.notes[1].path).fileName(), QStringLiteral("b.png"));
+    QCOMPARE(report.notes[2].path, spec.target);
+    QVERIFY(report.notes[2].message.contains(QStringLiteral("no room for crop marks")));
 }
 
 void TestBatch::drawingsNeverPrintSoft()

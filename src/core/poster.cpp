@@ -252,6 +252,20 @@ double PosterPlan::lastRowUsage() const
     return tiles.back().source.height() / tiles.front().source.height();
 }
 
+std::optional<double> PosterPlan::thinLastColumn() const
+{
+    if (lastColumnUsage() >= kThinStripUsage)
+        return std::nullopt;
+    return tiles[static_cast<size_t>(columns - 1)].source.width();
+}
+
+std::optional<double> PosterPlan::thinLastRow() const
+{
+    if (lastRowUsage() >= kThinStripUsage)
+        return std::nullopt;
+    return tiles.back().source.height();
+}
+
 PosterPlan planPoster(const PosterSpec &spec)
 {
     QString error = validateSheet(spec);

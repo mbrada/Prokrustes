@@ -95,6 +95,10 @@ struct BatchReport
     // when that is lower (core::softResolutionLimit()), so they look soft. Not a problem:
     // they are printed all the same.
     std::vector<BatchProblem> softImages;
+    // Worth knowing, and no problem either: photos whose captions leave out the day they
+    // were taken, which their files do not say, and documents whose margins left out marks
+    // (core::missingMarks()), as the window's summary says.
+    std::vector<BatchProblem> notes;
     bool cancelled = false;
 
     bool succeeded() const { return !cancelled && problems.empty(); }

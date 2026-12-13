@@ -159,11 +159,12 @@ LayoutResult PhotoPanel::compute(const LayoutInput &input) const
                             plan.orientation == core::Orientation::Portrait ? tr("portrait")
                                                                             : tr("landscape"));
     text += imageSummary(input, dpi);
-    const double cut = 1.0 - plan.share.width() * plan.share.height();
-    if (cut > 0.005)
-        text += tr("\n%1 % of the image is cut off to fill the print.").arg(100.0 * cut, 0, 'f', 0);
+    if (plan.cutShare() > core::kNoticeableCut) {
+        text += tr("\n%1 % of the image is cut off to fill the print.")
+                    .arg(100.0 * plan.cutShare(), 0, 'f', 0);
+    }
     text += marksSummary(input, result.layout);
-    text += captionDatesNote(input, result.layout, false);
+    text += captionDatesNote(input, result.layout);
     result.summary = text;
     return result;
 }

@@ -183,6 +183,10 @@
         <translation>Niska rozdzielczość:</translation>
     </message>
     <message>
+        <source>Worth knowing:</source>
+        <translation>Do wiadomości:</translation>
+    </message>
+    <message>
         <source>Stop</source>
         <translation>Zatrzymaj</translation>
     </message>
@@ -554,12 +558,6 @@ Ostatnie zdjęcie nie ma rewersu: dodaj jego rewers za nim.</translation>
     <message>
         <source>, %1 dpi or finer</source>
         <translation>, co najmniej %1 dpi</translation>
-    </message>
-    <message>
-        <source>
-The grid leaves no room for crop marks in the margins: try cut lines.</source>
-        <translation>
-Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii cięcia.</translation>
     </message>
 </context>
 <context>
@@ -1307,18 +1305,6 @@ Nie można odczytać %1 plików; ich miejsca pozostają puste.</translation>
 Liczba zdjęć bez daty wykonania w pliku: %1. Ich podpisy pomijają datę.</translation>
     </message>
     <message>
-        <source>
-Some crop marks are left out: the margins are too narrow.</source>
-        <translation>
-Pominięto część znaczników cięcia: marginesy są zbyt wąskie.</translation>
-    </message>
-    <message>
-        <source>
-Some registration marks are left out: the margins are too narrow.</source>
-        <translation>
-Pominięto część znaczników pasowania: marginesy są zbyt wąskie.</translation>
-    </message>
-    <message>
         <source>Top left</source>
         <translation>Lewy górny róg</translation>
     </message>
@@ -1640,6 +1626,10 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
 <context>
     <name>pk::batch::Batch</name>
     <message>
+        <source>Its file does not say when it was taken, so its caption leaves the date out.</source>
+        <translation>Plik nie podaje daty wykonania, więc podpis pomija datę.</translation>
+    </message>
+    <message>
         <source>Prints at %1 dpi, below %2 dpi: it will look soft.</source>
         <translation>Drukowany w rozdzielczości %1 dpi, poniżej %2 dpi: będzie nieostry.</translation>
     </message>
@@ -1955,6 +1945,22 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>Absolute colorimetric</source>
         <translation>Absolutna kolorymetryczna</translation>
+    </message>
+    <message>
+        <source>The grid leaves no room for crop marks in the margins: try cut lines.</source>
+        <translation>Siatka nie zostawia na marginesach miejsca na znaczniki cięcia: użyj linii cięcia.</translation>
+    </message>
+    <message>
+        <source>Some crop marks are left out: the margins are too narrow.</source>
+        <translation>Pominięto część znaczników cięcia: marginesy są zbyt wąskie.</translation>
+    </message>
+    <message>
+        <source>The grid leaves no room for registration marks in the margins.</source>
+        <translation>Siatka nie zostawia na marginesach miejsca na znaczniki pasowania.</translation>
+    </message>
+    <message>
+        <source>Some registration marks are left out: the margins are too narrow.</source>
+        <translation>Pominięto część znaczników pasowania: marginesy są zbyt wąskie.</translation>
     </message>
     <message>
         <source>This is not a Prokrustes preset.</source>

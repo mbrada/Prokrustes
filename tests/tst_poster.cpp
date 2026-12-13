@@ -200,6 +200,15 @@ void TestPoster::lastStripUsage()
     const PosterPlan single = planPoster(a4Spec(100.0, 100.0));
     QCOMPARE(single.lastColumnUsage(), 1.0);
     QCOMPARE(single.lastRowUsage(), 1.0);
+
+    // Only a strip below a quarter of its sheets is worth a warning: here the row.
+    QVERIFY(!plan.thinLastColumn());
+    QVERIFY(!plan.thinLastRow());
+    const PosterPlan thin = planPoster(a4Spec(841.0, 1189.0 - 121.0 + 40.0));
+    QVERIFY(!thin.thinLastColumn());
+    QVERIFY(thin.thinLastRow());
+    QVERIFY(near(ptToMm(*thin.thinLastRow()), 40.0));
+    QVERIFY(!single.thinLastColumn());
 }
 
 void TestPoster::fitToColumns()

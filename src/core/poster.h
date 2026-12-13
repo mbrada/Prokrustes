@@ -12,6 +12,7 @@
 #include <QSizeF>
 #include <QString>
 
+#include <optional>
 #include <vector>
 
 namespace pk::core {
@@ -59,6 +60,11 @@ struct PosterPlan
     // is full or there is only one column. lastRowUsage() is the same for height.
     double lastColumnUsage() const;
     double lastRowUsage() const;
+    // The width of the last column when it uses less than kThinStripUsage of its sheets,
+    // which is worth a warning; nullopt when it uses enough. thinLastRow() gives the height
+    // of the last row the same way.
+    std::optional<double> thinLastColumn() const;
+    std::optional<double> thinLastRow() const;
 };
 
 // Sheets are filled from the top-left corner of the poster; the last column and

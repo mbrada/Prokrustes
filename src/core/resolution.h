@@ -39,6 +39,10 @@ std::vector<double> imageResolutions(const Layout &layout, const std::vector<QSi
 // which never print soft.
 std::vector<double> imageResolutions(const Layout &layout, const std::vector<GridImage> &images);
 
+// The lowest of `resolutions` above 0, as imageResolutions() gives them: what the softest
+// image of a layout prints at. 0 when none has a resolution.
+double lowestResolution(const std::vector<double> &resolutions);
+
 // The resolution below which an image prints soft: `minimumDpi`, or `printDpi` when that
 // is lower, since nothing prints finer than the print resolution anyway.
 int softResolutionLimit(int minimumDpi, int printDpi);

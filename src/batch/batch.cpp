@@ -124,6 +124,16 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
         for (const core::Placement &placement : layout.sheets[static_cast<size_t>(sheet)].placements)
             result.lastSheet[placement.image] = sheet;
     }
+    for (int index : core::undatedImages(layout, laidOut, preset.mode, preset.text)) {
+        report.notes.push_back({spec.images[static_cast<size_t>(index)].path,
+                                Tr::tr("Its file does not say when it was taken, so its caption "
+                                       "leaves the date out.")});
+    }
+    for (const QString &note :
+         core::missingMarksNotes(core::missingMarks(layout, preset.marks, preset.mode),
+                                 preset.mode)) {
+        report.notes.push_back({document.output, note});
+    }
     if (core::checksResolution(preset.mode)) {
         const std::vector<double> dpi = core::imageResolutions(layout, laidOut);
         const int limit = core::softResolutionLimit(preset.minimumDpi, preset.printDpi);

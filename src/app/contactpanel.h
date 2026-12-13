@@ -29,7 +29,6 @@ public:
     LayoutResult compute(const LayoutInput &input) const override;
     void writePreset(core::LayoutPreset &preset) const override;
     void readPreset(const core::LayoutPreset &preset) override;
-    MarkSupport markSupport() const override;
     QVariantMap settings() const override;
     void setSettings(const QVariantMap &settings) override;
     std::vector<SettingName> settingNames() const override;

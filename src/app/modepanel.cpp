@@ -10,7 +10,6 @@
 #include <QVariant>
 
 #include <cmath>
-#include <set>
 
 namespace pk::app {
 namespace {
@@ -101,7 +100,30 @@ bool ModePanel::usesAllImages() const
 
 MarkSupport ModePanel::markSupport() const
 {
-    return {};
+    return core::markSupport(mode());
+}
+
+QString ModePanel::captionDatesNote(const LayoutInput &input, const core::Layout &layout) const
+{
+    const std::vector<int> undated =
+        core::undatedImages(layout, layoutImages(input), mode(), input.text);
+    if (undated.empty())
+        return {};
+    if (undated.size() == 1)
+        return tr("\n1 photo has no date taken in its file, so its caption leaves the date out.");
+    return tr("\n%1 photos have no date taken in their files, so their captions leave the date "
+              "out.")
+        .arg(undated.size());
+}
+
+QString ModePanel::marksSummary(const LayoutInput &input, const core::Layout &layout) const
+{
+    QString text;
+    for (const QString &note :
+         core::missingMarksNotes(core::missingMarks(layout, input.marks, mode()), mode())) {
+        text += u'\n' + note;
+    }
+    return text;
 }
 
 QString imageSummary(const LayoutInput &input, double dpi)
@@ -203,56 +225,9 @@ core::GridImage currentGridImage(const LayoutInput &input)
     return image;
 }
 
-QString captionDatesNote(const LayoutInput &input, const core::Layout &layout, bool allImages)
-{
-    const core::CaptionContent content = input.text.caption.content;
-    if (content != core::CaptionContent::DateTaken && content != core::CaptionContent::NameAndDate)
-        return {};
-    std::set<int> undated;
-    for (const core::Sheet &sheet : layout.sheets) {
-        if (sheet.back)
-            continue;
-        for (const core::Placement &placement : sheet.placements) {
-            const int index = allImages ? placement.image : input.current;
-            if (index >= 0 && index < static_cast<int>(input.images.size())
-                && !input.images[static_cast<size_t>(index)].taken.isValid()) {
-                undated.insert(index);
-            }
-        }
-    }
-    if (undated.empty())
-        return {};
-    if (undated.size() == 1)
-        return ModePanel::tr("\n1 photo has no date taken in its file, so its caption leaves "
-                             "the date out.");
-    return ModePanel::tr("\n%1 photos have no date taken in their files, so their captions "
-                         "leave the date out.")
-        .arg(undated.size());
-}
-
 double typicalAspectRatio(const LayoutInput &input)
 {
     return core::typicalAspectRatio(gridImages(input));
-}
-
-QString marksSummary(const LayoutInput &input, const core::Layout &layout)
-{
-    constexpr size_t kAllCropMarks = 8;
-    constexpr size_t kAllRegistrationMarks = 4;
-    bool cropMissing = false;
-    bool registrationMissing = false;
-    for (const core::Sheet &sheet : layout.sheets) {
-        cropMissing |= input.marks.cropMarks && sheet.cropMarks.size() < kAllCropMarks;
-        registrationMissing |= input.marks.registrationMarks
-                               && sheet.registrationMarks.size() < kAllRegistrationMarks;
-    }
-    QString text;
-    if (cropMissing)
-        text += ModePanel::tr("\nSome crop marks are left out: the margins are too narrow.");
-    if (registrationMissing)
-        text += ModePanel::tr("\nSome registration marks are left out: the margins are too "
-                              "narrow.");
-    return text;
 }
 
 bool sameSize(QSizeF a, QSizeF b)

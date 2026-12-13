@@ -48,6 +48,10 @@ struct DuplexImages
 // back. With Last and a single image there are no fronts.
 DuplexImages duplexImages(int count, BackImages images);
 
+// Whether the last of `count` images printed with `images` on the backs is a front without
+// its back, as an odd one at the end of pairs is: worth a warning.
+bool lastBackMissing(int count, BackImages images);
+
 // Whether a sheet of `sheetSize` turning over on `flip` turns left to right, so that
 // its back mirrors the front sideways, or top to bottom. On its long edge an upright
 // sheet turns sideways and one lying across top to bottom; a square sheet counts as

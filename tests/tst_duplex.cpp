@@ -78,6 +78,10 @@ void TestDuplex::imagesPartIntoFrontsAndBacks()
     const DuplexImages odd = duplexImages(3, BackImages::Pairs);
     QCOMPARE(odd.fronts, std::vector<int>({0, 2}));
     QCOMPARE(odd.backs, std::vector<int>({1, -1}));
+    QVERIFY(lastBackMissing(3, BackImages::Pairs));
+    QVERIFY(!lastBackMissing(4, BackImages::Pairs));
+    QVERIFY(!lastBackMissing(3, BackImages::Last));
+    QVERIFY(!lastBackMissing(3, BackImages::None)); // no backs, none missing
 }
 
 void TestDuplex::sheetsTurnOverSidewaysOrTopToBottom()

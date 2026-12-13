@@ -109,6 +109,7 @@ private slots:
     void intentKeys();
     void otherKeys();
     void datesTakenAreRead();
+    void undatedImagesAndMarks();
     void copies();
     void limits();
     void roundTrips_data();
@@ -179,6 +180,65 @@ void TestPreset::datesTakenAreRead()
     }
     text.caption.content = CaptionContent::FileName;
     QVERIFY(!showsDateTaken(LayoutMode::Grid, text));
+}
+
+void TestPreset::undatedImagesAndMarks()
+{
+    // Three photos in a grid, the second with a date taken, captions with the date.
+    LayoutPreset preset;
+    preset.mode = LayoutMode::Grid;
+    preset.grid.cells.columns = 3;
+    preset.grid.cells.rows = 1;
+    preset.text.caption.content = CaptionContent::NameAndDate;
+    std::vector<GridImage> images(3);
+    for (GridImage &image : images)
+        image.size = QSizeF(300, 200);
+    images[1].taken = QDate(2026, 12, 12);
+    Layout layout = presetLayout(preset, images);
+    QCOMPARE(undatedImages(layout, images, preset.mode, preset.text), (std::vector<int>{0, 2}));
+    // Captions with the name alone need no date; posters print no captions.
+    preset.text.caption.content = CaptionContent::FileName;
+    QVERIFY(undatedImages(layout, images, preset.mode, preset.text).empty());
+    preset.text.caption.content = CaptionContent::DateTaken;
+    QVERIFY(undatedImages(layout, images, LayoutMode::Poster, preset.text).empty());
+
+    QVERIFY(!markSupport(LayoutMode::Poster).registrationMarks);
+    QVERIFY(!markSupport(LayoutMode::Poster).cutLines);
+    QVERIFY(markSupport(LayoutMode::Poster).cropMarks);
+    QVERIFY(!markSupport(LayoutMode::Contact).cropMarks);
+    QVERIFY(!markSupport(LayoutMode::Contact).bleed);
+    QVERIFY(markSupport(LayoutMode::Grid).registrationMarks);
+
+    // A grid's marks go where its cells leave room inside the margins: three columns of
+    // three photos leave none, cells of 50 × 70 mm plenty.
+    preset.marks.registrationMarks = true;
+    layout = presetLayout(preset, images);
+    MissingMarks missing = missingMarks(layout, preset.marks, preset.mode);
+    QVERIFY(missing.cropMarks);
+    QVERIFY(missing.registrationMarks);
+    QCOMPARE(missingMarksNotes(missing, preset.mode),
+             QStringList({QStringLiteral("The grid leaves no room for crop marks in the margins: "
+                                         "try cut lines."),
+                          QStringLiteral("The grid leaves no room for registration marks in the "
+                                         "margins.")}));
+    preset.grid.cells.cells = GridCells::Size;
+    preset.grid.cells.cellSize = QSizeF(mmToPt(50.0), mmToPt(70.0));
+    layout = presetLayout(preset, images);
+    missing = missingMarks(layout, preset.marks, preset.mode);
+    QVERIFY(!missing.cropMarks);
+    QVERIFY(!missing.registrationMarks);
+    QVERIFY(missingMarksNotes(missing, preset.mode).isEmpty());
+    // A photo without margins has no room for its marks.
+    preset.mode = LayoutMode::Photo;
+    preset.margins = QMarginsF();
+    missing = missingMarks(presetLayout(preset, {images[0]}), preset.marks, preset.mode);
+    QVERIFY(missing.cropMarks);
+    QVERIFY(missing.registrationMarks);
+    QCOMPARE(missingMarksNotes(missing, preset.mode).size(), 2);
+    // Marks a mode does not use are never missing: a poster has no registration marks.
+    preset.mode = LayoutMode::Poster;
+    QVERIFY(!missingMarks(presetLayout(preset, {images[0]}), preset.marks, preset.mode)
+                 .registrationMarks);
 }
 
 void TestPreset::copies()

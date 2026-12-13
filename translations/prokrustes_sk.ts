@@ -183,6 +183,10 @@
         <translation>Nízke rozlíšenie:</translation>
     </message>
     <message>
+        <source>Worth knowing:</source>
+        <translation>Na vedomie:</translation>
+    </message>
+    <message>
         <source>Stop</source>
         <translation>Zastaviť</translation>
     </message>
@@ -554,12 +558,6 @@ Posledná fotka nemá rub: pridajte ho za ňu.</translation>
     <message>
         <source>, %1 dpi or finer</source>
         <translation>, aspoň %1 dpi</translation>
-    </message>
-    <message>
-        <source>
-The grid leaves no room for crop marks in the margins: try cut lines.</source>
-        <translation>
-Mriežka nenecháva v okrajoch miesto na orezové značky: skúste rezacie čiary.</translation>
     </message>
 </context>
 <context>
@@ -1307,18 +1305,6 @@ Nedajú sa načítať súbory (%1); ich miesta zostanú prázdne.</translation>
 Počet fotiek bez dátumu odfotenia v súbore: %1. Ich popisy dátum vynechajú.</translation>
     </message>
     <message>
-        <source>
-Some crop marks are left out: the margins are too narrow.</source>
-        <translation>
-Niektoré orezové značky sú vynechané: okraje sú príliš úzke.</translation>
-    </message>
-    <message>
-        <source>
-Some registration marks are left out: the margins are too narrow.</source>
-        <translation>
-Niektoré sútlačové značky sú vynechané: okraje sú príliš úzke.</translation>
-    </message>
-    <message>
         <source>Top left</source>
         <translation>Vľavo hore</translation>
     </message>
@@ -1640,6 +1626,10 @@ Posledný rad je vysoký len %1.%2</translation>
 <context>
     <name>pk::batch::Batch</name>
     <message>
+        <source>Its file does not say when it was taken, so its caption leaves the date out.</source>
+        <translation>Súbor neuvádza dátum odfotenia, popis ho preto vynechá.</translation>
+    </message>
+    <message>
         <source>Prints at %1 dpi, below %2 dpi: it will look soft.</source>
         <translation>Vytlačí sa v rozlíšení %1 dpi, pod hranicou %2 dpi: bude neostrý.</translation>
     </message>
@@ -1955,6 +1945,22 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
     <message>
         <source>Absolute colorimetric</source>
         <translation>Absolútne kolorimetrický</translation>
+    </message>
+    <message>
+        <source>The grid leaves no room for crop marks in the margins: try cut lines.</source>
+        <translation>Mriežka nenecháva v okrajoch miesto na orezové značky: skúste rezacie čiary.</translation>
+    </message>
+    <message>
+        <source>Some crop marks are left out: the margins are too narrow.</source>
+        <translation>Niektoré orezové značky sú vynechané: okraje sú príliš úzke.</translation>
+    </message>
+    <message>
+        <source>The grid leaves no room for registration marks in the margins.</source>
+        <translation>Mriežka nenecháva v okrajoch miesto na sútlačové značky.</translation>
+    </message>
+    <message>
+        <source>Some registration marks are left out: the margins are too narrow.</source>
+        <translation>Niektoré sútlačové značky sú vynechané: okraje sú príliš úzke.</translation>
     </message>
     <message>
         <source>This is not a Prokrustes preset.</source>

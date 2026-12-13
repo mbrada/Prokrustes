@@ -332,6 +332,7 @@ QString BatchDialog::reportText() const
     };
     list(tr("Not printed:"), report.problems);
     list(tr("Low resolution:"), report.softImages);
+    list(tr("Worth knowing:"), report.notes);
     return lines.join(u'\n');
 }
 

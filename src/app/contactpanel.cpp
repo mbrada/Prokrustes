@@ -72,12 +72,6 @@ QString ContactPanel::autoOrientationText() const
     return tr("Automatic (largest photos)");
 }
 
-MarkSupport ContactPanel::markSupport() const
-{
-    // An overview is not cut.
-    return {false, false, false, false};
-}
-
 void ContactPanel::writePreset(core::LayoutPreset &preset) const
 {
     preset.mode = mode();

@@ -68,13 +68,7 @@ struct LayoutInput
 };
 
 // Which of the mark settings all modes share a mode can use.
-struct MarkSupport
-{
-    bool bleed = true;
-    bool cropMarks = true;
-    bool registrationMarks = true;
-    bool cutLines = true;
-};
+using MarkSupport = core::MarkSupport;
 
 // A setting of a panel by its name in the settings, and the text of its label.
 struct SettingName
@@ -139,7 +133,16 @@ public:
     // (core::usesAllImages()).
     bool usesAllImages() const;
 
-    virtual MarkSupport markSupport() const;
+    // core::markSupport() of the panel's mode.
+    MarkSupport markSupport() const;
+
+    // A line naming the photos of `layout` whose captions ask for the day they were taken
+    // but whose files do not say (core::undatedImages()); empty when none does.
+    QString captionDatesNote(const LayoutInput &input, const core::Layout &layout) const;
+
+    // A note when the margins left out marks that were asked for (core::missingMarks());
+    // empty otherwise.
+    QString marksSummary(const LayoutInput &input, const core::Layout &layout) const;
 
     // The panel's settings by name, as the window keeps them between runs.
     virtual QVariantMap settings() const = 0;
@@ -190,15 +193,10 @@ std::vector<core::GridImage> gridImages(const LayoutInput &input);
 // The current image for a layout of it alone, which calls it image 0.
 core::GridImage currentGridImage(const LayoutInput &input);
 
-// A line naming the photos of the layout whose captions ask for the day they were taken
-// but whose files do not say; empty when none does. `allImages` as for listResolutions().
-QString captionDatesNote(const LayoutInput &input, const core::Layout &layout, bool allImages);
 
 // The shape of the first image that has one, for choosing an orientation.
 double typicalAspectRatio(const LayoutInput &input);
 
-// A note when the margins left out marks that were asked for; empty otherwise.
-QString marksSummary(const LayoutInput &input, const core::Layout &layout);
 
 // The name of a position on a sheet or a photo to show, translated: "Top left", "Centre".
 QString alignmentName(Qt::Alignment alignment);

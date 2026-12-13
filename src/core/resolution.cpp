@@ -67,6 +67,16 @@ std::vector<double> imageResolutions(const Layout &layout, const std::vector<Gri
     return imageResolutions(layout, sizes);
 }
 
+double lowestResolution(const std::vector<double> &resolutions)
+{
+    double lowest = 0.0;
+    for (double dpi : resolutions) {
+        if (dpi > 0.0 && (lowest == 0.0 || dpi < lowest))
+            lowest = dpi;
+    }
+    return lowest;
+}
+
 int softResolutionLimit(int minimumDpi, int printDpi)
 {
     return std::min(minimumDpi, printDpi);

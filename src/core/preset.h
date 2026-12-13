@@ -268,5 +268,35 @@ TextSettings modeText(LayoutMode mode, const TextSettings &text);
 // Whether the captions `mode` prints show the day a photo was taken, which then has to be
 // read from its file (GridImage::taken).
 bool showsDateTaken(LayoutMode mode, const TextSettings &text);
+// The images on the fronts of `layout` whose captions show the day they were taken but
+// whose files do not say (GridImage::taken), so that the captions leave the date out: their
+// indices in `images`, which are those of the placements, in order.
+std::vector<int> undatedImages(const Layout &layout, const std::vector<GridImage> &images,
+                               LayoutMode mode, const TextSettings &text);
+
+// Which of the mark settings every mode shares a mode uses. Posters have neither
+// registration marks nor cut lines: their guides line the sheets up and the overlap is cut
+// by eye. Contact sheets, an overview, are not cut: no bleed and no marks.
+struct MarkSupport
+{
+    bool bleed = true;
+    bool cropMarks = true;
+    bool registrationMarks = true;
+    bool cutLines = true;
+};
+MarkSupport markSupport(LayoutMode mode);
+
+// Marks of `marks` that a layout of `mode` asked for but its margins left no room for: on a
+// sheet with a piece to cut out (Sheet::trimBox) fewer crop marks than its corners have, on
+// a grid's sheet none at all (a grid's marks go where its cells leave room inside the
+// margins), and fewer registration marks than a sheet has sides.
+struct MissingMarks
+{
+    bool cropMarks = false;
+    bool registrationMarks = false;
+};
+MissingMarks missingMarks(const Layout &layout, const MarkOptions &marks, LayoutMode mode);
+// What missingMarks() found, in sentences to show, translated; empty when nothing is missing.
+QStringList missingMarksNotes(const MissingMarks &missing, LayoutMode mode);
 
 } // namespace pk::core

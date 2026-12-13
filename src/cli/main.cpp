@@ -30,9 +30,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <optional>
-#include <set>
 #include <utility>
 
 using namespace pk;
@@ -637,24 +635,33 @@ bool readText(const QCommandLineParser &parser, const Options &options, core::Te
 // Warns about photos on fronts whose captions ask for the day they were taken, which their
 // files do not say.
 void warnAboutUndatedPhotos(const core::Layout &layout, const std::vector<core::GridImage> &images,
-                            const core::TextSettings &text)
+                            const core::LayoutPreset &preset)
 {
-    const core::CaptionContent content = text.caption.content;
-    if (content != core::CaptionContent::DateTaken && content != core::CaptionContent::NameAndDate)
-        return;
-    std::set<int> undated;
-    for (const core::Sheet &sheet : layout.sheets) {
-        for (const core::Placement &placement : sheet.placements) {
-            if (!sheet.back && placement.image >= 0
-                && placement.image < static_cast<int>(images.size())
-                && !images[static_cast<size_t>(placement.image)].taken.isValid())
-                undated.insert(placement.image);
-        }
-    }
+    const std::vector<int> undated =
+        core::undatedImages(layout, images, preset.mode, preset.text);
     if (!undated.empty()) {
         warn(QStringLiteral("%1 no date taken in the file, so the caption leaves the date out")
                  .arg(undated.size() == 1 ? QStringLiteral("1 photo has")
                                           : QStringLiteral("%1 photos have").arg(undated.size())));
+    }
+}
+
+// Notes marks that were asked for but that the margins left no room for.
+void noteMissingMarks(const core::Layout &layout, const core::LayoutPreset &preset)
+{
+    const core::MissingMarks missing = core::missingMarks(layout, preset.marks, preset.mode);
+    if (missing.cropMarks && preset.mode == core::LayoutMode::Grid) {
+        out() << QStringLiteral("note: the grid leaves no room for crop marks in the margins: "
+                                "try --cut-lines")
+              << Qt::endl;
+    } else if (missing.cropMarks) {
+        out() << QStringLiteral("note: some crop marks are left out: the margins are too narrow")
+              << Qt::endl;
+    }
+    if (missing.registrationMarks) {
+        out() << QStringLiteral("note: some registration marks are left out: the margins are "
+                                "too narrow")
+              << Qt::endl;
     }
 }
 
@@ -899,15 +906,27 @@ bool write(const Job &job, const core::Layout &whole)
     return true;
 }
 
-// Says which sheets of `layout` went into the PDF when --sheets left some out.
+// Says which sheets of `layout` went into the PDF when --sheets left some out, and warns
+// about sheets of a layout on both sides that went without their other side, as the window
+// does.
 void noteSheets(const Job &job, const core::Layout &layout)
 {
     const std::optional<std::vector<int>> sheets = core::parseSheetRange(job.sheets, layout);
-    if (sheets && static_cast<int>(sheets->size()) < layout.sheetCount()) {
-        out() << QStringLiteral("note: only sheets %1 of %2 are in the PDF")
-                     .arg(core::sheetRangeText(*sheets))
-                     .arg(layout.sheetCount())
-              << Qt::endl;
+    if (!sheets || static_cast<int>(sheets->size()) >= layout.sheetCount())
+        return;
+    out() << QStringLiteral("note: only sheets %1 of %2 are in the PDF")
+                 .arg(core::sheetRangeText(*sheets))
+                 .arg(layout.sheetCount())
+          << Qt::endl;
+    const std::vector<int> unpaired = core::unpairedSheets(layout, *sheets);
+    if (unpaired.size() == 1) {
+        warn(QStringLiteral("sheet %1 goes without its other side, so printing both sides puts "
+                            "the wrong sheets back to back")
+                 .arg(unpaired.front() + 1));
+    } else if (!unpaired.empty()) {
+        warn(QStringLiteral("sheets %1 go without their other side, so printing both sides puts "
+                            "the wrong sheets back to back")
+                 .arg(core::sheetRangeText(unpaired)));
     }
 }
 
@@ -1000,18 +1019,18 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
     }
     noteSheets(job, layout);
     warnIfSoft(job, dpi);
+    noteMissingMarks(layout, job.preset);
 
     const QString hint = bySize ? QStringLiteral("; --columns/--rows avoid that") : QString();
-    if (plan.lastColumnUsage() < core::kThinStripUsage) {
-        const auto &tile = plan.tiles[static_cast<size_t>(plan.columns - 1)];
+    if (const std::optional<double> width = plan.thinLastColumn()) {
         out() << QStringLiteral("note: the last column is only %1 mm wide%2")
-                     .arg(core::ptToMm(tile.source.width()), 0, 'f', 0)
+                     .arg(core::ptToMm(*width), 0, 'f', 0)
                      .arg(hint)
               << Qt::endl;
     }
-    if (plan.lastRowUsage() < core::kThinStripUsage) {
+    if (const std::optional<double> height = plan.thinLastRow()) {
         out() << QStringLiteral("note: the last row is only %1 mm tall%2")
-                     .arg(core::ptToMm(plan.tiles.back().source.height()), 0, 'f', 0)
+                     .arg(core::ptToMm(*height), 0, 'f', 0)
                      .arg(hint)
               << Qt::endl;
     }
@@ -1062,12 +1081,13 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
           << Qt::endl;
     noteSheets(job, layout);
     warnIfSoft(job, dpi);
-    warnAboutUndatedPhotos(layout, {job.image}, job.preset.text);
-    const double cut = 1.0 - plan.share.width() * plan.share.height();
-    if (cut > 0.005)
+    warnAboutUndatedPhotos(layout, {job.image}, job.preset);
+    noteMissingMarks(layout, job.preset);
+    if (plan.cutShare() > core::kNoticeableCut) {
         out() << QStringLiteral("note: %1 % of the image is cut off to fill the frame")
-                     .arg(100.0 * cut, 0, 'f', 0)
+                     .arg(100.0 * plan.cutShare(), 0, 'f', 0)
               << Qt::endl;
+    }
     return 0;
 }
 
@@ -1274,12 +1294,8 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
         return 1;
 
     const std::vector<double> dpi = core::imageResolutions(layout, images);
-    double lowest = std::numeric_limits<double>::infinity();
-    for (double value : dpi) {
-        if (value > 0.0)
-            lowest = std::min(lowest, value);
-    }
-    const QString sharpness = std::isfinite(lowest)
+    const double lowest = core::lowestResolution(dpi);
+    const QString sharpness = lowest > 0.0
                                   ? QStringLiteral("%1 dpi or finer").arg(lowest, 0, 'f', 0)
                                   : QStringLiteral("vector");
     // "2 × 1 cells of 100 × 150 mm", and " and 1 × 1 turned" for the second block.
@@ -1307,11 +1323,12 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
                                  core::copiesPerImage(plan, grid.copies)),
                       sheets, sharpness, native(job.output))
           << Qt::endl;
-    if (grid.backs.isOn() && !sides.backs.empty() && sides.backs.back() < 0)
+    if (core::lastBackMissing(static_cast<int>(images.size()), grid.backs.images))
         warn(QStringLiteral("the last image has no back: add its back after it"));
     noteSheets(job, layout);
     warnAboutSoftImages(job, dpi);
-    warnAboutUndatedPhotos(layout, images, job.preset.text);
+    warnAboutUndatedPhotos(layout, images, job.preset);
+    noteMissingMarks(layout, job.preset);
     return 0;
 }
 
@@ -1472,13 +1489,17 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
         spec.nameTemplate = parser.value(options.names);
 
     const batch::BatchReport report = batch::runBatch(spec);
+    const auto text = [](const batch::BatchProblem &problem) {
+        return problem.path.isEmpty()
+                   ? problem.message
+                   : QStringLiteral("%1: %2").arg(native(problem.path), problem.message);
+    };
     for (const auto &entries : {report.problems, report.softImages}) {
-        for (const batch::BatchProblem &problem : entries) {
-            warn(problem.path.isEmpty()
-                     ? problem.message
-                     : QStringLiteral("%1: %2").arg(native(problem.path), problem.message));
-        }
+        for (const batch::BatchProblem &problem : entries)
+            warn(text(problem));
     }
+    for (const batch::BatchProblem &note : report.notes)
+        out() << QStringLiteral("note: ") << text(note) << Qt::endl;
     const QString name =
         spec.preset.name.isEmpty() ? core::modeKey(spec.preset.mode) : spec.preset.name;
     out() << QStringLiteral("%1 with %2: %3 in %4 -> %5")

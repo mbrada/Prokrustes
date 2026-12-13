@@ -175,15 +175,12 @@ LayoutResult PosterPanel::compute(const LayoutInput &input) const
     const QString fitHint = sizing() != core::PosterSizing::Sheets
                                 ? tr(" “Fit to sheets” avoids that.")
                                 : QString();
-    if (plan.lastColumnUsage() < core::kThinStripUsage) {
-        const auto &tile = plan.tiles[static_cast<size_t>(plan.columns - 1)];
+    if (const std::optional<double> width = plan.thinLastColumn())
         text += tr("\nThe last column is only %1 wide.%2")
-                    .arg(formatLength(tile.source.width(), input.unit), fitHint);
-    }
-    if (plan.lastRowUsage() < core::kThinStripUsage) {
+                    .arg(formatLength(*width, input.unit), fitHint);
+    if (const std::optional<double> height = plan.thinLastRow())
         text += tr("\nThe last row is only %1 tall.%2")
-                    .arg(formatLength(plan.tiles.back().source.height(), input.unit), fitHint);
-    }
+                    .arg(formatLength(*height, input.unit), fitHint);
     text += marksSummary(input, result.layout);
     result.summary = text;
     return result;
@@ -199,15 +196,6 @@ void PosterPanel::adopt(const LayoutResult &result)
         const QSignalBlocker blocker(m_posterWidth);
         m_posterWidth->setPoints(result.printSize.width());
     }
-}
-
-MarkSupport PosterPanel::markSupport() const
-{
-    // The guides line the sheets up, and the overlap is cut by eye.
-    MarkSupport support;
-    support.registrationMarks = false;
-    support.cutLines = false;
-    return support;
 }
 
 QVariantMap PosterPanel::settings() const

@@ -144,6 +144,10 @@ void TestResolution::softLimitAndImages()
     QVERIFY(!isSoft(150.0, 150));
     QVERIFY(!isSoft(0.0, 150)); // not placed
 
+    QCOMPARE(lowestResolution({300.0, 0.0, 150.0, 220.0}), 150.0);
+    QCOMPARE(lowestResolution({0.0, 0.0}), 0.0);
+    QCOMPARE(lowestResolution({}), 0.0);
+
     QVERIFY(softImages({300.0, 0.0, 92.0, 149.0, 150.0}, 150) == (std::vector<int>{2, 3}));
     QVERIFY(softImages({}, 150).empty());
 }

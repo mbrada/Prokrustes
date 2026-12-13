@@ -105,6 +105,8 @@ void TestPhoto::fillCutsTheImageToThePage()
     QVERIFY(near(portrait.share.width(), kept));
     QVERIFY(near(portrait.share.center().x(), 0.5));
     QVERIFY(near(portrait.share.height(), 1.0));
+    QVERIFY(near(portrait.cutShare(), 1.0 - kept));
+    QVERIFY(portrait.cutShare() > kNoticeableCut);
 
     // Auto turns the sheet so less of the image is cut.
     const PhotoPlan best = planPhoto(a4Spec(PhotoSizing::FillPage), 1.5);

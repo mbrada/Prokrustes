@@ -17,8 +17,6 @@
 #include <QSpinBox>
 
 #include <algorithm>
-#include <cmath>
-#include <limits>
 
 namespace pk::app {
 namespace {
@@ -353,25 +351,16 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
     if (backs.isOn())
         text += tr(", backs on the other side");
 
-    double lowest = std::numeric_limits<double>::infinity();
-    for (double dpi : listResolutions(input, result.layout, true)) {
-        if (dpi > 0.0)
-            lowest = std::min(lowest, dpi);
-    }
-    bool missingMarks = false;
-    for (const core::Sheet &sheet : result.layout.sheets) {
-        missingMarks |= input.marks.cropMarks && !sheet.placements.empty()
-                        && sheet.cropMarks.empty();
-    }
-    if (std::isfinite(lowest)) {
+    if (const double lowest =
+            core::lowestResolution(listResolutions(input, result.layout, true));
+        lowest > 0.0) {
         text += tr(", %1 dpi or finer").arg(lowest, 0, 'f', 0);
         text += softImagesNote(input, result.layout);
     }
-    if (missingMarks)
-        text += tr("\nThe grid leaves no room for crop marks in the margins: try cut lines.");
-    if (!sides.backs.empty() && sides.backs.back() < 0 && backs.isOn())
+    text += marksSummary(input, result.layout);
+    if (core::lastBackMissing(static_cast<int>(images.size()), backs.images))
         text += tr("\nThe last photo has no back: add its back after it.");
-    text += captionDatesNote(input, result.layout, true);
+    text += captionDatesNote(input, result.layout);
     text += unreadImagesNote(input);
     result.summary = text;
     return result;
