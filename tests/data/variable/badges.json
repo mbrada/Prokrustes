@@ -1,0 +1,18 @@
+{
+    "format": "prokrustes-preset",
+    "version": 1,
+    "name": "Badges",
+    "mode": "grid",
+    "paper": "A4",
+    "margin": "5 mm",
+    "grid": {"cells": "size", "cell": "85 x 55 mm", "gap": "0 mm"},
+    "fields": [
+        {"text": "{Name}", "x": "5 mm", "y": "30 mm", "width": "75 mm", "height": "10 mm",
+         "size": 16, "bold": true, "colour": "#1d4e89", "align": "left"},
+        {"text": "{Company}", "x": "5 mm", "y": "41 mm", "width": "75 mm", "height": "8 mm",
+         "size": 9, "italic": true, "fit": "wrap"},
+        {"text": "No. {n:000}", "x": "55 mm", "y": "4 mm", "width": "25 mm", "height": "5 mm",
+         "size": 7, "align": "right", "fit": "clip"}
+    ],
+    "pictureColumn": "Photo"
+}

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "batch/batch.h"
+#include "batch/data.h"
 #include "batch/presetstore.h"
 #include "render/drawing.h"
 #include "render/imageio.h"
@@ -87,6 +88,9 @@ private slots:
     void gridOfEveryImage();
     void gridWithBacks();
     void bookletOfEveryImage();
+    void readsDataFiles();
+    void piecesFromData();
+    void photosFromData();
     void printsOnAPagedDevice();
     void followsThePrintResolution();
     void namesSoftImages();
@@ -366,6 +370,151 @@ void TestBatch::bookletOfEveryImage()
     spec.preset.grid.backs.images = core::BackImages::Pairs;
     spec.preset.grid.backs.flip = core::DuplexFlip::ShortEdge;
     QCOMPARE(batch::batchDuplex(spec), std::optional(core::DuplexFlip::ShortEdge));
+}
+
+namespace {
+
+// Writes `text` into the file `name` in `dir`; its path, or empty when it cannot.
+QString writeText(const QTemporaryDir &dir, const QString &name, const QByteArray &text)
+{
+    QFile file(dir.filePath(name));
+    if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size())
+        return QString();
+    return file.fileName();
+}
+
+core::LayoutPreset badges()
+{
+    core::LayoutPreset preset;
+    preset.mode = core::LayoutMode::Grid;
+    preset.grid.cells.cells = core::GridCells::Size;
+    preset.grid.cells.cellSize = QSizeF(core::mmToPt(85.0), core::mmToPt(55.0));
+    preset.margins = QMarginsF(core::mmToPt(5), core::mmToPt(5), core::mmToPt(5), core::mmToPt(5));
+    core::TextField name;
+    name.text = QStringLiteral("{Name}");
+    preset.fields.fields.push_back(name);
+    preset.fields.pictureColumn = QStringLiteral("Photo");
+    return preset;
+}
+
+} // namespace
+
+void TestBatch::readsDataFiles()
+{
+    // Pictures relative to the data file, each read once; an empty value or a file that
+    // cannot be read leaves the row with the image of the list.
+    QTemporaryDir dir;
+    QVERIFY(QDir(dir.path()).mkdir(QStringLiteral("photos")));
+    QVERIFY(!writePhoto(dir, QStringLiteral("photos/ada.png"), 300, 400).isEmpty());
+    const QString csv = writeText(dir, QStringLiteral("names.csv"),
+                                  "Name;Photo\nAda;photos/ada.png\nAlan;\nGrace;gone.jpg\n"
+                                  "Ada again;photos/ada.png\n");
+    QString error;
+    const std::optional<batch::JobData> data = batch::readJobData(csv, badges(), &error);
+    QVERIFY2(data, qPrintable(error));
+    QCOMPARE(data->pieces.name, QStringLiteral("names.csv"));
+    QCOMPARE(data->pieces.rowCount(), 4);
+    QCOMPARE(data->pieces.pictures.size(), size_t(1));
+    QCOMPARE(data->pieces.pictures.front().size, QSizeF(300, 400));
+    QCOMPARE(data->pieces.pictures.front().name, QStringLiteral("ada.png"));
+    QCOMPARE(data->picturePaths, QStringList{dir.filePath(QStringLiteral("photos/ada.png"))});
+    QCOMPARE(data->pieces.rowPictures, (std::vector<int>{0, -1, -1, 0}));
+    QCOMPARE(data->missingPictures.size(), size_t(1));
+    QCOMPARE(data->missingPictures.front().path, dir.filePath(QStringLiteral("gone.jpg")));
+    QVERIFY(data->missingPictures.front().message.contains(QStringLiteral("Row 3")));
+    QVERIFY(data->missingColumns.isEmpty());
+
+    // Columns the fields name that the file lacks; no pictures without a picture column.
+    core::LayoutPreset other = badges();
+    other.fields.fields.front().text = QStringLiteral("{Title} {Name}");
+    other.fields.pictureColumn.clear();
+    const std::optional<batch::JobData> plain = batch::readJobData(csv, other);
+    QVERIFY(plain);
+    QCOMPARE(plain->missingColumns, QStringList{QStringLiteral("Title")});
+    QVERIFY(plain->pieces.pictures.empty());
+    QCOMPARE(plain->pieces.rowPictures, (std::vector<int>{-1, -1, -1, -1}));
+
+    QVERIFY(!batch::readJobData(dir.filePath(QStringLiteral("none.csv")), other, &error));
+    QVERIFY(!error.isEmpty());
+    const QString latin2 = writeText(dir, QStringLiteral("old.csv"), "Jm\xe9no\n");
+    QVERIFY(!batch::readJobData(latin2, other, &error));
+    QVERIFY(error.contains(QStringLiteral("UTF-8")));
+}
+
+void TestBatch::piecesFromData()
+{
+    // Badges for 13 guests ten to a sheet: one document after the data file, its rows the
+    // pieces; a missing photo and a missing column are problems, the PDF is written all
+    // the same.
+    QTemporaryDir dir;
+    QByteArray csv("Name,Photo\n");
+    for (int i = 1; i <= 13; ++i)
+        csv += "Guest " + QByteArray::number(i) + "," + (i == 2 ? "gone.png" : "") + "\n";
+    batch::BatchSpec spec;
+    spec.preset = badges();
+    spec.preset.fields.fields.push_back(core::TextField{});
+    spec.preset.fields.fields.back().text = QStringLiteral("{Company}");
+    spec.preset.fields.fields.back().family = QStringLiteral("Prokrustes Imaginary Sans");
+    spec.images.push_back({writePhoto(dir, QStringLiteral("badge.png"), 850, 550), {}});
+    spec.dataPath = writeText(dir, QStringLiteral("guests.csv"), csv);
+    spec.target = dir.filePath(QStringLiteral("out"));
+    QCOMPARE(batch::batchDocuments(spec).size(), size_t(1));
+
+    const batch::BatchReport report = batch::runBatch(spec);
+    QCOMPARE(fileNames(report.outputs), QStringList{QStringLiteral("guests-grid.pdf")});
+    QCOMPARE(report.pieces, 13);
+    QCOMPARE(report.images, 1);
+    QCOMPARE(report.sheets, 2);
+    QCOMPARE(report.problems.size(), size_t(2));
+    QVERIFY(report.problems[0].message.contains(QStringLiteral("“Company”")));
+    QCOMPARE(QFileInfo(report.problems[1].path).fileName(), QStringLiteral("gone.png"));
+    QCOMPARE(report.notes.size(), size_t(1));
+    QVERIFY(report.notes.front().message.contains(QStringLiteral("Prokrustes Imaginary Sans")));
+
+    // A data file that cannot be read stops the batch.
+    spec.dataPath = dir.filePath(QStringLiteral("none.csv"));
+    const batch::BatchReport failed = batch::runBatch(spec);
+    QVERIFY(failed.outputs.isEmpty());
+    QCOMPARE(failed.problems.size(), size_t(1));
+    QCOMPARE(failed.problems.front().path, spec.dataPath);
+}
+
+void TestBatch::photosFromData()
+{
+    // A certificate for each row, one PDF of them all; without data, photos are numbered
+    // one sheet after another.
+    QTemporaryDir dir;
+    batch::BatchSpec spec;
+    spec.preset.mode = core::LayoutMode::Photo;
+    core::TextField number;
+    number.text = QStringLiteral("{n}");
+    spec.preset.fields.fields.push_back(number);
+    spec.images.push_back({writePhoto(dir, QStringLiteral("frame.png"), 2970, 2100), {}});
+    spec.images.push_back({writePhoto(dir, QStringLiteral("other.png"), 2970, 2100), {}});
+    spec.dataPath = writeText(dir, QStringLiteral("winners.csv"), "Name\nAda\nAlan\nGrace\n");
+    spec.target = dir.path();
+    QCOMPARE(batch::batchDocuments(spec).size(), size_t(1));
+    batch::BatchReport report = batch::runBatch(spec);
+    QVERIFY2(report.succeeded(), qPrintable(report.problems.empty()
+                                                ? QString()
+                                                : report.problems.front().message));
+    QCOMPARE(fileNames(report.outputs), QStringList{QStringLiteral("winners-photo.pdf")});
+    QCOMPARE(report.sheets, 3);
+    QCOMPARE(report.pieces, 3);
+    QCOMPARE(batch::documentName({spec.images[0].path}, spec.preset, spec.dataPath),
+             QStringLiteral("winners-photo.pdf"));
+    // A poster has no fields: the data file does not count.
+    QCOMPARE(batch::documentBaseName({spec.images[0].path}, core::LayoutMode::Poster,
+                                     spec.dataPath),
+             QStringLiteral("frame"));
+
+    spec.dataPath.clear();
+    spec.output = batch::BatchOutput::CombinedPdf;
+    spec.target = dir.filePath(QStringLiteral("both.pdf"));
+    report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QCOMPARE(report.sheets, 2);
+    QCOMPARE(report.pieces, 0);
 }
 
 void TestBatch::printsOnAPagedDevice()

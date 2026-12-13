@@ -3,6 +3,7 @@
 
 #include "batch/batch.h"
 
+#include "batch/data.h"
 #include "batch/presetstore.h"
 #include "core/printing.h"
 #include "core/resolution.h"
@@ -60,21 +61,30 @@ struct DocumentLayout
     std::map<int, int> lastSheet; // image index -> the last sheet it is on
 };
 
-// Lays out a document; images that cannot be laid out go into the report.
-DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, BatchReport &report)
+// Lays out a document, with `data` (none without a data file); images that cannot be laid
+// out go into the report. The data's pictures come after the batch's images.
+DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, BatchReport &report,
+                      const JobData *data)
 {
     const core::LayoutPreset &preset = spec.preset;
+    const core::PieceData noData;
     // On a printer, clear of what it cannot print on, the way the sheets lie.
     const auto layoutOf = [&spec, &preset](const std::vector<core::GridImage> &images,
-                                           const QString &folderTitle) {
+                                           const QString &folderTitle,
+                                           const core::PieceData &pieces) {
         if (spec.output == BatchOutput::Printer && spec.printerMargins)
-            return core::printerLayout(preset, images, folderTitle, *spec.printerMargins);
-        return core::presetLayout(preset, images, folderTitle);
+            return core::printerLayout(preset, images, folderTitle, *spec.printerMargins,
+                                       pieces);
+        return core::presetLayout(preset, images, folderTitle, pieces);
     };
     DocumentLayout result;
     core::Layout &layout = result.layout;
-    std::vector<core::GridImage> laidOut(spec.images.size()); // by the batch's image index
-    if (core::usesAllImages(preset.mode)) {
+    // By the batch's image index, then the data's pictures.
+    std::vector<core::GridImage> laidOut(spec.images.size());
+    if (data)
+        laidOut.insert(laidOut.end(), data->pieces.pictures.begin(), data->pieces.pictures.end());
+    const bool rows = data && core::laysOutRows(preset.mode, data->pieces);
+    if (core::usesAllImages(preset.mode) || rows) {
         // One grid of every image; one that cannot be read leaves its cell empty.
         std::vector<core::GridImage> images;
         for (int index : document.images) {
@@ -87,7 +97,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
             images.push_back(std::move(grid));
         }
         const QString &first = spec.images[static_cast<size_t>(document.images.front())].path;
-        layout = layoutOf(images, folderName(first));
+        layout = layoutOf(images, folderName(first), rows ? data->pieces : noData);
         if (!layout.isValid()) {
             report.problems.push_back({document.output, layout.error});
             layout.sheets.clear();
@@ -103,11 +113,19 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
                                                "it prints smaller, with paper beside it.")});
             }
         }
-        // The layout numbers the images of the document; make them the batch's.
+        // The layout numbers the images of the document, then the data's pictures; make
+        // them the batch's.
+        const int own = static_cast<int>(images.size());
+        const int count = static_cast<int>(spec.images.size());
         for (core::Sheet &sheet : layout.sheets) {
-            for (core::Placement &placement : sheet.placements)
-                placement.image = document.images[static_cast<size_t>(placement.image)];
+            for (core::Placement &placement : sheet.placements) {
+                placement.image = placement.image < own
+                                      ? document.images[static_cast<size_t>(placement.image)]
+                                      : count + placement.image - own;
+            }
         }
+        if (rows)
+            report.pieces += data->pieces.rowCount();
     } else {
         // Posters and photos: the sheets of each image, one image after another.
         for (int index : document.images) {
@@ -119,7 +137,10 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
                 continue;
             }
             laidOut[static_cast<size_t>(index)] = grid;
-            core::Layout own = layoutOf({grid}, QString());
+            // Photos are numbered one sheet after another.
+            core::PieceData part;
+            part.firstPiece = layout.sheetCount();
+            core::Layout own = layoutOf({grid}, QString(), part);
             if (!own.isValid()) {
                 report.problems.push_back({image.path, own.error});
                 continue;
@@ -132,8 +153,10 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
         }
     }
     for (int sheet = 0; sheet < layout.sheetCount(); ++sheet) {
-        for (const core::Placement &placement : layout.sheets[static_cast<size_t>(sheet)].placements)
-            result.lastSheet[placement.image] = sheet;
+        for (const core::Placement &placement : layout.sheets[static_cast<size_t>(sheet)].placements) {
+            if (placement.image < static_cast<int>(spec.images.size()))
+                result.lastSheet[placement.image] = sheet;
+        }
     }
     for (int index : core::undatedImages(layout, laidOut, preset.mode, preset.text)) {
         report.notes.push_back({spec.images[static_cast<size_t>(index)].path,
@@ -149,8 +172,10 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
         const std::vector<double> dpi = core::imageResolutions(layout, laidOut);
         const int limit = core::softResolutionLimit(preset.minimumDpi, preset.printDpi);
         for (int index : core::softImages(dpi, limit)) {
+            const auto count = static_cast<int>(spec.images.size());
             report.softImages.push_back(
-                {spec.images[static_cast<size_t>(index)].path,
+                {index < count ? spec.images[static_cast<size_t>(index)].path
+                               : data->picturePaths.value(index - count),
                  Tr::tr("Prints at %1 dpi, below %2 dpi: it will look soft.")
                      .arg(std::lround(dpi[static_cast<size_t>(index)]))
                      .arg(limit)});
@@ -230,8 +255,11 @@ QString outputName(const QString &nameTemplate, const QString &name, const QStri
     return result;
 }
 
-QString documentBaseName(const QStringList &paths, core::LayoutMode mode)
+QString documentBaseName(const QStringList &paths, core::LayoutMode mode,
+                         const QString &dataPath)
 {
+    if (!dataPath.isEmpty() && core::printsFields(mode))
+        return QFileInfo(dataPath).completeBaseName();
     if (paths.isEmpty())
         return {};
     if (!core::usesAllImages(mode) || paths.size() == 1)
@@ -245,9 +273,10 @@ QString documentBaseName(const QStringList &paths, core::LayoutMode mode)
     return onePdf ? QFileInfo(file).completeBaseName() : folderName(paths.constFirst());
 }
 
-QString documentName(const QStringList &paths, const core::LayoutPreset &preset)
+QString documentName(const QStringList &paths, const core::LayoutPreset &preset,
+                     const QString &dataPath)
 {
-    const QString name = documentBaseName(paths, preset.mode);
+    const QString name = documentBaseName(paths, preset.mode, dataPath);
     const QString folder = paths.isEmpty() ? QString() : folderName(paths.constFirst());
     return outputName(QString::fromLatin1(kDefaultNameTemplate), name, folder, preset, 1, 1);
 }
@@ -259,7 +288,8 @@ std::vector<BatchDocument> batchDocuments(const BatchSpec &spec)
     if (count == 0)
         return documents;
     const QDir folder(spec.target);
-    if (spec.output == BatchOutput::PdfFiles && !core::usesAllImages(spec.preset.mode)) {
+    const bool rows = !spec.dataPath.isEmpty() && core::printsFields(spec.preset.mode);
+    if (spec.output == BatchOutput::PdfFiles && !core::usesAllImages(spec.preset.mode) && !rows) {
         QSet<QString> used; // in lower case: Windows and macOS ignore it in file names
         for (int i = 0; i < count; ++i) {
             const QString &path = spec.images[static_cast<size_t>(i)].path;
@@ -284,10 +314,10 @@ std::vector<BatchDocument> batchDocuments(const BatchSpec &spec)
     if (spec.output == BatchOutput::CombinedPdf) {
         all.output = spec.target;
     } else if (spec.output == BatchOutput::PdfFiles) {
-        all.output = folder.filePath(outputName(spec.nameTemplate,
-                                                documentBaseName(paths, spec.preset.mode),
-                                                folderName(paths.constFirst()), spec.preset, 1,
-                                                1));
+        all.output = folder.filePath(
+            outputName(spec.nameTemplate,
+                       documentBaseName(paths, spec.preset.mode, rows ? spec.dataPath : QString()),
+                       folderName(paths.constFirst()), spec.preset, 1, 1));
     }
     documents.push_back(std::move(all));
     return documents;
@@ -339,12 +369,39 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
         tones.push_back(image.adjust.tones);
     }
 
+    // The data's pictures come after the images, as layOut() numbers them.
+    std::optional<JobData> data;
+    if (!spec.dataPath.isEmpty() && core::printsFields(spec.preset.mode)) {
+        QString error;
+        data = readJobData(spec.dataPath, spec.preset, &error);
+        if (!data)
+            return failed(spec.dataPath, error);
+        for (const QString &column : data->missingColumns) {
+            report.problems.push_back(
+                {spec.dataPath, Tr::tr("The fields name the column “%1”, which the file does "
+                                       "not have.")
+                                    .arg(column)});
+        }
+        report.problems.insert(report.problems.end(), data->missingPictures.begin(),
+                               data->missingPictures.end());
+        paths += data->picturePaths;
+        tones.resize(static_cast<size_t>(paths.size()));
+    }
+    if (core::printsFields(spec.preset.mode)) {
+        for (const QString &family : render::missingFontFamilies(spec.preset.fields)) {
+            report.notes.push_back(
+                {QString(), Tr::tr("The font “%1” is not on this computer: its fields are "
+                                   "printed in a default font.")
+                                .arg(family)});
+        }
+    }
+
     for (const BatchDocument &document : batchDocuments(spec)) {
         const int first = document.images.front();
         if (cancelled())
             break;
         progress(first, paths[first]);
-        const DocumentLayout laidOut = layOut(spec, document, report);
+        const DocumentLayout laidOut = layOut(spec, document, report, data ? &*data : nullptr);
         const core::Layout &layout = laidOut.layout;
         if (layout.sheets.empty())
             continue;

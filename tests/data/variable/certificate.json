@@ -1,0 +1,17 @@
+{
+    "format": "prokrustes-preset",
+    "version": 1,
+    "name": "Certificate",
+    "mode": "photo",
+    "paper": "A4",
+    "margin": "0 mm",
+    "photo": {"sizing": "fill"},
+    "fields": [
+        {"text": "{Name}", "x": "20 mm", "y": "80 mm", "width": "257 mm", "height": "30 mm",
+         "size": 40, "bold": true, "align": "centre"},
+        {"text": "{Prize} prize, No. {n}", "x": "20 mm", "y": "120 mm",
+         "width": "257 mm", "height": "12 mm", "size": 14, "align": "centre",
+         "font": "Prokrustes Imaginary Sans"}
+    ],
+    "numbering": {"start": 2026001}
+}

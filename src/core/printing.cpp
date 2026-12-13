@@ -62,11 +62,12 @@ QMarginsF printerMargins(const QMarginsF &hardware, Orientation orientation,
 }
 
 Layout printerLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
-                     const QString &folderTitle, const QMarginsF &hardware)
+                     const QString &folderTitle, const QMarginsF &hardware,
+                     const PieceData &data)
 {
     LayoutPreset upright = preset;
     upright.margins = printerMargins(hardware, Orientation::Portrait, preset.margins);
-    Layout layout = presetLayout(upright, images, folderTitle);
+    Layout layout = presetLayout(upright, images, folderTitle, data);
     if (layout.sheets.empty())
         return layout;
     const QSizeF first = layout.sheets.front().size;
@@ -76,7 +77,7 @@ Layout printerLayout(const LayoutPreset &preset, const std::vector<GridImage> &i
     LayoutPreset across = preset;
     across.orientation = OrientationMode::Landscape;
     across.margins = printerMargins(hardware, Orientation::Landscape, preset.margins);
-    return presetLayout(across, images, folderTitle);
+    return presetLayout(across, images, folderTitle, data);
 }
 
 double calibrationSquareSide(QSizeF paperSize)

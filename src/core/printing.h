@@ -31,9 +31,10 @@ QMarginsF printerMargins(const QMarginsF &hardware, Orientation orientation,
 // of the paper's edges, given for the paper upright as printerMargins() takes it: laid out
 // clear of the printer's margins for an upright sheet and, when the first sheet then lies
 // across the paper, again with the orientation landscape and the margins turned with it.
-// The window and batches print through it.
+// The window and batches print through it, with the pieces of `data`.
 Layout printerLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
-                     const QString &folderTitle, const QMarginsF &hardware);
+                     const QString &folderTitle, const QMarginsF &hardware,
+                     const PieceData &data = {});
 
 // The side of the square on a calibration page for `paperSize`: 100 mm, or 50 mm on paper
 // too small for it; 0 when neither fits with its scale and text.

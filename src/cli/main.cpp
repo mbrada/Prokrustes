@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "batch/batch.h"
+#include "batch/data.h"
 #include "batch/jobfile.h"
 #include "batch/presetstore.h"
 #include "core/adjust.h"
@@ -371,6 +372,18 @@ struct Options
                        "and {n} stand for the image's name, its folder, the mode, the preset "
                        "and the image's number (default {name}-{mode}.pdf)."),
         QStringLiteral("template"));
+    // variable data
+    QCommandLineOption data = makeOption(
+        QStringLiteral("data"),
+        QStringLiteral("grid, photo, batch: a CSV file whose rows are the pieces, a cell or a "
+                       "sheet each, in place of --copies; fields show its columns (default "
+                       "for batch: the job's)."),
+        QStringLiteral("file"));
+    QCommandLineOption fields = makeOption(
+        QStringLiteral("fields"),
+        QStringLiteral("grid, photo: the text fields, numbering and picture column of a preset "
+                       "saved in the window: its name, key or file."),
+        QStringLiteral("preset"));
 
     QList<QCommandLineOption> all() const
     {
@@ -382,7 +395,7 @@ struct Options
                 backs, flip, backOffset, binding, sheetsPerSignature, paperThickness, title,
                 noCaptions, caption, captionText, captionAt,
                 captionSize, captionColour, watermark, watermarkColour, watermarkOpacity,
-                preset, job, names};
+                preset, job, names, data, fields};
     }
 
     // Options that belong to some commands only; the rest apply to all.
@@ -436,6 +449,8 @@ struct Options
             {preset, {batch}},
             {job, {batch}},
             {names, {batch}},
+            {data, {photo, grid, batch}},
+            {fields, {photo, grid}},
         };
     }
 };
@@ -741,6 +756,8 @@ struct Job
     core::LayoutPreset preset; // the sheet settings; each command adds its own
     QString output;
     QString sheets; // the sheets to write, as --sheets gives them; empty for all
+    QString dataPath; // --data: the CSV file whose rows are the pieces; empty for none
+    batch::JobData data; // read from it by readData()
 
     double aspectRatio() const
     {
@@ -787,6 +804,8 @@ bool readTones(const QCommandLineParser &parser, const Options &options, core::I
     tones.gamma = gamma;
     return true;
 }
+
+std::optional<core::LayoutPreset> findPreset(const QString &text);
 
 // Reads the shared options and, for a poster or a photo, the image; nullopt after
 // reporting an error.
@@ -870,6 +889,17 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         return std::nullopt;
     if (!readText(parser, options, preset.text))
         return std::nullopt;
+    if (parser.isSet(options.fields)) {
+        const std::optional<core::LayoutPreset> fields = findPreset(parser.value(options.fields));
+        if (!fields)
+            return std::nullopt;
+        if (!fields->fields.isOn() && fields->fields.pictureColumn.isEmpty()) {
+            fail(QStringLiteral("the preset %1 has no fields").arg(parser.value(options.fields)));
+            return std::nullopt;
+        }
+        preset.fields = fields->fields;
+    }
+    job.dataPath = parser.value(options.data);
 
     job.sheets = parser.value(options.sheets);
     // In the current folder, named as the window and batches name PDFs.
@@ -878,7 +908,7 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
                      : batch::documentName(core::usesAllImages(preset.mode)
                                                ? job.imagePaths
                                                : QStringList{job.imagePaths.constFirst()},
-                                           preset);
+                                           preset, job.dataPath);
 
     if (core::usesAllImages(preset.mode))
         return job;
@@ -920,11 +950,14 @@ bool write(const Job &job, const core::Layout &whole)
         fail(error);
         return false;
     }
-    // Every picture gets the tones of the command line.
-    const render::PartSource images = render::printImages(
-        job.imagePaths, layout, job.preset.printDpi, 2, render::cmykConversion(*cmyk),
-        std::vector<core::ImageTones>(static_cast<size_t>(job.imagePaths.size()),
-                                      job.adjust.tones));
+    // Every picture gets the tones of the command line; the data's pictures, which come
+    // after them, none.
+    std::vector<core::ImageTones> tones(static_cast<size_t>(job.imagePaths.size()),
+                                        job.adjust.tones);
+    tones.resize(tones.size() + static_cast<size_t>(job.data.picturePaths.size()));
+    const render::PartSource images =
+        render::printImages(job.imagePaths + job.data.picturePaths, layout, job.preset.printDpi,
+                            2, render::cmykConversion(*cmyk), tones);
     if (!render::exportPdf(job.output, layout, images, *cmyk, &error)) {
         fail(QStringLiteral("cannot write %1: %2").arg(native(job.output), error));
         return false;
@@ -981,6 +1014,38 @@ void warnIfSoft(const Job &job, double dpi)
         warn(QStringLiteral("the image prints at %1 dpi, below %2 dpi: the print will look soft")
                  .arg(std::lround(dpi))
                  .arg(softLimit(job)));
+    }
+}
+
+// Reads the --data file into job.data, and warns about columns it lacks and pictures its
+// rows name that cannot be read; false after reporting an error.
+bool readData(Job &job)
+{
+    if (job.dataPath.isEmpty())
+        return true;
+    QString error;
+    std::optional<batch::JobData> data = batch::readJobData(job.dataPath, job.preset, &error);
+    if (!data) {
+        fail(QStringLiteral("cannot read %1: %2").arg(native(job.dataPath), error));
+        return false;
+    }
+    job.data = std::move(*data);
+    for (const QString &column : job.data.missingColumns) {
+        warn(QStringLiteral("%1 has no column \"%2\", which the fields name")
+                 .arg(job.data.pieces.name, column));
+    }
+    for (const batch::BatchProblem &problem : job.data.missingPictures)
+        warn(QStringLiteral("%1: %2").arg(native(problem.path), problem.message));
+    return true;
+}
+
+// Warns about fonts of the fields this computer does not have.
+void warnAboutFonts(const core::LayoutPreset &preset)
+{
+    for (const QString &family : render::missingFontFamilies(preset.fields)) {
+        warn(QStringLiteral("the font \"%1\" is not on this computer: its fields are printed "
+                            "in a default font")
+                 .arg(family));
     }
 }
 
@@ -1093,18 +1158,29 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
     const core::PhotoPlan plan = core::planPhoto(job.preset, job.aspectRatio());
     if (!plan.isValid())
         return fail(plan.error);
-    const core::Layout layout = core::presetLayout(job.preset, {job.image});
+    if (!readData(job))
+        return 1;
+    const core::Layout layout = core::presetLayout(job.preset, {job.image}, {}, job.data.pieces);
+    if (!layout.isValid())
+        return fail(layout.error);
     if (!write(job, layout))
         return 1;
 
     const double dpi = core::imageResolutions(layout, {job.image}).front();
-    out() << QStringLiteral("%1 × %2 mm on %3 %4, %5 -> %6")
+    // "3 sheets from winners.csv, " for a sheet of each row.
+    const QString rows =
+        job.data.pieces.hasTable()
+            ? QStringLiteral("%1 from %2, ")
+                  .arg(counted(layout.sheetCount(), "sheet", "sheets"), job.data.pieces.name)
+            : QString();
+    out() << QStringLiteral("%1 × %2 mm on %3 %4, %5%6 -> %7")
                  .arg(core::ptToMm(plan.frame.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.frame.height()), 0, 'f', 0)
                  .arg(paperName(job.preset.paperSize), orientationName(plan.orientation))
-                 .arg(dpiText(job, dpi))
+                 .arg(rows, dpiText(job, dpi))
                  .arg(QDir::toNativeSeparators(job.output))
           << Qt::endl;
+    warnAboutFonts(job.preset);
     noteSheets(job, layout);
     warnIfSoft(job, dpi);
     warnAboutUndatedPhotos(layout, {job.image}, job.preset);
@@ -1276,12 +1352,14 @@ QString photosText(int photos, int copies)
     return text;
 }
 
-// Warns about each photo of a grid that prints at a soft resolution.
+// Warns about each photo of a grid, and each picture of its data, that prints at a soft
+// resolution.
 void warnAboutSoftImages(const Job &job, const std::vector<double> &dpi)
 {
+    const QStringList paths = job.imagePaths + job.data.picturePaths;
     for (int index : core::softImages(dpi, softLimit(job))) {
         warn(QStringLiteral("%1 prints at %2 dpi, below %3 dpi: it will look soft")
-                 .arg(native(job.imagePaths[index]))
+                 .arg(native(paths.value(index)))
                  .arg(std::lround(dpi[static_cast<size_t>(index)]))
                  .arg(softLimit(job)));
     }
@@ -1308,20 +1386,25 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     if (!backs)
         return 1;
     grid.backs = *backs;
+    if (!job.dataPath.isEmpty() && parser.isSet(options.copies))
+        return fail(QStringLiteral("--copies does not go with --data: each row is one cell"));
     const std::vector<core::GridImage> images = readGridImages(job);
     if (images.empty())
         return 1;
+    if (!readData(job))
+        return 1;
 
-    const core::GridPlan plan = core::planGrid(job.preset, core::typicalAspectRatio(images));
+    const std::vector<core::GridImage> pictures = core::layoutPictures(images, job.data.pieces);
+    const core::GridPlan plan = core::planGrid(job.preset, core::typicalAspectRatio(pictures));
     if (!plan.isValid())
         return fail(plan.error);
-    const core::Layout layout = core::presetLayout(job.preset, images);
+    const core::Layout layout = core::presetLayout(job.preset, images, {}, job.data.pieces);
     if (!layout.isValid())
         return fail(layout.error);
     if (!write(job, layout))
         return 1;
 
-    const std::vector<double> dpi = core::imageResolutions(layout, images);
+    const std::vector<double> dpi = core::imageResolutions(layout, pictures);
     const double lowest = core::lowestResolution(dpi);
     const QString sharpness = lowest > 0.0
                                   ? QStringLiteral("%1 dpi or finer").arg(lowest, 0, 'f', 0)
@@ -1345,12 +1428,18 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
                       ? QStringLiteral(" with backs (long edge)")
                       : QStringLiteral(" with backs (short edge)");
     }
+    // "24 cards from names.csv" for a card of each row.
+    const QString pieces =
+        job.data.pieces.hasTable()
+            ? QStringLiteral("%1 from %2")
+                  .arg(counted(job.data.pieces.rowCount(), "card", "cards"), job.data.pieces.name)
+            : photosText(static_cast<int>(sides.fronts.size()),
+                         core::copiesPerImage(plan, grid.copies));
     out() << QStringLiteral("%1 on %2 %3: %4 on %5, %6 -> %7")
                  .arg(cells, paperName(job.preset.paperSize), orientationName(plan.orientation),
-                      photosText(static_cast<int>(sides.fronts.size()),
-                                 core::copiesPerImage(plan, grid.copies)),
-                      sheets, sharpness, native(job.output))
+                      pieces, sheets, sharpness, native(job.output))
           << Qt::endl;
+    warnAboutFonts(job.preset);
     if (core::lastBackMissing(static_cast<int>(images.size()), grid.backs.images))
         warn(QStringLiteral("the last image has no back: add its back after it"));
     noteSheets(job, layout);
@@ -1567,8 +1656,11 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
                             .arg(native(parser.value(options.job)), error));
         spec.preset = job->preset;
         spec.images = job->images;
+        spec.dataPath = job->dataPath;
         hasPreset = true;
     }
+    if (parser.isSet(options.data))
+        spec.dataPath = parser.value(options.data);
     if (parser.isSet(options.preset)) {
         const std::optional<core::LayoutPreset> preset = findPreset(parser.value(options.preset));
         if (!preset)
@@ -1625,8 +1717,17 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
         out() << QStringLiteral("note: ") << text(note) << Qt::endl;
     const QString name =
         spec.preset.name.isEmpty() ? core::modeKey(spec.preset.mode) : spec.preset.name;
+    // "24 cards from names.csv" or "3 sheets from winners.csv" for pieces made from data.
+    const QString laidOut =
+        report.pieces > 0
+            ? QStringLiteral("%1 from %2")
+                  .arg(spec.preset.mode == core::LayoutMode::Grid
+                           ? counted(report.pieces, "card", "cards")
+                           : counted(report.pieces, "sheet", "sheets"),
+                       QFileInfo(spec.dataPath).fileName())
+            : counted(report.images, "image", "images");
     out() << QStringLiteral("%1 with %2: %3 in %4 -> %5")
-                 .arg(counted(report.images, "image", "images"), name,
+                 .arg(laidOut, name,
                       counted(report.sheets, "sheet", "sheets"),
                       counted(static_cast<int>(report.outputs.size()), "PDF", "PDFs"),
                       native(target))
@@ -1676,7 +1777,12 @@ int main(int argc, char *argv[])
         "of its pages, cards.pdf#page=2 for one; PDF pages and SVG drawings print sharp\n"
         "at any size. PDFs are RGB unless --cmyk or --profile asks for CMYK (PDF/X-4)\n"
         "for a press.\n"
-        "Lengths take a unit: mm (default), cm, in or pt; a decimal comma works too."));
+        "Lengths take a unit: mm (default), cm, in or pt; a decimal comma works too.\n\n"
+        "Variable data: a preset saved in the window may hold text fields for every\n"
+        "card of a grid or sheet of a photo (grid and photo take them with --fields,\n"
+        "batch with --preset). In a field, {n} is the piece's number, {n:000} the number\n"
+        "with zeros in front, {Name} the value of the column Name of the --data file,\n"
+        "and {{ and }} are braces. With --data each row of the CSV file is one piece."));
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addPositionalArgument(QStringLiteral("command"),

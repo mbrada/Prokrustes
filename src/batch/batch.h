@@ -55,6 +55,9 @@ struct BatchSpec
     // For Printer: what the printer cannot print on, for the paper upright; each layout keeps
     // clear of it the way its sheets lie (core::printerLayout()).
     std::optional<QMarginsF> printerMargins;
+    // A CSV file whose rows are the pieces of photos and grids, one document of them all
+    // (batch/data.h); empty for none.
+    QString dataPath;
 };
 
 // The file name of an output of BatchOutput::PdfFiles. In the template, {name} is `name`
@@ -68,17 +71,20 @@ struct BatchSpec
 QString outputName(const QString &nameTemplate, const QString &name, const QString &folder,
                    const core::LayoutPreset &preset, int number, int count);
 
-// What a document of the pictures at `paths` laid out in `mode` is named after: for a
-// layout of several pictures together (core::usesAllImages()) the name of the folder the
-// first one is in (folderName()), or of the PDF when they are all pages of one, otherwise
-// the first picture's name without its suffix and with a PDF page's number after a dash
-// ("cards-2", render::sourceBaseName()).
-QString documentBaseName(const QStringList &paths, core::LayoutMode mode);
+// What a document of the pictures at `paths` laid out in `mode` is named after: for pieces
+// made from the rows of the data file at `dataPath` (core::printsFields()) its name without
+// its suffix, for a layout of several pictures together (core::usesAllImages()) the name of
+// the folder the first one is in (folderName()), or of the PDF when they are all pages of
+// one, otherwise the first picture's name without its suffix and with a PDF page's number
+// after a dash ("cards-2", render::sourceBaseName()).
+QString documentBaseName(const QStringList &paths, core::LayoutMode mode,
+                         const QString &dataPath = {});
 
-// The file name a PDF of the pictures at `paths` laid out with `preset` gets unless told
-// otherwise: kDefaultNameTemplate with documentBaseName(), "holiday-contact.pdf". The
-// window, the command line and batches name their files so.
-QString documentName(const QStringList &paths, const core::LayoutPreset &preset);
+// The file name a PDF of the pictures at `paths` laid out with `preset`, and the data file
+// at `dataPath`, gets unless told otherwise: kDefaultNameTemplate with documentBaseName(),
+// "holiday-contact.pdf". The window, the command line and batches name their files so.
+QString documentName(const QStringList &paths, const core::LayoutPreset &preset,
+                     const QString &dataPath = {});
 
 // How a printer turns the paper over between the sides of the batch's sheets
 // (core::presetDuplex()), a booklet's page shape read from its first image; nullopt for one
@@ -93,8 +99,8 @@ struct BatchDocument
 };
 
 // What the batch writes, in order: for posters and photos in PdfFiles one document per
-// image, otherwise one with every image. Names two documents would share get " (2)",
-// " (3)" and so on.
+// image, otherwise, and for photos made from data, one with every image. Names two
+// documents would share get " (2)", " (3)" and so on.
 std::vector<BatchDocument> batchDocuments(const BatchSpec &spec);
 
 struct BatchProblem
@@ -106,6 +112,7 @@ struct BatchProblem
 struct BatchReport
 {
     int images = 0; // images that made it onto paper
+    int pieces = 0; // pieces made from the rows of the data file
     int sheets = 0;
     QStringList outputs; // the files written
     std::vector<BatchProblem> problems;
@@ -114,8 +121,9 @@ struct BatchReport
     // they are printed all the same.
     std::vector<BatchProblem> softImages;
     // Worth knowing, and no problem either: photos whose captions leave out the day they
-    // were taken, which their files do not say, and documents whose margins left out marks
-    // (core::missingMarks()), as the window's summary says.
+    // were taken, which their files do not say, documents whose margins left out marks
+    // (core::missingMarks()), as the window's summary says, and fonts of fields that this
+    // computer does not have, printed in a default font.
     std::vector<BatchProblem> notes;
     bool cancelled = false;
 
@@ -134,7 +142,9 @@ struct BatchCallbacks
 // Lays out the documents and writes them, or prints them on `printer`, which
 // BatchOutput::Printer needs. Images are read one at a time, only as large as the print
 // needs. An image that cannot be read is left out, a document that cannot be written is
-// skipped, and the report lists both; neither stops the batch. Runs on any thread.
+// skipped, and the report lists both; neither stops the batch. A data file that cannot be
+// read stops it before it starts; columns it lacks and pictures its rows name that cannot
+// be read are problems too. Runs on any thread.
 BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer = nullptr,
                      const BatchCallbacks &callbacks = {});
 

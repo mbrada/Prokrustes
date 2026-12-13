@@ -19,12 +19,14 @@ struct Job
 {
     core::LayoutPreset preset;
     std::vector<BatchImage> images; // absolute paths
+    QString dataPath; // absolute: a CSV file whose rows are the pieces; empty for none
 };
 
 // The newest format version this Prokrustes reads. Version 2 added rotations other than
-// quarter turns and the tones; a job that uses neither is written as version 1, which
-// version 0.1 opens.
-inline constexpr int kJobVersion = 2;
+// quarter turns and the tones, version 3 the data file; a job that uses none of them is
+// written as version 1, which version 0.1 opens, and one without a data file as version 2
+// at most.
+inline constexpr int kJobVersion = 3;
 inline constexpr char kJobSuffix[] = "pkjob";
 
 // {"format": "prokrustes-job", "version": 2, "preset": {...}, "images": [{"path":
@@ -33,7 +35,8 @@ inline constexpr char kJobSuffix[] = "pkjob";
 // Paths are relative to `folder`, the job file's, with '/' between names, so the job
 // moves with its photos. "rotate" is clockwise degrees: the quarter turns and the
 // straightening. Rotation, crop and tones appear only when they change something, the
-// page of a PDF (from 1) only for a path that names one (render::splitSource()).
+// page of a PDF (from 1) only for a path that names one (render::splitSource()). A data
+// file is "data": "names.csv", relative to `folder` too.
 QJsonObject jobToJson(const Job &job, const QString &folder);
 
 // A job as jobToJson() writes it, with relative paths taken from `folder`. nullopt, with

@@ -113,9 +113,13 @@ QJsonObject jobToJson(const Job &job, const QString &folder)
     }
     QJsonObject json;
     json[u"format"] = kFormat;
-    json[u"version"] = version;
     json[u"preset"] = core::presetToJson(job.preset);
     json[u"images"] = images;
+    if (!job.dataPath.isEmpty()) {
+        json[u"data"] = QDir::fromNativeSeparators(dir.relativeFilePath(job.dataPath));
+        version = 3;
+    }
+    json[u"version"] = version;
     return json;
 }
 
@@ -144,6 +148,13 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder, Q
     if (!preset)
         return failed(problem);
     job.preset = *preset;
+
+    if (json.contains(u"data")) {
+        const QString data = json.value(u"data").toString();
+        if (!json.value(u"data").isString() || data.isEmpty())
+            return failed(Tr::tr("The job's data file has no path."));
+        job.dataPath = QDir::cleanPath(QDir(folder).absoluteFilePath(data));
+    }
 
     const QJsonValue images = json.value(u"images");
     if (!images.isArray())

@@ -4,6 +4,7 @@
 # Presets and job files on disk and batch runs, shared by the window and the command line.
 add_library(prokrustes_batch STATIC
     batch.cpp batch.h
+    data.cpp data.h
     jobfile.cpp jobfile.h
     presetstore.cpp presetstore.h
 )

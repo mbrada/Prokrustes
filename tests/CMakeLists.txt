@@ -245,6 +245,48 @@ pk_add_cli_test(cli_rejects_bad_watermark_colour grid --watermark PROOF
                 --watermark-colour black-on-white WILL_FAIL)
 pk_add_cli_test(cli_rejects_caption_for_contact contact --caption name WILL_FAIL)
 pk_add_cli_test(cli_rejects_watermark_for_poster poster --watermark PROOF --columns 1 WILL_FAIL)
+# Variable data: a card or a sheet for each row of a CSV file, with the text fields,
+# numbering and picture column of a preset (data/variable).
+set(variable ${CMAKE_CURRENT_SOURCE_DIR}/data/variable)
+pk_add_cli_test(cli_grid_data grid --data ${variable}/guests.csv --fields ${variable}/badges.json
+                --cell 85x55mm --margin 5mm --min-dpi 50
+    EXPECT "2 .+ 5 cells of 85 .+ 55 mm on A4 portrait: 12 cards from guests.csv on 2 sheets")
+set_tests_properties(cli_grid_data PROPERTIES FAIL_REGULAR_EXPRESSION "warning")
+pk_add_cli_test(cli_photo_data photo --data ${variable}/winners.csv
+                --fields ${variable}/certificate.json --fill --margin 0
+    EXPECT "297 .+ 210 mm on A4 landscape, 3 sheets from winners.csv, ")
+# A font this computer lacks prints in a default one, with a warning.
+add_test(NAME cli_photo_data_font
+    COMMAND prokrustes-cli photo ${CMAKE_CURRENT_SOURCE_DIR}/data/sample.png
+            --data ${variable}/winners.csv --fields ${variable}/certificate.json
+            -o ${CMAKE_CURRENT_BINARY_DIR}/cli_photo_data_font.pdf)
+set_tests_properties(cli_photo_data_font PROPERTIES
+    ENVIRONMENT "${cli_environment}"
+    PASS_REGULAR_EXPRESSION "warning: the font \"Prokrustes Imaginary Sans\" is not on this computer")
+pk_add_cli_test(cli_grid_data_problems grid --data ${variable}/broken.csv
+                --fields ${variable}/badges.json --columns 2 --rows 1
+    EXPECT "broken.csv has no column \"Company\".+missing.png: Row 1 of broken.csv.+2 cards from broken.csv on 1 sheet")
+# Numbered tickets without data: the copies make the pieces.
+pk_add_cli_test(cli_grid_numbered grid --fields ${variable}/badges.json --cell 85x55mm
+                --margin 5mm --copies fill
+    EXPECT "1 photo, 10 copies each, on 1 sheet")
+pk_add_cli_test(cli_batch_data batch --preset ${variable}/badges.json --data ${variable}/guests.csv
+    EXPECT "12 cards from guests.csv with Badges: 2 sheets in 1 PDF")
+pk_add_cli_test(cli_rejects_copies_with_data grid --data ${variable}/guests.csv --copies 2
+    WILL_FAIL)
+pk_add_cli_test(cli_rejects_missing_data grid --data ${variable}/none.csv WILL_FAIL)
+pk_add_cli_test(cli_rejects_preset_without_fields grid --fields a4-poster-3x3 WILL_FAIL)
+pk_add_cli_test(cli_rejects_data_for_poster poster --columns 2 --data ${variable}/guests.csv
+    WILL_FAIL)
+pk_add_cli_test(cli_rejects_fields_for_contact contact --fields ${variable}/badges.json WILL_FAIL)
+# Named after the data file, as the window and batches name such PDFs.
+add_test(NAME cli_grid_data_default_name
+    COMMAND prokrustes-cli grid ${sample} --data ${variable}/guests.csv
+            --fields ${variable}/badges.json
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(cli_grid_data_default_name PROPERTIES
+    ENVIRONMENT "${cli_environment}"
+    PASS_REGULAR_EXPRESSION "-> guests-grid.pdf")
 pk_add_cli_test(cli_grid_skips_unreadable grid --cell 9x13cm ${CMAKE_CURRENT_LIST_FILE}
     EXPECT "cannot open .+ its cell stays empty")
 # Booklets: six 3:2 pages and two blanks before the last on two sheets, each with its back;
@@ -394,7 +436,7 @@ find_program(QPDF_EXECUTABLE qpdf)
 if(QPDF_EXECUTABLE)
     foreach(source cli_photo_bleed cli_poster_bleed cli_grid_cell cli_grid_backs
                    cli_contact_folder cli_batch_builtin cli_batch_job cli_calibration
-                   cli_booklet_signatures)
+                   cli_booklet_signatures cli_grid_data)
         set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdf)
         add_test(NAME pdf_check_${source}
             COMMAND ${QPDF_EXECUTABLE} --check ${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf)
@@ -462,6 +504,28 @@ if(QPDF_EXECUTABLE)
         set_tests_properties(pdf_text_cli_batch_text PROPERTIES
             FIXTURES_REQUIRED cli_batch_text_pdf
             PASS_REGULAR_EXPRESSION "dated.jpg, [^\n]*2026")
+        # The fields: each row's values and the cards' numbers.
+        set_tests_properties(cli_photo_data PROPERTIES FIXTURES_SETUP cli_photo_data_pdf)
+        add_test(NAME pdf_text_cli_grid_data
+            COMMAND ${PDFTOTEXT_EXECUTABLE} ${CMAKE_CURRENT_BINARY_DIR}/cli_grid_data.pdf -)
+        set_tests_properties(pdf_text_cli_grid_data PROPERTIES
+            FIXTURES_REQUIRED cli_grid_data_pdf
+            PASS_REGULAR_EXPRESSION "Nováková.*Tiskárna .U Prokrusta..*No. 012")
+        add_test(NAME pdf_text_cli_photo_data
+            COMMAND ${PDFTOTEXT_EXECUTABLE} ${CMAKE_CURRENT_BINARY_DIR}/cli_photo_data.pdf -)
+        set_tests_properties(pdf_text_cli_photo_data PROPERTIES
+            FIXTURES_REQUIRED cli_photo_data_pdf
+            PASS_REGULAR_EXPRESSION "Grace Hopper.*Bronze prize, No. 2026003")
+    endif()
+    # Qt embeds the fonts of the fields.
+    find_program(PDFFONTS_EXECUTABLE pdffonts)
+    if(PDFFONTS_EXECUTABLE)
+        add_test(NAME pdf_fonts_cli_grid_data
+            COMMAND ${PDFFONTS_EXECUTABLE} ${CMAKE_CURRENT_BINARY_DIR}/cli_grid_data.pdf)
+        set_tests_properties(pdf_fonts_cli_grid_data PROPERTIES
+            FIXTURES_REQUIRED cli_grid_data_pdf
+            PASS_REGULAR_EXPRESSION "TrueType +[^ ]+ +yes "
+            FAIL_REGULAR_EXPRESSION "TrueType +[^ ]+ +no ")
     endif()
 
     # CMYK PDFs: PDF/X-4 as far as qpdf, pdfimages and Ghostscript can tell.

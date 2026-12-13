@@ -39,6 +39,7 @@ private slots:
     void keepsABooklet();
     void movesWithItsPhotos();
     void keepsStraighteningAndTones();
+    void keepsTheDataFile();
     void rejectsBadJobs_data();
     void rejectsBadJobs();
     void reportsUnreadableFiles();
@@ -152,6 +153,27 @@ void TestJobFile::keepsStraighteningAndTones()
     QCOMPARE(read->images[1].adjust, job.images[1].adjust);
 }
 
+// Version 3: a data file, relative to the job like the images.
+void TestJobFile::keepsTheDataFile()
+{
+    QTemporaryDir dir;
+    batch::Job job = sampleJob(dir.path());
+    job.dataPath = QDir(dir.path()).filePath(QStringLiteral("lists/names.csv"));
+    const QJsonObject json = batch::jobToJson(job, dir.path());
+    QCOMPARE(json.value(u"version").toInt(), 3);
+    QCOMPARE(json.value(u"data").toString(), QStringLiteral("lists/names.csv"));
+
+    QTemporaryDir other;
+    QString error;
+    const std::optional<batch::Job> moved = batch::jobFromJson(json, other.path(), &error);
+    QVERIFY2(moved, qPrintable(error));
+    QCOMPARE(moved->dataPath, QDir(other.path()).filePath(QStringLiteral("lists/names.csv")));
+    // Without one, nothing of it is written.
+    QVERIFY(!batch::jobToJson(sampleJob(dir.path()), dir.path()).contains(u"data"));
+    QVERIFY(batch::jobFromJson(batch::jobToJson(sampleJob(dir.path()), dir.path()), dir.path())
+                ->dataPath.isEmpty());
+}
+
 void TestJobFile::rejectsBadJobs_data()
 {
     QTest::addColumn<QByteArray>("text");
@@ -173,6 +195,10 @@ void TestJobFile::rejectsBadJobs_data()
     QTest::newRow("no images")
         << QByteArray(R"({"format": "prokrustes-job", "version": 1, )" + preset + "}")
         << QStringLiteral("The job lists no images.");
+    QTest::newRow("data without a path")
+        << QByteArray(R"({"format": "prokrustes-job", "version": 3, )" + preset
+                      + R"(, "images": [], "data": 5})")
+        << QStringLiteral("The job's data file has no path.");
     QTest::newRow("no path")
         << QByteArray(R"({"format": "prokrustes-job", "version": 1, )" + preset
                       + R"(, "images": [{"path": "a.jpg"}, {"rotate": 90}]})")
