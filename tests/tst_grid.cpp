@@ -10,6 +10,7 @@
 #include <QTest>
 
 #include <algorithm>
+#include <limits>
 #include <optional>
 
 using namespace pk::core;
@@ -61,6 +62,23 @@ GridSpec sizeSpec(double widthMm, double heightMm,
     GridSpec spec = a4Spec(mode);
     spec.cells = GridCells::Size;
     spec.cellSize = QSizeF(mmToPt(widthMm), mmToPt(heightMm));
+    return spec;
+}
+
+// 3 x 7 cells of 63.5 x 38.1 mm with 2.54 mm between columns, the first 7.21 mm from the
+// left edge and 15.15 mm from the top, as on a sheet of address labels; 5 mm margins.
+GridSpec placedSpec(OrientationMode mode = OrientationMode::Portrait)
+{
+    GridSpec spec = a4Spec(mode);
+    const double margin = mmToPt(5.0);
+    spec.margins = QMarginsF(margin, margin, margin, margin);
+    spec.cells = GridCells::Placed;
+    spec.columns = 3;
+    spec.rows = 7;
+    spec.cellSize = QSizeF(mmToPt(63.5), mmToPt(38.1));
+    spec.columnGap = mmToPt(2.54);
+    spec.firstCell = QPointF(mmToPt(7.21), mmToPt(15.15));
+    spec.autoRotate = false;
     return spec;
 }
 
@@ -150,6 +168,11 @@ private slots:
     void backsTurnToTheirCell();
     void backsWithoutAPicture();
     void backsInAMixedPlan();
+    void placedCellsLieWhereGiven();
+    void placedCellsStayInsideTheMargins();
+    void placedCellsTakeTheirBleedIntoAccount();
+    void placedCellsNeedAPlaceOnTheSheet();
+    void placedLayoutFillsTheLabels();
 };
 
 void TestGrid::countSharesTheSheet()
@@ -1225,6 +1248,115 @@ void TestGrid::backsInAMixedPlan()
         QCOMPARE(back.placements[i].quarterTurns,
                  normalizedTurns(-front.placements[i].quarterTurns));
     }
+}
+
+void TestGrid::placedCellsLieWhereGiven()
+{
+    // Automatic orientation keeps the sheet upright, where the cells were placed.
+    for (const OrientationMode mode : {OrientationMode::Portrait, OrientationMode::Auto}) {
+        const GridPlan plan = planGrid(placedSpec(mode));
+        QVERIFY2(plan.isValid(), qPrintable(plan.error));
+        QCOMPARE(plan.orientation, Orientation::Portrait);
+        QCOMPARE(plan.columns, 3);
+        QCOMPARE(plan.rows, 7);
+        QCOMPARE(plan.cellsPerSheet(), 21);
+        QCOMPARE(plan.blocks.size(), size_t(1));
+        QVERIFY(nearMm(plan.cells[0], 7.21, 15.15, 63.5, 38.1));
+        QVERIFY(nearMm(plan.cells[1], 7.21 + 66.04, 15.15, 63.5, 38.1));
+        QVERIFY(nearMm(plan.cells[3], 7.21, 15.15 + 38.1, 63.5, 38.1));
+        // The last one ends as far from the right and bottom edges as the first starts.
+        QVERIFY(nearMm(plan.cells[20], 7.21 + 2 * 66.04, 15.15 + 6 * 38.1, 63.5, 38.1));
+        QVERIFY(nearMm(mmToPt(210.0) - plan.cells[20].right(), 7.21));
+    }
+    // An uneven layout too: nothing is centred.
+    GridSpec spec = placedSpec();
+    spec.firstCell = QPointF(mmToPt(5.0), mmToPt(20.0));
+    const GridPlan plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    QVERIFY(nearMm(plan.cells[0], 5.0, 20.0, 63.5, 38.1));
+}
+
+void TestGrid::placedCellsStayInsideTheMargins()
+{
+    GridSpec spec = placedSpec();
+    // 7.21 mm from the left edge is inside margins of 7.21 mm, not of 7.3 mm.
+    const double exact = mmToPt(7.21);
+    spec.margins = QMarginsF(exact, exact, exact, exact);
+    QVERIFY(planGrid(spec).isValid());
+    const double wider = mmToPt(7.3);
+    spec.margins = QMarginsF(wider, wider, wider, wider);
+    GridPlan plan = planGrid(spec);
+    QVERIFY(!plan.isValid());
+    QVERIFY(plan.error.contains(u"margins"));
+
+    // Moved too far right, or with a row too many.
+    spec = placedSpec();
+    spec.firstCell.rx() += mmToPt(3.0);
+    QVERIFY(!planGrid(spec).isValid());
+    spec = placedSpec();
+    spec.rows = 8;
+    QVERIFY(!planGrid(spec).isValid());
+    // Turned, the sheet has no room for them.
+    QVERIFY(!planGrid(placedSpec(OrientationMode::Landscape)).isValid());
+}
+
+void TestGrid::placedCellsTakeTheirBleedIntoAccount()
+{
+    GridSpec spec = placedSpec();
+    spec.bleed = mmToPt(1.0);
+    // Two cuts between the columns hold twice the bleed: 2.54 mm is enough.
+    GridPlan plan = planGrid(spec);
+    QVERIFY2(plan.isValid(), qPrintable(plan.error));
+    // Not inside margins that leave less than the bleed beside the cells.
+    const double margin = mmToPt(6.5);
+    spec.margins = QMarginsF(margin, margin, margin, margin);
+    plan = planGrid(spec);
+    QVERIFY(!plan.isValid());
+    QVERIFY(plan.error.contains(u"bleed"));
+    // A gap narrower than twice the bleed is no place for two cuts.
+    spec = placedSpec();
+    spec.bleed = mmToPt(2.0);
+    QVERIFY(!planGrid(spec).isValid());
+}
+
+void TestGrid::placedCellsNeedAPlaceOnTheSheet()
+{
+    GridSpec spec = placedSpec();
+    spec.firstCell = QPointF(-1.0, mmToPt(15.15));
+    QVERIFY(!planGrid(spec).isValid());
+    spec.firstCell = QPointF(mmToPt(7.21), std::numeric_limits<double>::quiet_NaN());
+    QVERIFY(!planGrid(spec).isValid());
+    spec = placedSpec();
+    spec.columns = 0;
+    QVERIFY(!planGrid(spec).isValid());
+    spec = placedSpec();
+    spec.cellSize = QSizeF(0.0, mmToPt(38.1));
+    QVERIFY(!planGrid(spec).isValid());
+    // One column has no gap to hold a bleed.
+    spec = placedSpec();
+    spec.columns = 1;
+    spec.columnGap = mmToPt(1.0);
+    spec.bleed = mmToPt(1.0);
+    QVERIFY(planGrid(spec).isValid());
+}
+
+void TestGrid::placedLayoutFillsTheLabels()
+{
+    const GridPlan plan = planGrid(placedSpec());
+    // Upright photos stay upright in cells lying across: photos turn only when asked to.
+    const std::vector<GridImage> images(25, GridImage{QSizeF(200, 300), {}, {}, {}, {}});
+    const Layout layout = gridLayout(plan, images, MarkOptions::none());
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    QCOMPARE(layout.sheetCount(), 2);
+    QCOMPARE(layout.sheets[0].placements.size(), size_t(21));
+    QCOMPARE(layout.sheets[1].placements.size(), size_t(4));
+    for (size_t i = 0; i < 21; ++i) {
+        const Placement &placement = layout.sheets[0].placements[i];
+        QCOMPARE(placement.trim, plan.cells[i]);
+        QCOMPARE(placement.quarterTurns, 0);
+    }
+    QVERIFY(layout.sheets[0].cropMarks.empty());
+    QVERIFY(layout.sheets[0].cutLines.empty());
 }
 
 QTEST_GUILESS_MAIN(TestGrid)

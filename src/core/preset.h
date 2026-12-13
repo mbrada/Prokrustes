@@ -17,6 +17,7 @@
 
 #include <QJsonObject>
 #include <QMarginsF>
+#include <QPointF>
 #include <QSizeF>
 #include <QString>
 #include <QStringList>
@@ -125,6 +126,7 @@ inline constexpr int kMaxContactCells = 30; // columns or rows of a contact shee
 inline constexpr double kMinCellSide = mmToPt(5.0); // CellSettings::cellSize
 inline constexpr double kMaxCellSide = mmToPt(2000.0);
 inline constexpr double kMaxGridGap = mmToPt(100.0);
+inline constexpr double kMaxCellOffset = kMaxPaperSide; // CellSettings::firstCell, from 0
 inline constexpr double kMaxContactGap = mmToPt(50.0);
 inline constexpr int kMaxCopies = 999;
 inline constexpr double kMaxBackOffset = mmToPt(20.0); // right or down, and left or up
@@ -183,11 +185,14 @@ struct PhotoSettings
 struct CellSettings
 {
     GridCells cells = GridCells::Count;
-    int columns = 2; // for GridCells::Count
+    int columns = 2; // for GridCells::Count and Placed
     int rows = 2;
-    QSizeF cellSize{mmToPt(90.0), mmToPt(130.0)}; // for GridCells::Size, width × height
+    QSizeF cellSize{mmToPt(90.0), mmToPt(130.0)}; // for GridCells::Size and Placed
     double columnGap = 0.0; // paper between columns
     double rowGap = 0.0;    // and between rows; label sheets often have none there
+    // For GridCells::Placed, which grids alone have: the top-left corner of the top-left
+    // cell, from the sheet's top-left corner (GridSpec::firstCell).
+    QPointF firstCell{mmToPt(10.0), mmToPt(10.0)};
 };
 
 struct GridSettings
@@ -262,7 +267,9 @@ inline constexpr int kPresetVersion = 1;
 // CMYK output adds "colour": {"output": "cmyk", "profile": "fogra39", "intent":
 // "relative", "blackPointCompensation": true}; RGB, the default, leaves it out, so
 // versions that predate it read the preset as they always did.
-// Cells have "gap", between columns and rows, and "rowGap" when the rows differ; a grid
+// Cells have "gap", between columns and rows, and "rowGap" when the rows differ. A grid's
+// cells may be "placed", as on a sheet of labels: "columns", "rows", "cell" and "firstCell":
+// {"left": "7.21 mm", "top": "15.15 mm"}; versions that predate it refuse them. A grid
 // has "copies" (a number, or "fill" for a sheet of each) when that is not 1, and
 // "mixedOrientation": true when its cells may lie both ways on a sheet; versions that
 // predate it lay them one way. A grid printed on both sides has "backs": {"images":

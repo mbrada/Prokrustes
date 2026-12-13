@@ -20,6 +20,7 @@
 #include "app/posterpanel.h"
 #include "app/printing.h"
 #include "app/textpanel.h"
+#include "core/labels.h"
 #include "core/paper.h"
 #include "core/printing.h"
 #include "core/resolution.h"
@@ -657,6 +658,8 @@ QWidget *MainWindow::createSettingsPanel()
         panel->setObjectName(panel->key() + QStringLiteral("Panel"));
         m_modes->addTab(panel, panel->title());
         connect(panel, &ModePanel::changed, this, &MainWindow::settingsChanged);
+        if (auto *grid = qobject_cast<GridPanel *>(panel))
+            connect(grid, &GridPanel::labelSheetChosen, this, &MainWindow::applyLabelSheet);
     }
 
     m_summary = new QLabel;
@@ -954,6 +957,18 @@ void MainWindow::applyPreset(const core::LayoutPreset &preset)
     const QString text =
         preset.name.isEmpty() ? labelText(tr("&Presets")) : tr("Preset “%1”").arg(preset.name);
     recordEdit(text, SettingsPart, [this, &preset, panel] { showPreset(preset, panel); });
+}
+
+void MainWindow::applyLabelSheet(const QString &key)
+{
+    const core::LabelSheet *sheet = core::findLabelSheet(key);
+    ModePanel *panel = currentPanel();
+    if (!sheet || panel->mode() != core::LayoutMode::Grid)
+        return;
+    core::LayoutPreset preset = currentPreset();
+    core::applyLabelSheet(preset, *sheet);
+    recordEdit(tr("Label sheet “%1”").arg(core::labelSheetName(*sheet)), SettingsPart,
+               [this, &preset, panel] { showPreset(preset, panel); });
 }
 
 void MainWindow::showPreset(const core::LayoutPreset &preset, ModePanel *panel)
@@ -1575,6 +1590,7 @@ void MainWindow::updateLayout()
 
     const bool hasImages = this->hasImages();
     const LayoutInput input = currentInput();
+    panel->adoptInput(input);
     m_result = hasImages ? panel->compute(input) : LayoutResult{};
     panel->adopt(m_result);
     // The list shows what each image prints at, where that matters.

@@ -107,6 +107,26 @@ GridPlan planFor(const GridSpec &spec, Orientation orientation, QSizeF portraitP
         return plan;
 
     const double b = spec.bleed;
+    if (spec.cells == GridCells::Placed) {
+        plan.columns = spec.columns;
+        plan.rows = spec.rows;
+        plan.cellSize = spec.cellSize;
+        const QRectF block(spec.firstCell,
+                           blockSize(plan, plan.columns, plan.rows, plan.cellSize));
+        if (block.left() < area.left() - kEpsilon || block.top() < area.top() - kEpsilon
+            || block.right() > area.right() + kEpsilon
+            || block.bottom() > area.bottom() + kEpsilon) {
+            plan.error = b > 0.0 ? Tr::tr("The cells and their bleed do not fit inside the "
+                                          "margins where they are placed: move them, use fewer "
+                                          "of them or narrower margins.")
+                                 : Tr::tr("The cells do not fit inside the margins where they "
+                                          "are placed: move them, use fewer of them or "
+                                          "narrower margins.");
+            return plan;
+        }
+        addBlock(plan, spec.firstCell, plan.columns, plan.rows, plan.cellSize);
+        return plan;
+    }
     if (spec.cells == GridCells::Count) {
         plan.columns = spec.columns;
         plan.rows = spec.rows;
@@ -609,15 +629,21 @@ CellPhoto placeInCell(const GridPlan &plan, int index, const GridImage &image, i
 
 GridPlan planGrid(const GridSpec &spec, double aspectRatio)
 {
-    const bool counted = spec.cells == GridCells::Count;
+    // Columns and rows are given for a counted or placed grid, a cell size for a sized or
+    // placed one.
+    const bool counted = spec.cells != GridCells::Size;
+    const bool sized = spec.cells != GridCells::Count;
     QString error = checkSheet(spec.paperSize, spec.margins);
     if (error.isEmpty() && !(aspectRatio > 0.0 && std::isfinite(aspectRatio)))
         error = Tr::tr("The image aspect ratio must be positive.");
     if (error.isEmpty() && counted && (spec.columns < 1 || spec.rows < 1))
         error = Tr::tr("A grid needs at least one column and one row.");
-    if (error.isEmpty() && !counted
+    if (error.isEmpty() && sized
         && !(spec.cellSize.width() > 0.0 && spec.cellSize.height() > 0.0))
         error = Tr::tr("The cell size must be positive.");
+    if (error.isEmpty() && spec.cells == GridCells::Placed
+        && !(spec.firstCell.x() >= 0.0 && spec.firstCell.y() >= 0.0))
+        error = Tr::tr("The first cell cannot lie beyond the sheet's top or left edge.");
     if (error.isEmpty() && (spec.columnGap < 0.0 || spec.rowGap < 0.0))
         error = Tr::tr("The gaps between cells cannot be negative.");
     if (error.isEmpty() && spec.bleed < 0.0)

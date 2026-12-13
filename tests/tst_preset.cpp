@@ -39,8 +39,17 @@ bool sameCells(const CellSettings &a, const CellSettings &b)
 {
     if (a.cells != b.cells || !near(a.columnGap, b.columnGap) || !near(a.rowGap, b.rowGap))
         return false;
-    return a.cells == GridCells::Count ? a.columns == b.columns && a.rows == b.rows
-                                       : near(a.cellSize, b.cellSize);
+    const bool counted = a.columns == b.columns && a.rows == b.rows;
+    switch (a.cells) {
+    case GridCells::Count:
+        return counted;
+    case GridCells::Size:
+        return near(a.cellSize, b.cellSize);
+    case GridCells::Placed:
+        return counted && near(a.cellSize, b.cellSize) && near(a.firstCell.x(), b.firstCell.x())
+               && near(a.firstCell.y(), b.firstCell.y());
+    }
+    return false;
 }
 
 bool near(const QRectF &a, const QRectF &b)
@@ -456,6 +465,15 @@ void TestPreset::roundTrips_data()
     labels.grid.copies = kFillSheet;
     QTest::newRow("label sheet") << labels;
 
+    LayoutPreset placed = labels;
+    placed.grid.cells.cells = GridCells::Placed;
+    placed.grid.cells.columns = 3;
+    placed.grid.cells.rows = 7;
+    placed.grid.cells.columnGap = mmToPt(2.54);
+    placed.grid.cells.firstCell = QPointF(mmToPt(7.21), mmToPt(15.15));
+    placed.margins = QMarginsF(mmToPt(7.21), mmToPt(7.21), mmToPt(7.21), mmToPt(7.21));
+    QTest::newRow("placed labels") << placed;
+
     LayoutPreset cards;
     cards.mode = LayoutMode::Grid;
     cards.grid.copies = 10;
@@ -614,6 +632,23 @@ void TestPreset::writesReadableJson()
     QCOMPARE(presetToJson(repeated).value(u"grid").toObject().value(u"copies"),
              QJsonValue(QStringLiteral("fill")));
 
+    // Placed cells have their number, their size and the first one's place.
+    repeated.grid.cells.cells = GridCells::Placed;
+    repeated.grid.cells.columns = 3;
+    repeated.grid.cells.rows = 7;
+    repeated.grid.cells.cellSize = QSizeF(mmToPt(63.5), mmToPt(38.1));
+    repeated.grid.cells.firstCell = QPointF(mmToPt(7.21), mmToPt(15.15));
+    cells = presetToJson(repeated).value(u"grid").toObject();
+    QCOMPARE(cells.value(u"cells"), QJsonValue(QStringLiteral("placed")));
+    QCOMPARE(cells.value(u"columns"), QJsonValue(3));
+    QCOMPARE(cells.value(u"rows"), QJsonValue(7));
+    QCOMPARE(cells.value(u"cell"), QJsonValue(QStringLiteral("63.5 x 38.1 mm")));
+    QCOMPARE(cells.value(u"firstCell").toObject(),
+             json(R"({"left": "7.21 mm", "top": "15.15 mm"})"));
+    // Other cells have no place.
+    repeated.grid.cells.cells = GridCells::Size;
+    QVERIFY(!presetToJson(repeated).value(u"grid").toObject().contains(u"firstCell"));
+
     LayoutPreset grid;
     grid.mode = LayoutMode::Grid;
     grid.paperSize = QSizeF(inToPt(4.0), inToPt(6.0));
@@ -755,6 +790,15 @@ void TestPreset::rejectsBadPresets_data()
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "collage"})")
         << QStringLiteral("Invalid preset: \"mode\" must be one of poster, photo, grid, "
                           "contact, booklet.");
+    QTest::newRow("contact sheet placed")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "contact",
+                          "contact": {"cells": "placed"}})")
+        << QStringLiteral("Invalid preset: \"contact.cells\" must be one of count, size.");
+    QTest::newRow("first cell")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "grid": {"cells": "placed", "firstCell": {"left": "-1 mm"}}})")
+        << QStringLiteral("Invalid preset: \"grid.firstCell.left\" must be a length such as "
+                          "\"10 mm\".");
     QTest::newRow("colour output")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "colour": {"output": "hexachrome"}})")

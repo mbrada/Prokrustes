@@ -8,6 +8,7 @@
 #include "core/adjust.h"
 #include "core/contact.h"
 #include "core/grid.h"
+#include "core/labels.h"
 #include "core/paper.h"
 #include "core/photo.h"
 #include "core/poster.h"
@@ -265,6 +266,14 @@ struct Options
         QStringLiteral("no-rotate"),
         QStringLiteral("grid: keep photos and cells as they are instead of turning them to "
                        "fit."));
+    QCommandLineOption labels = makeOption(
+        QStringLiteral("labels"),
+        QStringLiteral("grid: lay the cells out where a sheet of labels has its labels, a "
+                       "built-in sheet by any of its codes, such as L7160, 5160 or Herma "
+                       "4677, or by its key (see the labels command). It sets the paper, the "
+                       "margin, the cells and the gaps, with no bleed and no marks unless "
+                       "--margin, --bleed, --registration-marks or --cut-lines ask for them."),
+        QStringLiteral("code"));
     QCommandLineOption mixed = makeOption(
         QStringLiteral("mixed"),
         QStringLiteral("grid: lay some --cell cells the other way, in a second grid beside the "
@@ -396,7 +405,8 @@ struct Options
                 saturation, noMarks, bleed, dpi,
                 minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
-                registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, mixed,
+                registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, labels,
+                mixed,
                 backs, flip, backOffset, binding, sheetsPerSignature, paperThickness, title,
                 noCaptions, caption, captionText, captionAt,
                 captionSize, captionColour, watermark, watermarkColour, watermarkOpacity,
@@ -434,6 +444,7 @@ struct Options
             {copies, {grid}},
             {fit, {grid}},
             {noRotate, {grid}},
+            {labels, {grid}},
             {mixed, {grid}},
             {backs, {grid}},
             {flip, {grid}},
@@ -1376,14 +1387,49 @@ void warnAboutSoftImages(const Job &job, const std::vector<double> &dpi)
     }
 }
 
+// Lays out the job's grid on the label sheet --labels names (core::applyLabelSheet()), with
+// the margin, bleed and marks the command line asks for besides; false after reporting an
+// error, such as an option that the sheet decides.
+bool readLabels(const QCommandLineParser &parser, const Options &options, Job &job)
+{
+    const QString text = parser.value(options.labels);
+    const core::LabelSheet *sheet = core::findLabelSheet(text);
+    if (!sheet) {
+        fail(QStringLiteral("unknown label sheet: %1; prokrustes-cli labels lists them")
+                 .arg(text));
+        return false;
+    }
+    for (const QCommandLineOption *option :
+         {&options.paper, &options.orientation, &options.cell, &options.columns, &options.rows,
+          &options.gap, &options.rowGap, &options.mixed}) {
+        if (parser.isSet(*option)) {
+            fail(QStringLiteral("%1 does not go with --labels: the label sheet decides")
+                     .arg(optionName(*option)));
+            return false;
+        }
+    }
+    const core::LayoutPreset asked = job.preset;
+    core::applyLabelSheet(job.preset, *sheet);
+    if (parser.isSet(options.margin))
+        job.preset.margins = asked.margins;
+    if (parser.isSet(options.bleed))
+        job.preset.bleed = asked.bleed;
+    job.preset.marks.registrationMarks = asked.marks.registrationMarks;
+    job.preset.marks.cutLines = asked.marks.cutLines;
+    return true;
+}
+
 int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
 {
     core::GridSettings &grid = job.preset.grid;
-    if (!readCells(parser, options, grid.cells, core::kMaxGridCells, core::kMaxGridGap))
-        return 1;
     grid.sizing = parser.isSet(options.fit) ? core::CellSizing::Fit : core::CellSizing::Fill;
     grid.autoRotate = !parser.isSet(options.noRotate);
     grid.mixedOrientation = parser.isSet(options.mixed);
+    const bool onLabels = parser.isSet(options.labels);
+    if (onLabels ? !readLabels(parser, options, job)
+                 : !readCells(parser, options, grid.cells, core::kMaxGridCells,
+                              core::kMaxGridGap))
+        return 1;
     if (grid.mixedOrientation && grid.cells.cells != core::GridCells::Size)
         return fail(QStringLiteral("--mixed needs --cell: columns and rows share the sheet "
                                    "evenly"));
@@ -1420,11 +1466,13 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     const QString sharpness = lowest > 0.0
                                   ? QStringLiteral("%1 dpi or finer").arg(lowest, 0, 'f', 0)
                                   : QStringLiteral("vector");
-    // "2 × 1 cells of 100 × 150 mm", and " and 1 × 1 turned" for the second block.
-    QString cells = QStringLiteral("%1 × %2 cells of %3 × %4 mm")
+    // "2 × 1 cells of 100 × 150 mm", and " and 1 × 1 turned" for the second block; "3 × 7
+    // labels of 63.5 × 38.1 mm" on a label sheet.
+    QString cells = QStringLiteral("%1 × %2 %3 of %4 × %5 mm")
                         .arg(plan.columns)
                         .arg(plan.rows)
-                        .arg(mm(plan.cellSize.width()), mm(plan.cellSize.height()));
+                        .arg(onLabels ? QStringLiteral("labels") : QStringLiteral("cells"),
+                             mm(plan.cellSize.width()), mm(plan.cellSize.height()));
     if (plan.mixesOrientations()) {
         cells += QStringLiteral(" and %1 × %2 turned")
                      .arg(plan.blocks[1].columns)
@@ -1603,6 +1651,25 @@ std::optional<core::LayoutPreset> findPreset(const QString &text)
     return std::nullopt;
 }
 
+int listLabels()
+{
+    // Keys in a column as wide as the longest; codes the name leaves out after it.
+    qsizetype width = 0;
+    for (const core::LabelSheet &sheet : core::labelSheets())
+        width = std::max(width, sheet.key().size());
+    for (const core::LabelSheet &sheet : core::labelSheets()) {
+        QStringList others = sheet.codeList();
+        for (const QString &code : sheet.namedCodes())
+            others.removeOne(code);
+        QString line = QStringLiteral("%1  %2").arg(sheet.key().leftJustified(width),
+                                                    core::labelSheetName(sheet, QLocale::c()));
+        if (!others.isEmpty())
+            line += QStringLiteral("; also ") + others.join(QStringLiteral(", "));
+        out() << line << Qt::endl;
+    }
+    return 0;
+}
+
 int listPresets()
 {
     const batch::PresetStore store;
@@ -1775,7 +1842,8 @@ int main(int argc, char *argv[])
         "           (--fill) or at an exact size (--size).\n"
         "  grid     Print several images in a grid of equal cells, as many sheets as\n"
         "           they need: --columns and --rows share the sheet, --cell repeats a\n"
-        "           size as often as it fits.\n"
+        "           size as often as it fits, --labels lays them out on a sheet of\n"
+        "           labels such as L7160 or 5160; with --data an address on each.\n"
         "  contact  An overview of images or of a folder: small photos with their file\n"
         "           names, and a header with the folder and the page number.\n"
         "  booklet  Pages for a folded booklet: every image, SVG or PDF page in order, two\n"
@@ -1785,6 +1853,7 @@ int main(int argc, char *argv[])
         "  batch    Lay out many images with one preset (--preset) or a job file (--job):\n"
         "           a PDF for each in the folder -o names, or one PDF when -o ends in .pdf.\n"
         "  presets  List the built-in and the saved presets.\n"
+        "  labels   List the built-in label sheets, which grid takes with --labels.\n"
         "  calibration\n"
         "           A page with a 100 mm square that shows whether a printer prints at\n"
         "           actual size: print it at 100 % and measure it. Takes --paper and -o.\n\n"
@@ -1803,7 +1872,7 @@ int main(int argc, char *argv[])
     parser.addVersionOption();
     parser.addPositionalArgument(QStringLiteral("command"),
                                  QStringLiteral("poster, photo, grid, contact, booklet, batch, "
-                                                "presets or calibration."));
+                                                "presets, labels or calibration."));
     parser.addPositionalArgument(QStringLiteral("image"),
                                  QStringLiteral("Source image, SVG drawing or PDF; grid, contact "
                                                 "and booklet take several, or folders."),
@@ -1818,6 +1887,7 @@ int main(int argc, char *argv[])
     const std::optional<core::LayoutMode> mode = core::modeFromKey(command);
     const QStringList commands = core::modeKeys()
                                  + QStringList{QStringLiteral("batch"), QStringLiteral("presets"),
+                                               QStringLiteral("labels"),
                                                QStringLiteral("calibration")};
     // The layout modes print images; the other commands take them or not.
     const bool needsImages = mode.has_value();
@@ -1827,7 +1897,8 @@ int main(int argc, char *argv[])
                                    "folder>... "
                                    "[options], prokrustes-cli batch (--preset <name> | --job "
                                    "<file>) [<image or folder>...] [-o <folder or file.pdf>], "
-                                   "prokrustes-cli presets, prokrustes-cli calibration "
+                                   "prokrustes-cli presets, prokrustes-cli labels, "
+                                   "prokrustes-cli calibration "
                                    "[--paper <format>] [-o <file.pdf>]; see --help"));
     const bool oneImage = mode && !core::usesAllImages(*mode);
     if (oneImage && arguments.size() != 2)
@@ -1843,6 +1914,11 @@ int main(int argc, char *argv[])
         if (arguments.size() > 1)
             return fail(QStringLiteral("presets takes no images"));
         return listPresets();
+    }
+    if (command == u"labels") {
+        if (arguments.size() > 1)
+            return fail(QStringLiteral("labels takes no images"));
+        return listLabels();
     }
     if (command == u"calibration") {
         if (arguments.size() > 1)

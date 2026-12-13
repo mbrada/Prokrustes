@@ -1,0 +1,22 @@
+{
+    "format": "prokrustes-preset",
+    "version": 1,
+    "name": "Address labels",
+    "mode": "grid",
+    "paper": "A4",
+    "orientation": "portrait",
+    "margin": "7.21 mm",
+    "bleed": "0 mm",
+    "marks": {"cropMarks": false, "registrationMarks": false, "cutLines": false},
+    "grid": {"cells": "placed", "columns": 3, "rows": 7, "cell": "63.5 x 38.1 mm",
+             "gap": "2.54 mm", "rowGap": "0 mm",
+             "firstCell": {"left": "7.21 mm", "top": "15.15 mm"}, "autoRotate": false},
+    "fields": [
+        {"text": "{Name}", "x": "5 mm", "y": "8 mm", "width": "54 mm", "height": "7 mm",
+         "size": 11, "bold": true},
+        {"text": "{Street}", "x": "5 mm", "y": "16 mm", "width": "54 mm", "height": "7 mm",
+         "size": 11},
+        {"text": "{Postcode} {City}", "x": "5 mm", "y": "24 mm", "width": "54 mm",
+         "height": "7 mm", "size": 11}
+    ]
+}

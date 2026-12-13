@@ -147,7 +147,7 @@ void TestPresetStore::labelPresetsHitTheLabels_data()
     QTest::addColumn<QPointF>("first");
     QTest::addColumn<QSizeF>("pitch");
     QTest::newRow("L7160") << 5 << 3 << 7 << QPointF(7.21, 15.15) << QSizeF(66.04, 38.1);
-    QTest::newRow("L7163") << 6 << 2 << 7 << QPointF(4.65, 15.15) << QSizeF(101.6, 38.1);
+    QTest::newRow("L7163") << 6 << 2 << 7 << QPointF(4.67, 15.15) << QSizeF(101.6, 38.1);
     QTest::newRow("3474") << 7 << 3 << 8 << QPointF(0.0, 0.0) << QSizeF(70.0, 37.125);
     QTest::newRow("5160") << 8 << 3 << 10 << QPointF(0.1875 * 25.4, 0.5 * 25.4)
                           << QSizeF(2.75 * 25.4, 25.4);

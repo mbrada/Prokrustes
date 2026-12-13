@@ -6,6 +6,17 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
 
 ## Unreleased
 
+- **Label sheets.** The Grid tab chooses a sheet of labels from a list of 27 common ones,
+  20 A4 sheets by Avery, Avery Zweckform and Herma and 7 Letter sheets by Avery, named by
+  their paper, number and size of labels and the makers' codes, such as "A4, 21 labels
+  63.5 × 38.1 mm (L7160, Herma 4677)". It sets the paper, the margin and cells exactly where
+  the labels are, as the makers' templates place them, with no bleed and no marks; the box
+  says *None* again once a setting no longer matches a listed sheet. The cells can also be
+  placed by hand, *Size and place (labels)*: columns and rows of a size, the first at a
+  distance from the sheet's left and top edges, for a sheet that is not listed. With a CSV
+  file of addresses and text fields, each address goes on a label of its own. The command
+  line takes `grid --labels L7160` (any code listed, or a key) and `labels` lists the
+  sheets; presets and job files keep placed cells (job files as format version 4).
 - **Summaries tell vectors from pixels.** A drawing that stays vectors in the PDF is named
   so, sharp at any size, in the summary, the image list and on the command line, where they
   said "printed at 300 dpi". A drawing that is rendered, in a CMYK PDF, with its tones

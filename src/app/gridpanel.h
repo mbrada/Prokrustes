@@ -31,11 +31,17 @@ public:
     void readPreset(const core::LayoutPreset &preset) override;
     double frameAspect(const LayoutInput &input) const override;
     void adopt(const LayoutResult &result) override;
+    void adoptInput(const LayoutInput &input) override;
     QVariantMap settings() const override;
     void setSettings(const QVariantMap &settings) override;
     std::vector<SettingName> settingNames() const override;
 
     core::GridPlan plan(const LayoutInput &input) const;
+
+signals:
+    // The user chose a label sheet (core::LabelSheet::key()) for the window to lay out
+    // the grid on (core::applyLabelSheet()).
+    void labelSheetChosen(const QString &key);
 
 private:
     void updateCellControls();
@@ -44,6 +50,7 @@ private:
     core::BackSettings backs() const;
 
     QFormLayout *m_form = nullptr;
+    QComboBox *m_labelSheet = nullptr; // the sheet the settings lay out; none for others
     QComboBox *m_cells = nullptr;
     QSpinBox *m_columns = nullptr;
     QSpinBox *m_rows = nullptr;
@@ -51,6 +58,9 @@ private:
     LengthSpinBox *m_cellHeight = nullptr;
     LengthSpinBox *m_columnGap = nullptr;
     LengthSpinBox *m_rowGap = nullptr;
+    LengthSpinBox *m_firstLeft = nullptr; // where placed cells start
+    LengthSpinBox *m_firstTop = nullptr;
+    QWidget *m_firstCell = nullptr; // the row of the two
     QComboBox *m_sizing = nullptr;
     QSpinBox *m_copies = nullptr;
     QCheckBox *m_fillSheets = nullptr;

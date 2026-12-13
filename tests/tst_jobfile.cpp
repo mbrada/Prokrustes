@@ -3,6 +3,7 @@
 
 #include "batch/jobfile.h"
 #include "batch/presetstore.h"
+#include "core/labels.h"
 
 #include <QDir>
 #include <QFile>
@@ -41,6 +42,7 @@ private slots:
     void keepsStraighteningAndTones();
     void keepsTheDataFile();
     void keepsTheSaturation();
+    void keepsPlacedCells();
     void rejectsBadJobs_data();
     void rejectsBadJobs();
     void reportsUnreadableFiles();
@@ -200,6 +202,27 @@ void TestJobFile::keepsTheSaturation()
     job.dataPath.clear();
     job.images[1].adjust.tones = {10, 0, 1.0, 0};
     QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 2);
+}
+
+// Version 4 also for a grid's placed cells, which a label sheet lays out.
+void TestJobFile::keepsPlacedCells()
+{
+    QTemporaryDir dir;
+    batch::Job job = sampleJob(dir.path());
+    core::applyLabelSheet(job.preset, *core::findLabelSheet(u"L7160"));
+    const QJsonObject json = batch::jobToJson(job, dir.path());
+    QCOMPARE(json.value(u"version").toInt(), 4);
+    QString error;
+    const std::optional<batch::Job> read = batch::jobFromJson(json, dir.path(), &error);
+    QVERIFY2(read, qPrintable(error));
+    QCOMPARE(core::labelSheetOf(read->preset), core::findLabelSheet(u"L7160"));
+
+    // Cells of a size stay at version 1, as do placed cells of a mode that has none.
+    job.preset.grid.cells.cells = core::GridCells::Size;
+    QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 1);
+    job.preset.grid.cells.cells = core::GridCells::Placed;
+    job.preset.mode = core::LayoutMode::Photo;
+    QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 1);
 }
 
 void TestJobFile::rejectsBadJobs_data()

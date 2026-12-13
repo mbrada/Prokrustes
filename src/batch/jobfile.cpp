@@ -117,6 +117,10 @@ QJsonObject jobToJson(const Job &job, const QString &folder)
             version = std::max(version, 2);
         images.append(entry);
     }
+    // Versions that read no newer jobs than version 3 refuse placed cells.
+    if (job.preset.mode == core::LayoutMode::Grid
+        && job.preset.grid.cells.cells == core::GridCells::Placed)
+        version = std::max(version, 4);
     QJsonObject json;
     json[u"format"] = kFormat;
     json[u"preset"] = core::presetToJson(job.preset);

@@ -639,8 +639,50 @@ time by its own agent.
       and marks those over it in the image list, the summary, on the command line and in
       batch reports. An option brings them within the limit through the output profile
       (CMYK to Lab and back) (the user's choice, 2026-12-13).
-- [ ] **Label sheet templates**: built-in templates of common label sheets for Grid mode,
+- [x] **Label sheet templates**: built-in templates of common label sheets for Grid mode,
       named by their size and count with the manufacturers' codes they match, such as
       "A4, 21 labels 63.5 × 38.1 mm (L7160)" (the user's choice, 2026-12-13), which set the
       paper, margins, label size and gaps; with variable data they print address labels from
       a CSV file.
+      Done: a grid could only centre its cells inside one margin, so a third kind of cells,
+      `GridCells::Placed`, puts `columns` × `rows` cells of `cellSize` with the gaps between
+      them at `GridSpec::firstCell`, measured from the sheet's top-left corner, where
+      `planGrid()` refuses them unless they and their bleed lie inside the margins; they do
+      not turn, and Automatic orientation keeps the sheet upright where they fit. Presets
+      write them as `"cells": "placed"` with `"columns"`, `"rows"`, `"cell"` and
+      `"firstCell": {"left", "top"}` (versions that predate it refuse them, as contact
+      sheets do), and job files with placed cells are version 4. `core/labels` holds the
+      table: `LabelSheet` keeps each sheet as its maker publishes it, in millimetres for A4
+      and inches for Letter (paper, label size, columns, rows, the first label's top and
+      left margins, pitch across and down, the codes laid out alike), and gives points;
+      `labelSheets()` lists 20 A4 and 7 Letter sheets, `findLabelSheet()` finds one by any
+      code (with or without the maker's name, in any case) or by its `key()` such as
+      `a4-21-63.5x38.1mm`, `labelSheetName()` names it through `tr()` with `%n` and the
+      locale's decimal separator, `applyLabelSheet()` lays a preset out on it (paper upright,
+      the narrowest paper beside the labels as the margin, placed cells, no bleed, no marks,
+      no turning) and `labelSheetOf()` recognises the sheet a preset's grid lays out to a
+      hundredth of a point. The A4 geometry comes from Herma's die-cut drawings
+      (`herma.co.uk`, *Stanzvorlage* of each article), the Avery and Avery Zweckform codes on
+      it from LibreOffice's label database where it lays the sheet out the same to 0.1 mm
+      (Avery's own pages refuse to be read by a program); the Letter geometry from Avery's
+      Word and PDF templates (`avery.com`, whose pages list the codes sharing a template),
+      checked against LibreOffice. gLabels, read too, disagrees with the makers on most of
+      these sheets. Left out for want of a maker's figures that a second source confirms:
+      Avery L7159, L7166 to L7169, L7651 and L7656, Herma 4645 and 4254, Avery 5161 and
+      5395, and round labels. Unit tests check that every sheet fits its paper, that its
+      margins match on opposite sides (every layout listed is symmetric), that the grid puts
+      every cell on its label and that keys, codes and names find and name the right sheet.
+      The Grid tab has *Label sheet*, the sheets by paper with their codes as tooltips:
+      choosing one is a step of the undo history that sets the paper, orientation, margin,
+      bleed, marks and cells, and the box shows the sheet the settings lay out or *None*
+      once any of those differ (`ModePanel::adoptInput()` keeps it in step, with or without
+      images); the copies, filling, backs, text and fields stay. *Cells* has *Size and place
+      (labels)*, which shows the columns, rows, width and height and *First cell* from the
+      left and the top. The four label presets keep their names and keys and are laid out by
+      their templates. The command line takes `grid --labels <code or key>`, which refuses
+      `--paper`, `--orientation`, `--cell`, `--columns`, `--rows`, `--gap`, `--row-gap` and
+      `--mixed` and takes `--margin`, `--bleed`, `--registration-marks` and `--cut-lines` as
+      asked, and `labels` lists the sheets with their keys and codes. With `--data` and
+      `--fields` each row of a CSV file of addresses goes on a label of its own: `tst_batch`
+      checks the labels' places and each address on its label, and the command line tests
+      print 25 addresses from `tests/data/variable` on a sheet and a half.

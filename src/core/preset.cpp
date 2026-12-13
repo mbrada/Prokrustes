@@ -77,6 +77,12 @@ constexpr Choice<int> kAlignments[] = {
 constexpr Choice<GridCells> kGridCells[] = {
     {"count", GridCells::Count},
     {"size", GridCells::Size},
+    {"placed", GridCells::Placed},
+};
+// A contact sheet's cells are not placed: an overview has no labels to hit.
+constexpr Choice<GridCells> kContactCells[] = {
+    {"count", GridCells::Count},
+    {"size", GridCells::Size},
 };
 
 constexpr Choice<CellSizing> kCellSizings[] = {
@@ -209,11 +215,17 @@ QJsonObject cellsToJson(const CellSettings &cells)
 {
     QJsonObject json;
     json[u"cells"] = keyOf<GridCells>(kGridCells, cells.cells);
-    if (cells.cells == GridCells::Count) {
+    if (cells.cells != GridCells::Size) {
         json[u"columns"] = cells.columns;
         json[u"rows"] = cells.rows;
-    } else {
+    }
+    if (cells.cells != GridCells::Count)
         json[u"cell"] = sizeText(cells.cellSize);
+    if (cells.cells == GridCells::Placed) {
+        json[u"firstCell"] = QJsonObject{
+            {QStringLiteral("left"), lengthText(cells.firstCell.x())},
+            {QStringLiteral("top"), lengthText(cells.firstCell.y())},
+        };
     }
     json[u"gap"] = lengthText(cells.columnGap);
     // Left out when the same, so files stay as versions before it wrote them.
@@ -512,15 +524,19 @@ private:
     QString *m_error;
 };
 
-void readCells(const Reader &reader, CellSettings &cells, int maximumCount, double maximumGap)
+void readCells(const Reader &reader, CellSettings &cells, std::span<const Choice<GridCells>> kinds,
+               int maximumCount, double maximumGap)
 {
-    reader.choice<GridCells>("cells", kGridCells, cells.cells);
+    reader.choice<GridCells>("cells", kinds, cells.cells);
     reader.count("columns", cells.columns, 1, maximumCount);
     reader.count("rows", cells.rows, 1, maximumCount);
     reader.size("cell", cells.cellSize, kMinCellSide, kMaxCellSide);
     reader.length("gap", cells.columnGap, 0.0, maximumGap);
     cells.rowGap = cells.columnGap;
     reader.length("rowGap", cells.rowGap, 0.0, maximumGap);
+    const Reader first = reader.nested("firstCell");
+    first.length("left", cells.firstCell.rx(), 0.0, kMaxCellOffset);
+    first.length("top", cells.firstCell.ry(), 0.0, kMaxCellOffset);
 }
 
 void readFields(const Reader &reader, FieldSettings &settings)
@@ -604,7 +620,7 @@ void readMode(const Reader &json, LayoutPreset &preset)
     }
     case LayoutMode::Grid: {
         const Reader reader = json.nested("grid");
-        readCells(reader, preset.grid.cells, kMaxGridCells, kMaxGridGap);
+        readCells(reader, preset.grid.cells, kGridCells, kMaxGridCells, kMaxGridGap);
         reader.choice<CellSizing>("sizing", kCellSizings, preset.grid.sizing);
         reader.flag("autoRotate", preset.grid.autoRotate);
         reader.flag("mixedOrientation", preset.grid.mixedOrientation);
@@ -619,7 +635,8 @@ void readMode(const Reader &json, LayoutPreset &preset)
     }
     case LayoutMode::Contact: {
         const Reader reader = json.nested("contact");
-        readCells(reader, preset.contact.cells, kMaxContactCells, kMaxContactGap);
+        readCells(reader, preset.contact.cells, kContactCells, kMaxContactCells,
+                  kMaxContactGap);
         reader.flag("captions", preset.contact.captions);
         reader.text("title", preset.contact.title);
         break;
@@ -648,6 +665,7 @@ GridSpec gridSpec(const LayoutPreset &preset, const CellSettings &cells)
     spec.cellSize = cells.cellSize;
     spec.columnGap = cells.columnGap;
     spec.rowGap = cells.rowGap;
+    spec.firstCell = cells.firstCell;
     return spec;
 }
 

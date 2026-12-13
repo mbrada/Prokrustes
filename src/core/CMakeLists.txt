@@ -11,6 +11,7 @@ add_library(prokrustes_core STATIC
     fields.cpp fields.h
     fit.cpp fit.h
     grid.cpp grid.h
+    labels.cpp labels.h
     layout.h
     marks.cpp marks.h
     paper.cpp paper.h

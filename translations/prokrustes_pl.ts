@@ -686,10 +686,6 @@ Strony o innym kształcie niż pierwsza drukują się mniejsze, z papierem obok:
         <translation>Rozmiar niestandardowy</translation>
     </message>
     <message>
-        <source>Columns and rows share the sheet; a print size fits on it as often as it can.</source>
-        <translation>Kolumny i wiersze dzielą arkusz na równe części; rozmiar wydruku mieści się na arkuszu tyle razy, ile to możliwe.</translation>
-    </message>
-    <message>
         <source>Paper between photos. With none, one cut separates two photos; with a bleed, a gap needs at least twice the bleed.</source>
         <translation>Papier między zdjęciami. Bez odstępu dwa zdjęcia rozdziela jedno cięcie; przy spadzie odstęp musi mieć co najmniej dwukrotność spadu.</translation>
     </message>
@@ -738,6 +734,45 @@ Strony o innym kształcie niż pierwsza drukują się mniejsze, z papierem obok:
         <translation>Brak</translation>
     </message>
     <message>
+        <source>%1
+Sheets laid out alike: %2</source>
+        <translation>%1
+Arkusze o takim samym układzie: %2</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <comment>label sheet</comment>
+        <translation>Brak</translation>
+    </message>
+    <message>
+        <source>A sheet of labels: sets the paper, the margin, the cells and the gaps between them to where its labels are, with no bleed and no marks. Settings that lay out no listed sheet show None.</source>
+        <translation>Arkusz etykiet: ustawia papier, margines, komórki i odstępy między nimi tak, aby leżały na jego etykietach, bez spadu i bez znaczników. Ustawienia, które nie odpowiadają żadnemu arkuszowi z listy, pokazują Brak.</translation>
+    </message>
+    <message>
+        <source>Size and place (labels)</source>
+        <translation>Rozmiar i położenie (etykiety)</translation>
+    </message>
+    <message>
+        <source>Columns and rows share the sheet; a print size fits on it as often as it can; size and place puts columns and rows of cells of a size where a sheet of labels has its labels.</source>
+        <translation>Kolumny i wiersze dzielą arkusz równo; format wydruku mieści się na nim tyle razy, ile się da; rozmiar i położenie umieszcza kolumny i wiersze komórek danego rozmiaru tam, gdzie arkusz ma etykiety.</translation>
+    </message>
+    <message>
+        <source>From the sheet&apos;s left edge to the first column of cells.</source>
+        <translation>Od lewej krawędzi arkusza do pierwszej kolumny komórek.</translation>
+    </message>
+    <message>
+        <source>From the sheet&apos;s top edge to the first row of cells.</source>
+        <translation>Od górnej krawędzi arkusza do pierwszego wiersza komórek.</translation>
+    </message>
+    <message>
+        <source>from left</source>
+        <translation>od lewej</translation>
+    </message>
+    <message>
+        <source>from top</source>
+        <translation>od góry</translation>
+    </message>
+    <message>
         <source>The last image on every back</source>
         <translation>Ostatni obraz na każdym rewersie</translation>
     </message>
@@ -774,6 +809,10 @@ Strony o innym kształcie niż pierwsza drukują się mniejsze, z papierem obok:
         <translation>w dół</translation>
     </message>
     <message>
+        <source>Label sheet:</source>
+        <translation>Arkusz etykiet:</translation>
+    </message>
+    <message>
         <source>Cells:</source>
         <translation>Komórki:</translation>
     </message>
@@ -800,6 +839,10 @@ Strony o innym kształcie niż pierwsza drukują się mniejsze, z papierem obok:
     <message>
         <source>Between rows:</source>
         <translation>Między wierszami:</translation>
+    </message>
+    <message>
+        <source>First cell:</source>
+        <translation>Pierwsza komórka:</translation>
     </message>
     <message>
         <source>Photo:</source>
@@ -1424,6 +1467,10 @@ przy 150 dpi: %5</translation>
     <message>
         <source>Preset “%1”</source>
         <translation>Ustawienie predefiniowane „%1”</translation>
+    </message>
+    <message>
+        <source>Label sheet “%1”</source>
+        <translation>Arkusz etykiet „%1”</translation>
     </message>
     <message>
         <source>&amp;Save Current Settings as Preset…</source>
@@ -2325,6 +2372,14 @@ lub 100 % zamiast dopasowania do strony.</translation>
         <translation>Marginesy nie zostawiają na arkuszu miejsca na siatkę.</translation>
     </message>
     <message>
+        <source>The cells and their bleed do not fit inside the margins where they are placed: move them, use fewer of them or narrower margins.</source>
+        <translation>Komórki ze spadem nie mieszczą się w swoim miejscu między marginesami: przesuń je, użyj ich mniej albo węższych marginesów.</translation>
+    </message>
+    <message>
+        <source>The cells do not fit inside the margins where they are placed: move them, use fewer of them or narrower margins.</source>
+        <translation>Komórki nie mieszczą się w swoim miejscu między marginesami: przesuń je, użyj ich mniej albo węższych marginesów.</translation>
+    </message>
+    <message>
         <source>The cells do not fit on the sheet: use fewer of them or smaller gaps.</source>
         <translation>Komórki nie mieszczą się na arkuszu: zmniejsz ich liczbę lub odstępy.</translation>
     </message>
@@ -2347,6 +2402,10 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>The cell size must be positive.</source>
         <translation>Rozmiar komórki musi być większy od zera.</translation>
+    </message>
+    <message>
+        <source>The first cell cannot lie beyond the sheet&apos;s top or left edge.</source>
+        <translation>Pierwsza komórka nie może leżeć poza górną ani lewą krawędzią arkusza.</translation>
     </message>
     <message>
         <source>The gaps between cells cannot be negative.</source>
@@ -2379,6 +2438,23 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>So many copies do not fit in one job.</source>
         <translation>Tyle kopii nie zmieści się w jednym zadaniu.</translation>
+    </message>
+</context>
+<context>
+    <name>pk::core::LabelSheet</name>
+    <message>
+        <source>%1, 1 label %2 × %3 %4 (%5)</source>
+        <extracomment>A sheet of one label: its paper (%1), the label&apos;s width (%2), height (%3) and unit (%4, mm or in), and the makers&apos; codes of such sheets (%5).</extracomment>
+        <translation>%1, 1 etykieta %2 × %3 %4 (%5)</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1, %n labels %2 × %3 %4 (%5)</source>
+        <extracomment>A label sheet: its paper (%1), the number of labels on it (%n), their width (%2), height (%3) and unit (%4, mm or in), and the makers&apos; codes of such sheets (%5).</extracomment>
+        <translation>
+            <numerusform>%1, %n etykieta %2 × %3 %4 (%5)</numerusform>
+            <numerusform>%1, %n etykiety %2 × %3 %4 (%5)</numerusform>
+            <numerusform>%1, %n etykiet %2 × %3 %4 (%5)</numerusform>
+        </translation>
     </message>
 </context>
 <context>

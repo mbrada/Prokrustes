@@ -686,10 +686,6 @@ Strany s iným tvarom ako prvá sa vytlačia menšie, s papierom vedľa seba: %1
         <translation>Vlastná veľkosť</translation>
     </message>
     <message>
-        <source>Columns and rows share the sheet; a print size fits on it as often as it can.</source>
-        <translation>Stĺpce a riadky si hárok rozdelia; pevná veľkosť výtlačku sa naň umiestni toľkokrát, koľkokrát sa zmestí.</translation>
-    </message>
-    <message>
         <source>Paper between photos. With none, one cut separates two photos; with a bleed, a gap needs at least twice the bleed.</source>
         <translation>Papier medzi fotkami. Bez medzery oddelí dve fotky jeden rez; so spadávkou musí byť medzera aspoň dvojnásobkom spadávky.</translation>
     </message>
@@ -738,6 +734,45 @@ Strany s iným tvarom ako prvá sa vytlačia menšie, s papierom vedľa seba: %1
         <translation>Žiadna</translation>
     </message>
     <message>
+        <source>%1
+Sheets laid out alike: %2</source>
+        <translation>%1
+Hárky s rovnakým rozvrhnutím: %2</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <comment>label sheet</comment>
+        <translation>Žiadny</translation>
+    </message>
+    <message>
+        <source>A sheet of labels: sets the paper, the margin, the cells and the gaps between them to where its labels are, with no bleed and no marks. Settings that lay out no listed sheet show None.</source>
+        <translation>Hárok so štítkami: nastaví papier, okraj, políčka a medzery medzi nimi tak, aby ležali na jeho štítkoch, bez spadávky a bez značiek. Nastavenia, ktoré nerozvrhujú žiadny z uvedených hárkov, ukazujú Žiadny.</translation>
+    </message>
+    <message>
+        <source>Size and place (labels)</source>
+        <translation>Veľkosť a umiestnenie (štítky)</translation>
+    </message>
+    <message>
+        <source>Columns and rows share the sheet; a print size fits on it as often as it can; size and place puts columns and rows of cells of a size where a sheet of labels has its labels.</source>
+        <translation>Stĺpce a riadky si hárok rozdelia rovnomerne; formát výtlačku sa na hárok umiestni toľkokrát, koľkokrát sa zmestí; veľkosť a umiestnenie položí stĺpce a riadky políčok danej veľkosti tam, kde má hárok štítky.</translation>
+    </message>
+    <message>
+        <source>From the sheet&apos;s left edge to the first column of cells.</source>
+        <translation>Od ľavého okraja hárku k prvému stĺpcu políčok.</translation>
+    </message>
+    <message>
+        <source>From the sheet&apos;s top edge to the first row of cells.</source>
+        <translation>Od horného okraja hárku k prvému riadku políčok.</translation>
+    </message>
+    <message>
+        <source>from left</source>
+        <translation>zľava</translation>
+    </message>
+    <message>
+        <source>from top</source>
+        <translation>zhora</translation>
+    </message>
+    <message>
         <source>The last image on every back</source>
         <translation>Posledný obrázok na každom rube</translation>
     </message>
@@ -774,6 +809,10 @@ Strany s iným tvarom ako prvá sa vytlačia menšie, s papierom vedľa seba: %1
         <translation>nadol</translation>
     </message>
     <message>
+        <source>Label sheet:</source>
+        <translation>Hárok so štítkami:</translation>
+    </message>
+    <message>
         <source>Cells:</source>
         <translation>Políčka:</translation>
     </message>
@@ -800,6 +839,10 @@ Strany s iným tvarom ako prvá sa vytlačia menšie, s papierom vedľa seba: %1
     <message>
         <source>Between rows:</source>
         <translation>Medzi riadkami:</translation>
+    </message>
+    <message>
+        <source>First cell:</source>
+        <translation>Prvé políčko:</translation>
     </message>
     <message>
         <source>Photo:</source>
@@ -1424,6 +1467,10 @@ pri 150 dpi: %5</translation>
     <message>
         <source>Preset “%1”</source>
         <translation>Použitá predvoľba „%1“</translation>
+    </message>
+    <message>
+        <source>Label sheet “%1”</source>
+        <translation>Hárok so štítkami „%1“</translation>
     </message>
     <message>
         <source>&amp;Save Current Settings as Preset…</source>
@@ -2325,6 +2372,14 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
         <translation>Okraje nenechávajú na hárku miesto na mriežku.</translation>
     </message>
     <message>
+        <source>The cells and their bleed do not fit inside the margins where they are placed: move them, use fewer of them or narrower margins.</source>
+        <translation>Políčka aj so spadávkou sa na svojom mieste nezmestia medzi okraje: posuňte ich, použite ich menej alebo užšie okraje.</translation>
+    </message>
+    <message>
+        <source>The cells do not fit inside the margins where they are placed: move them, use fewer of them or narrower margins.</source>
+        <translation>Políčka sa na svojom mieste nezmestia medzi okraje: posuňte ich, použite ich menej alebo užšie okraje.</translation>
+    </message>
+    <message>
         <source>The cells do not fit on the sheet: use fewer of them or smaller gaps.</source>
         <translation>Políčka sa na hárok nezmestia: použite ich menej alebo zmenšite medzery.</translation>
     </message>
@@ -2347,6 +2402,10 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
     <message>
         <source>The cell size must be positive.</source>
         <translation>Veľkosť políčka musí byť kladná.</translation>
+    </message>
+    <message>
+        <source>The first cell cannot lie beyond the sheet&apos;s top or left edge.</source>
+        <translation>Prvé políčko nemôže ležať za horným ani ľavým okrajom hárku.</translation>
     </message>
     <message>
         <source>The gaps between cells cannot be negative.</source>
@@ -2379,6 +2438,23 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
     <message>
         <source>So many copies do not fit in one job.</source>
         <translation>Toľko kópií sa do jednej úlohy nezmestí.</translation>
+    </message>
+</context>
+<context>
+    <name>pk::core::LabelSheet</name>
+    <message>
+        <source>%1, 1 label %2 × %3 %4 (%5)</source>
+        <extracomment>A sheet of one label: its paper (%1), the label&apos;s width (%2), height (%3) and unit (%4, mm or in), and the makers&apos; codes of such sheets (%5).</extracomment>
+        <translation>%1, 1 štítok %2 × %3 %4 (%5)</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1, %n labels %2 × %3 %4 (%5)</source>
+        <extracomment>A label sheet: its paper (%1), the number of labels on it (%n), their width (%2), height (%3) and unit (%4, mm or in), and the makers&apos; codes of such sheets (%5).</extracomment>
+        <translation>
+            <numerusform>%1, %n štítok %2 × %3 %4 (%5)</numerusform>
+            <numerusform>%1, %n štítky %2 × %3 %4 (%5)</numerusform>
+            <numerusform>%1, %n štítkov %2 × %3 %4 (%5)</numerusform>
+        </translation>
     </message>
 </context>
 <context>

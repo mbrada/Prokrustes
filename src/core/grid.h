@@ -10,6 +10,7 @@
 
 #include <QDate>
 #include <QMarginsF>
+#include <QPointF>
 #include <QRectF>
 #include <QSizeF>
 #include <QString>
@@ -22,6 +23,9 @@ namespace pk::core {
 enum class GridCells {
     Count, // GridSpec::columns × GridSpec::rows cells share the sheet inside its margins
     Size,  // cells of GridSpec::cellSize, as many as fit
+    // GridSpec::columns × rows cells of GridSpec::cellSize, the top-left one at
+    // GridSpec::firstCell: where a sheet of labels has its labels
+    Placed,
 };
 
 // How a photo fills its cell, which is always the piece that gets cut out.
@@ -38,9 +42,12 @@ struct GridSpec
     QMarginsF margins;
     OrientationMode orientation = OrientationMode::Auto;
     GridCells cells = GridCells::Count;
-    int columns = 2; // for GridCells::Count
+    int columns = 2; // for GridCells::Count and Placed
     int rows = 2;
-    QSizeF cellSize; // for GridCells::Size, width × height
+    QSizeF cellSize; // for GridCells::Size and Placed, width × height
+    // For GridCells::Placed: the top-left corner of the top-left cell, from the sheet's
+    // top-left corner. The cells, and their bleed, must lie inside the margins.
+    QPointF firstCell;
     // Paper between neighbouring cells. 0 means one cut between them, so the bleed runs
     // round the outside of the grid only; otherwise every cell is cut out on its own and
     // the gap must hold the bleed of both cells.
@@ -98,7 +105,8 @@ struct GridPlan
 };
 
 // Places the grid of cells on a sheet, centred inside the margins with the bleed kept
-// inside them too. With OrientationMode::Auto the orientation with more cells wins,
+// inside them too, or for GridCells::Placed where the spec puts it, an error when that
+// is not inside them. With OrientationMode::Auto the orientation with more cells wins,
 // then the one that prints a photo with `aspectRatio` (width / height) larger; the
 // same decides which way cells of a given size lie with GridSpec::autoRotate.
 // Portrait, and cells as given, win a tie. GridSpec::mixedOrientation adds a second

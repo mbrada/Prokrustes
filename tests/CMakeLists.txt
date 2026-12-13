@@ -35,6 +35,7 @@ pk_add_test(tst_adjust LIBS Prokrustes::Core)
 pk_add_test(tst_paper LIBS Prokrustes::Core)
 pk_add_test(tst_photo LIBS Prokrustes::Core)
 pk_add_test(tst_grid LIBS Prokrustes::Core)
+pk_add_test(tst_labels LIBS Prokrustes::Core)
 pk_add_test(tst_duplex LIBS Prokrustes::Core)
 pk_add_test(tst_booklet LIBS Prokrustes::Core)
 pk_add_test(tst_text LIBS Prokrustes::Core)
@@ -194,6 +195,17 @@ pk_add_cli_test(cli_grid_copies grid --cell 85x55mm --margin 5mm --copies 7 ${sa
 pk_add_cli_test(cli_grid_labels grid --cell 63.5x38.1mm --margin 7mm --orientation portrait
                 --gap 2.54mm --row-gap 0 --copies fill --no-marks
     EXPECT "3 .+ 7 cells of 63.5 .+ 38.1 mm on A4 portrait: 1 photo, 21 copies each, on 1 sheet")
+# A built-in label sheet by any of its codes or its key: the cells where its labels are.
+pk_add_cli_test(cli_grid_label_sheet grid --labels l7160 --copies fill
+    EXPECT "3 .+ 7 labels of 63.5 .+ 38.1 mm on A4 portrait: 1 photo, 21 copies each, on 1 sheet")
+pk_add_cli_test(cli_grid_label_sheet_letter grid --labels letter-30-2.625x1in --cut-lines
+    EXPECT "3 .+ 10 labels of 66.7 .+ 25.4 mm on Letter portrait")
+pk_add_cli_test(cli_rejects_label_sheet_and_cells grid --labels L7160 --cell 9x13cm WILL_FAIL)
+pk_add_cli_test(cli_rejects_label_sheet_and_paper grid --labels 5160 --paper A4 WILL_FAIL)
+pk_add_cli_test(cli_rejects_unknown_label_sheet grid --labels L9999 WILL_FAIL)
+# The margin asked for is wider than the paper beside the labels.
+pk_add_cli_test(cli_rejects_labels_inside_margin grid --labels "Herma 4677" --margin 10mm
+    EXPECT "do not fit inside the margins")
 # 10 x 15 cm on A4: two upright, and with --mixed a third across below them.
 pk_add_cli_test(cli_grid_mixed grid --cell 10x15cm --margin 5mm --mixed --cut-lines ${sample}
                 ${sample}
@@ -298,6 +310,18 @@ pk_add_cli_test(cli_rejects_fields_for_contact contact --fields ${variable}/badg
 pk_add_cli_test(cli_rejects_data_for_booklet_batch batch --preset a5-booklet-on-a4
                 --data ${variable}/guests.csv ${sample}
     EXPECT "--data does not apply to a booklet preset")
+# An address on each label of a sheet: 25 addresses fill a sheet of 21 and four of the next.
+add_test(NAME cli_grid_address_labels
+    COMMAND prokrustes-cli grid ${variable}/blank.png --labels herma-4677
+            --data ${variable}/addresses.csv --fields ${variable}/address-labels.json
+            -o ${CMAKE_CURRENT_BINARY_DIR}/cli_grid_address_labels.pdf)
+set_tests_properties(cli_grid_address_labels PROPERTIES
+    ENVIRONMENT "${cli_environment}"
+    PASS_REGULAR_EXPRESSION "3 .+ 7 labels of 63.5 .+ 38.1 mm on A4 portrait: 25 cards from addresses.csv on 2 sheets"
+    FAIL_REGULAR_EXPRESSION "warning")
+pk_add_cli_test(cli_batch_address_labels batch --preset ${variable}/address-labels.json
+                --data ${variable}/addresses.csv
+    EXPECT "25 cards from addresses.csv with Address labels: 2 sheets in 1 PDF")
 # Named after the data file, as the window and batches name such PDFs.
 add_test(NAME cli_grid_data_default_name
     COMMAND prokrustes-cli grid ${sample} --data ${variable}/guests.csv
@@ -434,6 +458,10 @@ add_test(NAME cli_batch_folder
     COMMAND prokrustes-cli batch --preset 10x15-cm-borderless ${data} ${sample}
             -o ${CMAKE_CURRENT_BINARY_DIR}/cli_batch_folder --names "{n} {preset}")
 add_test(NAME cli_presets COMMAND prokrustes-cli presets)
+add_test(NAME cli_labels COMMAND prokrustes-cli labels)
+set_tests_properties(cli_labels PROPERTIES
+    ENVIRONMENT "${cli_environment}"
+    PASS_REGULAR_EXPRESSION "a4-21-63.5x38.1mm +A4, 21 labels 63.5 .+ 38.1 mm \\(L7160, Herma 4677\\); also J8160, Herma 8632")
 # A page with a 100 mm square, or 50 mm on small paper, to check the printer's scale.
 add_test(NAME cli_calibration
     COMMAND prokrustes-cli calibration --paper A5

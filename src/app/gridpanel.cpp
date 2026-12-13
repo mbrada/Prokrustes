@@ -5,15 +5,18 @@
 
 #include "app/lengthspinbox.h"
 #include "core/fit.h"
+#include "core/labels.h"
 #include "core/paper.h"
 #include "core/resolution.h"
 #include "core/units.h"
 
+#include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QSignalBlocker>
 #include <QSpinBox>
 
 #include <algorithm>
@@ -24,6 +27,7 @@ namespace {
 const QString kCount = QStringLiteral("count");
 const QString kNoBacks = QStringLiteral("none");
 const QString kCustom = QStringLiteral("custom");
+const QString kPlaced = QStringLiteral("placed");
 const QString kFill = QStringLiteral("fill");
 const QString kFit = QStringLiteral("fit");
 
@@ -59,14 +63,42 @@ QSpinBox *createCountBox(const QString &name, int value)
 GridPanel::GridPanel(QWidget *parent)
     : ModePanel(parent)
 {
+    // Shows the sheet whose labels the settings lay out, which choosing one sets, or none.
+    m_labelSheet = new QComboBox;
+    m_labelSheet->setObjectName(QStringLiteral("gridLabelSheet"));
+    m_labelSheet->setPlaceholderText(tr("None", "label sheet"));
+    // The names are long: the box stays as narrow as the others, its list shows them whole.
+    m_labelSheet->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    m_labelSheet->setMinimumContentsLength(16);
+    const char *paper = nullptr;
+    for (const core::LabelSheet &sheet : core::labelSheets()) {
+        if (paper && qstrcmp(paper, sheet.paper) != 0)
+            m_labelSheet->insertSeparator(m_labelSheet->count());
+        paper = sheet.paper;
+        const QString name = core::labelSheetName(sheet);
+        m_labelSheet->addItem(name, sheet.key());
+        m_labelSheet->setItemData(m_labelSheet->count() - 1,
+                                  tr("%1\nSheets laid out alike: %2")
+                                      .arg(name, sheet.codeList().join(QStringLiteral(", "))),
+                                  Qt::ToolTipRole);
+    }
+    m_labelSheet->view()->setMinimumWidth(m_labelSheet->view()->sizeHintForColumn(0));
+    m_labelSheet->setCurrentIndex(-1);
+    m_labelSheet->setToolTip(tr("A sheet of labels: sets the paper, the margin, the cells and "
+                                "the gaps between them to where its labels are, with no bleed "
+                                "and no marks. Settings that lay out no listed sheet show "
+                                "None."));
+
     m_cells = new QComboBox;
     m_cells->setObjectName(QStringLiteral("gridCells"));
     m_cells->addItem(tr("Columns and rows"), kCount);
     for (const CellSize &size : kCellSizes)
         m_cells->addItem(QString::fromUtf8(size.label), QString::fromLatin1(size.key));
     m_cells->addItem(tr("Custom size"), kCustom);
+    m_cells->addItem(tr("Size and place (labels)"), kPlaced);
     m_cells->setToolTip(tr("Columns and rows share the sheet; a print size fits on it as "
-                           "often as it can."));
+                           "often as it can; size and place puts columns and rows of cells "
+                           "of a size where a sheet of labels has its labels."));
 
     m_columns = createCountBox(QStringLiteral("gridColumns"), 2);
     m_rows = createCountBox(QStringLiteral("gridRows"), 2);
@@ -80,6 +112,19 @@ GridPanel::GridPanel(QWidget *parent)
         box->setToolTip(tr("Paper between photos. With none, one cut separates two photos; "
                            "with a bleed, a gap needs at least twice the bleed."));
     }
+    m_firstLeft = createLengthBox(QStringLiteral("gridFirstLeft"), 0.0, core::kMaxCellOffset,
+                                  core::mmToPt(10.0));
+    m_firstTop = createLengthBox(QStringLiteral("gridFirstTop"), 0.0, core::kMaxCellOffset,
+                                 core::mmToPt(10.0));
+    m_firstLeft->setToolTip(tr("From the sheet's left edge to the first column of cells."));
+    m_firstTop->setToolTip(tr("From the sheet's top edge to the first row of cells."));
+    m_firstCell = new QWidget;
+    auto *firstRow = new QHBoxLayout(m_firstCell);
+    firstRow->setContentsMargins(0, 0, 0, 0);
+    firstRow->addWidget(m_firstLeft, 1);
+    firstRow->addWidget(new QLabel(tr("from left")));
+    firstRow->addWidget(m_firstTop, 1);
+    firstRow->addWidget(new QLabel(tr("from top")));
 
     m_sizing = new QComboBox;
     m_sizing->setObjectName(QStringLiteral("gridSizing"));
@@ -149,6 +194,7 @@ GridPanel::GridPanel(QWidget *parent)
     offsetRow->addWidget(new QLabel(tr("down")));
 
     m_form = new QFormLayout(this);
+    m_form->addRow(tr("Label sheet:"), m_labelSheet);
     m_form->addRow(tr("Cells:"), m_cells);
     m_form->addRow(tr("Columns:"), m_columns);
     m_form->addRow(tr("Rows:"), m_rows);
@@ -156,6 +202,7 @@ GridPanel::GridPanel(QWidget *parent)
     m_form->addRow(tr("Height:"), m_cellHeight);
     m_form->addRow(tr("Between columns:"), m_columnGap);
     m_form->addRow(tr("Between rows:"), m_rowGap);
+    m_form->addRow(tr("First cell:"), m_firstCell);
     m_form->addRow(tr("Photo:"), m_sizing);
     m_form->addRow(tr("Copies:"), copiesRow);
     m_form->addRow(m_autoRotate);
@@ -166,13 +213,19 @@ GridPanel::GridPanel(QWidget *parent)
     updateCellControls();
     updateBackControls();
 
+    connect(m_labelSheet, &QComboBox::activated, this, [this](int index) {
+        const QString key = m_labelSheet->itemData(index).toString();
+        if (!key.isEmpty())
+            emit labelSheetChosen(key);
+    });
     connect(m_cells, &QComboBox::currentIndexChanged, this, [this] {
         updateCellControls();
         emit changed();
     });
     for (QSpinBox *box : {m_columns, m_rows, m_copies})
         connect(box, &QSpinBox::valueChanged, this, &ModePanel::changed);
-    for (LengthSpinBox *box : {m_cellWidth, m_cellHeight, m_columnGap, m_rowGap})
+    for (LengthSpinBox *box :
+         {m_cellWidth, m_cellHeight, m_columnGap, m_rowGap, m_firstLeft, m_firstTop})
         connect(box, &LengthSpinBox::pointsChanged, this, &ModePanel::changed);
     connect(m_sizing, &QComboBox::currentIndexChanged, this, &ModePanel::changed);
     connect(m_fillSheets, &QCheckBox::toggled, this, [this](bool fill) {
@@ -211,11 +264,14 @@ QString GridPanel::autoOrientationText() const
 void GridPanel::updateCellControls()
 {
     const QString cells = m_cells->currentData().toString();
-    m_form->setRowVisible(m_columns, cells == kCount);
-    m_form->setRowVisible(m_rows, cells == kCount);
-    m_form->setRowVisible(m_cellWidth, cells == kCustom);
-    m_form->setRowVisible(m_cellHeight, cells == kCustom);
-    m_mixed->setEnabled(cells != kCount && m_autoRotate->isChecked());
+    const bool placed = cells == kPlaced;
+    m_form->setRowVisible(m_columns, cells == kCount || placed);
+    m_form->setRowVisible(m_rows, cells == kCount || placed);
+    m_form->setRowVisible(m_cellWidth, cells == kCustom || placed);
+    m_form->setRowVisible(m_cellHeight, cells == kCustom || placed);
+    m_form->setRowVisible(m_firstCell, placed);
+    // Placed cells lie where they are put, as counted ones share the sheet.
+    m_mixed->setEnabled(cells != kCount && !placed && m_autoRotate->isChecked());
 }
 
 void GridPanel::updateBackControls()
@@ -255,9 +311,12 @@ void GridPanel::writePreset(core::LayoutPreset &preset) const
     grid.backs = backs();
     grid.cells.columns = m_columns->value();
     grid.cells.rows = m_rows->value();
+    grid.cells.firstCell = QPointF(m_firstLeft->points(), m_firstTop->points());
     const QString cells = m_cells->currentData().toString();
-    grid.cells.cells = cells == kCount ? core::GridCells::Count : core::GridCells::Size;
-    grid.cells.cellSize = cells == kCount || cells == kCustom
+    grid.cells.cells = cells == kCount    ? core::GridCells::Count
+                       : cells == kPlaced ? core::GridCells::Placed
+                                          : core::GridCells::Size;
+    grid.cells.cellSize = cells == kCount || cells == kCustom || cells == kPlaced
                               ? QSizeF(m_cellWidth->points(), m_cellHeight->points())
                               : core::parsePaperSize(cells).value_or(QSizeF());
 }
@@ -271,6 +330,8 @@ void GridPanel::readPreset(const core::LayoutPreset &preset)
     m_cellHeight->setPoints(grid.cells.cellSize.height());
     m_columnGap->setPoints(grid.cells.columnGap);
     m_rowGap->setPoints(grid.cells.rowGap);
+    m_firstLeft->setPoints(grid.cells.firstCell.x());
+    m_firstTop->setPoints(grid.cells.firstCell.y());
     m_fillSheets->setChecked(grid.copies == core::kFillSheet);
     if (grid.copies != core::kFillSheet)
         m_copies->setValue(grid.copies);
@@ -281,7 +342,7 @@ void GridPanel::readPreset(const core::LayoutPreset &preset)
     restoreComboData(m_flip, core::duplexFlipKey(grid.backs.flip));
     m_backRight->setPoints(grid.backs.offset.x());
     m_backDown->setPoints(grid.backs.offset.y());
-    QString cells = kCount;
+    QString cells = grid.cells.cells == core::GridCells::Placed ? kPlaced : kCount;
     if (grid.cells.cells == core::GridCells::Size) {
         // Without auto-rotation a cell lies as given, so it must match that way.
         const QString key = sizeKey(kCellSizes, grid.cells.cellSize, grid.autoRotate);
@@ -375,6 +436,13 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
     return result;
 }
 
+void GridPanel::adoptInput(const LayoutInput &input)
+{
+    const core::LabelSheet *sheet = core::labelSheetOf(preset(input));
+    const QSignalBlocker blocker(m_labelSheet);
+    m_labelSheet->setCurrentIndex(sheet ? m_labelSheet->findData(sheet->key()) : -1);
+}
+
 void GridPanel::adopt(const LayoutResult &result)
 {
     // Each row of a data file is one card: the copies have no say then.
@@ -410,6 +478,8 @@ QVariantMap GridPanel::settings() const
         {QStringLiteral("cellHeight"), m_cellHeight->points()},
         {QStringLiteral("gap"), m_columnGap->points()},
         {QStringLiteral("rowGap"), m_rowGap->points()},
+        {QStringLiteral("firstLeft"), m_firstLeft->points()},
+        {QStringLiteral("firstTop"), m_firstTop->points()},
         {QStringLiteral("sizing"), m_sizing->currentData()},
         {QStringLiteral("copies"), m_copies->value()},
         {QStringLiteral("fillSheets"), m_fillSheets->isChecked()},
@@ -438,6 +508,10 @@ void GridPanel::setSettings(const QVariantMap &settings)
     // Versions before rowGap had one gap for both.
     m_rowGap->setPoints(
         settings.value(QStringLiteral("rowGap"), m_columnGap->points()).toDouble());
+    if (settings.contains(QStringLiteral("firstLeft")))
+        m_firstLeft->setPoints(settings.value(QStringLiteral("firstLeft")).toDouble());
+    if (settings.contains(QStringLiteral("firstTop")))
+        m_firstTop->setPoints(settings.value(QStringLiteral("firstTop")).toDouble());
     restoreComboData(m_sizing, settings.value(QStringLiteral("sizing")));
     if (settings.contains(QStringLiteral("copies")))
         m_copies->setValue(settings.value(QStringLiteral("copies")).toInt());
@@ -465,6 +539,8 @@ std::vector<SettingName> GridPanel::settingNames() const
         {QStringLiteral("cellHeight"), labelText(tr("Height:"))},
         {QStringLiteral("gap"), labelText(tr("Between columns:"))},
         {QStringLiteral("rowGap"), labelText(tr("Between rows:"))},
+        {QStringLiteral("firstLeft"), labelText(tr("First cell:"))},
+        {QStringLiteral("firstTop"), labelText(tr("First cell:"))},
         {QStringLiteral("sizing"), labelText(tr("Photo:"))},
         {QStringLiteral("copies"), labelText(tr("Copies:"))},
         {QStringLiteral("fillSheets"), labelText(tr("A sheet of each"))},

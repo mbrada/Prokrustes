@@ -3,6 +3,7 @@
 
 #include "batch/presetstore.h"
 
+#include "core/labels.h"
 #include "core/units.h"
 #include "render/imageio.h"
 
@@ -140,29 +141,20 @@ std::vector<core::LayoutPreset> builtInPresets()
     idPhotos.marks.cutLines = true;
     presets.push_back(idPhotos);
 
-    // Label sheets: die-cut, so no marks; upright, as the labels are. Their layouts are
-    // symmetric, so the grid centred on the page lands on the labels; the margin is just
-    // below the sheet's narrowest one, which keeps the number of labels.
-    const auto labels = [&repeated](const QString &name, QSizeF paper, double margin,
-                                    QSizeF label, double columnGap) {
-        core::LayoutPreset preset = repeated(name, paper, margin, label);
-        preset.orientation = core::OrientationMode::Portrait;
-        preset.marks = core::MarkOptions::none();
-        preset.grid.cells.columnGap = columnGap;
-        preset.grid.cells.rowGap = 0.0;
+    // Label sheets, a sheet of each image, laid out by their built-in templates
+    // (core/labels.h); their names stay as they were before the templates, as scripts
+    // name presets by their keys.
+    const auto labels = [](const QString &name, QStringView code) {
+        core::LayoutPreset preset;
+        preset.name = name;
+        core::applyLabelSheet(preset, *core::findLabelSheet(code));
+        preset.grid.copies = core::kFillSheet;
         return preset;
     };
-    presets.push_back(labels(Tr::tr("Labels 63.5×38.1 mm (Avery L7160, Herma 4677)"), a4,
-                             mmToPt(7.0), QSizeF(mmToPt(63.5), mmToPt(38.1)), mmToPt(2.54)));
-    presets.push_back(labels(Tr::tr("Labels 99.1×38.1 mm (Avery L7163, Herma 4678)"), a4,
-                             mmToPt(4.0), QSizeF(mmToPt(99.1), mmToPt(38.1)), mmToPt(2.5)));
-    // Edge to edge: eight rows of 37.125 mm fill the height.
-    presets.push_back(labels(Tr::tr("Labels 70×37 mm (Avery 3474, Herma 4464)"), a4,
-                             0.0, QSizeF(mmToPt(70.0), mmToPt(37.125)), 0.0));
-    presets.push_back(labels(Tr::tr("Labels 2.625×1 in (Avery 5160)"),
-                             QSizeF(mmToPt(215.9), mmToPt(279.4)), core::inToPt(0.125),
-                             QSizeF(core::inToPt(2.625), core::inToPt(1.0)),
-                             core::inToPt(0.125)));
+    presets.push_back(labels(Tr::tr("Labels 63.5×38.1 mm (Avery L7160, Herma 4677)"), u"L7160"));
+    presets.push_back(labels(Tr::tr("Labels 99.1×38.1 mm (Avery L7163, Herma 4678)"), u"L7163"));
+    presets.push_back(labels(Tr::tr("Labels 70×37 mm (Avery 3474, Herma 4464)"), u"3474"));
+    presets.push_back(labels(Tr::tr("Labels 2.625×1 in (Avery 5160)"), u"5160"));
 
     // A5 pages saddle stitched, each half of an A4 sheet whole: at their size in a PDF, a
     // little smaller to clear the printer's margins when printed. Nothing to trim, so no

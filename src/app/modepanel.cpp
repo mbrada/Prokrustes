@@ -74,6 +74,10 @@ void ModePanel::adopt(const LayoutResult &)
 {
 }
 
+void ModePanel::adoptInput(const LayoutInput &)
+{
+}
+
 QVariantMap ModePanel::jobSettings() const
 {
     return settings();

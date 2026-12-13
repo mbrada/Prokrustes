@@ -156,6 +156,9 @@ private:
 
     // applyPreset() for the panel of the preset's mode.
     void showPreset(const core::LayoutPreset &preset, ModePanel *panel);
+    // Lays out the grid on the label sheet with this key (core::applyLabelSheet()), one
+    // step of the undo history.
+    void applyLabelSheet(const QString &key);
     void updatePresetMenu();
     void savePresetDialog();
     void deletePresetDialog(const QString &name);

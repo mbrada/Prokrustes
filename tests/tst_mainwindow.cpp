@@ -9,6 +9,7 @@
 #include "app/modepanel.h"
 #include "app/pagepreview.h"
 #include "batch/presetstore.h"
+#include "core/labels.h"
 #include "core/preset.h"
 #include "core/units.h"
 #include "batch/jobfile.h"
@@ -159,6 +160,7 @@ private slots:
     void gridPrintsEveryImage();
     void gridRepeatsImages();
     void gridMixesOrientations();
+    void gridLaysOutLabelSheets();
     void gridPrintsBacks();
     void printsTextOnPictures();
     void numbersPiecesWithFields();
@@ -978,6 +980,106 @@ void TestMainWindow::gridRepeatsImages()
     fill->setChecked(false);
     copies->setValue(1);
     QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(2));
+}
+
+void TestMainWindow::gridLaysOutLabelSheets()
+{
+    using pk::app::LengthSpinBox;
+    using pk::core::mmToPt;
+    OpenWindow w;
+    QVERIFY(w.open());
+    QUndoStack *history = w.window.undoStack();
+    child<QTabWidget>(w.window, "modes")->setCurrentIndex(2);
+    auto *sheets = child<QComboBox>(w.window, "gridLabelSheet");
+    auto *cells = child<QComboBox>(w.window, "gridCells");
+    auto *paper = child<QComboBox>(w.window, "paper");
+    // A fresh grid lays out no label sheet.
+    QCOMPARE(sheets->currentIndex(), -1);
+    QCOMPARE(sheets->placeholderText(), QStringLiteral("None"));
+    QCOMPARE(sheets->count(), static_cast<int>(pk::core::labelSheets().size()) + 1);
+
+    // Choosing one sets the paper, the margin, the cells and the marks.
+    const pk::core::LabelSheet *l7160 = pk::core::findLabelSheet(u"L7160");
+    int index = sheets->findData(l7160->key());
+    QVERIFY(index >= 0);
+    QCOMPARE(sheets->itemText(index), pk::core::labelSheetName(*l7160));
+    child<QComboBox>(w.window, "orientation")->setCurrentIndex(2);
+    child<LengthSpinBox>(w.window, "bleed")->setPoints(mmToPt(3.0));
+    sheets->setCurrentIndex(index);
+    emit sheets->activated(index);
+    QCOMPARE(history->undoText(),
+             QStringLiteral("Label sheet “%1”").arg(pk::core::labelSheetName(*l7160)));
+    QCOMPARE(sheets->currentIndex(), index);
+    QCOMPARE(paper->currentData().toString(), QStringLiteral("A4"));
+    QCOMPARE(child<QComboBox>(w.window, "orientation")->currentIndex(), 1);
+    QVERIFY(qAbs(child<LengthSpinBox>(w.window, "margin")->points() - mmToPt(7.21)) < 0.01);
+    QCOMPARE(child<LengthSpinBox>(w.window, "bleed")->points(), 0.0);
+    QVERIFY(!child<QCheckBox>(w.window, "cropMarks")->isChecked());
+    QVERIFY(!child<QCheckBox>(w.window, "cutLines")->isChecked());
+    QCOMPARE(cells->currentData().toString(), QStringLiteral("placed"));
+    QCOMPARE(child<QSpinBox>(w.window, "gridColumns")->value(), 3);
+    QCOMPARE(child<QSpinBox>(w.window, "gridRows")->value(), 7);
+    QVERIFY(child<LengthSpinBox>(w.window, "gridFirstLeft")->isVisibleTo(&w.window));
+    QVERIFY(qAbs(child<LengthSpinBox>(w.window, "gridFirstTop")->points() - mmToPt(15.15))
+            < 0.01);
+    QVERIFY(!child<QCheckBox>(w.window, "gridAutoRotate")->isChecked());
+    QVERIFY(!child<QCheckBox>(w.window, "gridMixed")->isEnabled());
+    // The photo goes on the first label.
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(1));
+    const QRectF first = w.window.layout().sheets[0].placements[0].trim;
+    QVERIFY(qAbs(first.left() - mmToPt(7.21)) < 0.01 && qAbs(first.top() - mmToPt(15.15)) < 0.01);
+
+    // What goes on the labels leaves the sheet as it is.
+    child<QCheckBox>(w.window, "gridFillSheets")->setChecked(true);
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(21));
+    QCOMPARE(sheets->currentIndex(), index);
+    QTRY_COMPARE(history->undoText(), QStringLiteral("A sheet of each"));
+    saveScreenshot(w.window, QStringLiteral("mainwindow-label-sheet.png"));
+    // Moving the labels does not: no listed sheet has them there.
+    child<LengthSpinBox>(w.window, "gridFirstTop")->setPoints(mmToPt(16.0));
+    QCOMPARE(sheets->currentIndex(), -1);
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(21));
+    w.window.undo();
+    QCOMPARE(sheets->currentIndex(), index);
+    // Into the margin, which is as wide as the paper beside the labels, they do not fit.
+    child<LengthSpinBox>(w.window, "gridFirstLeft")->setPoints(mmToPt(8.0));
+    QCOMPARE(w.window.layout().sheetCount(), 0);
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("narrower margins")),
+             qPrintable(summaryText(w.window)));
+    w.window.undo();
+    QCOMPARE(sheets->currentIndex(), index);
+    child<LengthSpinBox>(w.window, "gridGap")->setPoints(mmToPt(3.0));
+    QCOMPARE(sheets->currentIndex(), -1);
+    w.window.undo();
+    QCOMPARE(sheets->currentIndex(), index);
+
+    // Another sheet on other paper, and the label presets, which show their sheets.
+    const pk::core::LabelSheet *us = pk::core::findLabelSheet(u"5160");
+    index = sheets->findData(us->key());
+    sheets->setCurrentIndex(index);
+    emit sheets->activated(index);
+    QCOMPARE(paper->currentData().toString(), QStringLiteral("Letter"));
+    QVERIFY(qAbs(child<LengthSpinBox>(w.window, "margin")->points() - 0.1875 * 72.0) < 0.01);
+    QCOMPARE(w.window.layout().sheets[0].placements.size(), size_t(30));
+    const std::vector<pk::core::LayoutPreset> presets = pk::batch::builtInPresets();
+    const auto l7163 = std::find_if(presets.begin(), presets.end(), [](const auto &preset) {
+        return preset.name.contains(QStringLiteral("L7163"));
+    });
+    QVERIFY(l7163 != presets.end());
+    w.window.applyPreset(*l7163);
+    QCOMPARE(sheets->currentData().toString(), pk::core::findLabelSheet(u"L7163")->key());
+    // Undone step by step, back to the fresh grid.
+    w.window.undo();
+    QCOMPARE(sheets->currentData().toString(), us->key());
+    w.window.undo();
+    QCOMPARE(sheets->currentData().toString(), l7160->key());
+    QVERIFY(child<QCheckBox>(w.window, "gridFillSheets")->isChecked());
+    w.window.undo();
+    w.window.undo();
+    QCOMPARE(sheets->currentIndex(), -1);
+    QCOMPARE(paper->currentData().toString(), QStringLiteral("A4"));
+    QCOMPARE(cells->currentData().toString(), QStringLiteral("count"));
+    QCOMPARE(child<QComboBox>(w.window, "orientation")->currentIndex(), 2);
 }
 
 void TestMainWindow::gridMixesOrientations()

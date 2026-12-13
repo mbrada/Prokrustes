@@ -30,8 +30,12 @@ Screenshots and an overview are on the website,
   on A4, still cut with a guillotine; contact sheets with captions. Images go into a list by
   drag and drop, in the order you give them.
 - **Step and repeat** — each image as many times as you need, or a whole sheet of it: business
-  cards, ID photos and labels. Built-in presets fit common label sheets (Avery L7160, L7163,
-  3474 and 5160, and the Herma sheets of the same layout) exactly.
+  cards, ID photos and labels.
+- **Label sheets** — 27 common sheets of labels built in, A4 by Avery, Avery Zweckform and
+  Herma and Letter by Avery, named by their size, count and codes such as "A4, 21 labels
+  63.5 × 38.1 mm (L7160, Herma 4677)": choosing one puts the cells exactly where the labels
+  are, as the makers' templates place them. Cells can also be placed by hand for any other
+  sheet, and with variable data each address of a CSV file goes on a label of its own.
 - **Backs for two-sided printing** — business cards and postcards with a back: one picture on
   the back of all of them, or each front followed by its own back, such as the two pages of a
   card's PDF. Each back lands behind its front whether the printer turns the paper over on
@@ -202,6 +206,9 @@ prokrustes-cli photo diploma.png --fill --margin 0 --data winners.csv --fields c
 prokrustes-cli batch --preset badges.json --data guests.csv badge.png -o badges.pdf
 prokrustes-cli poster design.pdf#page=2 --width 120cm   # page 2 of a PDF, sharp at any size
 prokrustes-cli batch --preset labels-63-5x38-1-mm-avery-l7160-herma-4677 label.png -o labels.pdf
+prokrustes-cli grid logo.png --labels L7160 --copies fill           # a sheet of 21 labels
+prokrustes-cli grid blank.png --labels 5160 --data addresses.csv --fields address.json
+prokrustes-cli labels                                              # the built-in label sheets
 prokrustes-cli contact holidays/ --columns 5 --rows 6                # an overview with captions
 prokrustes-cli presets                                             # built-in and saved presets
 prokrustes-cli batch --preset a4-poster-3x3 *.jpg -o posters/      # a PDF for each image
@@ -245,6 +252,10 @@ presets: `--fields` takes those of a preset for `grid` and `photo`, `batch` thos
 preset. In a field `{n}` is the piece's number, `{n:000}` with zeros in front, `{Name}` the
 value of the column Name of the CSV file `--data` names, and `{{` and `}}` are braces; with
 `--data` each row is one card of a grid, in place of `--copies`, or one sheet of a photo.
+`--labels` lays a grid out on a built-in label sheet, named by any of its codes (`L7160`,
+`J8160`, `Herma 4677` or `4677`) or by its key (`a4-21-63.5x38.1mm`), as `labels` lists
+them: the sheet sets the paper, the margin and the cells, with no bleed and no marks unless
+`--margin`, `--bleed`, `--registration-marks` or `--cut-lines` ask for them.
 The CSV file is UTF-8, with commas, semicolons or tabs and a header row naming the columns;
 a column the preset names as its picture column gives each row its own picture, a file
 relative to the CSV file. `batch` takes a preset by its name or key, a

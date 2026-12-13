@@ -139,6 +139,11 @@ public:
     // The window now shows `result`; keep the controls in step with it.
     virtual void adopt(const LayoutResult &result);
 
+    // The window's settings are now those of `input`, with or without images to lay out;
+    // keep controls that show something of them in step, such as the label sheet a grid
+    // lays out.
+    virtual void adoptInput(const LayoutInput &input);
+
     // The shape (width / height) the layout cuts the picture to, for the crop editor;
     // 0 when the whole picture prints whatever its shape.
     virtual double frameAspect(const LayoutInput &input) const;

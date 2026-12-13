@@ -4,6 +4,7 @@
 #include "batch/batch.h"
 #include "batch/data.h"
 #include "batch/presetstore.h"
+#include "core/labels.h"
 #include "render/drawing.h"
 #include "render/imageio.h"
 #include "render/pdf_boxes.h"
@@ -91,6 +92,7 @@ private slots:
     void readsDataFiles();
     void piecesFromData();
     void photosFromData();
+    void addressLabelsFromData();
     void printsOnAPagedDevice();
     void followsThePrintResolution();
     void namesSoftImages();
@@ -497,6 +499,87 @@ void TestBatch::piecesFromData()
     QVERIFY(failed.outputs.isEmpty());
     QCOMPARE(failed.problems.size(), size_t(1));
     QCOMPARE(failed.problems.front().path, spec.dataPath);
+}
+
+void TestBatch::addressLabelsFromData()
+{
+    // Addresses on a sheet of 21 labels: each row of the data on a label of its own, where
+    // the sheet has its labels; 25 rows fill a sheet and four labels of the next.
+    QTemporaryDir dir;
+    QByteArray csv("Name;Street;City\n");
+    for (int i = 1; i <= 25; ++i) {
+        csv += "Recipient " + QByteArray::number(i) + ";" + QByteArray::number(i)
+               + " Main Street;12345 Town\n";
+    }
+    const core::LabelSheet &sheet = *core::findLabelSheet(u"L7160");
+    batch::BatchSpec spec;
+    core::applyLabelSheet(spec.preset, sheet);
+    const char *const columns[] = {"Name", "Street", "City"};
+    for (int line = 0; line < 3; ++line) {
+        core::TextField field;
+        field.text = QStringLiteral("{%1}").arg(QLatin1StringView(columns[line]));
+        field.box = QRectF(core::mmToPt(5.0), core::mmToPt(8.0 + 8.0 * line), core::mmToPt(54.0),
+                           core::mmToPt(7.0));
+        field.size = 11.0;
+        spec.preset.fields.fields.push_back(field);
+    }
+    // Blank labels: a white picture under the text.
+    QImage white(64, 38, QImage::Format_RGB32);
+    white.fill(Qt::white);
+    const QString blank = dir.filePath(QStringLiteral("blank.png"));
+    QVERIFY(white.save(blank));
+    spec.images.push_back({blank, {}});
+    spec.dataPath = writeText(dir, QStringLiteral("addresses.csv"), csv);
+    spec.target = dir.filePath(QStringLiteral("out"));
+
+    const batch::BatchReport report = batch::runBatch(spec);
+    QCOMPARE(fileNames(report.outputs), QStringList{QStringLiteral("addresses-grid.pdf")});
+    QCOMPARE(report.pieces, 25);
+    QCOMPARE(report.sheets, 2);
+    QVERIFY(report.problems.empty());
+    QVERIFY(QFileInfo(report.outputs.front()).size() > 0);
+
+    // What the batch printed: label n of each sheet at the n-th place, with its address.
+    QString error;
+    const std::optional<batch::JobData> data =
+        batch::readJobData(spec.dataPath, spec.preset, &error);
+    QVERIFY2(data, qPrintable(error));
+    const core::Layout layout = core::presetLayout(
+        spec.preset, {core::GridImage{QSizeF(64, 38), {}, {}, {}, {}}}, {}, data->pieces);
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    QCOMPARE(layout.sheetCount(), 2);
+    QCOMPARE(layout.sheets[0].placements.size(), size_t(21));
+    QCOMPARE(layout.sheets[1].placements.size(), size_t(4));
+    const double tolerance = core::mmToPt(0.01);
+    for (size_t page = 0; page < 2; ++page) {
+        const core::Sheet &printed = layout.sheets[page];
+        QVERIFY(printed.cropMarks.empty() && printed.cutLines.empty());
+        for (size_t i = 0; i < printed.placements.size(); ++i) {
+            const QRectF &trim = printed.placements[i].trim;
+            const int column = static_cast<int>(i) % sheet.columns;
+            const int row = static_cast<int>(i) / sheet.columns;
+            QVERIFY(qAbs(trim.left() - core::mmToPt(7.21 + 66.04 * column)) < tolerance);
+            QVERIFY(qAbs(trim.top() - core::mmToPt(15.15 + 38.1 * row)) < tolerance);
+            QVERIFY(qAbs(trim.width() - core::mmToPt(63.5)) < tolerance);
+            QVERIFY(qAbs(trim.height() - core::mmToPt(38.1)) < tolerance);
+            // The row's address on its label, line by line from the label's top-left corner.
+            const int number = static_cast<int>(page * 21 + i) + 1;
+            const QStringList lines{QStringLiteral("Recipient %1").arg(number),
+                                    QStringLiteral("%1 Main Street").arg(number),
+                                    QStringLiteral("12345 Town")};
+            for (int line = 0; line < 3; ++line) {
+                const auto text = std::find_if(
+                    printed.texts.begin(), printed.texts.end(), [&](const core::PictureText &t) {
+                        return t.text == lines[line] && trim.contains(t.centre);
+                    });
+                QVERIFY2(text != printed.texts.end(), qPrintable(lines[line]));
+                QVERIFY(qAbs(text->centre.x() - (trim.left() + core::mmToPt(32.0))) < tolerance);
+                QVERIFY(qAbs(text->centre.y() - (trim.top() + core::mmToPt(11.5 + 8.0 * line)))
+                        < tolerance);
+                QCOMPARE(text->clip, trim);
+            }
+        }
+    }
 }
 
 void TestBatch::photosFromData()
