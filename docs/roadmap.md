@@ -595,3 +595,31 @@ features.
       Image* has a *Saturation* row under the tones, the command line `--saturation`, and
       job files write `"saturation"` as version 4, only when it is set, so that older
       versions refuse a job they would print without it.
+
+## Phase 8: finishing touches and more print checks
+
+Proposed on 2026-12-13, when Phase 7 was done; the user chose to go on with the program
+before the Flathub and winget listings. The steps are independent, each built at the same
+time by its own agent.
+
+- [ ] **Summaries name drawings as vectors**: the summaries say "printed at 300 dpi" for
+      drawings that stay vectors in the output. Say that they are vectors, sharp at any size,
+      and keep them out of the lowest resolution and its warning, in the window, on the
+      command line and in batch reports; drawings that are rendered keep their resolution.
+- [ ] **PDF pages as vectors in CMYK PDFs**: a page whose content paints only with
+      DeviceCMYK, DeviceGray, ICC-based and spot colours goes into a PDF/X-4 unchanged, as a
+      form XObject, as it does in RGB PDFs. A page with DeviceRGB content is still rendered
+      and converted with the output profile, so the file stays PDF/X-4 (the user's choice,
+      2026-12-13).
+- [ ] **More booklets**: right to left binding, a page size of one's own, and sheets of more
+      than two pages a side (quarto and up), which *Booklet mode* left for later.
+- [ ] **Total ink coverage**: CMYK output checks the ink of pictures that pass into it as
+      CMYK unchanged against a limit, a setting whose default comes from the output profile,
+      and marks those over it in the image list, the summary, on the command line and in
+      batch reports. An option brings them within the limit through the output profile
+      (CMYK to Lab and back) (the user's choice, 2026-12-13).
+- [ ] **Label sheet templates**: built-in templates of common label sheets for Grid mode,
+      named by their size and count with the manufacturers' codes they match, such as
+      "A4, 21 labels 63.5 × 38.1 mm (L7160)" (the user's choice, 2026-12-13), which set the
+      paper, margins, label size and gaps; with variable data they print address labels from
+      a CSV file.
