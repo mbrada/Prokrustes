@@ -28,6 +28,10 @@ struct OutputProfile
     QString identifier;  // OutputConditionIdentifier: "FOGRA39", or the description
     QString condition;   // OutputCondition, for people to read
     QString registry;    // where the identifier is registered; empty for a file's profile
+    // The most ink the profile separates colours to, cyan, magenta, yellow and black added
+    // up, in whole percent (core/ink.h): its own limit, estimated with lcms2 when it is read
+    // from the darkest colours its tables give. 330 for FOGRA39, 300 for FOGRA47.
+    int inkLimit = core::kMaxInkLimit;
 
     bool isValid() const { return !icc.isEmpty(); }
     bool isBuiltIn() const { return !key.isEmpty(); }
@@ -45,6 +49,16 @@ std::optional<OutputProfile> readOutputProfile(const QString &path, QString *err
 
 // A built-in profile by its key ("fogra39"), otherwise a profile file.
 std::optional<OutputProfile> findOutputProfile(const QString &keyOrPath, QString *error = nullptr);
+
+// Whether `image` goes into a CMYK PDF of `profile` as it is: a CMYK picture without a
+// profile of its own, taken as already in that one, or with that very profile. Its ink is
+// then its own, which may be more than the press takes; every other picture is converted
+// and so keeps within the profile's limit (OutputProfile::inkLimit).
+bool passesUnchanged(const QImage &image, const OutputProfile &profile);
+
+// The ink limit of CMYK output with `colour` and its `profile`, in percent:
+// ColourSettings::inkLimit, or the profile's own when that is 0.
+int inkLimit(const core::ColourSettings &colour, const OutputProfile &profile);
 
 // How pictures are converted for CMYK output.
 struct CmykSettings
@@ -81,6 +95,15 @@ public:
     // pictures: a CMYK colour. An invalid converter gives the colour as it is.
     QColor toCmyk(const QColor &colour) const;
 
+    // `image`, a CMYK picture in the output profile, with no pixel over `limit` percent of
+    // ink: through the output profile to its colours and back, relative colorimetric and
+    // keeping the black plate (lcms2's black preserving intent), which gives the colours
+    // the profile's own separation within its limit and leaves black text black, then
+    // any pixel still over `limit` with less cyan, magenta and yellow, in proportion.
+    // Format_CMYK8888 without a colour space, as toCmyk() gives. Any other picture, and an
+    // invalid converter, give the picture as it is.
+    QImage reduceInk(const QImage &image, int limit) const;
+
     // How the picture prints, for an sRGB screen, as Format_RGB32. With `gamutWarning`,
     // colours the press cannot print show as kGamutWarningColour.
     QImage proof(const QImage &image, bool gamutWarning = false) const;
@@ -95,10 +118,14 @@ private:
 std::optional<ColourConverter> pdfConverter(const core::ColourSettings &settings,
                                             QString *error = nullptr);
 
-// Turns a picture into the one to print, such as ColourConverter::toCmyk().
-using ImageConversion = std::function<QImage(const QImage &)>;
+// Turns picture `index`, by the index placements call it, into the one to print, such as
+// ColourConverter::toCmyk().
+using ImageConversion = std::function<QImage(const QImage &image, int index)>;
 
-// For printImages(): the converter's toCmyk(), or no conversion when it is invalid (RGB).
-ImageConversion cmykConversion(const ColourConverter &converter);
+// For printImages(): the converter's toCmyk(), and for the pictures `reduced` names by
+// their index reduceInk() to `limit` after it; no conversion when the converter is invalid
+// (RGB).
+ImageConversion cmykConversion(const ColourConverter &converter,
+                               const std::vector<int> &reduced = {}, int limit = 0);
 
 } // namespace pk::render

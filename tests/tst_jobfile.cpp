@@ -43,6 +43,7 @@ private slots:
     void keepsTheDataFile();
     void keepsTheSaturation();
     void keepsPlacedCells();
+    void reducingInkNeedsVersion4();
     void rejectsBadJobs_data();
     void rejectsBadJobs();
     void reportsUnreadableFiles();
@@ -222,6 +223,27 @@ void TestJobFile::keepsPlacedCells()
     QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 1);
     job.preset.grid.cells.cells = core::GridCells::Placed;
     job.preset.mode = core::LayoutMode::Photo;
+    QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 1);
+}
+
+// Version 4 also when the job reduces the ink of a CMYK PDF, which prints differently; an
+// ink limit alone only names pictures.
+void TestJobFile::reducingInkNeedsVersion4()
+{
+    QTemporaryDir dir;
+    batch::Job job = sampleJob(dir.path());
+    job.preset.colour.cmyk = true;
+    job.preset.colour.inkLimit = 300;
+    QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 1);
+    job.preset.colour.reduceInk = true;
+    const QJsonObject json = batch::jobToJson(job, dir.path());
+    QCOMPARE(json.value(u"version").toInt(), 4);
+    QString error;
+    const std::optional<batch::Job> read = batch::jobFromJson(json, dir.path(), &error);
+    QVERIFY2(read, qPrintable(error));
+    QCOMPARE(read->preset.colour, job.preset.colour);
+    // Without CMYK there is nothing to reduce.
+    job.preset.colour.cmyk = false;
     QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 1);
 }
 

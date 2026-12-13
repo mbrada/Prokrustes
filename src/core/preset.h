@@ -7,6 +7,7 @@
 #include "core/contact.h"
 #include "core/fields.h"
 #include "core/grid.h"
+#include "core/ink.h"
 #include "core/layout.h"
 #include "core/photo.h"
 #include "core/poster.h"
@@ -154,6 +155,11 @@ struct ColourSettings
                      // for the default
     RenderingIntent intent = RenderingIntent::RelativeColorimetric;
     bool blackPointCompensation = true;
+    // CMYK: the most ink the press takes, in percent (core/ink.h), kMinInkLimit to
+    // kMaxInkLimit; 0 for the profile's own (render::inkLimit()). Pictures that go into the
+    // PDF unchanged with more are named, or with `reduceInk` brought within it.
+    int inkLimit = 0;
+    bool reduceInk = false;
 
     bool operator==(const ColourSettings &) const = default;
 };
@@ -266,7 +272,9 @@ inline constexpr int kPresetVersion = 1;
 // those that predate "minDpi", the minimum resolution, ignore that.
 // CMYK output adds "colour": {"output": "cmyk", "profile": "fogra39", "intent":
 // "relative", "blackPointCompensation": true}; RGB, the default, leaves it out, so
-// versions that predate it read the preset as they always did.
+// versions that predate it read the preset as they always did. An ink limit of one's own
+// adds "inkLimit": 300 (percent) to it and reducing the ink over it "reduceInk": true;
+// versions that predate them print the pictures as they are.
 // Cells have "gap", between columns and rows, and "rowGap" when the rows differ. A grid's
 // cells may be "placed", as on a sheet of labels: "columns", "rows", "cell" and "firstCell":
 // {"left": "7.21 mm", "top": "15.15 mm"}; versions that predate it refuse them. A grid

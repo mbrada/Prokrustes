@@ -292,6 +292,10 @@ void BatchDialog::finish()
         m_status->setText(counted(static_cast<int>(m_report.softImages.size()),
                                   tr("Done; 1 image has a low resolution."),
                                   tr("Done; %1 images have a low resolution.")));
+    else if (!m_report.inkImages.empty())
+        m_status->setText(counted(static_cast<int>(m_report.inkImages.size()),
+                                  tr("Done; 1 image has more ink than the limit."),
+                                  tr("Done; %1 images have more ink than the limit.")));
     else
         m_status->setText(tr("Done."));
     m_reportView->setPlainText(reportText());
@@ -335,6 +339,7 @@ QString BatchDialog::reportText() const
     };
     list(tr("Not printed:"), report.problems);
     list(tr("Low resolution:"), report.softImages);
+    list(tr("Ink over the limit:"), report.inkImages);
     list(tr("Worth knowing:"), report.notes);
     return lines.join(u'\n');
 }

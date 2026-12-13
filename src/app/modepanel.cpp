@@ -3,6 +3,7 @@
 
 #include "app/modepanel.h"
 
+#include "core/ink.h"
 #include "core/resolution.h"
 
 #include <QComboBox>
@@ -14,7 +15,7 @@
 namespace pk::app {
 namespace {
 
-// A summary names at most this many soft images.
+// A summary names at most this many soft images, or images with too much ink.
 constexpr int kNamedSoftImages = 3;
 
 } // namespace
@@ -235,6 +236,42 @@ QString softImagesNote(const LayoutInput &input, const core::Layout &layout)
     return ModePanel::tr("\nLow resolution, below %1 dpi, so these will look soft: %2")
         .arg(input.softLimit())
         .arg(list);
+}
+
+QString inkNote(const QStringList &names, const std::vector<double> &coverages, int limit,
+                bool reduced)
+{
+    const std::vector<int> over = core::overInkLimit(coverages, limit);
+    if (over.empty())
+        return {};
+    QStringList named;
+    for (int index : over) {
+        if (named.size() == kNamedSoftImages)
+            break;
+        named << ModePanel::tr("%1 (%2 %)")
+                     .arg(names.value(index))
+                     .arg(std::lround(coverages[static_cast<size_t>(index)]));
+    }
+    QString list = named.join(QStringLiteral(", "));
+    const auto count = static_cast<int>(over.size());
+    if (count > kNamedSoftImages)
+        list = ModePanel::tr("%1, … (%2 in all)").arg(list).arg(count);
+    if (reduced)
+        return ModePanel::tr("\nInk reduced to the limit of %1 %: %2").arg(limit).arg(list);
+    return ModePanel::tr("\nMore ink than the limit of %1 %, which may smear or set off in "
+                         "print: %2")
+        .arg(limit)
+        .arg(list);
+}
+
+QString vectorInkNote(const QStringList &names)
+{
+    if (names.isEmpty())
+        return {};
+    QString list = names.mid(0, kNamedSoftImages).join(QStringLiteral(", "));
+    if (names.size() > kNamedSoftImages)
+        list = ModePanel::tr("%1, … (%2 in all)").arg(list).arg(names.size());
+    return ModePanel::tr("\nInk not checked in these, which stay vectors: %1").arg(list);
 }
 
 QString unreadImagesNote(const LayoutInput &input)

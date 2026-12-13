@@ -193,7 +193,7 @@ struct PrintImageCache : std::enable_shared_from_this<PrintImageCache>
         if (static_cast<size_t>(index) < tones.size())
             loaded.image = withTones(loaded.image, tones[static_cast<size_t>(index)]);
         if (convert && !loaded.image.isNull())
-            loaded.image = convert(loaded.image);
+            loaded.image = convert(loaded.image, index);
         if (capacity > 0) {
             recent.push_front({index, loaded, picture.large ? scale : 1.0});
             while (recent.size() > capacity

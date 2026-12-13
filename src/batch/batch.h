@@ -4,7 +4,9 @@
 #pragma once
 
 #include "core/adjust.h"
+#include "core/ink.h"
 #include "core/preset.h"
+#include "render/colour.h"
 
 #include <QMarginsF>
 #include <QString>
@@ -40,6 +42,14 @@ inline constexpr char kDefaultNameTemplate[] = "{name}-{mode}.pdf";
 // taken. The same for batches and the command line.
 core::GridImage layoutImage(const core::LayoutPreset &preset, const BatchImage &image,
                             QString *error = nullptr, BatchOutput output = BatchOutput::PdfFiles);
+
+// The ink maps (core/ink.h) of the pictures at `paths`, each with its tones from `tones`
+// (none beyond them), for a CMYK PDF of `profile`: each read small
+// (render::loadInkSample()) and measured when it goes into the PDF unchanged, an empty map
+// for any other. The same for batches and the command line.
+std::vector<core::InkMap> inkMaps(const QStringList &paths,
+                                  const std::vector<core::ImageTones> &tones,
+                                  const render::OutputProfile &profile);
 
 // The name of the folder the picture at `path` is in: a contact sheet's title, and the name
 // of the files of a layout of several pictures.
@@ -121,6 +131,10 @@ struct BatchReport
     // when that is lower (core::softResolutionLimit()), so they look soft. Not a problem:
     // they are printed all the same.
     std::vector<BatchProblem> softImages;
+    // Pictures of CMYK PDFs that go into them unchanged with more ink than the limit
+    // (render::inkLimit()), which may smear or set off in print; not a problem either. With
+    // ColourSettings::reduceInk they are brought within it, and notes name them instead.
+    std::vector<BatchProblem> inkImages;
     // Worth knowing, and no problem either: photos whose captions leave out the day they
     // were taken, which their files do not say, documents whose margins left out marks
     // (core::missingMarks()), as the window's summary says, and fonts of fields that this

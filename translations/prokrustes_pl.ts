@@ -139,6 +139,14 @@
         <translation>Gotowe; niektóre obrazy mają niską rozdzielczość (%1).</translation>
     </message>
     <message>
+        <source>Done; 1 image has more ink than the limit.</source>
+        <translation>Gotowe; 1 obraz ma większe pokrycie farbą, niż pozwala limit.</translation>
+    </message>
+    <message>
+        <source>Done; %1 images have more ink than the limit.</source>
+        <translation>Gotowe; niektóre obrazy mają większe pokrycie farbą, niż pozwala limit (%1).</translation>
+    </message>
+    <message>
         <source>Done.</source>
         <translation>Gotowe.</translation>
     </message>
@@ -193,6 +201,10 @@
     <message>
         <source>Low resolution:</source>
         <translation>Niska rozdzielczość:</translation>
+    </message>
+    <message>
+        <source>Ink over the limit:</source>
+        <translation>Pokrycie farbą ponad limit:</translation>
     </message>
     <message>
         <source>Worth knowing:</source>
@@ -1013,12 +1025,28 @@ Ostatnie zdjęcie nie ma rewersu: dodaj jego rewers za nim.</translation>
         <translation>%1 × %2 px</translation>
     </message>
     <message>
+        <source>Ink %1 %, reduced to %2 %</source>
+        <translation>Farba %1 %, zmniejszona do %2 %</translation>
+    </message>
+    <message>
+        <source>Ink %1 %, over %2 %</source>
+        <translation>Farba %1 %, ponad %2 %</translation>
+    </message>
+    <message>
         <source>%1 (back)</source>
         <translation>%1 (rewers)</translation>
     </message>
     <message>
         <source>Low resolution, below %1 dpi: it will look soft in print.</source>
         <translation>Niska rozdzielczość, poniżej %1 dpi: na wydruku będzie nieostry.</translation>
+    </message>
+    <message>
+        <source>Ink up to %1 %, over the limit of %2 %: the PDF gets it reduced to the limit.</source>
+        <translation>Pokrycie farbą do %1 %, ponad limit %2 %: w pliku PDF zostanie zmniejszone do limitu.</translation>
+    </message>
+    <message>
+        <source>Ink up to %1 %, over the limit of %2 %: it may smear or set off in print.</source>
+        <translation>Pokrycie farbą do %1 %, ponad limit %2 %: na wydruku może się rozmazywać lub odbijać.</translation>
     </message>
     <message>
         <source>1 image</source>
@@ -1401,6 +1429,18 @@ przy 150 dpi: %5</translation>
         <translation>Zachowuje szczegóły w cieniach, gdy najgłębsza czerń maszyny drukarskiej jest jaśniejsza niż czerń obrazu.</translation>
     </message>
     <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Reduce ink over the limit</source>
+        <translation>Zmniejsz farbę ponad limit</translation>
+    </message>
+    <message>
+        <source>Brings CMYK pictures with more ink than the limit within it through the profile, keeping their black. Pictures within the limit keep their inks exactly.</source>
+        <translation>Sprowadza obrazy CMYK z większym pokryciem farbą, niż pozwala limit, do limitu przez profil, zachowując ich czerń. Obrazy w limicie zachowują swoje farby dokładnie.</translation>
+    </message>
+    <message>
         <source>PDF colour</source>
         <translation>Kolory w PDF</translation>
     </message>
@@ -1413,6 +1453,10 @@ przy 150 dpi: %5</translation>
         <translation>Metoda konwersji:</translation>
     </message>
     <message>
+        <source>Ink limit:</source>
+        <translation>Limit farby:</translation>
+    </message>
+    <message>
         <source>CMYK Profile</source>
         <translation>Profil CMYK</translation>
     </message>
@@ -1423,6 +1467,10 @@ przy 150 dpi: %5</translation>
     <message>
         <source>%1 cannot be used: %2</source>
         <translation>Nie można użyć pliku %1: %2</translation>
+    </message>
+    <message>
+        <source>The most ink the press takes: cyan, magenta, yellow and black added up. CMYK pictures that go into the PDF unchanged with more are marked in the image list and named in the summary. %1 allows %2 %, the default; pictures converted to CMYK never get more than the profile allows, so for a lower limit ask the print shop for a profile made for it.</source>
+        <translation>Największe całkowite pokrycie farbą, jakie przyjmie maszyna drukarska: cyjan, magenta, żółty i czarny razem. Obrazy CMYK, które trafiają do pliku PDF bez zmian i mają go więcej, są oznaczane na liście obrazów i wymieniane w podsumowaniu. %1 pozwala na %2 %, wartość domyślną; obrazy przeliczane na CMYK nigdy nie dostają więcej, niż pozwala profil, więc dla niższego limitu poproś drukarnię o profil przygotowany dla niego.</translation>
     </message>
     <message>
         <source>No soft proof: %1</source>
@@ -1758,6 +1806,28 @@ Numeracja od %1 do %2.</translation>
     <message>
         <source>Vector drawing, sharp at any size</source>
         <translation>Rysunek wektorowy, ostry w każdym rozmiarze</translation>
+    </message>
+    <message>
+        <source>%1 (%2 %)</source>
+        <translation>%1 (%2 %)</translation>
+    </message>
+    <message>
+        <source>
+Ink reduced to the limit of %1 %: %2</source>
+        <translation>
+Pokrycie farbą zmniejszone do limitu %1 %: %2</translation>
+    </message>
+    <message>
+        <source>
+More ink than the limit of %1 %, which may smear or set off in print: %2</source>
+        <translation>
+Pokrycie farbą ponad limit %1 %, na wydruku może się rozmazywać lub odbijać: %2</translation>
+    </message>
+    <message>
+        <source>
+Ink not checked in these, which stay vectors: %1</source>
+        <translation>
+Pokrycie farbą niesprawdzone w tych, które pozostają wektorowe: %1</translation>
     </message>
     <message>
         <source>Top left</source>
@@ -2127,6 +2197,14 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     <message>
         <source>The font “%1” is not on this computer: its fields are printed in a default font.</source>
         <translation>Czcionki „%1” nie ma na tym komputerze: jej pola są drukowane czcionką domyślną.</translation>
+    </message>
+    <message>
+        <source>Its ink, up to %1 %, is reduced to the limit of %2 %.</source>
+        <translation>Jego pokrycie farbą, do %1 %, zostanie zmniejszone do limitu %2 %.</translation>
+    </message>
+    <message>
+        <source>Ink up to %1 %, over the limit of %2 %: it may smear or set off in print.</source>
+        <translation>Pokrycie farbą do %1 %, ponad limit %2 %: na wydruku może się rozmazywać lub odbijać.</translation>
     </message>
     <message>
         <source>The image cannot be read.</source>

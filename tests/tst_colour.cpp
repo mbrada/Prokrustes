@@ -1,11 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Miloslav Brada <email@miloslavbrada.cz>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "core/ink.h"
+#include "core/units.h"
 #include "render/colour.h"
+#include "render/ink.h"
 #include "render/printimages.h"
 
 #include <QColorSpace>
 #include <QFile>
+#include <QImageWriter>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -75,6 +79,56 @@ QImage cmykImage(Cmyk values, const QColorSpace &space = {})
     return image;
 }
 
+// The ink of a CMYK pixel, in percent.
+double inkOf(const Cmyk &pixel)
+{
+    return (pixel[0] + pixel[1] + pixel[2] + pixel[3]) * 100.0 / 255.0;
+}
+
+// The most ink of any pixel of a CMYK picture, in percent.
+double mostInk(const QImage &cmyk)
+{
+    double most = 0.0;
+    for (int y = 0; y < cmyk.height(); ++y) {
+        for (int x = 0; x < cmyk.width(); ++x)
+            most = std::max(most, inkOf(cmykAt(cmyk, x, y)));
+    }
+    return most;
+}
+
+// A CMYK picture of `size` in `background`, with `block` (in pixels) in `ink`.
+QImage cmykPicture(QSize size, Cmyk background, const QRect &block = {},
+                   Cmyk ink = {255, 255, 255, 255})
+{
+    QImage image(size, QImage::Format_CMYK8888);
+    for (int y = 0; y < image.height(); ++y) {
+        uchar *pixel = image.scanLine(y);
+        for (int x = 0; x < image.width(); ++x, pixel += 4) {
+            const Cmyk &values = block.contains(x, y) ? ink : background;
+            for (int i = 0; i < 4; ++i)
+                pixel[i] = static_cast<uchar>(values[static_cast<size_t>(i)]);
+        }
+    }
+    return image;
+}
+
+// A layout of the pictures 0 to count - 1, each whole in a trim of `side` millimetres.
+core::Layout picturesLayout(int count, double side)
+{
+    core::Layout layout;
+    core::Sheet sheet;
+    sheet.size = QSizeF(core::mmToPt(1000.0), core::mmToPt(1000.0));
+    for (int i = 0; i < count; ++i) {
+        core::Placement placement;
+        placement.image = i;
+        placement.source = QRectF(0, 0, 1, 1);
+        placement.trim = QRectF(0, 0, core::mmToPt(side), core::mmToPt(side * 0.6));
+        sheet.placements.push_back(placement);
+    }
+    layout.sheets.push_back(sheet);
+    return layout;
+}
+
 } // namespace
 
 class TestColour : public QObject
@@ -98,6 +152,14 @@ private slots:
     void proofs();
     void marksColoursOutOfGamut();
     void printImagesConvert();
+    void profilesKnowTheirInkLimit();
+    void convertedPicturesKeepWithinTheLimit();
+    void picturesThatPassUnchanged();
+    void reducesInk();
+    void measuresInk();
+    void isolatedPixelsDoNotCount();
+    void loadsInkSamples();
+    void printImagesReduceInk();
 };
 
 void TestColour::builtInProfiles()
@@ -386,7 +448,7 @@ void TestColour::printImagesConvert()
     const ColourConverter converter{CmykSettings{}};
     int conversions = 0;
     const render::PartSource images = render::printImages(
-        {sample}, layout, 300, 2, [&](const QImage &image) {
+        {sample}, layout, 300, 2, [&](const QImage &image, int) {
             ++conversions;
             return converter.toCmyk(image);
         });
@@ -397,6 +459,190 @@ void TestColour::printImagesConvert()
     core::Placement other = placement;
     other.image = 1;
     QVERIFY(images(other).image.isNull());
+}
+
+void TestColour::profilesKnowTheirInkLimit()
+{
+    QCOMPARE(render::defaultOutputProfile().inkLimit, 330);
+    QCOMPARE(uncoated().inkLimit, 300);
+    // A profile from a file the same.
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("uncoated.icc"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(uncoated().icc);
+    file.close();
+    const std::optional<render::OutputProfile> profile = render::readOutputProfile(path);
+    QVERIFY(profile);
+    QCOMPARE(profile->inkLimit, 300);
+    // The settings' own limit, or the profile's.
+    core::ColourSettings colour;
+    QCOMPARE(render::inkLimit(colour, uncoated()), 300);
+    colour.inkLimit = 280;
+    QCOMPARE(render::inkLimit(colour, uncoated()), 280);
+}
+
+void TestColour::convertedPicturesKeepWithinTheLimit()
+{
+    // Screen colours from black to white, the darkest ones the heaviest in ink.
+    QImage colours(64, 64, QImage::Format_RGB32);
+    for (int y = 0; y < colours.height(); ++y) {
+        for (int x = 0; x < colours.width(); ++x)
+            colours.setPixel(x, y, qRgb((x % 8) * 36, (x / 8) * 36, y * 4));
+    }
+    colours.setPixel(0, 0, qRgb(0, 0, 0));
+    for (const render::OutputProfile &profile : render::builtInProfiles()) {
+        for (RenderingIntent intent :
+             {RenderingIntent::Perceptual, RenderingIntent::RelativeColorimetric,
+              RenderingIntent::Saturation, RenderingIntent::AbsoluteColorimetric}) {
+            for (bool blackPoint : {true, false}) {
+                const ColourConverter converter(CmykSettings{profile, intent, blackPoint});
+                const QImage converted = converter.toCmyk(colours);
+                const double most = mostInk(converted);
+                QVERIFY2(!core::isOverInkLimit(most, profile.inkLimit),
+                         qPrintable(QStringLiteral("%1: %2 %").arg(profile.key).arg(most)));
+                // Black is heavy, but no heavier.
+                QVERIFY(inkOf(cmykAt(converted)) > profile.inkLimit - 50);
+            }
+        }
+    }
+}
+
+void TestColour::picturesThatPassUnchanged()
+{
+    const render::OutputProfile &coated = render::defaultOutputProfile();
+    QVERIFY(render::passesUnchanged(cmykImage({10, 20, 30, 40}), coated));
+    QVERIFY(render::passesUnchanged(
+        cmykImage({10, 20, 30, 40}, QColorSpace::fromIccProfile(coated.icc)), coated));
+    QVERIFY(!render::passesUnchanged(
+        cmykImage({10, 20, 30, 40}, QColorSpace::fromIccProfile(uncoated().icc)), coated));
+    QVERIFY(!render::passesUnchanged(solid(Qt::black), coated));
+    QVERIFY(!render::passesUnchanged(QImage(), coated));
+}
+
+void TestColour::reducesInk()
+{
+    const ColourConverter converter{CmykSettings{}};
+    // All four inks in full come down to the profile's own limit or below.
+    const QImage full = cmykImage({255, 255, 255, 255});
+    const QImage reduced = converter.reduceInk(full, 330);
+    QCOMPARE(reduced.format(), QImage::Format_CMYK8888);
+    QCOMPARE(reduced.size(), full.size());
+    QVERIFY(!reduced.colorSpace().isValid());
+    QVERIFY(!core::isOverInkLimit(inkOf(cmykAt(reduced)), 330));
+    // Still a deep black, with plenty of black ink.
+    QVERIFY(inkOf(cmykAt(reduced)) > 280.0);
+    QVERIFY(cmykAt(reduced)[3] > 200);
+    // Black text stays black ink alone.
+    QCOMPARE(cmykAt(converter.reduceInk(cmykImage({0, 0, 0, 255}), 330)), (Cmyk{0, 0, 0, 255}));
+    // Colours within the limit keep their inks, near enough.
+    QVERIFY(largestDifference(cmykAt(converter.reduceInk(cmykImage({51, 77, 102, 26}), 330)),
+                              Cmyk{51, 77, 102, 26})
+            <= 2);
+    QVERIFY(largestDifference(cmykAt(converter.reduceInk(cmykImage({0, 0, 0, 0}), 330)),
+                              Cmyk{0, 0, 0, 0})
+            <= 1);
+    // A limit below the profile's own: less cyan, magenta and yellow on top.
+    const Cmyk lower = cmykAt(converter.reduceInk(full, 260));
+    QVERIFY(inkOf(lower) <= 260.0);
+    QVERIFY(inkOf(lower) > 255.0);
+    QVERIFY(lower[3] > 200);
+    // A picture with a profile of its own is in the output profile as well.
+    const QImage tagged = cmykImage({255, 255, 255, 255},
+                                    QColorSpace::fromIccProfile(render::defaultOutputProfile().icc));
+    QVERIFY(!core::isOverInkLimit(inkOf(cmykAt(converter.reduceInk(tagged, 330))), 330));
+    // Other pictures, and no converter, leave it as it is.
+    QCOMPARE(converter.reduceInk(solid(Qt::black), 330), solid(Qt::black));
+    QCOMPARE(ColourConverter().reduceInk(full, 330), full);
+}
+
+void TestColour::measuresInk()
+{
+    const QImage picture =
+        cmykPicture(QSize(4, 2), {51, 51, 0, 0}, QRect(1, 0, 1, 1), {255, 255, 255, 255});
+    const core::InkMap map = render::inkMap(picture);
+    QCOMPARE(map.width(), 4);
+    QCOMPARE(map.height(), 2);
+    QVERIFY(qAbs(map.at(0, 0) - 40.0) < 1e-3);
+    QVERIFY(qAbs(map.at(1, 0) - 400.0) < 1e-3);
+    QVERIFY(render::inkMap(solid(Qt::black)).isEmpty());
+    QVERIFY(render::inkMap(QImage()).isEmpty());
+
+    // Only pictures that go into the PDF unchanged are measured, with their tones.
+    const render::OutputProfile &coated = render::defaultOutputProfile();
+    QVERIFY(qAbs(render::inkMap(picture, {}, coated).at(1, 0) - 400.0) < 1e-3);
+    QVERIFY(render::inkMap(solid(Qt::black), {}, coated).isEmpty());
+    QImage converted = picture;
+    converted.setColorSpace(QColorSpace::fromIccProfile(uncoated().icc));
+    QVERIFY(render::inkMap(converted, {}, coated).isEmpty());
+    core::ImageTones lighter;
+    lighter.brightness = 50;
+    QVERIFY(render::inkMap(picture, lighter, coated).at(1, 0) < 300.0f);
+}
+
+void TestColour::isolatedPixelsDoNotCount()
+{
+    // 384 × 256 pixels printed 100 mm wide: a millimetre is about 4 pixels.
+    const core::Layout layout = picturesLayout(1, 100.0);
+    const QImage speck = cmykPicture(QSize(384, 256), {80, 60, 60, 40}, QRect(100, 100, 1, 1));
+    const double speckInk =
+        core::imageCoverages(layout, {render::inkMap(speck)}).front();
+    QVERIFY2(!core::isOverInkLimit(speckInk, 330), qPrintable(QString::number(speckInk)));
+    // A rich black area the size of a fingernail does count.
+    const QImage area = cmykPicture(QSize(384, 256), {80, 60, 60, 40}, QRect(100, 100, 40, 40));
+    const double areaInk = core::imageCoverages(layout, {render::inkMap(area)}).front();
+    QVERIFY(qAbs(areaInk - 400.0) < 1e-3);
+    // A line half a millimetre wide does not: thin lines do not soak the paper.
+    const QImage line = cmykPicture(QSize(384, 256), {0, 0, 0, 0}, QRect(0, 120, 384, 2));
+    const double lineInk = core::imageCoverages(layout, {render::inkMap(line)}).front();
+    QVERIFY2(!core::isOverInkLimit(lineInk, 300), qPrintable(QString::number(lineInk)));
+}
+
+void TestColour::loadsInkSamples()
+{
+    QTemporaryDir dir;
+    const QString cmyk = dir.filePath(QStringLiteral("rich.jpg"));
+    QImageWriter writer(cmyk, "jpeg");
+    QVERIFY(writer.write(cmykPicture(QSize(1000, 600), {255, 255, 255, 255})));
+    const QImage sample = render::loadInkSample(cmyk);
+    QCOMPARE(sample.format(), QImage::Format_CMYK8888);
+    QCOMPARE(sample.size(), QSize(384, 230));
+    QVERIFY(qAbs(render::inkMap(sample).at(100, 100) - 400.0) < 1.0);
+
+    const QString rgb = dir.filePath(QStringLiteral("screen.png"));
+    QVERIFY(solid(Qt::black).save(rgb));
+    QVERIFY(render::loadInkSample(rgb).isNull());
+    QVERIFY(render::loadInkSample(dir.filePath(QStringLiteral("missing.jpg"))).isNull());
+}
+
+void TestColour::printImagesReduceInk()
+{
+    QTemporaryDir dir;
+    const QString first = dir.filePath(QStringLiteral("first.jpg"));
+    const QString second = dir.filePath(QStringLiteral("second.jpg"));
+    const QImage rich = cmykPicture(QSize(300, 200), {255, 255, 255, 255});
+    QVERIFY(rich.save(first, "jpeg"));
+    QVERIFY(rich.save(second, "jpeg"));
+    const core::Layout layout = picturesLayout(2, 50.0);
+    const ColourConverter converter{CmykSettings{}};
+    const render::ImageConversion reduce = render::cmykConversion(converter, {0}, 330);
+    int conversions = 0;
+    const render::PartSource images = render::printImages(
+        {first, second}, layout, 300, 2, [&](const QImage &image, int index) {
+            ++conversions;
+            return reduce(image, index);
+        });
+    const core::Placement &a = layout.sheets[0].placements[0];
+    const core::Placement &b = layout.sheets[0].placements[1];
+    const QImage reduced = images(a).image;
+    QCOMPARE(reduced.format(), QImage::Format_CMYK8888);
+    QVERIFY(!core::isOverInkLimit(mostInk(reduced), 330));
+    // The other keeps every ink in full.
+    const QImage kept = images(b).image;
+    QCOMPARE(cmykAt(kept, 10, 10), (Cmyk{255, 255, 255, 255}));
+    // Each is converted once, and the cache keeps the result.
+    QCOMPARE(images(a).image, reduced);
+    QCOMPARE(conversions, 2);
 }
 
 QTEST_GUILESS_MAIN(TestColour)

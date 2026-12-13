@@ -196,7 +196,7 @@ void TestImageIo::printImagesGetTheirTones()
     const QString first = writeImage(QStringLiteral("tones-a.png"), QSize(20, 10), "png");
     const QString second = writeImage(QStringLiteral("tones-b.png"), QSize(20, 10), "png");
     pk::core::Layout layout;
-    const pk::render::ImageConversion convert = [](const QImage &image) {
+    const pk::render::ImageConversion convert = [](const QImage &image, int) {
         QImage converted = image.convertToFormat(QImage::Format_RGB32);
         converted.setText(QStringLiteral("converted"), QStringLiteral("yes"));
         return converted;

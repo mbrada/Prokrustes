@@ -23,8 +23,9 @@ struct Job
 };
 
 // The newest format version this Prokrustes reads. Version 2 added rotations other than
-// quarter turns and the tones, version 3 the data file, version 4 the saturation and a
-// grid's placed cells (core::GridCells::Placed, as on a sheet of labels). A job is
+// quarter turns and the tones, version 3 the data file, version 4 the saturation, a grid's
+// placed cells (core::GridCells::Placed, as on a sheet of labels) and the reduction of ink
+// over the limit of a CMYK PDF (the preset's "reduceInk"). A job is
 // written as the lowest version that holds all it uses, so that older versions open it
 // whenever they can: version 1, which version 0.1 opens, when it uses none of them.
 inline constexpr int kJobVersion = 4;

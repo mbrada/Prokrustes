@@ -5,6 +5,7 @@
 
 #include "core/adjust.h"
 #include "render/imageio.h"
+#include "render/ink.h"
 
 #include <QDate>
 #include <QImage>
@@ -41,6 +42,9 @@ struct ImageEntry
     // What it prints at in the window's layout; 0 when it does not print, or prints as
     // vectors
     double dpi = 0.0;
+    // The most ink it lays down in the window's layout, in percent, when it goes into a CMYK
+    // PDF unchanged (core/ink.h); 0 when that is not checked.
+    double ink = 0.0;
     bool back = false; // the window's layout prints it on backs
     QDate taken; // the day the photo was taken, from its EXIF data; invalid when unknown
 
@@ -128,12 +132,19 @@ public:
     // print or prints as vectors), and the limit below which it prints soft: the list shows
     // the resolution, and a warning on the icons of soft images. changed() does not follow.
     void setResolutions(const std::vector<double> &dpi, int softLimit);
+    // The most ink each image lays down in a CMYK PDF, by index (0, or no entry, for one
+    // not checked), the limit and whether the PDF brings those over it within it: the list
+    // shows the ink of those over it, and a warning on their icons unless the PDF brings
+    // them within it.
+    // changed() does not follow.
+    void setInkCoverages(const std::vector<double> &coverages, int limit, bool reduced);
     // The images, by index, that the window's layout prints on backs: the list says so
     // after their names. changed() does not follow.
     void setBackImages(const std::vector<int> &indices);
 
-    // Thumbnails are at most this many pixels on their longer side.
-    static constexpr int kThumbnailSide = 384;
+    // Thumbnails are at most this many pixels on their longer side: the size the ink of
+    // CMYK pictures is measured at, so the window measures the thumbnails.
+    static constexpr int kThumbnailSide = render::kInkSampleSide;
 
 signals:
     void changed();                // images added, removed, moved, read or adjusted
@@ -161,6 +172,8 @@ private:
     ImageListState m_beforeMove;         // while the user drags an image
     int m_nextId = 0;
     int m_softLimit = 0;
+    int m_inkLimit = 0;
+    bool m_inkReduced = false;
 };
 
 } // namespace pk::app

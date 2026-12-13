@@ -20,6 +20,7 @@
 #include "core/units.h"
 #include "render/colour.h"
 #include "render/imageio.h"
+#include "render/ink.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
 
@@ -196,6 +197,17 @@ struct Options
         QStringLiteral("intent"));
     QCommandLineOption noBlackPoint = makeOption(
         QStringLiteral("no-bpc"), QStringLiteral("CMYK: without black point compensation."));
+    QCommandLineOption inkLimit = makeOption(
+        QStringLiteral("ink-limit"),
+        QStringLiteral("CMYK: the most ink the press takes, cyan, magenta, yellow and black "
+                       "added up, 100 to 400 % (default: the profile's own, 330 for fogra39, "
+                       "300 for fogra47). Pictures that go into the PDF as CMYK unchanged "
+                       "with more get a warning. batch: replaces the preset's."),
+        QStringLiteral("percent"));
+    QCommandLineOption reduceInk = makeOption(
+        QStringLiteral("reduce-ink"),
+        QStringLiteral("CMYK: bring pictures over the ink limit within it through the "
+                       "profile, keeping their black; the others keep their inks."));
     // poster
     QCommandLineOption width = makeOption(
         QStringLiteral("width"),
@@ -403,7 +415,7 @@ struct Options
     {
         return {output, paper,  margin, orientation, rotate, crop, brightness, contrast, gamma,
                 saturation, noMarks, bleed, dpi,
-                minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
+                minDpi, sheets, cmyk,   profile, intent, noBlackPoint, inkLimit, reduceInk,
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
                 registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, labels,
                 mixed,
@@ -539,8 +551,8 @@ std::optional<int> dpiValue(const QCommandLineParser &parser, const QCommandLine
     return value;
 }
 
-// Applies --cmyk, --profile, --intent and --no-bpc to `colour`; false after reporting an
-// error.
+// Applies --cmyk, --profile, --intent, --no-bpc, --ink-limit and --reduce-ink to `colour`;
+// false after reporting an error.
 bool readColour(const QCommandLineParser &parser, const Options &options,
                 core::ColourSettings &colour)
 {
@@ -569,7 +581,25 @@ bool readColour(const QCommandLineParser &parser, const Options &options,
     }
     if (parser.isSet(options.noBlackPoint))
         colour.blackPointCompensation = false;
-    for (const QCommandLineOption *option : {&options.intent, &options.noBlackPoint}) {
+    if (parser.isSet(options.inkLimit)) {
+        // "300" or "300%".
+        QString text = parser.value(options.inkLimit).trimmed();
+        if (text.endsWith(u'%'))
+            text = text.chopped(1).trimmed();
+        bool ok = false;
+        const int limit = text.toInt(&ok);
+        if (!ok || limit < core::kMinInkLimit || limit > core::kMaxInkLimit) {
+            fail(QStringLiteral("%1 needs a whole number from %2 to %3: %4")
+                     .arg(optionName(options.inkLimit), QString::number(core::kMinInkLimit),
+                          QString::number(core::kMaxInkLimit), parser.value(options.inkLimit)));
+            return false;
+        }
+        colour.inkLimit = limit;
+    }
+    if (parser.isSet(options.reduceInk))
+        colour.reduceInk = true;
+    for (const QCommandLineOption *option :
+         {&options.intent, &options.noBlackPoint, &options.inkLimit, &options.reduceInk}) {
         if (!colour.cmyk && parser.isSet(*option)) {
             fail(QStringLiteral("%1 applies to CMYK PDFs: add --cmyk").arg(optionName(*option)));
             return false;
@@ -950,37 +980,82 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
     return job;
 }
 
+// The pictures of a CMYK PDF with more ink than the limit, as write() found them.
+struct InkCheck
+{
+    // By the index placements call them: the images, then the data's pictures.
+    std::vector<double> coverages; // percent; 0 for pictures not measured
+    std::vector<int> over;         // those over `limit`
+    int limit = 0;
+    bool reduced = false; // brought within the limit (--reduce-ink)
+};
+
 // Writes the PDF, each image loaded only as large as the print resolution needs and
-// converted to CMYK for a CMYK PDF.
-bool write(const Job &job, const core::Layout &whole)
+// converted to CMYK for a CMYK PDF, those over the ink limit reduced with --reduce-ink.
+// What the ink check found, or nullopt after reporting an error.
+std::optional<InkCheck> write(const Job &job, const core::Layout &whole)
 {
     QString error;
     const std::optional<std::vector<int>> sheets =
         core::parseSheetRange(job.sheets, whole, &error);
     if (!sheets) {
         fail(QStringLiteral("--sheets: %1").arg(error));
-        return false;
+        return std::nullopt;
     }
     const core::Layout layout = core::selectSheets(whole, *sheets);
     const std::optional<render::ColourConverter> cmyk =
         render::pdfConverter(job.preset.colour, &error);
     if (!cmyk) {
         fail(error);
-        return false;
+        return std::nullopt;
     }
     // Every picture gets the tones of the command line; the data's pictures, which come
     // after them, none.
+    const QStringList paths = job.imagePaths + job.data.picturePaths;
     std::vector<core::ImageTones> tones(static_cast<size_t>(job.imagePaths.size()),
                                         job.adjust.tones);
-    tones.resize(tones.size() + static_cast<size_t>(job.data.picturePaths.size()));
-    const render::PartSource images =
-        render::printImages(job.imagePaths + job.data.picturePaths, layout, job.preset.printDpi,
-                            2, render::cmykConversion(*cmyk), tones);
+    tones.resize(static_cast<size_t>(paths.size()));
+    InkCheck ink;
+    if (cmyk->isValid()) {
+        const render::OutputProfile &profile = cmyk->settings().profile;
+        ink.limit = render::inkLimit(job.preset.colour, profile);
+        ink.coverages = core::imageCoverages(layout, batch::inkMaps(paths, tones, profile));
+        ink.over = core::overInkLimit(ink.coverages, ink.limit);
+        ink.reduced = job.preset.colour.reduceInk;
+    }
+    const render::PartSource images = render::printImages(
+        paths, layout, job.preset.printDpi, 2,
+        render::cmykConversion(*cmyk, ink.reduced ? ink.over : std::vector<int>(), ink.limit),
+        tones);
     if (!render::exportPdf(job.output, layout, images, *cmyk, &error)) {
         fail(QStringLiteral("cannot write %1: %2").arg(native(job.output), error));
-        return false;
+        return std::nullopt;
     }
-    return true;
+    return ink;
+}
+
+// Warns about each picture of a CMYK PDF with more ink than the limit, or notes that its
+// ink was reduced.
+void warnAboutInk(const Job &job, const InkCheck &ink)
+{
+    const QStringList paths = job.imagePaths + job.data.picturePaths;
+    for (int index : ink.over) {
+        const long coverage = std::lround(ink.coverages[static_cast<size_t>(index)]);
+        if (ink.reduced) {
+            out() << QStringLiteral("note: the ink of %1, up to %2 %, is reduced to the limit "
+                                    "of %3 %")
+                         .arg(native(paths.value(index)))
+                         .arg(coverage)
+                         .arg(ink.limit)
+                  << Qt::endl;
+        } else {
+            warn(QStringLiteral("%1 has up to %2 % ink, over the limit of %3 %: it may smear "
+                                "or set off in print; --reduce-ink brings it within")
+                     .arg(native(paths.value(index)))
+                     .arg(coverage)
+                     .arg(ink.limit));
+        }
+    }
 }
 
 // Says which sheets of `layout` went into the PDF when --sheets left some out, and warns
@@ -1111,7 +1186,8 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
     if (!plan.isValid())
         return fail(plan.error);
     const core::Layout layout = core::presetLayout(job.preset, {job.image});
-    if (!write(job, layout))
+    const std::optional<InkCheck> ink = write(job, layout);
+    if (!ink)
         return 1;
 
     const double dpi = core::imageResolutions(layout, {job.image}, job.preset.printDpi).front();
@@ -1131,6 +1207,7 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
               << Qt::endl;
     }
     noteSheets(job, layout);
+    warnAboutInk(job, *ink);
     warnIfSoft(job, dpi);
     noteMissingMarks(layout, job.preset);
 
@@ -1185,7 +1262,8 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
     const core::Layout layout = core::presetLayout(job.preset, {job.image}, {}, job.data.pieces);
     if (!layout.isValid())
         return fail(layout.error);
-    if (!write(job, layout))
+    const std::optional<InkCheck> ink = write(job, layout);
+    if (!ink)
         return 1;
 
     const double dpi = core::imageResolutions(layout, {job.image}, job.preset.printDpi).front();
@@ -1204,6 +1282,7 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
           << Qt::endl;
     warnAboutFonts(job.preset);
     noteSheets(job, layout);
+    warnAboutInk(job, *ink);
     warnIfSoft(job, dpi);
     warnAboutUndatedPhotos(layout, {job.image}, job.preset);
     noteMissingMarks(layout, job.preset);
@@ -1458,7 +1537,8 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     const core::Layout layout = core::presetLayout(job.preset, images, {}, job.data.pieces);
     if (!layout.isValid())
         return fail(layout.error);
-    if (!write(job, layout))
+    const std::optional<InkCheck> ink = write(job, layout);
+    if (!ink)
         return 1;
 
     const std::vector<double> dpi = core::imageResolutions(layout, pictures, job.preset.printDpi);
@@ -1502,6 +1582,7 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     if (core::lastBackMissing(static_cast<int>(images.size()), grid.backs.images))
         warn(QStringLiteral("the last image has no back: add its back after it"));
     noteSheets(job, layout);
+    warnAboutInk(job, *ink);
     warnAboutSoftImages(job, dpi);
     warnAboutUndatedPhotos(layout, images, job.preset);
     noteMissingMarks(layout, job.preset);
@@ -1526,7 +1607,8 @@ int runContact(const QCommandLineParser &parser, const Options &options, Job job
     // The folder the photos come from, unless told otherwise.
     const core::Layout layout =
         core::presetLayout(job.preset, images, batch::folderName(job.imagePaths.constFirst()));
-    if (!write(job, layout))
+    const std::optional<InkCheck> ink = write(job, layout);
+    if (!ink)
         return 1;
 
     out() << QStringLiteral("%1 × %2 photos per sheet on %3 %4: %5 on %6 -> %7")
@@ -1537,6 +1619,7 @@ int runContact(const QCommandLineParser &parser, const Options &options, Job job
                       counted(layout.sheetCount(), "sheet", "sheets"), native(job.output))
           << Qt::endl;
     noteSheets(job, layout);
+    warnAboutInk(job, *ink);
     return 0;
 }
 
@@ -1593,7 +1676,8 @@ int runBooklet(const QCommandLineParser &parser, const Options &options, Job job
     const core::Layout layout = core::presetLayout(job.preset, images);
     if (!layout.isValid())
         return fail(layout.error);
-    if (!write(job, layout))
+    const std::optional<InkCheck> ink = write(job, layout);
+    if (!ink)
         return 1;
 
     const std::vector<double> dpi = core::imageResolutions(layout, images, job.preset.printDpi);
@@ -1630,6 +1714,7 @@ int runBooklet(const QCommandLineParser &parser, const Options &options, Job job
                  .arg(native(job.imagePaths[index])));
     }
     noteSheets(job, layout);
+    warnAboutInk(job, *ink);
     warnAboutSoftImages(job, dpi);
     noteMissingMarks(layout, job.preset);
     return 0;
@@ -1792,7 +1877,7 @@ int runBatchCommand(const QCommandLineParser &parser, const Options &options,
                    ? problem.message
                    : QStringLiteral("%1: %2").arg(native(problem.path), problem.message);
     };
-    for (const auto &entries : {report.problems, report.softImages}) {
+    for (const auto &entries : {report.problems, report.softImages, report.inkImages}) {
         for (const batch::BatchProblem &problem : entries)
             warn(text(problem));
     }
@@ -1861,7 +1946,8 @@ int main(int argc, char *argv[])
         "take several images; a folder stands for the images in it. A PDF stands for each\n"
         "of its pages, cards.pdf#page=2 for one; PDF pages and SVG drawings print sharp\n"
         "at any size. PDFs are RGB unless --cmyk or --profile asks for CMYK (PDF/X-4)\n"
-        "for a press.\n"
+        "for a press; CMYK pictures that go into it unchanged get a warning when they\n"
+        "have more ink than the press takes, which --reduce-ink brings within the limit.\n"
         "Lengths take a unit: mm (default), cm, in or pt; a decimal comma works too.\n\n"
         "Variable data: a preset saved in the window may hold text fields for every\n"
         "card of a grid or sheet of a photo (grid and photo take them with --fields,\n"

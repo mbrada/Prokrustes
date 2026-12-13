@@ -4,6 +4,7 @@
 #include "app/imagelist.h"
 
 #include "app/actionicon.h"
+#include "core/ink.h"
 #include "core/resolution.h"
 
 #include <QAction>
@@ -28,13 +29,14 @@
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace pk::app {
 namespace {
 
 constexpr int kIconSide = 64;
-constexpr int kBadgeSide = 24; // the warning on the icon of a soft image
+constexpr int kBadgeSide = 24; // the warning on the icon of a soft image, or one with too much ink
 constexpr int kIdRole = Qt::UserRole;
 
 bool hasFiles(const QMimeData *mime)
@@ -414,6 +416,22 @@ void ImageList::setResolutions(const std::vector<double> &dpi, int softLimit)
     }
 }
 
+void ImageList::setInkCoverages(const std::vector<double> &coverages, int limit, bool reduced)
+{
+    const bool limitChanged = limit != m_inkLimit || reduced != m_inkReduced;
+    m_inkLimit = limit;
+    m_inkReduced = reduced;
+    for (int i = 0; i < count(); ++i) {
+        ImageEntry *image = entryById(idAt(i));
+        const double value =
+            static_cast<size_t>(i) < coverages.size() ? coverages[static_cast<size_t>(i)] : 0.0;
+        if (!image || (image->ink == value && !limitChanged))
+            continue;
+        image->ink = value;
+        updateItem(i);
+    }
+}
+
 void ImageList::setBackImages(const std::vector<int> &indices)
 {
     for (int i = 0; i < count(); ++i) {
@@ -455,6 +473,7 @@ void ImageList::updateItem(int index)
     if (!item || !image)
         return;
     const bool soft = image->isReady() && core::isSoft(image->dpi, m_softLimit);
+    const bool inky = image->isReady() && core::isOverInkLimit(image->ink, m_inkLimit);
     QString detail;
     if (image->loading)
         detail = tr("Reading…");
@@ -471,18 +490,34 @@ void ImageList::updateItem(int index)
                      .arg(image->dpi, 0, 'f', 0);
     else
         detail = tr("%1 × %2 px").arg(image->pixels.width()).arg(image->pixels.height());
+    // Too much ink gets a line of its own, which the list's width leaves room for.
+    const long ink = std::lround(image->ink);
+    if (inky && m_inkReduced)
+        detail += u'\n' + tr("Ink %1 %, reduced to %2 %").arg(ink).arg(m_inkLimit);
+    else if (inky)
+        detail += u'\n' + tr("Ink %1 %, over %2 %").arg(ink).arg(m_inkLimit);
     const QString name = render::sourceName(image->path);
     item->setText((image->back ? tr("%1 (back)").arg(name) : name) + u'\n' + detail);
     QString tip = QDir::toNativeSeparators(image->path);
     if (!image->error.isEmpty())
         tip += u'\n' + image->error;
-    const QString softText =
-        soft ? tr("Low resolution, below %1 dpi: it will look soft in print.").arg(m_softLimit)
-             : QString();
+    QStringList warnings;
     if (soft)
-        tip += u'\n' + softText;
+        warnings << tr("Low resolution, below %1 dpi: it will look soft in print.").arg(m_softLimit);
+    if (inky && m_inkReduced)
+        warnings << tr("Ink up to %1 %, over the limit of %2 %: the PDF gets it reduced to the "
+                       "limit.")
+                        .arg(ink)
+                        .arg(m_inkLimit);
+    else if (inky)
+        warnings << tr("Ink up to %1 %, over the limit of %2 %: it may smear or set off in "
+                       "print.")
+                        .arg(ink)
+                        .arg(m_inkLimit);
+    for (const QString &warning : warnings)
+        tip += u'\n' + warning;
     item->setToolTip(tip);
-    item->setData(Qt::AccessibleDescriptionRole, softText);
+    item->setData(Qt::AccessibleDescriptionRole, warnings.join(u' '));
 
     // The icon shows the turns, so the list says which way each photo will print.
     QImage icon = image->thumbnail;
@@ -491,7 +526,7 @@ void ImageList::updateItem(int index)
         if (image->adjust.quarterTurns != 0)
             icon = icon.transformed(QTransform().rotate(90.0 * image->adjust.quarterTurns));
     }
-    if (soft) {
+    if (soft || (inky && !m_inkReduced)) {
         // A warning in the corner of the icon's square, over the picture.
         QImage marked(kIconSide, kIconSide, QImage::Format_ARGB32_Premultiplied);
         marked.fill(Qt::transparent);

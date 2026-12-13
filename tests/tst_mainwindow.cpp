@@ -20,6 +20,7 @@
 
 #include <QAction>
 #include <QCheckBox>
+#include <QColorSpace>
 #include <QComboBox>
 #include <QDir>
 #include <QFile>
@@ -150,6 +151,7 @@ private slots:
     void printResolution();
     void softImages();
     void pdfColour();
+    void inkCoverage();
     void softProof();
     void everyImageHasItsOwnAdjustment();
     void editsShowInTheLayout();
@@ -361,6 +363,8 @@ void TestMainWindow::remembersSettings()
         intent->setCurrentIndex(
             intent->findData(static_cast<int>(pk::core::RenderingIntent::Perceptual)));
         child<QCheckBox>(window, "blackPoint")->setChecked(false);
+        child<QSpinBox>(window, "inkLimit")->setValue(280);
+        child<QCheckBox>(window, "reduceInk")->setChecked(true);
         child<QTabWidget>(window, "modes")->setCurrentIndex(1);
         window.setUnit(pk::core::LengthUnit::Centimeter);
         window.close();
@@ -385,7 +389,10 @@ void TestMainWindow::remembersSettings()
     colour.profile = QStringLiteral("fogra47");
     colour.intent = pk::core::RenderingIntent::Perceptual;
     colour.blackPointCompensation = false;
+    colour.inkLimit = 280;
+    colour.reduceInk = true;
     QCOMPARE(window.colourSettings(), colour);
+    QCOMPARE(child<QSpinBox>(window, "inkLimit")->value(), 280);
 }
 
 void TestMainWindow::rotatesAndCropsTheImage()
@@ -618,6 +625,122 @@ void TestMainWindow::pdfColour()
     QCOMPARE(w.window.colourSettings().profile, press.colour.profile);
     QCOMPARE(colour->count(), entries + 1);
     saveScreenshot(w.window, QStringLiteral("pdf-colour.png"));
+}
+
+void TestMainWindow::inkCoverage()
+{
+    // A CMYK photo without a profile: a band of all four inks in full, 400 %, on its left
+    // third, pale blue elsewhere. It goes into a CMYK PDF unchanged.
+    QTemporaryDir dir;
+    QImage picture(600, 400, QImage::Format_CMYK8888);
+    for (int y = 0; y < picture.height(); ++y) {
+        uchar *pixel = picture.scanLine(y);
+        for (int x = 0; x < picture.width(); ++x, pixel += 4) {
+            const bool rich = x < 200;
+            pixel[0] = static_cast<uchar>(rich ? 255 : 60);
+            pixel[1] = static_cast<uchar>(rich ? 255 : 25);
+            pixel[2] = static_cast<uchar>(rich ? 255 : 0);
+            pixel[3] = static_cast<uchar>(rich ? 255 : 0);
+        }
+    }
+    const QString path = dir.filePath(QStringLiteral("rich.jpg"));
+    QVERIFY(picture.save(path, "jpeg"));
+    pk::app::MainWindow window;
+    window.resize(1100, 750);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    QVERIFY(window.openImage(path));
+    auto *colour = child<QComboBox>(window, "pdfColour");
+    auto *limit = child<QSpinBox>(window, "inkLimit");
+    auto *reduce = child<QCheckBox>(window, "reduceInk");
+    auto *view = window.findChild<pk::app::ImageListView *>(QStringLiteral("imageList"));
+    QVERIFY(colour && limit && reduce && view);
+
+    // RGB PDFs have no ink to check; the limit shows the default profile's, unused.
+    QVERIFY(!limit->isEnabled());
+    QVERIFY(!reduce->isEnabled());
+    QCOMPARE(limit->value(), 330);
+    QVERIFY(!summaryText(window).contains(QStringLiteral("ink")));
+    QVERIFY(!view->item(0)->text().contains(QStringLiteral("ink")));
+
+    // A CMYK PDF names it in the summary and marks it in the list.
+    colour->setCurrentIndex(colour->findData(QStringLiteral("fogra39")));
+    QVERIFY(limit->isEnabled());
+    QVERIFY(reduce->isEnabled());
+    QVERIFY2(summaryText(window).contains(QStringLiteral(
+                 "More ink than the limit of 330 %, which may smear or set off in print: "
+                 "rich.jpg (400 %)")),
+             qPrintable(summaryText(window)));
+    QVERIFY2(view->item(0)->text().endsWith(QStringLiteral(" dpi\nInk 400 %, over 330 %")),
+             qPrintable(view->item(0)->text()));
+    QVERIFY(view->item(0)->toolTip().contains(
+        QStringLiteral("Ink up to 400 %, over the limit of 330 %: it may smear or set off in "
+                       "print.")));
+    QVERIFY(limit->toolTip().contains(QStringLiteral("ISO Coated v2 (FOGRA39) allows 330 %")));
+    QCOMPARE(window.colourSettings().inkLimit, 0);
+    saveScreenshot(window, QStringLiteral("ink-coverage.png"));
+
+    // The limit follows the profile until it is set.
+    colour->setCurrentIndex(colour->findData(QStringLiteral("fogra47")));
+    QCOMPARE(limit->value(), 300);
+    QVERIFY(summaryText(window).contains(QStringLiteral("More ink than the limit of 300 %")));
+    limit->setValue(400);
+    QCOMPARE(window.colourSettings().inkLimit, 400);
+    QVERIFY2(!summaryText(window).contains(QStringLiteral("ink")), qPrintable(summaryText(window)));
+    QVERIFY(!view->item(0)->text().contains(QStringLiteral("ink")));
+    colour->setCurrentIndex(colour->findData(QStringLiteral("fogra39")));
+    QCOMPARE(limit->value(), 400);
+    limit->setValue(330); // the profile's own again
+    QCOMPARE(window.colourSettings().inkLimit, 0);
+
+    // Reducing the ink: the summary says which pictures, and the list has no warning.
+    reduce->setChecked(true);
+    QVERIFY(window.colourSettings().reduceInk);
+    QVERIFY2(summaryText(window).contains(
+                 QStringLiteral("Ink reduced to the limit of 330 %: rich.jpg (400 %)")),
+             qPrintable(summaryText(window)));
+    QVERIFY(view->item(0)->toolTip().contains(
+        QStringLiteral("Ink up to 400 %, over the limit of 330 %: the PDF gets it reduced to "
+                       "the limit.")));
+    QVERIFY(view->item(0)->text().endsWith(QStringLiteral("Ink 400 %, reduced to 330 %")));
+    QVERIFY(window.currentPreset().colour.reduceInk);
+    reduce->setChecked(false);
+
+    // Lighter, it keeps within the limit.
+    pk::core::ImageAdjust lighter;
+    lighter.tones.brightness = 50;
+    window.setAdjust(lighter);
+    QVERIFY2(!summaryText(window).contains(QStringLiteral("ink")), qPrintable(summaryText(window)));
+    window.setAdjust({});
+    QVERIFY(summaryText(window).contains(QStringLiteral("More ink than the limit")));
+
+    // A CMYK photo with a profile of another press is converted, so it keeps within it.
+    picture.setColorSpace(
+        QColorSpace::fromIccProfile(pk::render::builtInProfiles().at(1).icc));
+    const QString tagged = dir.filePath(QStringLiteral("tagged.jpg"));
+    QVERIFY(picture.save(tagged, "jpeg"));
+    QVERIFY(window.openImage(tagged));
+    QVERIFY2(!summaryText(window).contains(QStringLiteral("ink")), qPrintable(summaryText(window)));
+
+    // Up to three names in the summary, with their ink.
+    QCOMPARE(pk::app::inkNote({QStringLiteral("a.jpg"), QStringLiteral("b.jpg"),
+                               QStringLiteral("c.jpg"), QStringLiteral("d.jpg"),
+                               QStringLiteral("e.jpg")},
+                              {400.0, 250.0, 331.0, 360.4, 345.0}, 330, false),
+             QStringLiteral("\nMore ink than the limit of 330 %, which may smear or set off in "
+                            "print: a.jpg (400 %), c.jpg (331 %), d.jpg (360 %), … (4 in all)"));
+    QVERIFY(pk::app::inkNote({QStringLiteral("a.jpg")}, {330.0}, 330, true).isEmpty());
+    // Drawings a CMYK PDF keeps as vectors have an ink nothing can measure.
+    QVERIFY(pk::app::vectorInkNote({}).isEmpty());
+    QCOMPARE(pk::app::vectorInkNote({QStringLiteral("cards.pdf, page 2")}),
+             QStringLiteral("\nInk not checked in these, which stay vectors: cards.pdf, page 2"));
+
+    // Back to RGB: nothing to check.
+    QVERIFY(window.openImage(path));
+    QVERIFY(summaryText(window).contains(QStringLiteral("More ink than the limit")));
+    colour->setCurrentIndex(0);
+    QVERIFY(!summaryText(window).contains(QStringLiteral("ink")));
+    QVERIFY(!view->item(0)->text().contains(QStringLiteral("ink")));
 }
 
 void TestMainWindow::softProof()

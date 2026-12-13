@@ -29,11 +29,12 @@ inline constexpr qint64 kWholePictureBytes = qint64(256) * 1024 * 1024;
 // or just the placement's part when even the band would be too large. A straightened placement
 // gets its whole picture. The last `cached` pictures or parts stay in memory for further
 // sheets. A file that cannot be read gives a null image. Each image gets the tones of its
-// index in `tones` (withTones()), when there is one, and then `convert`, when given; the
-// cache keeps the result. A drawing comes as a VectorPicture without pixels where `output`
-// keeps its vectors (keepsVectors()), a CMYK PDF whenever there is a `convert`; its
-// VectorPicture::raster renders it through the cache. Other drawings are rendered as large
-// as the print needs (core::drawingRenderSize()).
+// index in `tones` (withTones()), when there is one, and then `convert` with its index,
+// when given, each part of a picture read in parts alike; the cache keeps the result. A
+// drawing comes as a VectorPicture without pixels where `output` keeps its vectors
+// (keepsVectors()), a CMYK PDF whenever there is a `convert`; its VectorPicture::raster
+// renders it through the cache. Other drawings are rendered as large as the print needs
+// (core::drawingRenderSize()).
 // Copies of the source share the cache and may be called from any thread.
 PartSource printImages(const QStringList &paths, const core::Layout &layout, double dpi,
                        int cached = 2, const ImageConversion &convert = {},

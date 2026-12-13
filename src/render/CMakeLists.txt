@@ -8,6 +8,7 @@ add_library(prokrustes_render STATIC
     exif.cpp exif.h
     imageio.cpp imageio.h
     imageregion.cpp imageregion.h
+    ink.cpp ink.h
     pdf_boxes.cpp pdf_boxes.h
     pdf_pages.cpp pdf_pages.h
     printimages.cpp printimages.h

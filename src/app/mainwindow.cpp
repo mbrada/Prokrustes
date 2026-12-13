@@ -20,6 +20,7 @@
 #include "app/posterpanel.h"
 #include "app/printing.h"
 #include "app/textpanel.h"
+#include "core/ink.h"
 #include "core/labels.h"
 #include "core/paper.h"
 #include "core/printing.h"
@@ -28,6 +29,7 @@
 #include "core/units.h"
 #include "render/colour.h"
 #include "render/imageio.h"
+#include "render/ink.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
 #include "render/tones.h"
@@ -74,6 +76,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace pk::app {
@@ -220,6 +223,8 @@ QVariantMap MainWindow::settingsValues(bool job) const
         {QStringLiteral("colour/profile"), colour.profile},
         {QStringLiteral("colour/intent"), core::intentKey(colour.intent)},
         {QStringLiteral("colour/blackPointCompensation"), colour.blackPointCompensation},
+        {QStringLiteral("colour/inkLimit"), colour.inkLimit},
+        {QStringLiteral("colour/reduceInk"), colour.reduceInk},
         {QStringLiteral("marks/bleed"), m_bleed->points()},
         {QStringLiteral("marks/cropMarks"), m_cropMarks->isChecked()},
         {QStringLiteral("marks/registrationMarks"), m_registrationMarks->isChecked()},
@@ -291,6 +296,11 @@ void MainWindow::setJobSettings(const QVariantMap &settings)
     colour.intent =
         core::intentFromKey(value("colour/intent").toString()).value_or(colour.intent);
     colour.blackPointCompensation = value("colour/blackPointCompensation", true).toBool();
+    // 0, or a limit out of range, for the profile's own.
+    const int inkLimit = value("colour/inkLimit", 0).toInt();
+    if (inkLimit >= core::kMinInkLimit && inkLimit <= core::kMaxInkLimit)
+        colour.inkLimit = inkLimit;
+    colour.reduceInk = value("colour/reduceInk", false).toBool();
     setColourSettings(colour);
 
     if (has("marks/bleed"))
@@ -639,12 +649,25 @@ QWidget *MainWindow::createSettingsPanel()
     m_blackPoint->setChecked(true);
     m_blackPoint->setToolTip(tr("Keeps detail in the shadows when the deepest black of the "
                                 "press is lighter than the picture's."));
+    // The profile's own limit until updateColourControls() knows the profile.
+    m_inkLimit = new QSpinBox;
+    m_inkLimit->setObjectName(QStringLiteral("inkLimit"));
+    m_inkLimit->setRange(core::kMinInkLimit, core::kMaxInkLimit);
+    m_inkLimit->setSingleStep(10);
+    m_inkLimit->setSuffix(tr(" %"));
+    m_reduceInk = new QCheckBox(tr("Reduce ink over the limit"));
+    m_reduceInk->setObjectName(QStringLiteral("reduceInk"));
+    m_reduceInk->setToolTip(tr("Brings CMYK pictures with more ink than the limit within it "
+                               "through the profile, keeping their black. Pictures within the "
+                               "limit keep their inks exactly."));
 
     auto *colourGroup = new QGroupBox(tr("PDF colour"));
     auto *colourForm = new QFormLayout(colourGroup);
     colourForm->addRow(tr("Colour:"), m_pdfColour);
     colourForm->addRow(tr("Intent:"), m_intent);
     colourForm->addRow(m_blackPoint);
+    colourForm->addRow(tr("Ink limit:"), m_inkLimit);
+    colourForm->addRow(m_reduceInk);
     updateColourControls();
 
     // One tab per layout mode.
@@ -722,6 +745,8 @@ QWidget *MainWindow::createSettingsPanel()
         noteSettingsChange();
         colourChanged();
     });
+    connect(m_inkLimit, &QSpinBox::valueChanged, this, &MainWindow::settingsChanged);
+    connect(m_reduceInk, &QCheckBox::toggled, this, &MainWindow::settingsChanged);
     return panel;
 }
 
@@ -734,6 +759,9 @@ core::ColourSettings MainWindow::colourSettings() const
         colour.profile = choice;
     colour.intent = static_cast<core::RenderingIntent>(m_intent->currentData().toInt());
     colour.blackPointCompensation = m_blackPoint->isChecked();
+    // The profile's own limit is none of the user's: it follows the profile.
+    colour.inkLimit = m_inkLimit->value() == m_profileInkLimit ? 0 : m_inkLimit->value();
+    colour.reduceInk = m_reduceInk->isChecked();
     return colour;
 }
 
@@ -741,21 +769,25 @@ void MainWindow::setColourSettings(const core::ColourSettings &colour)
 {
     m_intent->setCurrentIndex(m_intent->findData(static_cast<int>(colour.intent)));
     m_blackPoint->setChecked(colour.blackPointCompensation);
-    if (!colour.cmyk) {
-        m_pdfColour->setCurrentIndex(0);
-        return;
-    }
+    m_reduceInk->setChecked(colour.reduceInk);
     const QString profile =
         colour.profile.isEmpty() ? render::defaultOutputProfile().key : colour.profile;
-    for (const render::OutputProfile &builtIn : render::builtInProfiles()) {
-        if (profile.compare(builtIn.key, Qt::CaseInsensitive) == 0) {
-            m_pdfColour->setCurrentIndex(m_pdfColour->findData(builtIn.key));
-            return;
-        }
+    const auto builtIn = std::find_if(
+        render::builtInProfiles().cbegin(), render::builtInProfiles().cend(),
+        [&](const render::OutputProfile &candidate) {
+            return profile.compare(candidate.key, Qt::CaseInsensitive) == 0;
+        });
+    if (!colour.cmyk) {
+        m_pdfColour->setCurrentIndex(0);
+    } else if (builtIn != render::builtInProfiles().cend()) {
+        m_pdfColour->setCurrentIndex(m_pdfColour->findData(builtIn->key));
+    } else {
+        // A file that cannot be read now still shows; exporting says what is wrong with it.
+        const std::optional<render::OutputProfile> file = render::readOutputProfile(profile);
+        showProfileFile(profile, file ? file->displayName() : QFileInfo(profile).fileName());
     }
-    // A file that cannot be read now still shows; exporting says what is wrong with it.
-    const std::optional<render::OutputProfile> file = render::readOutputProfile(profile);
-    showProfileFile(profile, file ? file->displayName() : QFileInfo(profile).fileName());
+    // After the profile, whose own limit it shows unless it has one of its own.
+    m_inkLimit->setValue(colour.inkLimit > 0 ? colour.inkLimit : m_profileInkLimit);
 }
 
 bool MainWindow::chooseProfileFile(const QString &path, QString *error)
@@ -801,6 +833,27 @@ void MainWindow::updateColourControls()
     const bool cmyk = colourSettings().cmyk;
     m_intent->setEnabled(cmyk);
     m_blackPoint->setEnabled(cmyk);
+    m_inkLimit->setEnabled(cmyk);
+    m_reduceInk->setEnabled(cmyk);
+    // The ink limit follows the profile chosen, or the default one for RGB, while it shows
+    // the profile's own.
+    const std::optional<render::OutputProfile> chosen =
+        cmyk ? render::findOutputProfile(m_pdfColour->currentData().toString()) : std::nullopt;
+    m_outputProfile = chosen.value_or(render::OutputProfile());
+    const render::OutputProfile &profile = chosen ? *chosen : render::defaultOutputProfile();
+    if (m_profileInkLimit == 0 || m_inkLimit->value() == m_profileInkLimit) {
+        const QSignalBlocker blocker(m_inkLimit);
+        m_inkLimit->setValue(profile.inkLimit);
+    }
+    m_profileInkLimit = profile.inkLimit;
+    m_inkLimit->setToolTip(
+        tr("The most ink the press takes: cyan, magenta, yellow and black added up. CMYK "
+           "pictures that go into the PDF unchanged with more are marked in the image list "
+           "and named in the summary. %1 allows %2 %, the default; pictures converted to CMYK "
+           "never get more than the profile allows, so for a lower limit ask the print shop "
+           "for a profile made for it.")
+            .arg(profile.displayName())
+            .arg(profile.inkLimit));
     colourChanged();
 }
 
@@ -1428,6 +1481,7 @@ void MainWindow::readDataFile()
     m_data = {};
     m_dataKey.clear();
     m_dataPreviews.clear();
+    m_inkSamples.clear();
     if (!path.isEmpty()) {
         std::optional<core::DataTable> table = batch::readDataTable(path, &m_dataError);
         if (table)
@@ -1574,6 +1628,35 @@ render::PartSource MainWindow::printImages(const core::Layout &layout,
                                output);
 }
 
+std::vector<double> MainWindow::inkCoverages(const core::Layout &layout) const
+{
+    if (!colourSettings().cmyk || !m_outputProfile.isValid())
+        return {};
+    // The pictures by the index the layout calls them, as printImages() numbers them.
+    QList<QImage> samples;
+    if (currentPanel()->usesAllImages()) {
+        for (int i = 0; i < m_images->count(); ++i)
+            samples << m_images->entry(i)->thumbnail;
+    } else if (const ImageEntry *current = m_images->currentEntry()) {
+        samples << current->thumbnail;
+    }
+    for (const QString &path : dataPicturePaths()) {
+        auto found = m_inkSamples.constFind(path);
+        if (found == m_inkSamples.constEnd())
+            found = m_inkSamples.insert(path, render::loadInkSample(path));
+        samples << *found;
+    }
+    const std::vector<core::ImageTones> tones = imageTones();
+    std::vector<core::InkMap> maps;
+    for (qsizetype i = 0; i < samples.size(); ++i) {
+        const auto index = static_cast<size_t>(i);
+        maps.push_back(render::inkMap(samples[i],
+                                      index < tones.size() ? tones[index] : core::ImageTones(),
+                                      m_outputProfile));
+    }
+    return core::imageCoverages(layout, maps);
+}
+
 void MainWindow::updateLayout()
 {
     ModePanel *panel = currentPanel();
@@ -1600,6 +1683,38 @@ void MainWindow::updateLayout()
                                      : std::vector<double>(),
                              input.softLimit());
     m_images->setBackImages(m_result.backImages);
+    // And how much ink each lays down in a CMYK PDF, against the limit.
+    const std::vector<double> ink =
+        hasImages ? inkCoverages(m_result.layout) : std::vector<double>();
+    const bool reduceInk = input.colour.reduceInk;
+    std::vector<double> listInk(static_cast<size_t>(m_images->count()), 0.0);
+    QStringList names;
+    if (panel->usesAllImages()) {
+        for (int i = 0; i < m_images->count(); ++i) {
+            names << render::sourceName(m_images->entry(i)->path);
+            if (static_cast<size_t>(i) < ink.size())
+                listInk[static_cast<size_t>(i)] = ink[static_cast<size_t>(i)];
+        }
+    } else if (const ImageEntry *current = m_images->currentEntry()) {
+        names << render::sourceName(current->path);
+        if (!ink.empty())
+            listInk[static_cast<size_t>(m_images->currentIndex())] = ink.front();
+    }
+    for (const QString &path : dataPicturePaths())
+        names << render::sourceName(path);
+    m_images->setInkCoverages(listInk, m_inkLimit->value(), reduceInk);
+    m_result.summary += inkNote(names, ink, m_inkLimit->value(), reduceInk);
+    // Drawings a CMYK PDF keeps as vectors go in with an ink nothing here can measure.
+    QStringList vectors;
+    if (hasImages && input.colour.cmyk && panel->usesAllImages()) {
+        for (const InputImage &image : input.images) {
+            if (image.vector && image.keepsVectors)
+                vectors << image.name;
+        }
+    } else if (hasImages && input.colour.cmyk && input.imageVector && input.imageKeepsVectors) {
+        vectors << names.value(0);
+    }
+    m_result.summary += vectorInkNote(vectors);
 
     const int sheets = m_result.layout.sheetCount();
     {
@@ -1709,10 +1824,15 @@ void MainWindow::exportPdf()
         QMessageBox::warning(this, tr("Export PDF"), error);
         return;
     }
+    // Pictures over the ink limit are brought within it when asked.
+    const int inkLimit = m_inkLimit->value();
+    const std::vector<int> reduced = colourSettings().reduceInk
+                                         ? core::overInkLimit(inkCoverages(*layout), inkLimit)
+                                         : std::vector<int>();
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    const bool ok = render::exportPdf(path, *layout,
-                                      printImages(*layout, render::cmykConversion(*cmyk)), *cmyk,
-                                      &error);
+    const bool ok = render::exportPdf(
+        path, *layout, printImages(*layout, render::cmykConversion(*cmyk, reduced, inkLimit)),
+        *cmyk, &error);
     QApplication::restoreOverrideCursor();
 
     if (!ok) {
@@ -1881,6 +2001,8 @@ QString MainWindow::settingsStepName(const QVariantMap &before, const QVariantMa
         {"colour/profile", tr("Colour:")},
         {"colour/intent", tr("Intent:")},
         {"colour/blackPointCompensation", tr("Black point compensation")},
+        {"colour/inkLimit", tr("Ink limit:")},
+        {"colour/reduceInk", tr("Reduce ink over the limit")},
     };
     for (const auto &[key, label] : shared)
         names.push_back({QString::fromLatin1(key), labelText(label)});

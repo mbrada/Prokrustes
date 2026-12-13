@@ -24,6 +24,17 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   is rendered at and counts towards the lowest resolution of a grid or a booklet; on a poster
   so large that 256 megapixels hold it below the limit, it is warned about like a soft
   photo, in the window, on the command line and in batch reports.
+- **Total ink coverage.** CMYK PDFs check the ink of pictures that go into them as they are,
+  CMYK pictures without a profile or with the PDF's own: cyan, magenta, yellow and black
+  added up over any square millimetre of the print, so that single pixels and thin lines do
+  not count, against an ink limit in *PDF colour*. The limit is the profile's own unless you
+  set another: 330 % for ISO Coated v2, 300 % for PSO Uncoated. Pictures over it get a
+  warning in the image list ("Ink 400 %, over 330 %"), in the summary, in batch reports and
+  on the command line. *Reduce ink over the limit* brings them within it through the
+  profile, keeping black text black ink alone, and the summary says which it reduced;
+  pictures within the limit keep their inks exactly. The command line takes `--ink-limit`
+  and `--reduce-ink`; presets keep both, and job files that reduce the ink are format
+  version 4. PDF pages are not checked, as their CMYK ink cannot be measured.
 - **Saturation in the image editor.** *Edit Image* sets how colourful a picture is, next to
   its brightness, contrast and gamma: from -100, black and white, to 100, colours twice as
   strong, seen as the slider moves. Greys stay grey; a CMYK picture keeps its black. The

@@ -634,11 +634,40 @@ time by its own agent.
       2026-12-13).
 - [ ] **More booklets**: right to left binding, a page size of one's own, and sheets of more
       than two pages a side (quarto and up), which *Booklet mode* left for later.
-- [ ] **Total ink coverage**: CMYK output checks the ink of pictures that pass into it as
+- [x] **Total ink coverage**: CMYK output checks the ink of pictures that pass into it as
       CMYK unchanged against a limit, a setting whose default comes from the output profile,
       and marks those over it in the image list, the summary, on the command line and in
       batch reports. An option brings them within the limit through the output profile
       (CMYK to Lab and back) (the user's choice, 2026-12-13).
+      Done (ADR 0003, *Ink coverage*): `render::passesUnchanged()` tells the pictures
+      `toCmyk()` leaves as they are, CMYK without a profile or with the output profile.
+      `render::loadInkSample()` reads such a picture as the window reads a thumbnail, at most
+      384 px (`kInkSampleSide`), and `render::inkMap()` makes a `core::InkMap` of it with its
+      tones, C + M + Y + K in percent for each pixel. `core::placementCoverage()` gives the
+      most ink any square of 1 mm on the sheet (`kInkSquareSide`), or one cell where a cell
+      is larger, gets on average in the part of the map a placement shows, straightened and
+      turned placements included; `imageCoverages()` the most of each image in a layout,
+      `overInkLimit()` those over the limit in whole percent, so isolated pixels and thin
+      lines do not count. The limit is `ColourSettings::inkLimit` (100 to 400 %, presets'
+      `"inkLimit"`), or when 0 the profile's own, `OutputProfile::inkLimit`, estimated with
+      lcms2 from the darkest colours its tables give: 330 % for FOGRA39, 300 % for FOGRA47,
+      which no converted picture exceeds. `ColourSettings::reduceInk` (`"reduceInk"`; job
+      files that use it are version 4) reduces the pictures over the limit in
+      `printImages()`, whose conversion now gets the picture's index
+      (`cmykConversion(converter, reduced, limit)`): `ColourConverter::reduceInk()` takes
+      them through the output profile to itself with lcms2's black-preserving relative
+      colorimetric intent, so black text stays black ink alone and colours within the
+      limit keep their inks, then cuts cyan, magenta and yellow where a lower limit is still
+      exceeded. The window's *PDF colour* group has *Ink limit*, following the profile until
+      set, and *Reduce ink over the limit*; the image list shows "Ink 400 %, over 330 %"
+      and the warning icon on such a picture (no warning once it is reduced), and the
+      summary names up to three, with their ink, as over the limit or reduced.
+      `BatchReport::inkImages` lists them in the batch report, or its notes when reduced,
+      and the command line warns after its summary line or notes the reduction, with
+      `--ink-limit` and `--reduce-ink`. PDF pages are left out: Qt PDF renders them only to
+      RGB, so the ink of those that go into a CMYK PDF as vectors is not known; the
+      window's summary names them as not checked (`vectorInkNote()`, by
+      `render::keepsVectors()`).
 - [x] **Label sheet templates**: built-in templates of common label sheets for Grid mode,
       named by their size and count with the manufacturers' codes they match, such as
       "A4, 21 labels 63.5 × 38.1 mm (L7160)" (the user's choice, 2026-12-13), which set the

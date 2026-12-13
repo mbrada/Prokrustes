@@ -17,6 +17,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
+
 using namespace pk;
 
 namespace {
@@ -41,6 +43,22 @@ QString writeNoise(const QTemporaryDir &dir, const QString &name, int width, int
     }
     const QString path = dir.filePath(name);
     return image.save(path) ? path : QString();
+}
+
+// A CMYK photo without a profile of `width` × `height` px in `dir`, its left half all four
+// inks in full, 400 %, its right half pale.
+QString writeRichBlack(const QTemporaryDir &dir, const QString &name, int width, int height)
+{
+    QImage image(width, height, QImage::Format_CMYK8888);
+    for (int y = 0; y < height; ++y) {
+        uchar *pixel = image.scanLine(y);
+        for (int x = 0; x < width; ++x, pixel += 4) {
+            const auto ink = static_cast<uchar>(x < width / 2 ? 255 : 30);
+            pixel[0] = pixel[1] = pixel[2] = pixel[3] = ink;
+        }
+    }
+    const QString path = dir.filePath(name);
+    return image.save(path, "jpeg") ? path : QString();
 }
 
 // A file whose header promises a picture its data cannot deliver.
@@ -99,6 +117,7 @@ private slots:
     void notesWhatTheWindowSays();
     void drawingsNeverPrintSoft();
     void writesCmykPdfs();
+    void namesPicturesWithTooMuchInk();
     void stopsWhenCancelled();
     void refusesWhatCannotWork();
 };
@@ -806,6 +825,70 @@ void TestBatch::writesCmykPdfs()
     QCOMPARE(missing.problems.size(), size_t(1));
     QVERIFY(missing.problems[0].message.startsWith(QStringLiteral("There is no profile")));
     QVERIFY(!QFile::exists(spec.target));
+}
+
+void TestBatch::namesPicturesWithTooMuchInk()
+{
+    QTemporaryDir dir;
+    const QString rich = writeRichBlack(dir, QStringLiteral("rich.jpg"), 600, 400);
+    const QString photo = writePhoto(dir, QStringLiteral("photo.png"), 600, 400);
+    batch::BatchSpec spec;
+    spec.preset = preset("10x15-cm-borderless");
+    spec.images = {{rich, {}}, {photo, {}}};
+    spec.output = batch::BatchOutput::CombinedPdf;
+    spec.target = dir.filePath(QStringLiteral("press.pdf"));
+
+    // RGB PDFs have no ink to check.
+    batch::BatchReport report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QVERIFY(report.inkImages.empty());
+
+    // In a CMYK PDF the CMYK photo goes in unchanged, over the profile's 330 %; the RGB one is
+    // converted, within it. Printed all the same.
+    spec.preset.colour.cmyk = true;
+    report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QCOMPARE(report.sheets, 2);
+    QCOMPARE(report.inkImages.size(), size_t(1));
+    QCOMPARE(report.inkImages.front().path, rich);
+    QCOMPARE(report.inkImages.front().message,
+             QStringLiteral("Ink up to 400 %, over the limit of 330 %: it may smear or set off "
+                            "in print."));
+    // Uncoated paper takes less.
+    spec.preset.colour.profile = QStringLiteral("fogra47");
+    QVERIFY(batch::runBatch(spec).inkImages.front().message.contains(
+        QStringLiteral("the limit of 300 %")));
+    // A limit of one's own that allows it.
+    spec.preset.colour.inkLimit = 400;
+    QVERIFY(batch::runBatch(spec).inkImages.empty());
+
+    // Reduced, a note says so instead.
+    spec.preset.colour.inkLimit = 0;
+    spec.preset.colour.reduceInk = true;
+    report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QVERIFY(report.inkImages.empty());
+    const auto note = std::find_if(report.notes.cbegin(), report.notes.cend(),
+                                   [&](const batch::BatchProblem &entry) {
+                                       return entry.path == rich;
+                                   });
+    QVERIFY(note != report.notes.cend());
+    QCOMPARE(note->message,
+             QStringLiteral("Its ink, up to 400 %, is reduced to the limit of 300 %."));
+    QVERIFY(QFile::exists(spec.target));
+
+    // The ink maps the window and the command line share: only the CMYK photo has one.
+    const std::vector<core::InkMap> maps =
+        batch::inkMaps({rich, photo, dir.filePath(QStringLiteral("missing.jpg"))}, {},
+                       render::defaultOutputProfile());
+    QCOMPARE(maps.size(), size_t(3));
+    QVERIFY(!maps[0].isEmpty());
+    QVERIFY(maps[1].isEmpty());
+    QVERIFY(maps[2].isEmpty());
+    core::ImageTones lighter;
+    lighter.brightness = 60;
+    QVERIFY(batch::inkMaps({rich}, {lighter}, render::defaultOutputProfile())[0].at(0, 0)
+            < maps[0].at(0, 0));
 }
 
 void TestBatch::stopsWhenCancelled()

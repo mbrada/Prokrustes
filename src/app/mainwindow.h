@@ -11,10 +11,12 @@
 #include "core/adjust.h"
 #include "core/layout.h"
 #include "core/preset.h"
+#include "render/colour.h"
 #include "render/sheet_renderer.h"
 #include "render/vectoroutput.h"
 
 #include <QCache>
+#include <QHash>
 #include <QImage>
 #include <QList>
 #include <QMainWindow>
@@ -238,6 +240,11 @@ private:
     render::PartSource printImages(const core::Layout &layout,
                                    const render::ImageConversion &convert = {},
                                    render::Output output = render::Output::RgbPdf) const;
+    // The most ink each picture of `layout` lays down in the CMYK PDF chosen, by the index
+    // its placements call it (core::imageCoverages()): the thumbnails of the list, read at
+    // the size the ink is measured at, with their tones, and the data file's pictures read
+    // small. Empty for RGB, or a profile that cannot be read.
+    std::vector<double> inkCoverages(const core::Layout &layout) const;
     // Whether the current mode has what it needs from the image list.
     bool hasImages() const;
 
@@ -277,6 +284,17 @@ private:
     int m_pdfColourIndex = 0; // the last colour chosen, for when choosing a file fails
     QComboBox *m_intent = nullptr;
     QCheckBox *m_blackPoint = nullptr;
+    // The ink limit, the profile's own unless the user sets another (core/ink.h).
+    QSpinBox *m_inkLimit = nullptr;
+    QCheckBox *m_reduceInk = nullptr;
+    // The CMYK profile chosen; invalid for RGB or a profile file that cannot be read.
+    render::OutputProfile m_outputProfile;
+    // The ink limit of the profile chosen (or the default one for RGB), which m_inkLimit
+    // follows while it shows it; 0 before there is one.
+    int m_profileInkLimit = 0;
+    // The data file's pictures as small as their ink is measured at, by path; null for
+    // those that are not CMYK.
+    mutable QHash<QString, QImage> m_inkSamples;
     QAction *m_softProofAction = nullptr;
     QAction *m_gamutWarningAction = nullptr;
     render::ColourConverter m_proof; // valid while the preview shows a soft proof

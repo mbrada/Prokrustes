@@ -11,6 +11,8 @@
 
 #include <lcms2.h>
 
+#include <algorithm>
+#include <cmath>
 #include <map>
 #include <mutex>
 #include <tuple>
@@ -82,6 +84,65 @@ std::optional<OutputProfile> fail(QString *error, const QString &message)
     return std::nullopt;
 }
 
+// The most ink `output`, a CMYK printer profile, separates any colour to, in whole percent:
+// colours all over the Lab space, the darkest of which take the most, through each of its
+// tables without black point compensation, which keep to the limit the profile was made
+// with. What converting a picture to it can give, so a limit no lower leaves every
+// converted picture within it.
+int estimateInkLimit(cmsHPROFILE output)
+{
+    std::vector<cmsCIELab> colours;
+    for (int lightness = 0; lightness <= 100; lightness += 2) {
+        for (int a = -128; a <= 128; a += 8) {
+            for (int b = -128; b <= 128; b += 8)
+                colours.push_back({double(lightness), double(a), double(b)});
+        }
+    }
+    const Profile lab(cmsCreateLab4Profile(nullptr));
+    std::vector<double> inks(colours.size() * 4);
+    double most = 0.0;
+    for (cmsUInt32Number intent :
+         {INTENT_PERCEPTUAL, INTENT_RELATIVE_COLORIMETRIC, INTENT_SATURATION}) {
+        const Transform transform(cmsCreateTransform(lab.get(), TYPE_Lab_DBL, output,
+                                                     TYPE_CMYK_DBL, intent, cmsFLAGS_NOCACHE));
+        if (!transform)
+            continue;
+        cmsDoTransform(transform.get(), colours.data(), inks.data(),
+                       static_cast<cmsUInt32Number>(colours.size()));
+        for (size_t i = 0; i < inks.size(); i += 4)
+            most = std::max(most, inks[i] + inks[i + 1] + inks[i + 2] + inks[i + 3]);
+    }
+    if (most <= 0.0)
+        return core::kMaxInkLimit;
+    return std::clamp(static_cast<int>(std::lround(most)), core::kMinInkLimit,
+                      core::kMaxInkLimit);
+}
+
+// Brings every pixel of a CMYK picture with more than `limit` percent of ink within it: its
+// cyan, magenta and yellow less in proportion, its black as it is unless that alone is more.
+void capInk(QImage &image, int limit)
+{
+    // In bytes, rounded down, so that no pixel shows more than the limit.
+    const int most = limit * 255 / 100;
+    for (int y = 0; y < image.height(); ++y) {
+        uchar *pixel = image.scanLine(y);
+        for (int x = 0; x < image.width(); ++x, pixel += 4) {
+            const int colour = pixel[0] + pixel[1] + pixel[2];
+            const int black = pixel[3];
+            if (colour + black <= most)
+                continue;
+            if (black >= most) {
+                pixel[0] = pixel[1] = pixel[2] = 0;
+                pixel[3] = static_cast<uchar>(std::min(most, 255));
+                continue;
+            }
+            const double share = double(most - black) / double(colour);
+            for (int i = 0; i < 3; ++i)
+                pixel[i] = static_cast<uchar>(std::floor(pixel[i] * share));
+        }
+    }
+}
+
 // Checks that `icc` is a CMYK printer profile that lcms2 and Qt's PDF writer can use.
 std::optional<OutputProfile> outputProfileFrom(const QByteArray &icc, QString *error)
 {
@@ -98,12 +159,13 @@ std::optional<OutputProfile> outputProfileFrom(const QByteArray &icc, QString *e
     OutputProfile result;
     result.icc = icc;
     result.description = profileDescription(profile.get());
+    result.inkLimit = estimateInkLimit(profile.get());
     return result;
 }
 
 // Pixels of a picture as lcms2 reads them.
 enum class Input { Rgb, Gray, Cmyk };
-enum class Purpose { Cmyk, Proof, ProofWithGamut };
+enum class Purpose { Cmyk, Proof, ProofWithGamut, ReduceInk };
 
 // Format_RGB32 is 0xffRRGGBB in native byte order.
 constexpr cmsUInt32Number kRgb32Type =
@@ -310,6 +372,16 @@ struct ColourConverter::Engine
                                                      : Profile();
         if (!source || cmsGetColorSpace(source.get()) != colourSpaceOf(input))
             return {};
+        if (purpose == Purpose::ReduceInk) {
+            // From the output profile to itself, where black point compensation changes
+            // nothing: colours keep their place in the profile's gamut (relative
+            // colorimetric), the black plate stays where it can, and lcms2 keeps the result
+            // within the profile's own limit.
+            return Transform(cmsCreateTransform(source.get(), TYPE_CMYK_8, output.get(),
+                                                TYPE_CMYK_8,
+                                                INTENT_PRESERVE_K_PLANE_RELATIVE_COLORIMETRIC,
+                                                cmsFLAGS_NOCACHE));
+        }
         // No cache: one transform then serves several threads at once.
         cmsUInt32Number flags = cmsFLAGS_NOCACHE;
         if (settings.blackPointCompensation)
@@ -377,15 +449,25 @@ CmykSettings ColourConverter::settings() const
     return d ? d->settings : CmykSettings{};
 }
 
+bool passesUnchanged(const QImage &image, const OutputProfile &profile)
+{
+    if (image.format() != QImage::Format_CMYK8888)
+        return false;
+    const QColorSpace space = image.colorSpace();
+    return !space.isValid() || space.iccProfile() == profile.icc;
+}
+
+int inkLimit(const core::ColourSettings &colour, const OutputProfile &profile)
+{
+    return colour.inkLimit > 0 ? colour.inkLimit : profile.inkLimit;
+}
+
 QImage ColourConverter::toCmyk(const QImage &image) const
 {
     if (!d || image.isNull())
         return {};
-    if (image.format() == QImage::Format_CMYK8888) {
-        const QColorSpace space = image.colorSpace();
-        if (!space.isValid() || space.iccProfile() == d->settings.profile.icc)
-            return image;
-    }
+    if (passesUnchanged(image, d->settings.profile))
+        return image;
     const auto [prepared, transform] = d->lookup(Purpose::Cmyk, image);
     if (!transform)
         return image.format() == QImage::Format_CMYK8888 ? image : QImage();
@@ -414,6 +496,21 @@ QColor ColourConverter::toCmyk(const QColor &colour) const
     QColor cmyk = QColor::fromCmyk(inks[0], inks[1], inks[2], inks[3]);
     cmyk.setAlpha(colour.alpha());
     return cmyk;
+}
+
+QImage ColourConverter::reduceInk(const QImage &image, int limit) const
+{
+    if (!d || image.format() != QImage::Format_CMYK8888)
+        return image;
+    cmsHTRANSFORM transform = d->transform(Purpose::ReduceInk, Input::Cmyk, d->settings.profile.icc);
+    QImage reduced(image.size(), QImage::Format_CMYK8888);
+    if (!transform || reduced.isNull())
+        return image;
+    transformPixels(transform, image, reduced);
+    capInk(reduced, limit);
+    reduced.setDotsPerMeterX(image.dotsPerMeterX());
+    reduced.setDotsPerMeterY(image.dotsPerMeterY());
+    return reduced;
 }
 
 QImage ColourConverter::proof(const QImage &image, bool gamutWarning) const
@@ -453,11 +550,17 @@ std::optional<ColourConverter> pdfConverter(const core::ColourSettings &settings
     return converter;
 }
 
-ImageConversion cmykConversion(const ColourConverter &converter)
+ImageConversion cmykConversion(const ColourConverter &converter, const std::vector<int> &reduced,
+                               int limit)
 {
     if (!converter.isValid())
         return {};
-    return [converter](const QImage &image) { return converter.toCmyk(image); };
+    return [converter, reduced, limit](const QImage &image, int index) {
+        const QImage cmyk = converter.toCmyk(image);
+        if (std::find(reduced.cbegin(), reduced.cend(), index) == reduced.cend())
+            return cmyk;
+        return converter.reduceInk(cmyk, limit);
+    };
 }
 
 } // namespace pk::render

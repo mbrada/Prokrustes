@@ -437,6 +437,9 @@ void TestPreset::roundTrips_data()
     press.colour.intent = RenderingIntent::Perceptual;
     press.colour.blackPointCompensation = false;
     QTest::newRow("cmyk from a file") << press;
+    press.colour.inkLimit = 280;
+    press.colour.reduceInk = true;
+    QTest::newRow("cmyk with an ink limit") << press;
 
     LayoutPreset borderless;
     borderless.mode = LayoutMode::Photo;
@@ -613,6 +616,15 @@ void TestPreset::writesReadableJson()
                       "blackPointCompensation": true})"));
     preset.colour.profile.clear();
     QVERIFY(!presetToJson(preset).value(u"colour").toObject().contains(u"profile"));
+    // The ink limit and its reduction appear only when set.
+    QVERIFY(!presetToJson(preset).value(u"colour").toObject().contains(u"inkLimit"));
+    QVERIFY(!presetToJson(preset).value(u"colour").toObject().contains(u"reduceInk"));
+    preset.colour.inkLimit = 300;
+    preset.colour.reduceInk = true;
+    QCOMPARE(presetToJson(preset).value(u"colour").toObject(),
+             json(R"({"output": "cmyk", "intent": "relative", "blackPointCompensation": true,
+                      "inkLimit": 300, "reduceInk": true})"));
+    preset.colour = {};
 
     // A grid writes copies and a row gap only when they change something.
     LayoutPreset repeated;
@@ -754,6 +766,8 @@ void TestPreset::readsShortPresets()
     QVERIFY(press->colour.profile.isEmpty());
     QCOMPARE(press->colour.intent, RenderingIntent::Saturation);
     QVERIFY(press->colour.blackPointCompensation);
+    QCOMPARE(press->colour.inkLimit, 0);
+    QVERIFY(!press->colour.reduceInk);
 
     // A caption names the file unless told otherwise; the rest keeps its defaults.
     const std::optional<LayoutPreset> text = presetFromJson(
@@ -808,6 +822,15 @@ void TestPreset::rejectsBadPresets_data()
                           "colour": {"output": "cmyk", "intent": "vivid"}})")
         << QStringLiteral("Invalid preset: \"colour.intent\" must be one of perceptual, "
                           "relative, saturation, absolute.");
+    QTest::newRow("ink limit")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
+                          "colour": {"output": "cmyk", "inkLimit": 450}})")
+        << QStringLiteral("Invalid preset: \"colour.inkLimit\" must be a whole number from 100 "
+                          "to 400.");
+    QTest::newRow("reduce ink")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
+                          "colour": {"output": "cmyk", "reduceInk": "yes"}})")
+        << QStringLiteral("Invalid preset: \"colour.reduceInk\" must be true or false.");
     QTest::newRow("colour")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "colour": "cmyk"})")

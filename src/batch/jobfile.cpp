@@ -121,6 +121,10 @@ QJsonObject jobToJson(const Job &job, const QString &folder)
     if (job.preset.mode == core::LayoutMode::Grid
         && job.preset.grid.cells.cells == core::GridCells::Placed)
         version = std::max(version, 4);
+    // Reducing the ink changes what prints, so older versions refuse the job; an ink limit
+    // alone only names pictures, and they print the same without it.
+    if (job.preset.colour.cmyk && job.preset.colour.reduceInk)
+        version = std::max(version, 4);
     QJsonObject json;
     json[u"format"] = kFormat;
     json[u"preset"] = core::presetToJson(job.preset);

@@ -1074,6 +1074,11 @@ QJsonObject presetToJson(const LayoutPreset &preset)
         };
         if (!colour.profile.isEmpty())
             object[u"profile"] = colour.profile;
+        // Left out when not set, so files stay as versions before them wrote them.
+        if (colour.inkLimit != 0)
+            object[u"inkLimit"] = colour.inkLimit;
+        if (colour.reduceInk)
+            object[u"reduceInk"] = true;
         json[u"colour"] = object;
     }
     if (const CaptionSettings &caption = preset.text.caption; caption.isOn()) {
@@ -1164,6 +1169,8 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
     colour.text("profile", preset.colour.profile);
     colour.choice<RenderingIntent>("intent", kIntents, preset.colour.intent);
     colour.flag("blackPointCompensation", preset.colour.blackPointCompensation);
+    colour.count("inkLimit", preset.colour.inkLimit, kMinInkLimit, kMaxInkLimit);
+    colour.flag("reduceInk", preset.colour.reduceInk);
     const Reader caption = reader.nested("caption");
     CaptionSettings &captionSettings = preset.text.caption;
     if (reader.has("caption"))

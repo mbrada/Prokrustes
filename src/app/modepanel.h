@@ -211,6 +211,15 @@ double currentImageDpi(const LayoutInput &input, const core::Layout &layout);
 // soft limit; empty when none does.
 QString softImagesNote(const LayoutInput &input, const core::Layout &layout);
 
+// A line naming the pictures whose ink, coverages[i] for names[i] (core::imageCoverages()),
+// is over `limit`, as brought within it when `reduced`; empty when none is.
+QString inkNote(const QStringList &names, const std::vector<double> &coverages, int limit,
+                bool reduced);
+
+// A line naming the pictures of `names` that a CMYK PDF keeps as vectors
+// (render::keepsVectors()), whose ink cannot be measured; empty when there are none.
+QString vectorInkNote(const QStringList &names);
+
 // Lines about images of the list that are still being read or cannot be read.
 QString unreadImagesNote(const LayoutInput &input);
 

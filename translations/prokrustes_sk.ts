@@ -139,6 +139,14 @@
         <translation>Hotovo; niektoré obrázky majú nízke rozlíšenie (%1).</translation>
     </message>
     <message>
+        <source>Done; 1 image has more ink than the limit.</source>
+        <translation>Hotovo; 1 obrázok má väčší nános farby, než je limit.</translation>
+    </message>
+    <message>
+        <source>Done; %1 images have more ink than the limit.</source>
+        <translation>Hotovo; niektoré obrázky majú väčší nános farby, než je limit (%1).</translation>
+    </message>
+    <message>
         <source>Done.</source>
         <translation>Hotovo.</translation>
     </message>
@@ -193,6 +201,10 @@
     <message>
         <source>Low resolution:</source>
         <translation>Nízke rozlíšenie:</translation>
+    </message>
+    <message>
+        <source>Ink over the limit:</source>
+        <translation>Nános farby nad limitom:</translation>
     </message>
     <message>
         <source>Worth knowing:</source>
@@ -1013,12 +1025,28 @@ Posledná fotka nemá rub: pridajte ho za ňu.</translation>
         <translation>%1 × %2 px</translation>
     </message>
     <message>
+        <source>Ink %1 %, reduced to %2 %</source>
+        <translation>Nános %1 %, znížený na %2 %</translation>
+    </message>
+    <message>
+        <source>Ink %1 %, over %2 %</source>
+        <translation>Nános %1 %, nad %2 %</translation>
+    </message>
+    <message>
         <source>%1 (back)</source>
         <translation>%1 (rub)</translation>
     </message>
     <message>
         <source>Low resolution, below %1 dpi: it will look soft in print.</source>
         <translation>Nízke rozlíšenie, pod %1 dpi: vo výtlačku bude neostrý.</translation>
+    </message>
+    <message>
+        <source>Ink up to %1 %, over the limit of %2 %: the PDF gets it reduced to the limit.</source>
+        <translation>Nános farby až %1 %, nad limitom %2 %: v PDF sa zníži na limit.</translation>
+    </message>
+    <message>
+        <source>Ink up to %1 %, over the limit of %2 %: it may smear or set off in print.</source>
+        <translation>Nános farby až %1 %, nad limitom %2 %: v tlači sa môže rozmazávať alebo obťahovať.</translation>
     </message>
     <message>
         <source>1 image</source>
@@ -1401,6 +1429,18 @@ pri 150 dpi: %5</translation>
         <translation>Zachová detaily v tieňoch, keď je najhlbšia čierna tlačového stroja svetlejšia ako čierna v obrázku.</translation>
     </message>
     <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Reduce ink over the limit</source>
+        <translation>Znížiť nános nad limitom</translation>
+    </message>
+    <message>
+        <source>Brings CMYK pictures with more ink than the limit within it through the profile, keeping their black. Pictures within the limit keep their inks exactly.</source>
+        <translation>Obrázky CMYK s väčším nánosom farby, než je limit, prevedie profilom do limitu a zachová ich čiernu. Obrázky v limite si farby ponechajú presne.</translation>
+    </message>
+    <message>
         <source>PDF colour</source>
         <translation>Farby v PDF</translation>
     </message>
@@ -1413,6 +1453,10 @@ pri 150 dpi: %5</translation>
         <translation>Spôsob prevodu:</translation>
     </message>
     <message>
+        <source>Ink limit:</source>
+        <translation>Limit nánosu:</translation>
+    </message>
+    <message>
         <source>CMYK Profile</source>
         <translation>Profil CMYK</translation>
     </message>
@@ -1423,6 +1467,10 @@ pri 150 dpi: %5</translation>
     <message>
         <source>%1 cannot be used: %2</source>
         <translation>Súbor %1 sa nedá použiť: %2</translation>
+    </message>
+    <message>
+        <source>The most ink the press takes: cyan, magenta, yellow and black added up. CMYK pictures that go into the PDF unchanged with more are marked in the image list and named in the summary. %1 allows %2 %, the default; pictures converted to CMYK never get more than the profile allows, so for a lower limit ask the print shop for a profile made for it.</source>
+        <translation>Najväčší celkový nános farby, ktorý tlačový stroj znesie: azúrová, purpurová, žltá a čierna spolu. Obrázky CMYK, ktoré idú do PDF bez zmeny a majú ho viac, sa označia v zozname obrázkov a vymenujú v súhrne. %1 dovoľuje %2 %, čo je predvolená hodnota; obrázky prevedené do CMYK nikdy nedostanú viac, než profil dovolí, preto si pre nižší limit vyžiadajte od tlačiarne profil, ktorý je pre neho urobený.</translation>
     </message>
     <message>
         <source>No soft proof: %1</source>
@@ -1758,6 +1806,28 @@ Numbered %1 to %2.</source>
     <message>
         <source>Vector drawing, sharp at any size</source>
         <translation>Vektorová kresba, ostrá v každej veľkosti</translation>
+    </message>
+    <message>
+        <source>%1 (%2 %)</source>
+        <translation>%1 (%2 %)</translation>
+    </message>
+    <message>
+        <source>
+Ink reduced to the limit of %1 %: %2</source>
+        <translation>
+Nános farby znížený na limit %1 %: %2</translation>
+    </message>
+    <message>
+        <source>
+More ink than the limit of %1 %, which may smear or set off in print: %2</source>
+        <translation>
+Väčší nános farby než limit %1 %, v tlači sa môže rozmazávať alebo obťahovať: %2</translation>
+    </message>
+    <message>
+        <source>
+Ink not checked in these, which stay vectors: %1</source>
+        <translation>
+Nános farby nekontrolovaný pri týchto, ktoré zostanú vektorové: %1</translation>
     </message>
     <message>
         <source>Top left</source>
@@ -2127,6 +2197,14 @@ Posledný rad je vysoký len %1.%2</translation>
     <message>
         <source>The font “%1” is not on this computer: its fields are printed in a default font.</source>
         <translation>Písmo „%1“ na tomto počítači nie je: jeho polia sa tlačia predvoleným písmom.</translation>
+    </message>
+    <message>
+        <source>Its ink, up to %1 %, is reduced to the limit of %2 %.</source>
+        <translation>Jeho nános farby, až %1 %, sa zníži na limit %2 %.</translation>
+    </message>
+    <message>
+        <source>Ink up to %1 %, over the limit of %2 %: it may smear or set off in print.</source>
+        <translation>Nános farby až %1 %, nad limitom %2 %: v tlači sa môže rozmazávať alebo obťahovať.</translation>
     </message>
     <message>
         <source>The image cannot be read.</source>

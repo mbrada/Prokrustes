@@ -9,6 +9,7 @@
 #include "core/resolution.h"
 #include "render/exif.h"
 #include "render/imageio.h"
+#include "render/ink.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
 #include "render/vectoroutput.h"
@@ -186,6 +187,21 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
 }
 
 } // namespace
+
+std::vector<core::InkMap> inkMaps(const QStringList &paths,
+                                  const std::vector<core::ImageTones> &tones,
+                                  const render::OutputProfile &profile)
+{
+    std::vector<core::InkMap> maps;
+    maps.reserve(static_cast<size_t>(paths.size()));
+    for (qsizetype i = 0; i < paths.size(); ++i) {
+        const auto index = static_cast<size_t>(i);
+        maps.push_back(render::inkMap(render::loadInkSample(paths[i]),
+                                      index < tones.size() ? tones[index] : core::ImageTones(),
+                                      profile));
+    }
+    return maps;
+}
 
 core::GridImage layoutImage(const core::LayoutPreset &preset, const BatchImage &image,
                             QString *error, BatchOutput output)
@@ -403,6 +419,12 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
         }
     }
 
+    // The ink of the pictures that go into CMYK PDFs unchanged, against the limit.
+    const std::vector<core::InkMap> maps =
+        cmyk.isValid() ? inkMaps(paths, tones, cmyk.settings().profile)
+                       : std::vector<core::InkMap>();
+    const int limit = render::inkLimit(spec.preset.colour, cmyk.settings().profile);
+
     for (const BatchDocument &document : batchDocuments(spec)) {
         const int first = document.images.front();
         if (cancelled())
@@ -413,11 +435,31 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
         if (layout.sheets.empty())
             continue;
 
+        std::vector<int> reduced;
+        const std::vector<double> coverages = core::imageCoverages(layout, maps);
+        for (int index : core::overInkLimit(coverages, limit)) {
+            const long ink = std::lround(coverages[static_cast<size_t>(index)]);
+            if (spec.preset.colour.reduceInk) {
+                reduced.push_back(index);
+                report.notes.push_back({paths[index],
+                                        Tr::tr("Its ink, up to %1 %, is reduced to the limit "
+                                               "of %2 %.")
+                                            .arg(ink)
+                                            .arg(limit)});
+            } else {
+                report.inkImages.push_back({paths[index],
+                                            Tr::tr("Ink up to %1 %, over the limit of %2 %: it "
+                                                   "may smear or set off in print.")
+                                                .arg(ink)
+                                                .arg(limit)});
+            }
+        }
+
         // Images that turn out unreadable now leave a blank where they go.
         std::set<int> missing;
         const render::PartSource load = render::printImages(
-            paths, layout, spec.preset.printDpi, 1, render::cmykConversion(cmyk), tones,
-            render::kWholePictureBytes,
+            paths, layout, spec.preset.printDpi, 1, render::cmykConversion(cmyk, reduced, limit),
+            tones, render::kWholePictureBytes,
             spec.output == BatchOutput::Printer ? render::Output::Printer
                                                 : render::pdfOutput(spec.preset.colour));
         const render::PartSource images = [&](const core::Placement &placement) {

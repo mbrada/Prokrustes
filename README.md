@@ -75,8 +75,9 @@ Screenshots and an overview are on the website,
 - **Undo and redo** — every change of the images, their edits and the settings, each named in
   the Edit menu.
 - **Direct print & PDF export** — RGB PDFs, or CMYK PDF/X-4 for a press with built-in FOGRA39
-  and FOGRA47 profiles or a print shop's, marks in registration colour, and a soft proof with
-  gamut warning. Printing at actual size within the printer's margins on each side, and a
+  and FOGRA47 profiles or a print shop's, marks in registration colour, a soft proof with
+  gamut warning, and CMYK pictures with more ink than the press takes marked, or brought
+  within its limit through the profile. Printing at actual size within the printer's margins on each side, and a
   calibration page to catch printers that scale. Photos are prepared at a print resolution of
   your choice, 300 dpi by default: larger ones are reduced to it, so a PDF stays as small as
   the print allows. Images too small for their print, below 150 dpi or a limit of your
@@ -216,6 +217,7 @@ prokrustes-cli batch --preset my-preset.json holidays/ -o all.pdf  # every sheet
 prokrustes-cli batch --job holiday.pkjob --names "{n}-{name}.pdf" -o prints/
 prokrustes-cli poster photo.jpg --columns 3 --bleed 3mm --cmyk     # PDF/X-4 for a press
 prokrustes-cli grid holidays/ --cell 9x13cm --profile shop.icc --intent perceptual
+prokrustes-cli photo flyer.jpg --profile fogra47 --reduce-ink  # CMYK flyer within 300 % ink
 prokrustes-cli calibration --paper A4 -o calibration.pdf  # a 100 mm square to measure
 ```
 
@@ -263,7 +265,11 @@ preset file, or a job file saved in the window; the window and the command line 
 saved presets (`PROKRUSTES_PRESETS` points them at another folder). PDFs are RGB unless
 `--cmyk` or `--profile` asks for a CMYK PDF/X-4: `fogra39` (coated paper, the default),
 `fogra47` (uncoated) or a print shop's `.icc` file, with `--intent` and `--no-bpc` for the
-conversion; for `batch` they replace the preset's colour.
+conversion; for `batch` they replace the preset's colour. CMYK pictures that go into such a
+PDF unchanged (without a profile, or with the PDF's) get a warning when they have more ink
+than the press takes: cyan, magenta, yellow and black added up over any square millimetre,
+against the profile's own limit (330 % for `fogra39`, 300 % for `fogra47`) or
+`--ink-limit`; `--reduce-ink` brings them within it through the profile.
 See `prokrustes-cli --help`.
 
 ## Project layout

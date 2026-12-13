@@ -42,6 +42,7 @@ pk_add_test(tst_text LIBS Prokrustes::Core)
 pk_add_test(tst_fields LIBS Prokrustes::Core)
 pk_add_test(tst_contact LIBS Prokrustes::Core)
 pk_add_test(tst_resolution LIBS Prokrustes::Core)
+pk_add_test(tst_ink LIBS Prokrustes::Core)
 pk_add_test(tst_sheetrange LIBS Prokrustes::Core)
 pk_add_test(tst_preset LIBS Prokrustes::Core)
 pk_add_test(tst_render LIBS Prokrustes::Render Qt6::PrintSupport)
@@ -174,6 +175,23 @@ pk_add_cli_test(cli_rejects_rgb_profile photo --profile ${CMAKE_CURRENT_SOURCE_D
     WILL_FAIL)
 pk_add_cli_test(cli_rejects_intent_without_cmyk photo --intent perceptual WILL_FAIL)
 pk_add_cli_test(cli_rejects_bad_intent photo --cmyk --intent vivid WILL_FAIL)
+# rich-black.jpg is a CMYK JPEG without a profile, 150 x 100 px: a band of all four inks in
+# full, 400 %, on its left third, pale blue elsewhere with two specks of 400 % too small to
+# count. It goes into a CMYK PDF unchanged, so its ink is checked against the limit.
+set(rich_black ${CMAKE_CURRENT_SOURCE_DIR}/data/cmyk/rich-black.jpg)
+pk_add_cli_test(cli_grid_ink grid --cell 9x13cm --cmyk ${rich_black}
+    EXPECT "warning: .+rich-black.jpg has up to 400 % ink, over the limit of 330 %")
+pk_add_cli_test(cli_grid_ink_uncoated grid --cell 9x13cm --profile fogra47 --ink-limit 380%
+                ${rich_black}
+    EXPECT "rich-black.jpg has up to 400 % ink, over the limit of 380 %")
+pk_add_cli_test(cli_grid_reduce_ink grid --cell 9x13cm --cmyk --reduce-ink ${rich_black}
+    EXPECT "note: the ink of .+rich-black.jpg, up to 400 %, is reduced to the limit of 330 %")
+pk_add_cli_test(cli_rgb_grid_ink grid --cell 9x13cm ${rich_black}
+    EXPECT "2 photos on 1 sheet")
+set_tests_properties(cli_rgb_grid_ink PROPERTIES FAIL_REGULAR_EXPRESSION "% ink")
+pk_add_cli_test(cli_rejects_ink_limit_without_cmyk photo --ink-limit 300 WILL_FAIL)
+pk_add_cli_test(cli_rejects_reduce_ink_without_cmyk photo --reduce-ink WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_ink_limit photo --cmyk --ink-limit 450 WILL_FAIL)
 pk_add_cli_test(cli_grid_cell grid --cell 9x13cm --bleed 2mm --cut-lines ${sample} ${sample}
     EXPECT "2 .+ 2 cells of 90 .+ 130 mm on A4 portrait: 3 photos on 1 sheet")
 pk_add_cli_test(cli_grid_count grid --columns 3 --rows 1 --fit --no-rotate
@@ -444,6 +462,11 @@ pk_add_cli_test(cli_batch_soft batch --preset 10x15-cm-borderless --min-dpi 200
     EXPECT "warning: .+sample.png: Prints at [0-9]+ dpi, below 200 dpi: it will look soft.")
 pk_add_cli_test(cli_batch_cmyk batch --preset a4-contact-sheet --cmyk
     EXPECT "1 image with A4 contact sheet: 1 sheet in 1 PDF")
+pk_add_cli_test(cli_batch_ink batch --preset a4-contact-sheet --cmyk ${rich_black}
+    EXPECT "warning: .+rich-black.jpg: Ink up to 400 %, over the limit of 330 %")
+pk_add_cli_test(cli_batch_reduce_ink batch --preset a4-contact-sheet --cmyk --reduce-ink
+                ${rich_black}
+    EXPECT "note: .+rich-black.jpg: Its ink, up to 400 %, is reduced to the limit of 330 %.")
 # Every image a page of one booklet; its sheets printed on both sides are two each.
 pk_add_cli_test(cli_batch_booklet batch --preset a5-booklet-on-a4 ${sample} ${sample}
     EXPECT "3 images with A5 booklet on A4: 2 sheets in 1 PDF")
@@ -589,7 +612,7 @@ if(QPDF_EXECUTABLE)
     find_program(PDFIMAGES_EXECUTABLE pdfimages)
     find_program(GHOSTSCRIPT_EXECUTABLE NAMES gs gswin64c)
     foreach(source cli_grid_cmyk cli_grid_text_cmyk cli_poster_profile cli_photo_profile_file
-                   cli_batch_cmyk)
+                   cli_batch_cmyk cli_grid_reduce_ink)
         set(marks OFF)
         if(source MATCHES "grid|photo")
             set(marks ON)

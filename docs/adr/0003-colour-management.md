@@ -83,3 +83,81 @@ Qt 6.8 brought `PdfVersion_X4`, `QPdfWriter::setColorModel()`, `setOutputIntent(
   PDF/A-1b). Tests check the structure with qpdf instead: version, output intent and its
   profile, the XMP version key, nested page boxes, CMYK images and no DeviceRGB, and with
   Ghostscript's `inkcov` device where it is installed, the inks of marks and labels.
+
+## Ink coverage
+
+Date: 2026-12-13. Status: accepted.
+
+Converted pictures get the output profile's separation, which keeps to the total ink the
+profile was made for: cyan, magenta, yellow and black added up, about 330 % on coated paper
+and 300 % on uncoated. CMYK pictures without a profile, or with the output profile itself, go
+into the PDF unchanged (`render::passesUnchanged()`), so they may carry more: a 400 % black
+from a layout program, or a file separated for coated paper printed on uncoated, which then
+smears, sets off on the next sheet or dries too slowly. The user chose to warn about them and
+to offer to reduce them.
+
+- **The measure** (`core/ink.h`): the ink of a picture is the most that any square of 1 mm
+  of it (`kInkSquareSide`) gets on average at print size. Paper fails where an area soaks up
+  too much ink; isolated pixels, thin lines and small text do not soak it, so they must not
+  warn. render reads each picture once and small (`render::loadInkSample()`: at most 384 px
+  on its longer side, read smoothly as the window's thumbnails are, so that each pixel is the
+  mean of those it covers) and makes an `InkMap` of it with its tones applied
+  (`render::inkMap()`); core finds the most for each placement with a summed-area table over
+  the part of the map the placement shows, the square being 1 mm on the sheet, or one cell
+  where a cell is larger (`placementCoverage()`, `imageCoverages()`). Coverage and limit are
+  compared in whole percent (`isOverInkLimit()`), as the summaries show them.
+- **The limit** (`ColourSettings::inkLimit`) is the profile's own unless set
+  (`render::inkLimit()`): `OutputProfile::inkLimit`, estimated with lcms2 when a profile is
+  read, from Lab colours all over the space through each of its tables (perceptual, relative
+  colorimetric and saturation) without black point compensation, the largest sum rounded.
+  ISO Coated v2 gives 330 %, PSO Uncoated 300 %, the darkest colours taking the most. The
+  user may set any limit from 100 to 400 %; it applies to the pictures that go in unchanged.
+  Converted pictures keep to the profile's own, so a lower limit than that needs a profile
+  made for it, such as the print shop's.
+- **The reduction** (`ColourSettings::reduceInk`, `ColourConverter::reduceInk()`): a
+  transform from the output profile to itself, which takes each colour to its Lab value and
+  back, with lcms2's black-preserving relative colorimetric intent
+  (`INTENT_PRESERVE_K_PLANE_RELATIVE_COLORIMETRIC`): colours keep their place in the gamut,
+  the black plate stays where the colour allows, and lcms2 keeps the result within the
+  profile's total ink (about 325 % for ISO Coated v2). A pixel still over a lower limit then
+  loses cyan, magenta and yellow in proportion. Black point compensation changes nothing
+  between a profile and itself, so it is not used. Only the pictures over the limit are
+  reduced, in `printImages()` like the conversion, once each, and the cache keeps them: the
+  conversion gets the picture's index, and `cmykConversion()` takes those to reduce. Every
+  other picture keeps its inks exactly. The window, the command line and batches decide from
+  the same maps, so the pictures the summary names are those the PDF reduces.
+- **PDF pages are not measured.** Qt PDF renders pages to RGB only, so the ink of a CMYK
+  page that goes into a CMYK PDF as vectors is not known here. The window's summary names
+  the drawings a CMYK PDF keeps as vectors (`render::keepsVectors()`, the rule
+  `printImages()` follows) as not checked. Pages and drawings rendered to pictures are
+  converted like any RGB picture.
+
+### Alternatives
+
+- **Plain relative colorimetric**, with black point compensation, the usual choice for
+  converting pictures: it separates every pixel again with the profile's black generation,
+  so black text (0/0/0/100) becomes a black of all four inks, 287 % that needs perfect
+  registration, and middle tones move from one ink to another (50/50/50/50 becomes
+  55/53/54/45). The black-preserving intent keeps both as they were.
+- **Scaling the inks down** without the profile: it keeps every pixel within the limit as it
+  is, but turns dark neutrals warm or cold, since equal cyan, magenta and yellow are not grey
+  on a press; the profile knows which mix gives the same colour.
+- **lcms2's `cmsDetectTAC()`** for the default: it samples the perceptual table coarsely and
+  gives 325 % and 297 %, below what converting a picture to the profile gives (up to 330 %
+  and 300 %), so converted black would count as over the limit.
+- **The darkest pixel, or a share of the picture**: one stray pixel would warn, and a small
+  heavy area of a large poster would not.
+- **Measuring at print size**: each picture would be read whole at print resolution after
+  every change of the layout; the small copy is read once and serves every size.
+
+### Consequences
+
+- A CMYK picture is read once more, small, to measure it; other pictures only have their
+  header read.
+- Beyond about 38 cm across, a cell of the map is more than a millimetre of the print, so
+  small heavy areas of large posters count a little less; they are seen from afar.
+- The JPEG compression of the PDF can lift single pixels at hard edges of a reduced picture
+  by a few percent, too few to count.
+- The soft proof shows pictures as they are, not reduced.
+- A job that reduces the ink is format version 4, which older versions refuse; an ink limit
+  alone only names pictures, so it changes nothing older versions print.
