@@ -13,6 +13,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFont>
+#include <QFontDatabase>
 #include <QFontMetricsF>
 #include <QList>
 #include <QPagedPaintDevice>
@@ -126,6 +127,65 @@ void drawLabels(QPainter &painter, const std::vector<core::SheetLabel> &labels,
     }
 }
 
+// The colour text is drawn in: its own, black as ink and white as the paper, or the ink
+// it names.
+QColor textColour(const core::PictureText &text, const SheetColours &colours)
+{
+    if (!text.colour)
+        return text.ink == core::TextInk::White ? colours.paper : colours.ink;
+    const quint32 rgb = *text.colour & 0xffffffU;
+    if (rgb == 0x000000)
+        return colours.ink;
+    if (rgb == 0xffffff)
+        return colours.paper;
+    const QColor colour = QColor::fromRgb(static_cast<QRgb>(rgb) | 0xff000000U);
+    return colours.convert ? colours.convert(colour) : colour;
+}
+
+// The size, from `points` down, at which the lines of `text` fit into `box`: as they are
+// for TextFit::Shrink, broken between words for TextFit::Wrap. `font` is `points` large.
+double fittedSize(const QPainter &painter, QFont font, const QStringList &lines,
+                  const QString &text, const QSizeF &box, core::TextFit fit, double points)
+{
+    const auto fits = [&](double size) {
+        font.setPointSizeF(fontSizeFor(painter, size));
+        // Measured before the painter's scale, which fontSizeFor() makes points.
+        const QFontMetricsF metrics(font, painter.device());
+        if (fit == core::TextFit::Wrap) {
+            const QRectF needed = metrics.boundingRect(QRectF(QPointF(), box),
+                                                       Qt::TextWordWrap, text);
+            return needed.width() <= box.width() + 1e-6 && needed.height() <= box.height() + 1e-6;
+        }
+        double widest = 0.0;
+        for (const QString &line : lines)
+            widest = std::max(widest, metrics.horizontalAdvance(line));
+        return widest <= box.width()
+               && metrics.height() * static_cast<double>(lines.size()) <= box.height();
+    };
+    if (fits(points))
+        return points;
+    if (fit == core::TextFit::Shrink) {
+        // Lines keep their shape at any size: one measurement says how much smaller.
+        font.setPointSizeF(fontSizeFor(painter, points));
+        const QFontMetricsF metrics(font, painter.device());
+        double widest = 0.0;
+        for (const QString &line : lines)
+            widest = std::max(widest, metrics.horizontalAdvance(line));
+        const double tall = metrics.height() * static_cast<double>(lines.size());
+        if (widest <= 0.0 || tall <= 0.0)
+            return points;
+        return points * std::min(box.width() / widest, box.height() / tall);
+    }
+    // Wrapped lines break anew at each size: halve the range a dozen times.
+    double low = 0.0;
+    double high = points;
+    for (int i = 0; i < 12; ++i) {
+        const double middle = (low + high) / 2.0;
+        (fits(middle) ? low : high) = middle;
+    }
+    return std::max(low, points / 100.0);
+}
+
 // Text over a picture, turned with it and never past its trim. Black on paper gets a patch
 // of paper behind it, as labels on pictures do; text of no given size fills its box.
 void drawPictureTexts(QPainter &painter, const std::vector<core::PictureText> &texts,
@@ -140,7 +200,10 @@ void drawPictureTexts(QPainter &painter, const std::vector<core::PictureText> &t
         painter.rotate(text.angle);
         painter.setOpacity(text.opacity);
         QFont font = painter.font();
+        if (!text.family.isEmpty())
+            font.setFamily(text.family);
         font.setBold(text.bold);
+        font.setItalic(text.italic);
         QStringList lines = text.text.split(u'\n');
         double points = text.fontSize;
         if (points <= 0.0) {
@@ -157,16 +220,24 @@ void drawPictureTexts(QPainter &painter, const std::vector<core::PictureText> &t
                 continue;
             }
             points = kMeasured * std::min(text.size.width() / widest, text.size.height() / tall);
+        } else if (text.fit == core::TextFit::Shrink || text.fit == core::TextFit::Wrap) {
+            points = fittedSize(painter, font, lines, text.text, text.size, text.fit, points);
         }
         font.setPointSizeF(fontSizeFor(painter, points));
         painter.setFont(font);
         const QFontMetricsF metrics(font, painter.device());
-        for (QString &line : lines)
-            line = metrics.elidedText(line, Qt::ElideMiddle, text.size.width());
-        const QString shown = lines.join(u'\n');
         const QRectF box(QPointF(-text.size.width() / 2.0, -text.size.height() / 2.0), text.size);
-        const int flags = static_cast<int>(text.alignment);
-        if (text.ink == core::TextInk::BlackOnPaper) {
+        int flags = static_cast<int>(text.alignment);
+        if (text.fit == core::TextFit::Elide) {
+            for (QString &line : lines)
+                line = metrics.elidedText(line, Qt::ElideMiddle, text.size.width());
+        } else if (text.fit == core::TextFit::Wrap) {
+            flags |= Qt::TextWordWrap;
+        } else if (text.fit == core::TextFit::Clip) {
+            painter.setClipRect(box, Qt::IntersectClip);
+        }
+        const QString shown = lines.join(u'\n');
+        if (!text.colour && text.ink == core::TextInk::BlackOnPaper) {
             const double pad = points * 0.25;
             const QRectF behind =
                 painter.boundingRect(box, flags, shown).adjusted(-pad, -pad / 2.0, pad, pad / 2.0);
@@ -175,7 +246,7 @@ void drawPictureTexts(QPainter &painter, const std::vector<core::PictureText> &t
             painter.drawRect(behind);
             painter.setBrush(Qt::NoBrush);
         }
-        painter.setPen(text.ink == core::TextInk::White ? colours.paper : colours.ink);
+        painter.setPen(textColour(text, colours));
         painter.drawText(box, flags, shown);
         painter.restore();
     }
@@ -246,6 +317,29 @@ void drawPlacement(QPainter &painter, const core::Placement &placement, const Pi
 }
 
 } // namespace
+
+QStringList missingFontFamilies(const std::vector<core::PictureText> &texts)
+{
+    QStringList missing;
+    for (const core::PictureText &text : texts) {
+        if (!text.family.isEmpty() && !missing.contains(text.family)
+            && !QFontDatabase::hasFamily(text.family)) {
+            missing << text.family;
+        }
+    }
+    return missing;
+}
+
+QStringList missingFontFamilies(const core::FieldSettings &fields)
+{
+    std::vector<core::PictureText> texts;
+    for (const core::TextField &field : fields.fields) {
+        core::PictureText text;
+        text.family = field.family;
+        texts.push_back(text);
+    }
+    return missingFontFamilies(texts);
+}
 
 ImageSource singleImage(const QImage &image)
 {
@@ -475,7 +569,7 @@ bool exportPdf(const QString &path, const core::Layout &layout, const PartSource
             writer.setOutputIntent(outputIntent(cmyk.settings().profile));
         }
         rendered = renderSheets(writer, layout, pictures, error, progress,
-                                isCmyk ? SheetColours::cmyk() : SheetColours::rgb(),
+                                isCmyk ? SheetColours::cmyk(cmyk) : SheetColours::rgb(),
                                 !isCmyk && canWritePageBoxes() ? &pdfPages : nullptr);
     }
     if (!rendered || !writePageBoxes(path, layout, error, isCmyk, pdfPages)) {

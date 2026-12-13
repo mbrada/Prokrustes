@@ -6,6 +6,7 @@
 #include "core/preset.h"
 
 #include <QByteArray>
+#include <QColor>
 #include <QImage>
 #include <QString>
 
@@ -75,6 +76,10 @@ public:
     // are taken as already in it and come back unchanged. A null picture, or an invalid
     // converter, gives a null image.
     QImage toCmyk(const QImage &image) const;
+
+    // An sRGB colour, such as that of text, in the output profile as toCmyk() converts
+    // pictures: a CMYK colour. An invalid converter gives the colour as it is.
+    QColor toCmyk(const QColor &colour) const;
 
     // How the picture prints, for an sRGB screen, as Format_RGB32. With `gamutWarning`,
     // colours the press cannot print show as kGamutWarningColour.

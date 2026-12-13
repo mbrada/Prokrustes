@@ -400,6 +400,22 @@ QImage ColourConverter::toCmyk(const QImage &image) const
     return converted;
 }
 
+QColor ColourConverter::toCmyk(const QColor &colour) const
+{
+    if (!d || !colour.isValid())
+        return colour;
+    QImage pixel(1, 1, QImage::Format_RGB32);
+    pixel.fill(colour.rgb());
+    const QImage converted = toCmyk(pixel);
+    if (converted.format() != QImage::Format_CMYK8888)
+        return colour;
+    // Byte by byte: cyan, magenta, yellow and black, 255 for full ink.
+    const uchar *inks = converted.constBits();
+    QColor cmyk = QColor::fromCmyk(inks[0], inks[1], inks[2], inks[3]);
+    cmyk.setAlpha(colour.alpha());
+    return cmyk;
+}
+
 QImage ColourConverter::proof(const QImage &image, bool gamutWarning) const
 {
     if (!d || image.isNull())

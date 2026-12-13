@@ -87,6 +87,7 @@ private slots:
     void refusesOtherProfiles();
     void findsProfiles();
     void convertsToCmyk();
+    void convertsColours();
     void intentAndBlackPointMatter();
     void laysTransparencyOnPaper();
     void usesTheImagesProfile();
@@ -220,6 +221,23 @@ void TestColour::convertsToCmyk()
 
     QVERIFY(ColourConverter().toCmyk(solid(Qt::red)).isNull());
     QVERIFY(converter.toCmyk(QImage()).isNull());
+}
+
+void TestColour::convertsColours()
+{
+    // A colour of text as the pictures convert: the same inks as a picture of it.
+    const ColourConverter converter{CmykSettings{}};
+    const QColor navy(0x1d, 0x4e, 0x89);
+    const QColor cmyk = converter.toCmyk(navy);
+    QCOMPARE(cmyk.spec(), QColor::Cmyk);
+    const Cmyk picture = cmykAt(converter.toCmyk(solid(navy)));
+    QVERIFY(largestDifference(Cmyk{cmyk.cyan(), cmyk.magenta(), cmyk.yellow(), cmyk.black()},
+                              picture)
+            <= 1);
+    QVERIFY(cmyk.cyan() > 150);
+    // An invalid converter, for RGB, leaves it as it is.
+    QCOMPARE(ColourConverter().toCmyk(navy), navy);
+    QVERIFY(!converter.toCmyk(QColor()).isValid());
 }
 
 void TestColour::intentAndBlackPointMatter()

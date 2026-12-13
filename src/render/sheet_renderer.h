@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "core/fields.h"
 #include "core/layout.h"
 #include "render/colour.h"
 #include "render/vectorpicture.h"
@@ -12,9 +13,11 @@
 #include <QPageLayout>
 #include <QRectF>
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 #include <memory>
+#include <vector>
 
 class QPagedPaintDevice;
 class QPainter;
@@ -65,17 +68,34 @@ struct SheetColours
     QColor ink = Qt::black;   // labels, guides and black text on pictures
     QColor paper = Qt::white; // under guides and labels, so they show on dark pictures, and
                               // white text on pictures
+    // Text of any other colour (core::PictureText::colour) in the colours of the output,
+    // such as ColourConverter::toCmyk() for a press; none leaves it as it is.
+    std::function<QColor(const QColor &)> convert;
 
     // Plain black, for screens, printers and RGB PDFs.
     static SheetColours rgb() { return {}; }
     // For a press: marks in registration colour (100 % of each ink), so they appear on
-    // every printing plate, and text in black ink only.
-    static SheetColours cmyk()
+    // every printing plate, and text in black ink only. Other colours of text go through
+    // `converter`.
+    static SheetColours cmyk(const ColourConverter &converter = {})
     {
-        return {QColor::fromCmykF(1, 1, 1, 1), QColor::fromCmykF(0, 0, 0, 1),
-                QColor::fromCmykF(0, 0, 0, 0)};
+        SheetColours colours;
+        colours.marks = QColor::fromCmykF(1, 1, 1, 1);
+        colours.ink = QColor::fromCmykF(0, 0, 0, 1);
+        colours.paper = QColor::fromCmykF(0, 0, 0, 0);
+        if (converter.isValid())
+            colours.convert = [converter](const QColor &colour) {
+                return converter.toCmyk(colour);
+            };
+        return colours;
     }
 };
+
+// The families of fonts that `texts` ask for that this computer does not have: the text
+// is printed in a default font instead. Each once, in order.
+QStringList missingFontFamilies(const std::vector<core::PictureText> &texts);
+// The same for the fields of a preset.
+QStringList missingFontFamilies(const core::FieldSettings &fields);
 
 // Paints one sheet. Contract: the painter works in points with the origin in the
 // top-left corner of the sheet. Returns false when an image was missing.

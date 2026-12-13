@@ -11,6 +11,7 @@
 #include "render/tones.h"
 
 #include <QFile>
+#include <QFontDatabase>
 #include <QPainter>
 #include <QPrinter>
 #include <QRegularExpression>
@@ -156,6 +157,8 @@ private slots:
     void fitsLabelsIntoTheirBoxes();
     void putsPaperBehindLabelsOnPictures();
     void drawsTextOverPictures();
+    void drawsFields();
+    void findsMissingFonts();
     void drawsPartsOfPictures();
     void drawsRegistrationMarks();
     void exportsOnePagePerSheet();
@@ -564,6 +567,128 @@ void TestRender::drawsTextOverPictures()
     QVERIFY(paper.width() < 150.0);
     const double middle = trim.width() / 2.0;
     QVERIFY(paper.left() < middle && paper.right() > middle);
+}
+
+namespace {
+
+// Pixels of `page` close to `colour`.
+int pixelsOf(const QImage &page, QColor colour)
+{
+    int count = 0;
+    for (int y = 0; y < page.height(); ++y) {
+        for (int x = 0; x < page.width(); ++x) {
+            const QColor pixel = page.pixelColor(x, y);
+            count += std::abs(pixel.red() - colour.red()) < 40
+                             && std::abs(pixel.green() - colour.green()) < 40
+                             && std::abs(pixel.blue() - colour.blue()) < 40
+                         ? 1
+                         : 0;
+        }
+    }
+    return count;
+}
+
+} // namespace
+
+void TestRender::drawsFields()
+{
+    core::Sheet sheet;
+    sheet.size = QSizeF(300, 300);
+    const QRectF trim(50, 50, 200, 100);
+    sheet.placements.push_back({0, QRectF(0, 0, 1, 1), trim, {}, 0});
+    const auto box = [](const core::PictureText &text) {
+        return QRectF(text.centre - QPointF(text.size.width(), text.size.height()) / 2.0,
+                      text.size);
+    };
+
+    // In its own colour.
+    core::PictureText field;
+    field.text = QStringLiteral("MMMM");
+    field.centre = QPointF(150, 100);
+    field.size = QSizeF(180, 60);
+    field.fontSize = 40.0;
+    field.fit = core::TextFit::Shrink;
+    field.colour = 0xff0000;
+    field.alignment = Qt::AlignLeft | Qt::AlignVCenter;
+    field.clip = trim;
+    sheet.texts = {field};
+    QImage page = renderSheet(sheet, solidImage(Qt::white));
+    QVERIFY(pixelsOf(page, Qt::red) > 100);
+
+    // A long line shrinks into its box, which it fills across.
+    field.text = QStringLiteral("MMMMMMMMMMMMMMMMMMMMMMMM");
+    field.size = QSizeF(100, 30);
+    field.colour = 0x000000;
+    sheet.texts = {field};
+    page = renderSheet(sheet, solidImage(Qt::white));
+    QRectF ink = inkBounds(page);
+    QVERIFY2(box(field).adjusted(-1, -1, 1, 1).contains(ink),
+             qPrintable(QStringLiteral("%1 %2 %3 %4")
+                            .arg(ink.x()).arg(ink.y()).arg(ink.width()).arg(ink.height())));
+    QVERIFY(ink.width() > 80.0);
+    const double shrunk = ink.height();
+
+    // Clipped, it keeps its size and is cut off at the box.
+    field.fit = core::TextFit::Clip;
+    sheet.texts = {field};
+    page = renderSheet(sheet, solidImage(Qt::white));
+    ink = inkBounds(page);
+    QVERIFY(box(field).adjusted(-0.5, -0.5, 0.5, 0.5).contains(ink));
+    QVERIFY(ink.right() > box(field).right() - 2.0);
+    QVERIFY(ink.height() > shrunk);
+
+    // Words wrap onto lines of their own, and shrink only as far as they must.
+    field.text = QStringLiteral("MMM MMM MMM");
+    field.size = QSizeF(100, 90);
+    field.fontSize = 24.0;
+    field.fit = core::TextFit::Wrap;
+    sheet.texts = {field};
+    page = renderSheet(sheet, solidImage(Qt::white));
+    ink = inkBounds(page);
+    QVERIFY(box(field).adjusted(-1, -1, 1, 1).contains(ink));
+    QVERIFY2(ink.height() > 40.0, qPrintable(QString::number(ink.height())));
+    field.fit = core::TextFit::Shrink;
+    sheet.texts = {field};
+    QVERIFY(inkBounds(renderSheet(sheet, solidImage(Qt::white))).height() < 25.0);
+
+    // Colours go through the output's conversion; black stays ink and white paper.
+    field.fit = core::TextFit::Shrink;
+    field.colour = 0xff0000;
+    render::SheetColours colours;
+    colours.ink = Qt::blue;
+    colours.convert = [](const QColor &) { return QColor(Qt::green); };
+    const auto paint = [&](const core::PictureText &text) {
+        core::Sheet one = sheet;
+        one.texts = {text};
+        QImage image((sheet.size * kPixelsPerPoint).toSize(), QImage::Format_RGB32);
+        image.fill(Qt::white);
+        QPainter painter(&image);
+        painter.scale(kPixelsPerPoint, kPixelsPerPoint);
+        render::paintSheet(painter, one, render::singleImage(solidImage(Qt::white)), colours);
+        return image;
+    };
+    page = paint(field);
+    QVERIFY(pixelsOf(page, Qt::green) > 100);
+    QCOMPARE(pixelsOf(page, Qt::red), 0);
+    field.colour = 0x000000;
+    page = paint(field);
+    QVERIFY(pixelsOf(page, Qt::blue) > 100);
+    QCOMPARE(pixelsOf(page, Qt::green), 0);
+}
+
+void TestRender::findsMissingFonts()
+{
+    const QString installed = QFontDatabase::families().value(0);
+    QVERIFY(!installed.isEmpty());
+    core::FieldSettings fields;
+    core::TextField field;
+    fields.fields = {field, field, field, field};
+    fields.fields[1].family = installed;
+    fields.fields[2].family = QStringLiteral("Prokrustes Imaginary Sans");
+    fields.fields[3].family = QStringLiteral("Prokrustes Imaginary Sans");
+    QCOMPARE(render::missingFontFamilies(fields),
+             QStringList{QStringLiteral("Prokrustes Imaginary Sans")});
+    QVERIFY(render::missingFontFamilies(core::FieldSettings{}).isEmpty());
 }
 
 void TestRender::drawsRegistrationMarks()
