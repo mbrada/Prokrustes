@@ -4,7 +4,12 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
-## Unreleased
+## 0.7.0 — 2026-12-13
+
+Label sheets, more booklets and ink for the press: the Grid tab lays out 27 common sheets
+of labels exactly, booklets fold twice or three times and bind at the right, CMYK PDFs keep
+print-ready PDF pages as vectors with their inks and check and reduce the ink of CMYK
+pictures, and the image editor sets saturation.
 
 - **More booklets.** Booklets fold each sheet once, twice or three times: four pages to each
   side of a sheet folded twice (a quarto, such as A6 pages on A4) or eight to a sheet folded

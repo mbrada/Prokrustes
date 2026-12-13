@@ -781,3 +781,7 @@ time by its own agent.
       `--fields` each row of a CSV file of addresses goes on a label of its own: `tst_batch`
       checks the labels' places and each address on its label, and the command line tests
       print 25 addresses from `tests/data/variable` on a sheet and a half.
+- [x] **Release `v0.7.0`** (the user's request, 2026-12-13): label sheets, more booklets,
+      PDF pages as vectors in CMYK PDFs, total ink coverage, vectors named in the summaries and
+      saturation in the image editor. Version 0.7.0 in CMake, its section in `CHANGELOG.md`
+      and its release in the AppStream metadata; the website's download links point at it.

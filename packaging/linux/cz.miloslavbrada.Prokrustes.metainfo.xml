@@ -60,6 +60,17 @@
 
   <!-- Newest first, in step with CHANGELOG.md. -->
   <releases>
+    <release version="0.7.0" date="2026-12-13">
+      <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.7.0</url>
+      <description>
+        <p>
+          Label sheets, more booklets and ink for the press: the Grid tab lays out 27
+          common sheets of labels exactly, booklets fold twice or three times and bind at
+          the right, CMYK PDFs keep print-ready PDF pages as vectors with their inks and
+          check and reduce the ink of CMYK pictures, and the image editor sets saturation.
+        </p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-13">
       <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.6.0</url>
       <description>
