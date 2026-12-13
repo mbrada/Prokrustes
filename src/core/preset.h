@@ -70,6 +70,10 @@ QStringList duplexFlipKeys();
 QString bindingKey(Binding binding);
 std::optional<Binding> bindingFromKey(QStringView key);
 QStringList bindingKeys();
+// "left" and "right": the edge a booklet is bound at, for preset files and the command line.
+QString bindingEdgeKey(BindingEdge edge);
+std::optional<BindingEdge> bindingEdgeFromKey(QStringView key);
+QStringList bindingEdgeKeys();
 
 // "name", "date", "name-date" and "text" (and "none"), "white", "black" and
 // "black-on-white", and "top-left", "top", …, "bottom-right": for preset files and the
@@ -131,8 +135,10 @@ inline constexpr double kMaxCellOffset = kMaxPaperSide; // CellSettings::firstCe
 inline constexpr double kMaxContactGap = mmToPt(50.0);
 inline constexpr int kMaxCopies = 999;
 inline constexpr double kMaxBackOffset = mmToPt(20.0); // right or down, and left or up
-inline constexpr int kMaxSheetsPerSignature = 16;      // 64 pages; at least 1
+inline constexpr int kMaxSheetsPerSignature = 16;      // 64 pages folded once; at least 1
 inline constexpr double kMaxPaperThickness = mmToPt(1.0); // thicker than any card
+inline constexpr double kMinBookletPageSide = mmToPt(10.0); // BookletSettings::pageSize
+inline constexpr double kMaxBookletPageSide = kMaxPaperSide;
 inline constexpr int kMaxFields = 50; // text fields on a piece
 inline constexpr double kMinFieldSize = 2.0;   // points, TextField::size
 inline constexpr double kMaxFieldSize = 500.0;
@@ -221,6 +227,9 @@ struct BookletSettings
     Binding binding = Binding::SaddleStitch;
     int sheetsPerSignature = kDefaultSheetsPerSignature; // for Binding::Signatures
     double paperThickness = 0.0; // for creep; 0 for none
+    BindingEdge edge = BindingEdge::Left;
+    int folds = 1; // kMinFolds to kMaxFolds
+    QSizeF pageSize; // the trimmed page, either way round; empty for as large as fits
 };
 
 struct ContactSettings
@@ -290,7 +299,10 @@ inline constexpr int kPresetVersion = 1;
 // print the pictures without.
 // A booklet has "binding": "saddle" or "signatures", "sheetsPerSignature" for signatures,
 // and "paperThickness" (a length) when its creep is not 0; versions that predate booklets
-// refuse the mode.
+// refuse the mode. "bindingEdge": "right" binds it at the right, "folds": 2 or 3 folds its
+// sheets more than once and "pageSize": "A6" or "100 x 140 mm" gives its pages a size of their
+// own, each only when set; versions that predate them print a booklet folded once, bound at
+// the left with pages as large as fit (job files that use them need format version 4).
 // Text fields add "fields": [{"text": "No. {n}", "x": "5 mm", "y": "5 mm", "width":
 // "50 mm", "height": "10 mm", "font": "DejaVu Sans", "size": 12 (points), "bold": false,
 // "italic": false, "colour": "#000000", "align": "left", "fit": "shrink", "wrap" or

@@ -375,6 +375,27 @@ pk_add_cli_test(cli_rejects_bad_binding booklet --binding spiral
     EXPECT "--binding takes saddle or signatures: spiral")
 pk_add_cli_test(cli_rejects_thick_paper booklet --paper-thickness 2mm
     EXPECT "--paper-thickness takes a length from 0 to 1 mm")
+# Folded twice: four 3:2 pages to each side, heads to heads, bound at the left or the right.
+pk_add_cli_test(cli_booklet_quarto booklet --folds 2 --margin 0 --no-marks
+                ${sample} ${sample} ${sample} ${sample}
+    EXPECT "8 pages of 148.5 .+ 99 mm on A4 landscape folded twice: 1 sheet, both sides turned on the short edge.+note: fold each sheet across its middle with the first page outside")
+pk_add_cli_test(cli_booklet_octavo_right booklet --folds 3 --binding-edge right
+                --binding signatures --sheets-per-signature 1 --paper-thickness 0.1mm
+                ${sample} ${sample} ${sample} ${sample} ${sample} ${sample} ${sample} ${sample}
+                ${sample} ${sample} ${sample} ${sample} ${sample} ${sample} ${sample} ${sample}
+    EXPECT "32 pages of .+ folded three times: 2 sheets, 2 signatures, bound at the right, .+note: for creep, the pages of the innermost leaves move 0.30 mm toward the spine")
+# A6 pages, turned to the pages' shape, against the fold of a sheet lying across.
+pk_add_cli_test(cli_booklet_page_size booklet --page-size A6 --margin 0
+    EXPECT "4 pages of 148 .+ 105 mm on A4 landscape: 1 sheet")
+pk_add_cli_test(cli_rejects_large_pages booklet --folds 2 --page-size A5
+    EXPECT "The pages are larger than the folded sheet")
+pk_add_cli_test(cli_rejects_bad_folds booklet --folds 4
+    EXPECT "--folds takes 1, 2 or 3: 4")
+pk_add_cli_test(cli_rejects_bad_binding_edge booklet --binding-edge top
+    EXPECT "--binding-edge takes left or right: top")
+pk_add_cli_test(cli_rejects_bad_page_size booklet --page-size 5x100mm
+    EXPECT "--page-size")
+pk_add_cli_test(cli_rejects_folds_for_grid grid --folds 2 WILL_FAIL)
 pk_add_cli_test(cli_rejects_binding_for_grid grid --binding saddle WILL_FAIL)
 pk_add_cli_test(cli_rejects_cut_lines_for_booklet booklet --cut-lines WILL_FAIL)
 pk_add_cli_test(cli_rejects_caption_for_booklet booklet --caption name WILL_FAIL)
@@ -522,7 +543,7 @@ find_program(QPDF_EXECUTABLE qpdf)
 if(QPDF_EXECUTABLE)
     foreach(source cli_photo_bleed cli_poster_bleed cli_grid_cell cli_grid_backs
                    cli_contact_folder cli_batch_builtin cli_batch_job cli_calibration
-                   cli_booklet_signatures cli_grid_data)
+                   cli_booklet_signatures cli_booklet_octavo_right cli_grid_data)
         set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdf)
         add_test(NAME pdf_check_${source}
             COMMAND ${QPDF_EXECUTABLE} --check ${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf)
@@ -572,6 +593,13 @@ if(QPDF_EXECUTABLE)
     set_tests_properties(pdf_pages_cli_booklet PROPERTIES
         FIXTURES_REQUIRED cli_booklet_pdf
         PASS_REGULAR_EXPRESSION "^4[\r\n]")
+    # A quarto's one sheet and its back.
+    set_tests_properties(cli_booklet_quarto PROPERTIES FIXTURES_SETUP cli_booklet_quarto_pdf)
+    add_test(NAME pdf_pages_cli_booklet_quarto
+        COMMAND ${QPDF_EXECUTABLE} --show-npages ${CMAKE_CURRENT_BINARY_DIR}/cli_booklet_quarto.pdf)
+    set_tests_properties(pdf_pages_cli_booklet_quarto PROPERTIES
+        FIXTURES_REQUIRED cli_booklet_quarto_pdf
+        PASS_REGULAR_EXPRESSION "^2[\r\n]")
     # --sheets writes those sheets alone.
     set_tests_properties(cli_poster_sheets PROPERTIES FIXTURES_SETUP cli_poster_sheets_pdf)
     add_test(NAME pdf_pages_cli_poster_sheets

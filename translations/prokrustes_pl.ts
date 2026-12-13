@@ -246,16 +246,60 @@
         <translation>Oprawa zeszytowa wkłada wszystkie arkusze jeden w drugi i zszywa je drutem w zgięciu. Składki to części po kilka arkuszy, każda złożona osobno i ułożone po kolei, do szycia lub klejenia grubszej książki.</translation>
     </message>
     <message>
-        <source>Sheets folded together into each signature, four pages each; the last signature has only the sheets its pages need.</source>
-        <translation>Arkusze złożone razem w jedną składkę, po cztery strony każdy; ostatnia składka ma tylko tyle arkuszy, ile potrzebują jej strony.</translation>
-    </message>
-    <message>
         <source>None</source>
         <translation>Brak</translation>
     </message>
     <message>
-        <source>For creep: folded sheets stick out past the ones around them, so the pages of each sheet move toward the fold by this much for every sheet outside it, and every page keeps its outer margin once the edge is trimmed. Office paper of 80 g/m² is about 0.1 mm.</source>
-        <translation>Na wypychanie: złożone arkusze wystają poza arkusze wokół nich, więc strony każdego arkusza przesuwają się w stronę zgięcia o tę wartość za każdy arkusz, który go otacza, i po obcięciu krawędzi każda strona zachowuje swój zewnętrzny margines. Papier biurowy 80 g/m² ma około 0,1 mm.</translation>
+        <source>Once, 2 pages to each side</source>
+        <translation>Raz, po 2 strony z każdej strony arkusza</translation>
+    </message>
+    <message>
+        <source>Twice, 4 pages to each side (quarto)</source>
+        <translation>Dwa razy, po 4 strony z każdej strony arkusza (quarto)</translation>
+    </message>
+    <message>
+        <source>Three times, 8 pages to each side (octavo)</source>
+        <translation>Trzy razy, po 8 stron z każdej strony arkusza (octavo)</translation>
+    </message>
+    <message>
+        <source>Each fold halves the sheet across the one before; the last is the spine. A sheet folded twice or three times has its top row of pages upside down, heads to heads, and is cut open at the head, and at the fore-edge, when the booklet is trimmed.</source>
+        <translation>Każde zgięcie dzieli arkusz na pół w poprzek poprzedniego; ostatnie tworzy grzbiet. Arkusz zgięty dwa lub trzy razy ma górny rząd stron do góry nogami, głowami do siebie, i przy obcinaniu broszury jest rozcinany w głowie, a także w przednim brzegu.</translation>
+    </message>
+    <message>
+        <source>Sheets folded and nested into each signature, each of four, eight or sixteen pages by its folds; the last signature has only the sheets its pages need.</source>
+        <translation>Arkusze złożone i włożone jeden w drugi w każdej składce, każdy z czterema, ośmioma lub szesnastoma stronami zależnie od zgięć; ostatnia składka ma tylko tyle arkuszy, ile potrzebują jej strony.</translation>
+    </message>
+    <message>
+        <source>Left, read left to right</source>
+        <translation>Z lewej, czytana od lewej do prawej</translation>
+    </message>
+    <message>
+        <source>Right, read right to left</source>
+        <translation>Z prawej, czytana od prawej do lewej</translation>
+    </message>
+    <message>
+        <source>Books in Hebrew or Arabic, and manga, are bound at the right: their pages run the other way, the front cover on the left of the spine.</source>
+        <translation>Książki po hebrajsku lub arabsku oraz mangi mają grzbiet z prawej: ich strony biegną w drugą stronę, a przednia okładka jest na lewo od grzbietu.</translation>
+    </message>
+    <message>
+        <source>As large as fits</source>
+        <translation>Największy możliwy</translation>
+    </message>
+    <message>
+        <source>Custom size</source>
+        <translation>Rozmiar niestandardowy</translation>
+    </message>
+    <message>
+        <source>The trimmed page, turned to match the pages. It lies against the spine of the folded sheet, which is trimmed to it at the head, the foot and the fore-edge; each page is fitted into it whole.</source>
+        <translation>Strona po obcięciu, obrócona zgodnie z kształtem stron. Leży przy grzbiecie złożonego arkusza, który jest do niej obcinany w głowie, w stopce i w przednim brzegu; każda strona mieści się w niej w całości.</translation>
+    </message>
+    <message>
+        <source>For creep: folded sheets stick out past the ones around them, so the pages of each sheet move toward the spine by this much for every fold of paper wrapped round them, and every page keeps its outer margin once the edge is trimmed. Office paper of 80 g/m² is about 0.1 mm.</source>
+        <translation>Na wypychanie: złożone arkusze wystają poza arkusze wokół nich, więc strony każdego arkusza przesuwają się w stronę grzbietu o tę wartość za każdą warstwę papieru zgiętą wokół nich, i po obcięciu krawędzi każda strona zachowuje swój zewnętrzny margines. Papier biurowy 80 g/m² ma około 0,1 mm.</translation>
+    </message>
+    <message>
+        <source>Folds:</source>
+        <translation>Zgięcia:</translation>
     </message>
     <message>
         <source>Binding:</source>
@@ -264,6 +308,22 @@
     <message>
         <source>Sheets per signature:</source>
         <translation>Arkuszy w składce:</translation>
+    </message>
+    <message>
+        <source>Bound at:</source>
+        <translation>Grzbiet:</translation>
+    </message>
+    <message>
+        <source>Page size:</source>
+        <translation>Rozmiar strony:</translation>
+    </message>
+    <message>
+        <source>Width:</source>
+        <translation>Szerokość:</translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation>Wysokość:</translation>
     </message>
     <message>
         <source>Paper thickness:</source>
@@ -284,6 +344,14 @@
     <message>
         <source>landscape</source>
         <translation>poziomym</translation>
+    </message>
+    <message>
+        <source>Pages %1, four on each side of a %2 sheet folded twice</source>
+        <translation>Strony %1, po cztery z każdej strony na arkuszu %2 złożonym dwa razy</translation>
+    </message>
+    <message>
+        <source>Pages %1, eight on each side of a %2 sheet folded three times</source>
+        <translation>Strony %1, po osiem z każdej strony na arkuszu %2 złożonym trzy razy</translation>
     </message>
     <message>
         <source>Pages %1, two on each side of a %2 sheet</source>
@@ -314,6 +382,10 @@
         <translation>, składki: %1</translation>
     </message>
     <message>
+        <source>, bound at the right</source>
+        <translation>, z grzbietem z prawej</translation>
+    </message>
+    <message>
         <source>, both sides turned on the short edge</source>
         <translation>, dwustronnie z odwracaniem wzdłuż krótszej krawędzi</translation>
     </message>
@@ -337,9 +409,27 @@ Ze względu na wypychanie strony najbardziej wewnętrznych arkuszy przesuwają s
     </message>
     <message>
         <source>
+For creep, the pages of the innermost leaves move %1 mm toward the spine.</source>
+        <translation>
+Ze względu na wypychanie strony najbardziej wewnętrznych kartek przesuwają się o %1 mm w stronę grzbietu.</translation>
+    </message>
+    <message>
+        <source>
+1 page has another shape than the page size and prints smaller, with paper beside it.</source>
+        <translation>
+1 strona ma inny kształt niż wybrany rozmiar strony, więc drukuje się mniejsza, z papierem obok.</translation>
+    </message>
+    <message>
+        <source>
 1 page has another shape than the first and prints smaller, with paper beside it.</source>
         <translation>
 1 strona ma inny kształt niż pierwsza, więc drukuje się mniejsza, z papierem obok.</translation>
+    </message>
+    <message>
+        <source>
+%1 pages have another shape than the page size and print smaller, with paper beside them.</source>
+        <translation>
+Strony o innym kształcie niż wybrany rozmiar strony drukują się mniejsze, z papierem obok: %1.</translation>
     </message>
     <message>
         <source>
@@ -2316,6 +2406,10 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
         <translation>Broszura A5 na A4</translation>
     </message>
     <message>
+        <source>A6 booklet, quarto, on A4</source>
+        <translation>Broszura A6, quarto, na A4</translation>
+    </message>
+    <message>
         <source>A preset needs a name with a letter or a digit.</source>
         <translation>Nazwa ustawienia predefiniowanego musi zawierać literę lub cyfrę.</translation>
     </message>
@@ -2358,6 +2452,18 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
         <translation>Marginesy nie zostawiają na arkuszu miejsca na strony.</translation>
     </message>
     <message>
+        <source>The pages are larger than the folded sheet: choose smaller pages, larger paper or fewer folds.</source>
+        <translation>Strony są większe niż złożony arkusz: wybierz mniejsze strony, większy papier lub mniej zgięć.</translation>
+    </message>
+    <message>
+        <source>The pages and their bleed do not fit inside the margins of the folded sheet.</source>
+        <translation>Strony ze spadem nie mieszczą się w marginesach złożonego arkusza.</translation>
+    </message>
+    <message>
+        <source>The pages do not fit inside the margins of the folded sheet.</source>
+        <translation>Strony nie mieszczą się w marginesach złożonego arkusza.</translation>
+    </message>
+    <message>
         <source>There are no pages to place.</source>
         <translation>Brak stron do rozmieszczenia.</translation>
     </message>
@@ -2378,8 +2484,24 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
         <translation>Grubość papieru nie może być ujemna.</translation>
     </message>
     <message>
+        <source>A sheet folds once, twice or three times.</source>
+        <translation>Arkusz składa się raz, dwa lub trzy razy.</translation>
+    </message>
+    <message>
+        <source>The page size must be positive.</source>
+        <translation>Rozmiar strony musi być większy od zera.</translation>
+    </message>
+    <message>
         <source>The creep would move the pages of the inner sheets half their width into the fold: the paper is too thick for so many sheets in one fold.</source>
         <translation>Wypychanie przesunęłoby strony wewnętrznych arkuszy o połowę ich szerokości w zgięcie: papier jest za gruby na tyle arkuszy w jednym zgięciu.</translation>
+    </message>
+    <message>
+        <source>Fold each sheet across its middle with the first page outside and the heads together, then at the spine; the head is cut open when the booklet is trimmed.</source>
+        <translation>Złóż każdy arkusz na pół poziomo tak, aby pierwsza strona została na zewnątrz, a głowy stron były obok siebie, a potem w grzbiecie; przy obcinaniu broszury głowa zostaje rozcięta.</translation>
+    </message>
+    <message>
+        <source>Fold each sheet down its middle, then across with the first page outside and the heads together, then at the spine; the head and the fore-edge are cut open when the booklet is trimmed.</source>
+        <translation>Złóż każdy arkusz na pół pionowo, potem poziomo tak, aby pierwsza strona została na zewnątrz, a głowy stron były obok siebie, a na końcu w grzbiecie; przy obcinaniu broszury głowa i przedni brzeg zostają rozcięte.</translation>
     </message>
 </context>
 <context>

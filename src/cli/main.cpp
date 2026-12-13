@@ -316,8 +316,8 @@ struct Options
         QStringLiteral("binding"));
     QCommandLineOption sheetsPerSignature = makeOption(
         QStringLiteral("sheets-per-signature"),
-        QStringLiteral("booklet: sheets in each signature, 1 to %1 (default %2, %3 pages); "
-                       "the last signature has only the sheets its pages need.")
+        QStringLiteral("booklet: sheets in each signature, 1 to %1 (default %2, %3 pages folded "
+                       "once), nested; the last signature has only the sheets its pages need.")
             .arg(core::kMaxSheetsPerSignature)
             .arg(core::kDefaultSheetsPerSignature)
             .arg(4 * core::kDefaultSheetsPerSignature),
@@ -329,6 +329,25 @@ struct Options
                        "them, so that every page keeps its outer margin once the face is "
                        "trimmed (default 0, none)."),
         QStringLiteral("length"));
+    QCommandLineOption bindingEdge = makeOption(
+        QStringLiteral("binding-edge"),
+        QStringLiteral("booklet: the edge it is bound at: left (default), for books read left "
+                       "to right, or right, for books read right to left (Hebrew, Arabic, "
+                       "manga): the page order and sides mirrored."),
+        QStringLiteral("edge"));
+    QCommandLineOption folds = makeOption(
+        QStringLiteral("folds"),
+        QStringLiteral("booklet: how often each sheet is folded in half, each fold across the "
+                       "one before: 1 (default), two pages to each side; 2, a quarto, four; "
+                       "3, an octavo, eight, the top row upside down. Folded sheets are cut "
+                       "open at the head (and fore-edge) when they are trimmed."),
+        QStringLiteral("count"));
+    QCommandLineOption pageSize = makeOption(
+        QStringLiteral("page-size"),
+        QStringLiteral("booklet: the trimmed page, e.g. A6 or 100x140mm, turned to the pages' "
+                       "shape, against the spine of the folded sheet (default: as large as the "
+                       "folded sheet holds inside the margins)."),
+        QStringLiteral("size"));
     QCommandLineOption title = makeOption(
         QStringLiteral("title"),
         QStringLiteral("contact: text in the header (default: the folder's name)."),
@@ -419,7 +438,8 @@ struct Options
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
                 registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, labels,
                 mixed,
-                backs, flip, backOffset, binding, sheetsPerSignature, paperThickness, title,
+                backs, flip, backOffset, binding, sheetsPerSignature, paperThickness,
+                bindingEdge, folds, pageSize, title,
                 noCaptions, caption, captionText, captionAt,
                 captionSize, captionColour, watermark, watermarkColour, watermarkOpacity,
                 preset, job, names, data, fields};
@@ -464,6 +484,9 @@ struct Options
             {binding, {booklet}},
             {sheetsPerSignature, {booklet}},
             {paperThickness, {booklet}},
+            {bindingEdge, {booklet}},
+            {folds, {booklet}},
+            {pageSize, {booklet}},
             {title, {contact}},
             {noCaptions, {contact}},
             {caption, {photo, grid}},
@@ -1623,8 +1646,9 @@ int runContact(const QCommandLineParser &parser, const Options &options, Job job
     return 0;
 }
 
-// Reads --binding, --sheets-per-signature and --paper-thickness into `booklet`; false after
-// reporting an error, such as signatures' sheets without signatures.
+// Reads --binding, --sheets-per-signature, --paper-thickness, --binding-edge, --folds and
+// --page-size into `booklet`; false after reporting an error, such as signatures' sheets
+// without signatures.
 bool readBooklet(const QCommandLineParser &parser, const Options &options,
                  core::BookletSettings &booklet)
 {
@@ -1657,6 +1681,41 @@ bool readBooklet(const QCommandLineParser &parser, const Options &options,
             return false;
         booklet.paperThickness = *thickness;
     }
+    if (parser.isSet(options.bindingEdge)) {
+        const std::optional<core::BindingEdge> edge =
+            core::bindingEdgeFromKey(parser.value(options.bindingEdge));
+        if (!edge) {
+            fail(QStringLiteral("--binding-edge takes %1: %2")
+                     .arg(alternatives(core::bindingEdgeKeys()),
+                          parser.value(options.bindingEdge)));
+            return false;
+        }
+        booklet.edge = *edge;
+    }
+    if (parser.isSet(options.folds)) {
+        bool ok = false;
+        const int count = parser.value(options.folds).toInt(&ok);
+        if (!ok || count < core::kMinFolds || count > core::kMaxFolds) {
+            fail(QStringLiteral("--folds takes 1, 2 or 3: %1").arg(parser.value(options.folds)));
+            return false;
+        }
+        booklet.folds = count;
+    }
+    if (parser.isSet(options.pageSize)) {
+        const QString text = parser.value(options.pageSize);
+        const std::optional<QSizeF> size = core::parsePaperSize(text);
+        if (!size) {
+            fail(QStringLiteral("--page-size needs a format or WIDTHxHEIGHT, e.g. A6 or "
+                                "100x140mm: %1")
+                     .arg(text));
+            return false;
+        }
+        if (!sidesWithin(optionName(options.pageSize), text, *size, core::kMinBookletPageSide,
+                         core::kMaxBookletPageSide)) {
+            return false;
+        }
+        booklet.pageSize = *size;
+    }
     return true;
 }
 
@@ -1688,29 +1747,48 @@ int runBooklet(const QCommandLineParser &parser, const Options &options, Job job
     QString sheets = counted(plan.sheetCount(), "sheet", "sheets");
     if (booklet.binding == core::Binding::Signatures)
         sheets += QStringLiteral(", ") + counted(plan.signatureCount(), "signature", "signatures");
+    if (plan.edge == core::BindingEdge::Right)
+        sheets += QStringLiteral(", bound at the right");
     const QString edge = plan.flip() == core::DuplexFlip::ShortEdge ? QStringLiteral("short edge")
                                                                     : QStringLiteral("long edge");
-    out() << QStringLiteral("%1 pages of %2 × %3 mm on %4 %5: %6, both sides turned on the %7, "
-                            "%8 -> %9")
+    const QString folded = plan.folds == 2   ? QStringLiteral(" folded twice")
+                           : plan.folds == 3 ? QStringLiteral(" folded three times")
+                                             : QString();
+    out() << QStringLiteral("%1 pages of %2 × %3 mm on %4 %5%6: %7, both sides turned on the "
+                            "%8, %9 -> %10")
                  .arg(plan.pageCount())
                  .arg(mm(plan.pageSize.width()), mm(plan.pageSize.height()),
-                      paperName(job.preset.paperSize), orientationName(plan.orientation), sheets,
-                      edge, sharpness, native(job.output))
+                      paperName(job.preset.paperSize), orientationName(plan.orientation), folded,
+                      sheets, edge, sharpness, native(job.output))
           << Qt::endl;
+    if (plan.folds > 1) {
+        out() << QStringLiteral("note: fold each sheet %1with the first page outside, the "
+                                "heads together, and last at the spine; the %2 open when the "
+                                "booklet is trimmed")
+                     .arg(plan.folds == 3 ? QStringLiteral("down its middle, across, ")
+                                          : QStringLiteral("across its middle "),
+                          plan.folds == 3 ? QStringLiteral("head and fore-edge are cut")
+                                          : QStringLiteral("head is cut"))
+              << Qt::endl;
+    }
     if (const int blanks = plan.blankPages(); blanks > 0) {
         out() << QStringLiteral("note: %1 before the last page")
                      .arg(counted(blanks, "blank page goes", "blank pages go"))
               << Qt::endl;
     }
     if (const double creep = plan.largestCreep(); creep > 0.0) {
-        out() << QStringLiteral("note: for creep, the pages of the innermost sheets move %1 mm "
-                                "toward the fold")
+        out() << (plan.folds == 1 ? QStringLiteral("note: for creep, the pages of the innermost "
+                                                   "sheets move %1 mm toward the fold")
+                                  : QStringLiteral("note: for creep, the pages of the innermost "
+                                                   "leaves move %1 mm toward the spine"))
                      .arg(core::ptToMm(creep), 0, 'f', 2)
               << Qt::endl;
     }
     for (int index : core::pagesOfAnotherShape(plan, images)) {
-        warn(QStringLiteral("%1 has another shape than the first page, so it prints smaller, "
-                            "with paper beside it")
+        warn((plan.ownPageSize ? QStringLiteral("%1 has another shape than the page size, so it "
+                                                "prints smaller, with paper beside it")
+                               : QStringLiteral("%1 has another shape than the first page, so "
+                                                "it prints smaller, with paper beside it"))
                  .arg(native(job.imagePaths[index])));
     }
     noteSheets(job, layout);
@@ -1934,6 +2012,8 @@ int main(int argc, char *argv[])
         "  booklet  Pages for a folded booklet: every image, SVG or PDF page in order, two\n"
         "           to each side of a sheet, printed on both sides; saddle stitched, or\n"
         "           in signatures (--binding signatures); blank pages before the last.\n"
+        "           --folds 2 or 3 gives four or eight to each side, --page-size pages of\n"
+        "           a size of their own, --binding-edge right a book read right to left;\n"
         "           --paper-thickness moves the pages of inner sheets for creep.\n"
         "  batch    Lay out many images with one preset (--preset) or a job file (--job):\n"
         "           a PDF for each in the folder -o names, or one PDF when -o ends in .pdf.\n"

@@ -111,6 +111,31 @@ void TestJobFile::keepsABooklet()
     QVERIFY(qAbs(read->preset.booklet.paperThickness - core::mmToPt(0.1)) < 1e-9);
     QCOMPARE(read->images.size(), size_t(3));
     QCOMPARE(read->images[2].path, job.images[2].path);
+    // Version 0.6.0 prints it as it is.
+    QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 1);
+
+    // Bound at the right, folded twice or with pages of their own size, as version 0.6.0 would
+    // not print it: version 4.
+    for (int change = 0; change < 3; ++change) {
+        batch::Job newer = job;
+        core::BookletSettings &booklet = newer.preset.booklet;
+        if (change == 0)
+            booklet.edge = core::BindingEdge::Right;
+        else if (change == 1)
+            booklet.folds = 2;
+        else
+            booklet.pageSize = QSizeF(core::mmToPt(100.0), core::mmToPt(140.0));
+        const QJsonObject json = batch::jobToJson(newer, dir.path());
+        QCOMPARE(json.value(u"version").toInt(), 4);
+        const std::optional<batch::Job> again = batch::jobFromJson(json, dir.path(), &error);
+        QVERIFY2(again, qPrintable(error));
+        QCOMPARE(again->preset.booklet.edge, booklet.edge);
+        QCOMPARE(again->preset.booklet.folds, booklet.folds);
+        QCOMPARE(again->preset.booklet.pageSize.isEmpty(), booklet.pageSize.isEmpty());
+        // Settings of a mode the job does not use count for nothing.
+        newer.preset.mode = core::LayoutMode::Grid;
+        QCOMPARE(batch::jobToJson(newer, dir.path()).value(u"version").toInt(), 1);
+    }
 }
 
 void TestJobFile::movesWithItsPhotos()

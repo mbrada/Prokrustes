@@ -404,6 +404,17 @@ void TestBatch::bookletOfEveryImage()
     if (render::canWritePageBoxes())
         QVERIFY(pdf.readAll().contains("/Duplex /DuplexFlipShortEdge"));
 
+    // A6 pages on A4 folded twice: one sheet and its back, and how to fold it.
+    spec.preset = preset("a6-booklet-quarto-on-a4");
+    QCOMPARE(batch::batchDuplex(spec), std::optional(core::DuplexFlip::LongEdge));
+    const batch::BatchReport quarto = batch::runBatch(spec);
+    QVERIFY(quarto.succeeded());
+    QCOMPARE(quarto.sheets, 2);
+    QCOMPARE(quarto.notes.size(), size_t(2));
+    QCOMPARE(quarto.notes[1].path, quarto.outputs.value(0));
+    QVERIFY2(quarto.notes[1].message.startsWith(QStringLiteral("Fold each sheet across")),
+             qPrintable(quarto.notes[1].message));
+
     // Other modes print on both sides only with backs.
     spec.preset = preset("a4-poster-3x3");
     QVERIFY(!batch::batchDuplex(spec));

@@ -1551,6 +1551,68 @@ void TestMainWindow::bookletOfTheImages()
     QCOMPARE(binding->currentData().toString(), QStringLiteral("saddle"));
     QCOMPARE(history->undoText(), QStringLiteral("Paper thickness"));
 
+    // Folded twice: four pages to each side of one sheet, upside down in the top row.
+    auto *folds = child<QComboBox>(w.window, "bookletFolds");
+    QCOMPARE(folds->currentData().toInt(), 1);
+    folds->setCurrentIndex(folds->findData(2));
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Folds"));
+    summary = summaryText(w.window);
+    QVERIFY2(summary.contains(QStringLiteral("four on each side of a landscape sheet folded "
+                                             "twice")),
+             qPrintable(summary));
+    QVERIFY2(summary.contains(QStringLiteral("8 pages on 1 sheet, both sides turned on the "
+                                             "short edge; 3 blank pages before the last")),
+             qPrintable(summary));
+    QVERIFY2(summary.contains(QStringLiteral("the head is cut open")), qPrintable(summary));
+    layout = w.window.layout();
+    QCOMPARE(layout.sheetCount(), 2);
+    QCOMPARE(w.window.currentPreset().booklet.folds, 2);
+    const double middle = layout.sheets[0].size.width() / 2.0;
+    const auto coverOf = [](const pk::core::Layout &sheets) {
+        for (const pk::core::Placement &placement : sheets.sheets[0].placements) {
+            if (placement.image == 0)
+                return placement;
+        }
+        return pk::core::Placement{-1, {}, {}, {}, 0, 0.0};
+    };
+    QVERIFY(coverOf(layout).trim.left() >= middle - 1e-6);
+
+    // Bound at the right: the front cover left of the spine.
+    auto *edge = child<QComboBox>(w.window, "bookletEdge");
+    edge->setCurrentIndex(edge->findData(QStringLiteral("right")));
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Bound at"));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("1 sheet, bound at the right, both")),
+             qPrintable(summaryText(w.window)));
+    QCOMPARE(w.window.currentPreset().booklet.edge, pk::core::BindingEdge::Right);
+    QVERIFY(coverOf(w.window.layout()).trim.right() <= middle + 1e-6);
+
+    // A6 pages, turned to the pages lying across, fill the quarters: no room for the margins.
+    auto *pageSize = child<QComboBox>(w.window, "bookletPageSize");
+    auto *pageWidth = child<pk::app::LengthSpinBox>(w.window, "bookletPageWidth");
+    auto *pageHeight = child<pk::app::LengthSpinBox>(w.window, "bookletPageHeight");
+    QCOMPARE(pageSize->currentData().toString(), QStringLiteral("auto"));
+    QVERIFY(!pageWidth->isVisibleTo(&w.window));
+    pageSize->setCurrentIndex(pageSize->findData(QStringLiteral("A6")));
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Page size"));
+    QCOMPARE(summaryText(w.window),
+             QStringLiteral("The pages do not fit inside the margins of the folded sheet."));
+    // A size of one's own.
+    pageSize->setCurrentIndex(pageSize->findData(QStringLiteral("custom")));
+    QVERIFY(pageWidth->isVisibleTo(&w.window));
+    QVERIFY(pageHeight->isVisibleTo(&w.window));
+    QCoreApplication::processEvents(); // a step of its own
+    pageWidth->setPoints(pk::core::mmToPt(120.0));
+    QTRY_COMPARE(history->undoText(), QStringLiteral("Width"));
+    pageHeight->setPoints(pk::core::mmToPt(80.0));
+    summary = summaryText(w.window);
+    QVERIFY2(summary.startsWith(QStringLiteral("Pages 120 × 80 mm, four on each side")),
+             qPrintable(summary));
+    QVERIFY2(summary.contains(QStringLiteral("another shape than the page size")),
+             qPrintable(summary));
+    QCOMPARE(w.window.currentPreset().booklet.pageSize,
+             QSizeF(pk::core::mmToPt(120.0), pk::core::mmToPt(80.0)));
+    saveScreenshot(w.window, QStringLiteral("mainwindow-booklet-quarto.png"));
+
     // Presets bring the booklet's settings along.
     pk::core::LayoutPreset preset = pk::batch::builtInPresets().back();
     QCOMPARE(preset.mode, pk::core::LayoutMode::Booklet);
@@ -1560,7 +1622,18 @@ void TestMainWindow::bookletOfTheImages()
     QCOMPARE(binding->currentData().toString(), QStringLiteral("signatures"));
     QCOMPARE(sheets->value(), 3);
     QCOMPARE(thickness->value(), 0.0);
+    QCOMPARE(folds->currentData().toInt(), 2);
+    QCOMPARE(edge->currentData().toString(), QStringLiteral("left"));
+    QCOMPARE(pageSize->currentData().toString(), QStringLiteral("auto"));
     QVERIFY(!child<QCheckBox>(w.window, "cropMarks")->isChecked());
+    // A preset's page size shows as one of the list, either way round, or as its own.
+    preset.booklet.pageSize = QSizeF(pk::core::mmToPt(148.0), pk::core::mmToPt(105.0));
+    w.window.applyPreset(preset);
+    QCOMPARE(pageSize->currentData().toString(), QStringLiteral("A6"));
+    preset.booklet.pageSize = QSizeF(pk::core::mmToPt(90.0), pk::core::mmToPt(130.0));
+    w.window.applyPreset(preset);
+    QCOMPARE(pageSize->currentData().toString(), QStringLiteral("custom"));
+    QVERIFY(std::abs(pageWidth->points() - pk::core::mmToPt(90.0)) < 1e-9);
 }
 
 void TestMainWindow::remembersBookletSettings()
@@ -1571,6 +1644,14 @@ void TestMainWindow::remembersBookletSettings()
         binding->setCurrentIndex(binding->findData(QStringLiteral("signatures")));
         child<QSpinBox>(window, "bookletSheets")->setValue(6);
         child<QDoubleSpinBox>(window, "bookletThickness")->setValue(0.12);
+        auto *folds = child<QComboBox>(window, "bookletFolds");
+        folds->setCurrentIndex(folds->findData(3));
+        auto *edge = child<QComboBox>(window, "bookletEdge");
+        edge->setCurrentIndex(edge->findData(QStringLiteral("right")));
+        auto *pageSize = child<QComboBox>(window, "bookletPageSize");
+        pageSize->setCurrentIndex(pageSize->findData(QStringLiteral("custom")));
+        child<pk::app::LengthSpinBox>(window, "bookletPageWidth")
+            ->setPoints(pk::core::mmToPt(66.0));
         child<QTabWidget>(window, "modes")->setCurrentIndex(4);
         window.close();
     }
@@ -1580,6 +1661,14 @@ void TestMainWindow::remembersBookletSettings()
              QStringLiteral("signatures"));
     QCOMPARE(child<QSpinBox>(window, "bookletSheets")->value(), 6);
     QCOMPARE(child<QDoubleSpinBox>(window, "bookletThickness")->value(), 0.12);
+    QCOMPARE(child<QComboBox>(window, "bookletFolds")->currentData().toInt(), 3);
+    QCOMPARE(child<QComboBox>(window, "bookletEdge")->currentData().toString(),
+             QStringLiteral("right"));
+    QCOMPARE(child<QComboBox>(window, "bookletPageSize")->currentData().toString(),
+             QStringLiteral("custom"));
+    QVERIFY(std::abs(child<pk::app::LengthSpinBox>(window, "bookletPageWidth")->points()
+                     - pk::core::mmToPt(66.0))
+            < 1e-9);
 }
 
 namespace {
@@ -1628,8 +1717,8 @@ void TestMainWindow::appliesBuiltInPresets()
         QCOMPARE(withoutMarks(window.currentPreset()), withoutMarks(preset));
         QVERIFY2(window.layout().isValid(), qPrintable(window.layout().error));
     }
-    // The last, an A5 booklet: one page, the front cover, and three blanks on a sheet and
-    // its back.
+    // The last, an A6 booklet folded twice: one page, the front cover, and seven blanks on
+    // a sheet and its back.
     QCOMPARE(window.layout().sheetCount(), 2);
 
     // A custom paper size, and one margin for all sides.

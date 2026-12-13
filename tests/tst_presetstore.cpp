@@ -12,7 +12,7 @@ using namespace pk;
 namespace {
 
 // The presets Prokrustes comes with.
-constexpr int kBuiltIn = 10;
+constexpr int kBuiltIn = 11;
 
 QStringList names(const std::vector<batch::StoredPreset> &presets)
 {
@@ -89,7 +89,7 @@ void TestPresetStore::builtInPresetsLayOut()
     QCOMPARE(presets[2].mode, core::LayoutMode::Contact);
 
     // A5 pages fill the halves of A4 at their size, printed on both sides.
-    const core::LayoutPreset &booklet = presets.back();
+    const core::LayoutPreset &booklet = presets[presets.size() - 2];
     QCOMPARE(booklet.mode, core::LayoutMode::Booklet);
     QCOMPARE(batch::presetKey(booklet.name), QStringLiteral("a5-booklet-on-a4"));
     const std::vector<core::GridImage> pages(6,
@@ -101,6 +101,23 @@ void TestPresetStore::builtInPresetsLayOut()
     QVERIFY(qAbs(page.width() - core::mmToPt(148.5)) < 0.01);
     QVERIFY(qAbs(page.height() - core::mmToPt(210.0)) < 0.01);
     QVERIFY(core::missingMarks(layout, booklet.marks, booklet.mode).cropMarks == false);
+
+    // A6 pages fill the quarters of an upright A4 sheet folded twice.
+    const core::LayoutPreset &quarto = presets.back();
+    QCOMPARE(quarto.mode, core::LayoutMode::Booklet);
+    QCOMPARE(quarto.booklet.folds, 2);
+    QCOMPARE(batch::presetKey(quarto.name), QStringLiteral("a6-booklet-quarto-on-a4"));
+    const std::vector<core::GridImage> small(6,
+                                             core::GridImage{QSizeF(1050, 1480), {}, {}, {}, {}});
+    const core::Layout folded = core::presetLayout(quarto, small);
+    QCOMPARE(folded.sheetCount(), 2);
+    QCOMPARE(folded.duplex, std::optional(core::DuplexFlip::LongEdge));
+    QCOMPARE(folded.sheets[0].size, QSizeF(core::mmToPt(210.0), core::mmToPt(297.0)));
+    for (const core::Placement &placement : folded.sheets[0].placements) {
+        QVERIFY(qAbs(placement.trim.width() - core::mmToPt(105.0)) < 0.01);
+        QVERIFY(qAbs(placement.trim.height() - core::mmToPt(148.0)) < 0.01);
+    }
+    QVERIFY(core::missingMarks(folded, quarto.marks, quarto.mode).cropMarks == false);
 }
 
 void TestPresetStore::repeatsFillSheets_data()

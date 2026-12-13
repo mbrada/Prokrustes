@@ -114,6 +114,9 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
                                         Tr::tr("Its shape differs from the booklet's pages, so "
                                                "it prints smaller, with paper beside it.")});
             }
+            // How to fold sheets folded more than once.
+            if (const QString folding = core::foldingNote(plan.folds); !folding.isEmpty())
+                report.notes.push_back({document.output, folding});
         }
         // The layout numbers the images of the document, then the data's pictures; make
         // them the batch's.

@@ -246,16 +246,60 @@
         <translation>Sešitová vazba vloží všechny listy do sebe a sešije je drátem v přehybu. Složky jsou části po několika listech, každá přeložená zvlášť a seřazené za sebou, k šití nebo lepení silnější knihy.</translation>
     </message>
     <message>
-        <source>Sheets folded together into each signature, four pages each; the last signature has only the sheets its pages need.</source>
-        <translation>Listy přeložené dohromady do jedné složky, každý se čtyřmi stranami; poslední složka má jen tolik listů, kolik potřebují její strany.</translation>
-    </message>
-    <message>
         <source>None</source>
         <translation>Žádná</translation>
     </message>
     <message>
-        <source>For creep: folded sheets stick out past the ones around them, so the pages of each sheet move toward the fold by this much for every sheet outside it, and every page keeps its outer margin once the edge is trimmed. Office paper of 80 g/m² is about 0.1 mm.</source>
-        <translation>Na vyrovnání posunu: přeložené listy vyčnívají za listy kolem sebe, proto se strany každého listu posunou k přehybu o tuto hodnotu za každý list, který ho obklopuje, a po oříznutí okraje si každá strana zachová svůj vnější okraj. Kancelářský papír 80 g/m² má asi 0,1 mm.</translation>
+        <source>Once, 2 pages to each side</source>
+        <translation>Jednou, po 2 stranách na líci i rubu</translation>
+    </message>
+    <message>
+        <source>Twice, 4 pages to each side (quarto)</source>
+        <translation>Dvakrát, po 4 stranách na líci i rubu (kvart)</translation>
+    </message>
+    <message>
+        <source>Three times, 8 pages to each side (octavo)</source>
+        <translation>Třikrát, po 8 stranách na líci i rubu (oktáv)</translation>
+    </message>
+    <message>
+        <source>Each fold halves the sheet across the one before; the last is the spine. A sheet folded twice or three times has its top row of pages upside down, heads to heads, and is cut open at the head, and at the fore-edge, when the booklet is trimmed.</source>
+        <translation>Každý přehyb půlí list kolmo na ten předchozí; poslední tvoří hřbet. List přeložený dvakrát nebo třikrát má horní řadu stran vzhůru nohama, hlavami k sobě, a při ořezu brožury se rozřízne v hlavě, případně i v předním okraji.</translation>
+    </message>
+    <message>
+        <source>Sheets folded and nested into each signature, each of four, eight or sixteen pages by its folds; the last signature has only the sheets its pages need.</source>
+        <translation>Listy přeložené a vložené do sebe v každé složce, každý se čtyřmi, osmi nebo šestnácti stranami podle přehybů; poslední složka má jen tolik listů, kolik potřebují její strany.</translation>
+    </message>
+    <message>
+        <source>Left, read left to right</source>
+        <translation>Vlevo, čte se zleva doprava</translation>
+    </message>
+    <message>
+        <source>Right, read right to left</source>
+        <translation>Vpravo, čte se zprava doleva</translation>
+    </message>
+    <message>
+        <source>Books in Hebrew or Arabic, and manga, are bound at the right: their pages run the other way, the front cover on the left of the spine.</source>
+        <translation>Knihy v hebrejštině nebo arabštině a manga mají hřbet vpravo: strany jdou opačně a přední obálka je vlevo od hřbetu.</translation>
+    </message>
+    <message>
+        <source>As large as fits</source>
+        <translation>Co největší</translation>
+    </message>
+    <message>
+        <source>Custom size</source>
+        <translation>Vlastní velikost</translation>
+    </message>
+    <message>
+        <source>The trimmed page, turned to match the pages. It lies against the spine of the folded sheet, which is trimmed to it at the head, the foot and the fore-edge; each page is fitted into it whole.</source>
+        <translation>Oříznutá strana, otočená podle tvaru stran. Leží u hřbetu přeloženého listu, který se na ni ořízne v hlavě, v patě a v předním okraji; každá strana se do ní vejde celá.</translation>
+    </message>
+    <message>
+        <source>For creep: folded sheets stick out past the ones around them, so the pages of each sheet move toward the spine by this much for every fold of paper wrapped round them, and every page keeps its outer margin once the edge is trimmed. Office paper of 80 g/m² is about 0.1 mm.</source>
+        <translation>Na vyrovnání posunu: přeložené listy vyčnívají za listy kolem sebe, proto se strany každého listu posunou ke hřbetu o tuto hodnotu za každou vrstvu papíru přeloženou kolem nich, a po oříznutí okraje si každá strana zachová svůj vnější okraj. Kancelářský papír 80 g/m² má asi 0,1 mm.</translation>
+    </message>
+    <message>
+        <source>Folds:</source>
+        <translation>Přehyby:</translation>
     </message>
     <message>
         <source>Binding:</source>
@@ -264,6 +308,22 @@
     <message>
         <source>Sheets per signature:</source>
         <translation>Listů ve složce:</translation>
+    </message>
+    <message>
+        <source>Bound at:</source>
+        <translation>Hřbet:</translation>
+    </message>
+    <message>
+        <source>Page size:</source>
+        <translation>Velikost strany:</translation>
+    </message>
+    <message>
+        <source>Width:</source>
+        <translation>Šířka:</translation>
+    </message>
+    <message>
+        <source>Height:</source>
+        <translation>Výška:</translation>
     </message>
     <message>
         <source>Paper thickness:</source>
@@ -284,6 +344,14 @@
     <message>
         <source>landscape</source>
         <translation>na šířku</translation>
+    </message>
+    <message>
+        <source>Pages %1, four on each side of a %2 sheet folded twice</source>
+        <translation>Strany %1, po čtyřech na líci i rubu listu %2 přeloženého dvakrát</translation>
+    </message>
+    <message>
+        <source>Pages %1, eight on each side of a %2 sheet folded three times</source>
+        <translation>Strany %1, po osmi na líci i rubu listu %2 přeloženého třikrát</translation>
     </message>
     <message>
         <source>Pages %1, two on each side of a %2 sheet</source>
@@ -314,6 +382,10 @@
         <translation>, složky: %1</translation>
     </message>
     <message>
+        <source>, bound at the right</source>
+        <translation>, s hřbetem vpravo</translation>
+    </message>
+    <message>
         <source>, both sides turned on the short edge</source>
         <translation>, oboustranně s převracením přes kratší stranu</translation>
     </message>
@@ -337,9 +409,27 @@ Kvůli posunu se strany nejvnitřnějších listů posunou k přehybu o %1 mm.</
     </message>
     <message>
         <source>
+For creep, the pages of the innermost leaves move %1 mm toward the spine.</source>
+        <translation>
+Kvůli posunu se strany nejvnitřnějších listů posunou ke hřbetu o %1 mm.</translation>
+    </message>
+    <message>
+        <source>
+1 page has another shape than the page size and prints smaller, with paper beside it.</source>
+        <translation>
+1 strana má jiný tvar, než má zvolená velikost strany, a proto se vytiskne menší, s papírem vedle sebe.</translation>
+    </message>
+    <message>
+        <source>
 1 page has another shape than the first and prints smaller, with paper beside it.</source>
         <translation>
 1 strana má jiný tvar než první, a proto se vytiskne menší, s papírem vedle sebe.</translation>
+    </message>
+    <message>
+        <source>
+%1 pages have another shape than the page size and print smaller, with paper beside them.</source>
+        <translation>
+Strany s jiným tvarem, než má zvolená velikost strany, se vytisknou menší, s papírem vedle sebe: %1.</translation>
     </message>
     <message>
         <source>
@@ -2316,6 +2406,10 @@ Poslední řada je vysoká jen %1.%2</translation>
         <translation>Brožura A5 na A4</translation>
     </message>
     <message>
+        <source>A6 booklet, quarto, on A4</source>
+        <translation>Brožura A6, kvart, na A4</translation>
+    </message>
+    <message>
         <source>A preset needs a name with a letter or a digit.</source>
         <translation>Název předvolby musí obsahovat písmeno nebo číslici.</translation>
     </message>
@@ -2358,6 +2452,18 @@ Poslední řada je vysoká jen %1.%2</translation>
         <translation>Okraje nenechávají na listu pro strany žádné místo.</translation>
     </message>
     <message>
+        <source>The pages are larger than the folded sheet: choose smaller pages, larger paper or fewer folds.</source>
+        <translation>Strany jsou větší než přeložený list: zvolte menší strany, větší papír nebo méně přehybů.</translation>
+    </message>
+    <message>
+        <source>The pages and their bleed do not fit inside the margins of the folded sheet.</source>
+        <translation>Strany se spadávkou se nevejdou do okrajů přeloženého listu.</translation>
+    </message>
+    <message>
+        <source>The pages do not fit inside the margins of the folded sheet.</source>
+        <translation>Strany se nevejdou do okrajů přeloženého listu.</translation>
+    </message>
+    <message>
         <source>There are no pages to place.</source>
         <translation>Nejsou žádné strany k umístění.</translation>
     </message>
@@ -2378,8 +2484,24 @@ Poslední řada je vysoká jen %1.%2</translation>
         <translation>Tloušťka papíru nemůže být záporná.</translation>
     </message>
     <message>
+        <source>A sheet folds once, twice or three times.</source>
+        <translation>List se překládá jednou, dvakrát nebo třikrát.</translation>
+    </message>
+    <message>
+        <source>The page size must be positive.</source>
+        <translation>Velikost strany musí být kladná.</translation>
+    </message>
+    <message>
         <source>The creep would move the pages of the inner sheets half their width into the fold: the paper is too thick for so many sheets in one fold.</source>
         <translation>Posun by zasunul strany vnitřních listů do přehybu o polovinu jejich šířky: papír je na tolik listů v jednom přehybu příliš silný.</translation>
+    </message>
+    <message>
+        <source>Fold each sheet across its middle with the first page outside and the heads together, then at the spine; the head is cut open when the booklet is trimmed.</source>
+        <translation>Každý list přeložte vodorovně napůl tak, aby první strana zůstala venku a hlavy stran byly u sebe, a potom ve hřbetu; při ořezu brožury se hlava rozřízne.</translation>
+    </message>
+    <message>
+        <source>Fold each sheet down its middle, then across with the first page outside and the heads together, then at the spine; the head and the fore-edge are cut open when the booklet is trimmed.</source>
+        <translation>Každý list přeložte svisle napůl, pak vodorovně tak, aby první strana zůstala venku a hlavy stran byly u sebe, a nakonec ve hřbetu; při ořezu brožury se rozřízne hlava i přední okraj.</translation>
     </message>
 </context>
 <context>

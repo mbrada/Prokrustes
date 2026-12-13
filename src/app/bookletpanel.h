@@ -13,8 +13,10 @@ class QSpinBox;
 
 namespace pk::app {
 
-// Every image of the list as the pages of a booklet, in order: two to each side of a sheet,
-// for folding and binding.
+class LengthSpinBox;
+
+// Every image of the list as the pages of a booklet, in order: two, four or eight to each side
+// of a sheet folded once or more, for folding and binding.
 class BookletPanel : public ModePanel
 {
     Q_OBJECT
@@ -39,8 +41,13 @@ private:
     core::Binding binding() const;
 
     QFormLayout *m_form = nullptr;
+    QComboBox *m_folds = nullptr;
     QComboBox *m_binding = nullptr;
     QSpinBox *m_sheets = nullptr;
+    QComboBox *m_edge = nullptr;
+    QComboBox *m_pageSize = nullptr;
+    LengthSpinBox *m_pageWidth = nullptr;
+    LengthSpinBox *m_pageHeight = nullptr;
     QDoubleSpinBox *m_thickness = nullptr; // in millimetres
 };
 

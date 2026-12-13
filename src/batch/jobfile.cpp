@@ -53,6 +53,17 @@ std::optional<QRectF> cropFromJson(const QJsonValue &value)
     return rect;
 }
 
+// Whether `preset` is a booklet bound at the right, folded more than once or with pages of a
+// size of their own, which came with version 4: older versions would print it folded once,
+// bound at the left with pages as large as fit.
+bool isNewerBooklet(const core::LayoutPreset &preset)
+{
+    const core::BookletSettings &booklet = preset.booklet;
+    return preset.mode == core::LayoutMode::Booklet
+           && (booklet.edge != core::BindingEdge::Left || booklet.folds != 1
+               || !booklet.pageSize.isEmpty());
+}
+
 // The tones of a job's image into `tones`; false when one is no number or out of range.
 bool readTones(const QJsonObject &entry, core::ImageTones &tones)
 {
@@ -124,6 +135,8 @@ QJsonObject jobToJson(const Job &job, const QString &folder)
     // Reducing the ink changes what prints, so older versions refuse the job; an ink limit
     // alone only names pictures, and they print the same without it.
     if (job.preset.colour.cmyk && job.preset.colour.reduceInk)
+        version = std::max(version, 4);
+    if (isNewerBooklet(job.preset))
         version = std::max(version, 4);
     QJsonObject json;
     json[u"format"] = kFormat;

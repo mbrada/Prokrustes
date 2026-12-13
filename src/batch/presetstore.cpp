@@ -166,6 +166,13 @@ std::vector<core::LayoutPreset> builtInPresets()
     booklet.margins = QMarginsF();
     booklet.marks.cropMarks = false;
     presets.push_back(booklet);
+
+    // A6 pages, four to each side of an A4 sheet folded twice, each quarter whole: the folded
+    // sheets are only cut open at the head.
+    core::LayoutPreset quarto = booklet;
+    quarto.name = Tr::tr("A6 booklet, quarto, on A4");
+    quarto.booklet.folds = 2;
+    presets.push_back(quarto);
     return presets;
 }
 

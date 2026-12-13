@@ -658,8 +658,48 @@ time by its own agent.
       colour, agrees with its rendering, and separates with Ghostscript's `tiffsep` into
       exactly its inks, that a page with `rg` is rendered, and that a second definition of a
       spot colour is; `check_pdfx.cmake` takes `FORMS` for the command line's grid of it.
-- [ ] **More booklets**: right to left binding, a page size of one's own, and sheets of more
+- [x] **More booklets**: right to left binding, a page size of one's own, and sheets of more
       than two pages a side (quarto and up), which *Booklet mode* left for later.
+      Done in `core/booklet`: `BookletSpec::folds` (`kMinFolds` to `kMaxFolds`) folds each
+      sheet once (folio, two pages a side), twice (quarto, four) or three times (octavo,
+      eight), every fold across the one before, the last the spine; `foldedPages()` gives the
+      columns × rows of pages on a side (2 × 1, 2 × 2, 4 × 2) and `pagesPerSheet()` the pages
+      of a sheet, which `bookletPages()` now makes the pages up to. `imposeBooklet()` derives
+      where each page goes from unfolding the folded sheet, a stack of leaves read from the
+      top (no tables): the spine opens at the left, the head at the top, the first fold of an
+      octavo at the right, each opening turning the top half of the leaves over the edge,
+      mirrored. That gives the common schemes (quarto 5 4 upside down over 8 1, back 3 6 over
+      2 7; octavo 5 12 9 8 over 4 13 16 1, back 7 10 11 6 over 2 15 14 3), heads to heads with
+      the top row turned 180°, and nests folded sheets into signatures as before.
+      `BookletSheet` now holds the pages of each side row by row and, for each, the leaves
+      wrapped round its leaf at the spine and at the head fold. `BindingEdge::Right` mirrors
+      the columns of both sides for books read right to left. Creep (`bookletCreep()`) counts
+      every fold of paper round a leaf at a fold: at the spine the nested sheets and the
+      sheet's own layers (a quarto's inner pair of leaves moves one thickness, the sheet
+      inside it two and three), at the head an octavo's inner pair one thickness, at a first
+      fold nothing; pages move toward the spine and the head fold by it, and what passes a
+      fold is cut off there. `BookletSpec::pageSize` is the trimmed page, turned to the pages'
+      shape: each page lies against the spine of its part of the sheet (the folded sheet,
+      `BookletPlan::foldedSize()`), the sheet folds in exact halves, and the folded sheet is
+      trimmed to the page at the head, the foot and the fore-edge. In one row the page is
+      centred between the top and bottom margins; in two it lies `headTrim` from the head
+      fold, centred in its part where the margins, the bleed and the marks at its foot let
+      it and else nearer the fold, at least the bleed away, the row above mirroring the row
+      below. A page larger than the folded sheet, or than its margins and bleed leave, is an
+      error (marks make do with the room left); Auto takes the orientation whose folded sheet
+      is nearer the page's shape. Without a size the page is as large as its part holds,
+      as before. Pictures bleed at the head and between pages facing across a cut fold only
+      as far as the fold; crop marks go round the pages of a side as one block with marks in
+      line with the cuts inside it (`cutMarks()` per side, so rows that creep differently
+      keep their own), fold marks at the ends of every fold that is not a cut.
+      `foldingNote()` says how to fold, in the summary and batch reports. Presets keep
+      `"bindingEdge"`, `"folds"` and `"pageSize"` (limits `kMinBookletPageSide` and
+      `kMaxBookletPageSide`), each only when set, and job files that use them are version 4.
+      The Booklet tab has *Folds*, *Bound at* and *Page size* (a list and a custom width and
+      height), the command line `--folds`, `--binding-edge` and `--page-size`, and the
+      built-in preset "A6 booklet, quarto, on A4". Folds beyond three (16mo and up), which
+      the unfolding would give but A4 and Letter sheets make too small, and mixed schemes
+      such as a quarto inset into a folio are left out.
 - [x] **Total ink coverage**: CMYK output checks the ink of pictures that pass into it as
       CMYK unchanged against a limit, a setting whose default comes from the output profile,
       and marks those over it in the image list, the summary, on the command line and in

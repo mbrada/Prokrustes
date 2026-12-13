@@ -106,6 +106,11 @@ constexpr Choice<Binding> kBindings[] = {
     {"signatures", Binding::Signatures},
 };
 
+constexpr Choice<BindingEdge> kBindingEdges[] = {
+    {"left", BindingEdge::Left},
+    {"right", BindingEdge::Right},
+};
+
 constexpr Choice<CaptionContent> kCaptionContents[] = {
     {"name", CaptionContent::FileName},
     {"date", CaptionContent::DateTaken},
@@ -299,6 +304,13 @@ QJsonObject modeToJson(const LayoutPreset &preset)
             json[u"sheetsPerSignature"] = booklet.sheetsPerSignature;
         if (booklet.paperThickness != 0.0)
             json[u"paperThickness"] = lengthText(booklet.paperThickness);
+        // Left out when not set, so files stay as versions before them wrote them.
+        if (booklet.edge != BindingEdge::Left)
+            json[u"bindingEdge"] = keyOf<BindingEdge>(kBindingEdges, booklet.edge);
+        if (booklet.folds != 1)
+            json[u"folds"] = booklet.folds;
+        if (!booklet.pageSize.isEmpty())
+            json[u"pageSize"] = paperText(booklet.pageSize);
         break;
     }
     }
@@ -647,6 +659,9 @@ void readMode(const Reader &json, LayoutPreset &preset)
         reader.choice<Binding>("binding", kBindings, booklet.binding);
         reader.count("sheetsPerSignature", booklet.sheetsPerSignature, 1, kMaxSheetsPerSignature);
         reader.length("paperThickness", booklet.paperThickness, 0.0, kMaxPaperThickness);
+        reader.choice<BindingEdge>("bindingEdge", kBindingEdges, booklet.edge);
+        reader.count("folds", booklet.folds, kMinFolds, kMaxFolds);
+        reader.size("pageSize", booklet.pageSize, kMinBookletPageSide, kMaxBookletPageSide);
         break;
     }
     }
@@ -740,6 +755,21 @@ std::optional<Binding> bindingFromKey(QStringView key)
 QStringList bindingKeys()
 {
     return keysOf<Binding>(kBindings);
+}
+
+QString bindingEdgeKey(BindingEdge edge)
+{
+    return keyOf<BindingEdge>(kBindingEdges, edge);
+}
+
+std::optional<BindingEdge> bindingEdgeFromKey(QStringView key)
+{
+    return valueOf<BindingEdge>(kBindingEdges, key);
+}
+
+QStringList bindingEdgeKeys()
+{
+    return keysOf<BindingEdge>(kBindingEdges);
 }
 
 QString captionContentKey(CaptionContent content)
@@ -1254,6 +1284,9 @@ BookletPlan planBooklet(const LayoutPreset &preset, int pageCount, double aspect
     spec.binding = preset.booklet.binding;
     spec.sheetsPerSignature = preset.booklet.sheetsPerSignature;
     spec.paperThickness = preset.booklet.paperThickness;
+    spec.edge = preset.booklet.edge;
+    spec.folds = preset.booklet.folds;
+    spec.pageSize = preset.booklet.pageSize;
     spec.bleed = preset.bleed;
     spec.markRoom = bookletMarkRoom(preset.marks);
     return planBooklet(spec, pageCount, aspectRatio);

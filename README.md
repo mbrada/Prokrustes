@@ -42,9 +42,12 @@ Screenshots and an overview are on the website,
   its long or its short edge, reads upright when the card is turned over, and can be moved a
   little for a printer that prints the second side off. PDFs ask viewers to print both sides.
 - **Booklets** — the pages of a PDF, or any pictures, imposed for folding and binding: two
-  pages to each side of a sheet, printed on both sides, saddle stitched or in signatures for
-  sewing, with blank pages before the back cover where the pages do not fill the sheets and
-  creep made up for, so that every page keeps its margin once the booklet is trimmed.
+  pages to each side of a sheet, or four or eight on sheets folded twice or three times
+  (quarto and octavo), printed on both sides, saddle stitched or in signatures for sewing,
+  bound at the left or, for books read right to left, at the right, with pages as large as
+  fit or of a size of their own, blank pages before the back cover where the pages do not
+  fill the sheets and creep made up for, so that every page keeps its margin once the
+  booklet is trimmed.
 - **Captions and watermarks** — a line on every photo with its file name, the day it was
   taken (read from the camera's EXIF data, HEIC and AVIF included) or your own text such as a
   copyright, in a corner or the middle of an edge, upright on the photo even where it is
@@ -203,6 +206,8 @@ prokrustes-cli photo photo.jpg --caption-text "© 2026 Jan Novák" --caption-col
 prokrustes-cli contact shoot/ --watermark PROOF --watermark-opacity 20   # proofs to choose from
 prokrustes-cli booklet zine.pdf --margin 0 --no-marks           # A5 pages on A4, both sides
 prokrustes-cli booklet novel.pdf --binding signatures --paper-thickness 0.1mm  # sewn, 16 pages each
+prokrustes-cli booklet zine.pdf --folds 2 --margin 0 --no-marks  # A6 pages, four to a side of A4
+prokrustes-cli booklet manga.pdf --binding-edge right --page-size 128x182mm  # read right to left
 prokrustes-cli grid badge.png --cell 85x55mm --data guests.csv --fields badges.json  # a badge each
 prokrustes-cli photo diploma.png --fill --margin 0 --data winners.csv --fields certificate
 prokrustes-cli batch --preset badges.json --data guests.csv badge.png -o badges.pdf
@@ -252,7 +257,13 @@ grid: `name`, `date` (the day it was taken, from its EXIF data) or `name-date`, 
 `bottom-left`, `top-right`, `top` or `top-left`), `--caption-size` gives its size in points and
 `--caption-colour` its colour (`white`, `black` or `black-on-white`). `--watermark` writes text
 across every photo, contact sheets too, in `--watermark-colour` (`white` or `black`) at
-`--watermark-opacity` (5 to 100 %, default 30). Text fields are made in the window and kept in
+`--watermark-opacity` (5 to 100 %, default 30). `booklet` folds each sheet `--folds` times
+(1, the default, two pages to each side; 2, four; 3, eight, the top row upside down and the
+head cut open when trimming), binds it at `--binding-edge` `left` or `right`, and makes its
+pages `--page-size` large, such as `A6` or `100x140mm`, against the spine and trimmed at the
+head, foot and fore-edge (by default as large as the folded sheet holds); `--binding
+signatures` with `--sheets-per-signature` sews it in sections, and `--paper-thickness` moves
+the pages of the inner leaves for creep. Text fields are made in the window and kept in
 presets: `--fields` takes those of a preset for `grid` and `photo`, `batch` those of its
 preset. In a field `{n}` is the piece's number, `{n:000}` with zeros in front, `{Name}` the
 value of the column Name of the CSV file `--data` names, and `{{` and `}}` are braces; with

@@ -6,6 +6,17 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
 
 ## Unreleased
 
+- **More booklets.** Booklets fold each sheet once, twice or three times: four pages to each
+  side of a sheet folded twice (a quarto, such as A6 pages on A4) or eight to a sheet folded
+  three times (an octavo), heads to heads with the top row upside down, as printers impose
+  them; the summary says how to fold them and that the head is cut open. A booklet can be
+  bound at the right, for Hebrew, Arabic or manga, its page order and sides mirrored. Pages
+  can have a size of their own, such as A6 pages folded once on A4, against the spine and
+  trimmed at the head, the foot and the fore-edge, with a clear message when they do not fit.
+  Creep now counts the layers of a sheet folded more than once. The Booklet tab has *Folds*,
+  *Bound at* and *Page size*, the command line `--folds`, `--binding-edge` and `--page-size`,
+  and the built-in preset "A6 booklet, quarto, on A4"; job files keep them (format version
+  4, used only when they are set).
 - **Label sheets.** The Grid tab chooses a sheet of labels from a list of 27 common ones,
   20 A4 sheets by Avery, Avery Zweckform and Herma and 7 Letter sheets by Avery, named by
   their paper, number and size of labels and the makers' codes, such as "A4, 21 labels

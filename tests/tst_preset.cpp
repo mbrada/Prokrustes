@@ -116,7 +116,12 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
         return a.booklet.binding == b.booklet.binding
                && (a.booklet.binding != Binding::Signatures
                    || a.booklet.sheetsPerSignature == b.booklet.sheetsPerSignature)
-               && near(a.booklet.paperThickness, b.booklet.paperThickness);
+               && near(a.booklet.paperThickness, b.booklet.paperThickness)
+               && a.booklet.edge == b.booklet.edge && a.booklet.folds == b.booklet.folds
+               && a.booklet.pageSize.isEmpty() == b.booklet.pageSize.isEmpty()
+               && (a.booklet.pageSize.isEmpty()
+                   || (near(a.booklet.pageSize.width(), b.booklet.pageSize.width())
+                       && near(a.booklet.pageSize.height(), b.booklet.pageSize.height())));
     }
     return false;
 }
@@ -211,6 +216,11 @@ void TestPreset::otherKeys()
         QCOMPARE(bindingKey(bindingFromKey(key).value()), key);
     QVERIFY(bindingFromKey(u"Signatures") == Binding::Signatures);
     QVERIFY(!bindingFromKey(u"spiral"));
+    QCOMPARE(bindingEdgeKeys(), QStringList({QStringLiteral("left"), QStringLiteral("right")}));
+    for (const QString &key : bindingEdgeKeys())
+        QCOMPARE(bindingEdgeKey(bindingEdgeFromKey(key).value()), key);
+    QVERIFY(bindingEdgeFromKey(u"Right") == BindingEdge::Right);
+    QVERIFY(!bindingEdgeFromKey(u"top"));
     // Every position of a photo or a caption, the middle of the sheet too.
     QCOMPARE(alignmentKeys().size(), 9);
     for (const QString &key : alignmentKeys())
@@ -352,6 +362,13 @@ void TestPreset::limits()
     QVERIFY2(thick, qPrintable(error));
     QCOMPARE(thick->booklet.sheetsPerSignature, kMaxSheetsPerSignature);
     QVERIFY(near(thick->booklet.paperThickness, kMaxPaperThickness));
+    booklet.booklet.folds = kMaxFolds;
+    booklet.booklet.pageSize = QSizeF(kMinBookletPageSide, kMaxBookletPageSide);
+    const std::optional<LayoutPreset> folded = presetFromJson(presetToJson(booklet), &error);
+    QVERIFY2(folded, qPrintable(error));
+    QCOMPARE(folded->booklet.folds, kMaxFolds);
+    QVERIFY(near(folded->booklet.pageSize.width(), kMinBookletPageSide));
+    QVERIFY(near(folded->booklet.pageSize.height(), kMaxBookletPageSide));
 
     // Fields at their limits read back too, and the default field lies within them.
     const TextField plain;
@@ -527,6 +544,22 @@ void TestPreset::roundTrips_data()
     sewn.marks.registrationMarks = true;
     sewn.text.watermark.text = QStringLiteral("PROOF");
     QTest::newRow("booklet signatures") << sewn;
+
+    LayoutPreset manga;
+    manga.mode = LayoutMode::Booklet;
+    manga.booklet.edge = BindingEdge::Right;
+    manga.booklet.folds = 2;
+    manga.booklet.pageSize = QSizeF(mmToPt(105.0), mmToPt(148.0));
+    manga.booklet.paperThickness = mmToPt(0.1);
+    QTest::newRow("booklet quarto bound at the right") << manga;
+
+    LayoutPreset octavo;
+    octavo.mode = LayoutMode::Booklet;
+    octavo.booklet.folds = 3;
+    octavo.booklet.pageSize = QSizeF(mmToPt(70.0), mmToPt(100.0));
+    octavo.booklet.binding = Binding::Signatures;
+    octavo.booklet.sheetsPerSignature = 1;
+    QTest::newRow("booklet octavo") << octavo;
 
     LayoutPreset badges;
     badges.mode = LayoutMode::Grid;
@@ -1047,6 +1080,20 @@ void TestPreset::rejectsBadPresets_data()
                           "booklet": {"paperThickness": "2 mm"}})")
         << QStringLiteral("Invalid preset: \"booklet.paperThickness\" must be a length from "
                           "0 mm to 1 mm.");
+    QTest::newRow("binding edge")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "booklet",
+                          "booklet": {"bindingEdge": "top"}})")
+        << QStringLiteral("Invalid preset: \"booklet.bindingEdge\" must be one of left, right.");
+    QTest::newRow("folds")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "booklet",
+                          "booklet": {"folds": 4}})")
+        << QStringLiteral("Invalid preset: \"booklet.folds\" must be a whole number from 1 "
+                          "to 3.");
+    QTest::newRow("page size")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "booklet",
+                          "booklet": {"pageSize": "5 x 100 mm"}})")
+        << QStringLiteral("Invalid preset: \"booklet.pageSize\" must be a size with sides from "
+                          "10 mm to 10000 mm.");
 }
 
 void TestPreset::rejectsBadPresets()
@@ -1184,6 +1231,31 @@ void TestPreset::laysOutEachMode()
     preset.booklet.binding = Binding::Signatures;
     preset.booklet.sheetsPerSignature = 1;
     QCOMPARE(planBooklet(preset, 5, 1.0).signatureCount(), 2);
+    // Folded twice, bound at the right, with pages of their own size: one sheet of eight
+    // pages, the front cover upright at the bottom left.
+    preset.booklet.binding = Binding::SaddleStitch;
+    preset.booklet.folds = 2;
+    preset.booklet.edge = BindingEdge::Right;
+    preset.booklet.pageSize = QSizeF(mmToPt(80.0), mmToPt(110.0));
+    preset.margins = QMarginsF();
+    const BookletPlan quarto = planBooklet(preset, 5, 1.0);
+    QVERIFY2(quarto.isValid(), qPrintable(quarto.error));
+    QCOMPARE(quarto.pageSize, QSizeF(mmToPt(80.0), mmToPt(110.0)));
+    QCOMPARE(quarto.edge, BindingEdge::Right);
+    QCOMPARE(quarto.blankPages(), 3);
+    layout = presetLayout(preset, images);
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    QCOMPARE(layout.sheetCount(), 2);
+    // Outside: pages 4 and 5 (a blank) upside down over 1 and 8, the last page.
+    QCOMPARE(layout.sheets[0].placements.size(), size_t(3));
+    const Placement &cover = layout.sheets[0].placements[1];
+    QCOMPARE(cover.image, 0);
+    QCOMPARE(cover.quarterTurns, 1); // the image's own turn
+    QVERIFY(cover.trim.right() <= quarto.sheetSize.width() / 2.0 + 1e-6);
+    QVERIFY(cover.trim.top() >= quarto.sheetSize.height() / 2.0);
+    QCOMPARE(layout.sheets[0].placements[0].image, 3);
+    QCOMPARE(layout.sheets[0].placements[0].quarterTurns, 2);
+    QCOMPARE(presetDuplex(preset, 1.0), std::optional(quarto.flip()));
 }
 
 void TestPreset::layoutNeedsAnImage()
