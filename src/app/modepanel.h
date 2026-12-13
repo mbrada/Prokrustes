@@ -119,6 +119,14 @@ public:
     // The input's sheet settings with the panel's own: what the panel plans from.
     core::LayoutPreset preset(const LayoutInput &input) const;
 
+    // The images the panel lays out: every image of the list, or the current one alone
+    // (usesAllImages()).
+    std::vector<core::GridImage> layoutImages(const LayoutInput &input) const;
+
+    // The layout of the input: core::presetLayout() of the panel's preset and images, as
+    // the command line and batches lay out the same settings.
+    core::Layout layout(const LayoutInput &input) const;
+
     // The window now shows `result`; keep the controls in step with it.
     virtual void adopt(const LayoutResult &result);
 

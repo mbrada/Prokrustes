@@ -58,6 +58,15 @@ std::vector<double> imageResolutions(const Layout &layout, const std::vector<QSi
     return resolutions;
 }
 
+std::vector<double> imageResolutions(const Layout &layout, const std::vector<GridImage> &images)
+{
+    std::vector<QSizeF> sizes;
+    sizes.reserve(images.size());
+    for (const GridImage &image : images)
+        sizes.push_back(image.vector ? QSizeF() : image.size);
+    return imageResolutions(layout, sizes);
+}
+
 int softResolutionLimit(int minimumDpi, int printDpi)
 {
     return std::min(minimumDpi, printDpi);

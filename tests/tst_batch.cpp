@@ -77,6 +77,7 @@ class TestBatch : public QObject
     Q_OBJECT
 
 private slots:
+    void readsLayoutImages();
     void namesOutputs_data();
     void namesOutputs();
     void documentsPerOutput();
@@ -92,6 +93,34 @@ private slots:
     void stopsWhenCancelled();
     void refusesWhatCannotWork();
 };
+
+void TestBatch::readsLayoutImages()
+{
+    QTemporaryDir dir;
+    const QString photo = writePhoto(dir, QStringLiteral("photo.png"), 300, 200);
+    core::LayoutPreset grid = preset("business-cards-85x55-mm");
+    core::ImageAdjust adjust;
+    adjust.quarterTurns = 1;
+    QString error;
+    const core::GridImage image = batch::layoutImage(grid, {photo, adjust}, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(image.size, QSizeF(300, 200));
+    QCOMPARE(image.adjust, adjust);
+    QCOMPARE(image.name, QStringLiteral("photo.png"));
+    QVERIFY(!image.vector);
+    QVERIFY(!image.taken.isValid());
+
+    const core::GridImage drawing =
+        batch::layoutImage(grid, {QFINDTESTDATA("data/vector/drawing.svg"), {}});
+    QVERIFY(drawing.vector);
+    QVERIFY(drawing.size.isValid());
+
+    const core::GridImage missing =
+        batch::layoutImage(grid, {dir.filePath(QStringLiteral("gone.png")), {}}, &error);
+    QVERIFY(!missing.size.isValid());
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(batch::folderName(photo), QDir(dir.path()).dirName());
+}
 
 void TestBatch::namesOutputs_data()
 {

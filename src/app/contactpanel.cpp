@@ -111,27 +111,15 @@ core::ContactPlan ContactPanel::plan(const LayoutInput &input) const
 LayoutResult ContactPanel::compute(const LayoutInput &input) const
 {
     const core::ContactPlan plan = this->plan(input);
-    std::vector<core::GridImage> images = gridImages(input);
-    if (m_captions->isChecked()) {
-        for (size_t i = 0; i < images.size(); ++i)
-            // A drawing's natural size is no pixel count: its name says enough.
-            images[i].caption = core::contactCaption(
-                input.images[i].name, input.images[i].vector ? QSize() : input.images[i].pixels);
-    }
-    const QString title = m_title->text().trimmed().isEmpty() ? input.folder
-                                                               : m_title->text().trimmed();
     LayoutResult result;
-    result.layout = core::contactLayout(plan, images, title);
-    // The captions under the photos are the sheet's own.
-    core::addPictureText(result.layout, images,
-                         core::modeText(core::LayoutMode::Contact, input.text));
+    result.layout = layout(input);
     if (!plan.isValid()) {
         result.summary = plan.error();
         return result;
     }
     result.printSize = plan.grid.cellSize;
 
-    const int photos = static_cast<int>(images.size());
+    const int photos = static_cast<int>(input.images.size());
     const int sheets = result.layout.sheetCount();
     QString text = tr("%1 × %2 photos per %3 sheet\n")
                        .arg(plan.grid.columns)

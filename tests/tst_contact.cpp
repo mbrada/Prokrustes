@@ -66,6 +66,7 @@ private slots:
     void cellsTooSmallForCaptions();
     void invalidGridKeepsItsError();
     void captionShowsNameAndPixels();
+    void layoutCaptionsImagesByTheirNames();
 };
 
 void TestContact::planLeavesRoomForHeaderAndCaptions()
@@ -209,6 +210,30 @@ void TestContact::captionShowsNameAndPixels()
              QStringLiteral("IMG_0042.jpg\n6000 × 4000 px"));
     QCOMPARE(contactCaption(QStringLiteral("broken.jpg"), QSize()),
              QStringLiteral("broken.jpg"));
+}
+
+void TestContact::layoutCaptionsImagesByTheirNames()
+{
+    // An image without a caption of its own is named with its size in pixels; a drawing,
+    // whose natural size is no pixel count, and an unreadable file by their names alone.
+    std::vector<GridImage> images(4);
+    images[0] = {QSizeF(6000, 4000), {}, {}, QStringLiteral("IMG_0042.jpg"), {}};
+    images[1] = {QSizeF(252, 360), {}, {}, QStringLiteral("logo.svg"), {}, true};
+    images[2] = {QSizeF(), {}, {}, QStringLiteral("broken.jpg"), {}};
+    images[3] = {QSizeF(300, 200), {}, QStringLiteral("Own caption"), QStringLiteral("x.jpg"), {}};
+    const Layout layout = contactLayout(planContactSheet(a4Spec()), images, QString());
+    QStringList captions;
+    for (const SheetLabel &label : layout.sheets[0].labels)
+        captions << label.text;
+    QCOMPARE(captions, QStringList({QStringLiteral("Page 1 of 1"),
+                                    QStringLiteral("IMG_0042.jpg\n6000 × 4000 px"),
+                                    QStringLiteral("logo.svg"), QStringLiteral("broken.jpg"),
+                                    QStringLiteral("Own caption")}));
+    // Without room for captions there are none.
+    ContactSpec spec = a4Spec();
+    spec.captions = false;
+    QCOMPARE(contactLayout(planContactSheet(spec), images, QString()).sheets[0].labels.size(),
+             size_t(1));
 }
 
 QTEST_GUILESS_MAIN(TestContact)

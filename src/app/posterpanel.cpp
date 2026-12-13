@@ -153,8 +153,7 @@ LayoutResult PosterPanel::compute(const LayoutInput &input) const
 {
     const core::PosterPlan plan = this->plan(input);
     LayoutResult result;
-    result.layout =
-        core::posterLayout(plan, input.marks, input.adjust, m_assemblySheet->isChecked());
+    result.layout = layout(input);
     if (!plan.isValid()) {
         result.summary = plan.error;
         return result;

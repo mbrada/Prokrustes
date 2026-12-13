@@ -111,9 +111,12 @@ struct GridImage
 {
     QSizeF size;
     ImageAdjust adjust;
-    QString caption; // under the photo on a contact sheet
-    QString name;    // the file's name, for captions on the photo (core/text.h)
+    QString caption; // under the photo on a contact sheet; empty for its name and size
+    QString name;    // the file's name, for captions (core/text.h, contactCaption())
     QDate taken;     // the day it was taken, from its EXIF data; invalid when unknown
+    // A drawing, sharp at any size: its size is its natural size, no pixel count, so it
+    // never prints soft (imageResolutions()) and a contact sheet names it alone.
+    bool vector = false;
 };
 
 // For gridLayout()'s `copies`: as many copies of each image as fill a sheet.

@@ -43,8 +43,10 @@ struct ContactPlan
 // Places the header at the top of the margins and the grid below it.
 ContactPlan planContactSheet(const ContactSpec &spec, double aspectRatio = 1.5);
 
-// The photos as gridLayout() places them, without marks, with GridImage::caption under
-// each one and `title` and the page number in the header.
+// The photos as gridLayout() places them, without marks, with a caption under each one
+// when the plan has room for them, and `title` and the page number in the header. The
+// caption is GridImage::caption, or for an image without one its name and size in pixels
+// (contactCaption()), its name alone for a drawing.
 Layout contactLayout(const ContactPlan &plan, const std::vector<GridImage> &images,
                      const QString &title);
 

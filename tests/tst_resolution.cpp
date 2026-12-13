@@ -118,6 +118,18 @@ void TestResolution::resolutionOfEachImage()
     QCOMPARE(dpi[2], 0.0);
     QCOMPARE(dpi[3], 0.0);
     QVERIFY(imageResolutions(Layout(), {QSizeF(1200, 600)}) == std::vector<double>{0.0});
+
+    // The same from the images of a layout, where a drawing never prints soft.
+    std::vector<GridImage> images(4);
+    images[0].size = QSizeF(1200, 600);
+    images[1].size = QSizeF(400, 200);
+    images[1].vector = true;
+    images[2].size = QSizeF(4000, 2000);
+    const std::vector<double> fromImages = imageResolutions(layout, images);
+    QVERIFY(qAbs(fromImages[0] - 150.0) < kTolerance);
+    QCOMPARE(fromImages[1], 0.0);
+    QCOMPARE(fromImages[2], 0.0);
+    QCOMPARE(fromImages[3], 0.0);
 }
 
 void TestResolution::softLimitAndImages()

@@ -747,6 +747,12 @@ TextSettings modeText(LayoutMode mode, const TextSettings &text)
     return shown;
 }
 
+bool showsDateTaken(LayoutMode mode, const TextSettings &text)
+{
+    const CaptionContent content = modeText(mode, text).caption.content;
+    return content == CaptionContent::DateTaken || content == CaptionContent::NameAndDate;
+}
+
 QJsonObject presetToJson(const LayoutPreset &preset)
 {
     QJsonObject json;

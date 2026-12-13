@@ -105,7 +105,11 @@ Layout contactLayout(const ContactPlan &plan, const std::vector<GridImage> &imag
         return layout;
     const int perSheet = plan.grid.cellsPerSheet();
     for (int i = 0; i < static_cast<int>(images.size()); ++i) {
-        const QString &caption = images[static_cast<size_t>(i)].caption;
+        const GridImage &image = images[static_cast<size_t>(i)];
+        const QString caption =
+            !image.caption.isEmpty() || image.name.isEmpty()
+                ? image.caption
+                : contactCaption(image.name, image.vector ? QSize() : image.size.toSize());
         if (caption.isEmpty())
             continue;
         layout.sheets[static_cast<size_t>(i / perSheet)].labels.push_back(

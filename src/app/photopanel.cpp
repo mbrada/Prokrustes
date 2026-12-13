@@ -146,8 +146,7 @@ LayoutResult PhotoPanel::compute(const LayoutInput &input) const
 {
     const core::PhotoPlan plan = this->plan(input);
     LayoutResult result;
-    result.layout = core::photoLayout(plan, input.marks, input.adjust);
-    core::addPictureText(result.layout, {currentGridImage(input)}, input.text);
+    result.layout = layout(input);
     if (!plan.isValid()) {
         result.summary = plan.error;
         return result;

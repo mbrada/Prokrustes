@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "core/grid.h"
 #include "core/layout.h"
 
 #include <QSizeF>
@@ -34,6 +35,9 @@ QSizeF pixelsNeeded(const Placement &placement, double dpi);
 // image that placements call i, whose size as stored (what Placement::source is a share
 // of) is imageSizes[i]. 0 for an image the layout leaves out or whose size is not known.
 std::vector<double> imageResolutions(const Layout &layout, const std::vector<QSizeF> &imageSizes);
+// The same for the images of a layout by their sizes; 0 for drawings (GridImage::vector),
+// which never print soft.
+std::vector<double> imageResolutions(const Layout &layout, const std::vector<GridImage> &images);
 
 // The resolution below which an image prints soft: `minimumDpi`, or `printDpi` when that
 // is lower, since nothing prints finer than the print resolution anyway.

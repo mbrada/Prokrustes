@@ -108,6 +108,7 @@ private slots:
     void modeKeys();
     void intentKeys();
     void otherKeys();
+    void datesTakenAreRead();
     void copies();
     void limits();
     void roundTrips_data();
@@ -162,6 +163,22 @@ void TestPreset::otherKeys()
     QCOMPARE(alignmentKeys().size(), 9);
     for (const QString &key : alignmentKeys())
         QCOMPARE(alignmentKey(alignmentFromKey(key).value()), key);
+}
+
+void TestPreset::datesTakenAreRead()
+{
+    TextSettings text;
+    QVERIFY(!showsDateTaken(LayoutMode::Photo, text));
+    for (CaptionContent content : {CaptionContent::DateTaken, CaptionContent::NameAndDate}) {
+        text.caption.content = content;
+        QVERIFY(showsDateTaken(LayoutMode::Photo, text));
+        QVERIFY(showsDateTaken(LayoutMode::Grid, text));
+        // Posters and contact sheets print no captions on their pictures.
+        QVERIFY(!showsDateTaken(LayoutMode::Poster, text));
+        QVERIFY(!showsDateTaken(LayoutMode::Contact, text));
+    }
+    text.caption.content = CaptionContent::FileName;
+    QVERIFY(!showsDateTaken(LayoutMode::Grid, text));
 }
 
 void TestPreset::copies()

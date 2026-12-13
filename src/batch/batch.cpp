@@ -4,7 +4,6 @@
 #include "batch/batch.h"
 
 #include "batch/presetstore.h"
-#include "core/contact.h"
 #include "core/resolution.h"
 #include "render/exif.h"
 #include "render/imageio.h"
@@ -34,11 +33,6 @@ struct Tr
     Q_DECLARE_TR_FUNCTIONS(pk::batch::Batch)
 };
 
-QString folderName(const QString &path)
-{
-    return QFileInfo(path).absoluteDir().dirName();
-}
-
 // Text for a file name: no folder separators, nothing Windows refuses.
 QString fileNamePart(QString text)
 {
@@ -58,19 +52,6 @@ QString numbered(const QString &fileName, int number)
     return QStringLiteral("%1 (%2).%3").arg(base).arg(number).arg(suffix);
 }
 
-// An image as a layout of `preset` sees it: its size, its adjustment, its name and, when
-// its caption shows it, the day it was taken.
-core::GridImage layoutImage(const core::LayoutPreset &preset, const BatchImage &image,
-                            QSize pixels)
-{
-    core::GridImage grid{QSizeF(pixels), image.adjust, QString(), render::sourceName(image.path),
-                         QDate()};
-    const core::CaptionContent caption = core::modeText(preset.mode, preset.text).caption.content;
-    if (caption == core::CaptionContent::DateTaken || caption == core::CaptionContent::NameAndDate)
-        grid.taken = render::photoTakenOn(image.path);
-    return grid;
-}
-
 // The sheets of one document and the images on them.
 struct DocumentLayout
 {
@@ -84,24 +65,17 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
     const core::LayoutPreset &preset = spec.preset;
     DocumentLayout result;
     core::Layout &layout = result.layout;
-    std::vector<QSizeF> sizes(spec.images.size()); // by the batch's image index
+    std::vector<core::GridImage> laidOut(spec.images.size()); // by the batch's image index
     if (core::usesAllImages(preset.mode)) {
         // One grid of every image; one that cannot be read leaves its cell empty.
         std::vector<core::GridImage> images;
         for (int index : document.images) {
             const BatchImage &image = spec.images[static_cast<size_t>(index)];
             QString error;
-            const QSize pixels = render::readImageSize(image.path, &error);
-            if (!pixels.isValid())
+            core::GridImage grid = layoutImage(preset, image, &error);
+            if (!grid.size.isValid())
                 report.problems.push_back({image.path, error});
-            const bool vector = render::isVectorSource(image.path);
-            // A drawing never prints soft: an empty size leaves its resolution out.
-            sizes[static_cast<size_t>(index)] = vector ? QSizeF() : QSizeF(pixels);
-            core::GridImage grid = layoutImage(preset, image, pixels);
-            if (preset.mode == core::LayoutMode::Contact && preset.contact.captions) {
-                grid.caption = core::contactCaption(render::sourceName(image.path),
-                                                    vector ? QSize() : pixels);
-            }
+            laidOut[static_cast<size_t>(index)] = grid;
             images.push_back(std::move(grid));
         }
         const QString &first = spec.images[static_cast<size_t>(document.images.front())].path;
@@ -120,14 +94,13 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
         for (int index : document.images) {
             const BatchImage &image = spec.images[static_cast<size_t>(index)];
             QString error;
-            const QSize pixels = render::readImageSize(image.path, &error);
-            if (!pixels.isValid()) {
+            const core::GridImage grid = layoutImage(preset, image, &error);
+            if (!grid.size.isValid()) {
                 report.problems.push_back({image.path, error});
                 continue;
             }
-            if (!render::isVectorSource(image.path))
-                sizes[static_cast<size_t>(index)] = QSizeF(pixels);
-            core::Layout own = core::presetLayout(preset, {layoutImage(preset, image, pixels)});
+            laidOut[static_cast<size_t>(index)] = grid;
+            core::Layout own = core::presetLayout(preset, {grid});
             if (!own.isValid()) {
                 report.problems.push_back({image.path, own.error});
                 continue;
@@ -144,7 +117,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
             result.lastSheet[placement.image] = sheet;
     }
     if (core::checksResolution(preset.mode)) {
-        const std::vector<double> dpi = core::imageResolutions(layout, sizes);
+        const std::vector<double> dpi = core::imageResolutions(layout, laidOut);
         const int limit = core::softResolutionLimit(preset.minimumDpi, preset.printDpi);
         for (int index : core::softImages(dpi, limit)) {
             report.softImages.push_back(
@@ -158,6 +131,24 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
 }
 
 } // namespace
+
+core::GridImage layoutImage(const core::LayoutPreset &preset, const BatchImage &image,
+                            QString *error)
+{
+    core::GridImage grid;
+    grid.size = QSizeF(render::readImageSize(image.path, error));
+    grid.adjust = image.adjust;
+    grid.name = render::sourceName(image.path);
+    grid.vector = render::isVectorSource(image.path);
+    if (core::showsDateTaken(preset.mode, preset.text))
+        grid.taken = render::photoTakenOn(image.path);
+    return grid;
+}
+
+QString folderName(const QString &path)
+{
+    return QFileInfo(path).absoluteDir().dirName();
+}
 
 QString outputName(const QString &nameTemplate, const QString &name, const QString &folder,
                    const core::LayoutPreset &preset, int number, int count)

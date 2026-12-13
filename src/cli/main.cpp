@@ -634,15 +634,6 @@ bool readText(const QCommandLineParser &parser, const Options &options, core::Te
     return true;
 }
 
-// The image at `path` for captions: its name, and the day it was taken when they show it.
-void nameForText(core::GridImage &image, const QString &path, const core::TextSettings &text)
-{
-    image.name = render::sourceName(path);
-    const core::CaptionContent content = text.caption.content;
-    if (content == core::CaptionContent::DateTaken || content == core::CaptionContent::NameAndDate)
-        image.taken = render::photoTakenOn(path);
-}
-
 // Warns about photos on fronts whose captions ask for the day they were taken, which their
 // files do not say.
 void warnAboutUndatedPhotos(const core::Layout &layout, const std::vector<core::GridImage> &images,
@@ -714,17 +705,19 @@ struct Job
 {
     QStringList arguments;  // images and folders as given
     QStringList imagePaths; // the image files, folders listed
-    core::ImageAdjust adjust; // --rotate and --crop; for a poster or a photo, the image's
-                              // own after readJob() (adjustFor())
+    core::ImageAdjust adjust; // --rotate, --crop and the tones; each image's own comes from
+                              // adjustFor()
     bool cropGiven = false;   // --crop was given
-    QSizeF pixels;         // poster and photo: the image's size as stored
-    QSizeF adjustedPixels; // image size after the adjustment
-    bool vector = false;   // poster and photo: the image is a drawing
+    core::GridImage image; // poster and photo: the image as layouts see it, after readJob()
     core::LayoutPreset preset; // the sheet settings; each command adds its own
     QString output;
     QString sheets; // the sheets to write, as --sheets gives them; empty for all
 
-    double aspectRatio() const { return adjustedPixels.width() / adjustedPixels.height(); }
+    double aspectRatio() const
+    {
+        const QSizeF size = core::adjustedSize(image.size, image.adjust);
+        return size.width() / size.height();
+    }
 };
 
 // The adjustment of the image at `path`: --rotate, --crop and the tones, and without --crop
@@ -868,15 +861,11 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
               << Qt::endl;
     }
     QString error;
-    const QSize pixels = render::readImageSize(imagePath, &error);
-    if (!pixels.isValid()) {
+    job.image = batch::layoutImage(preset, {imagePath, adjustFor(job, imagePath)}, &error);
+    if (!job.image.size.isValid()) {
         fail(QStringLiteral("cannot open %1: %2").arg(native(imagePath), error));
         return std::nullopt;
     }
-    job.adjust = adjustFor(job, imagePath);
-    job.pixels = QSizeF(pixels);
-    job.adjustedPixels = core::adjustedSize(job.pixels, job.adjust);
-    job.vector = render::isVectorSource(imagePath);
     return job;
 }
 
@@ -927,7 +916,7 @@ void noteSheets(const Job &job, const core::Layout &layout)
 QString dpiText(const Job &job, double dpi)
 {
     const int printDpi = job.preset.printDpi;
-    if (job.vector)
+    if (job.image.vector)
         return QStringLiteral("vector, printed at %1 dpi").arg(printDpi);
     if (std::lround(dpi) > printDpi)
         return QStringLiteral("%1 dpi, printed at %2 dpi").arg(std::lround(dpi)).arg(printDpi);
@@ -943,7 +932,7 @@ int softLimit(const Job &job)
 // Warns when the one image of a poster or a photo prints at a soft `dpi`.
 void warnIfSoft(const Job &job, double dpi)
 {
-    if (!job.vector && core::isSoft(dpi, softLimit(job))) {
+    if (core::isSoft(dpi, softLimit(job))) {
         warn(QStringLiteral("the image prints at %1 dpi, below %2 dpi: the print will look soft")
                  .arg(std::lround(dpi))
                  .arg(softLimit(job)));
@@ -989,12 +978,11 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
     const core::PosterPlan plan = core::planPoster(job.preset, job.aspectRatio());
     if (!plan.isValid())
         return fail(plan.error);
-    const core::Layout layout =
-        core::posterLayout(plan, job.preset.marks, job.adjust, poster.assemblySheet);
+    const core::Layout layout = core::presetLayout(job.preset, {job.image});
     if (!write(job, layout))
         return 1;
 
-    const double dpi = core::imageResolutions(layout, {job.pixels}).front();
+    const double dpi = core::imageResolutions(layout, {job.image}).front();
     out() << QStringLiteral("%1 × %2 mm on %3 %4: %5 × %6 = %7 sheets, %8 -> %9")
                  .arg(core::ptToMm(plan.posterSize.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.posterSize.height()), 0, 'f', 0)
@@ -1060,14 +1048,11 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
     const core::PhotoPlan plan = core::planPhoto(job.preset, job.aspectRatio());
     if (!plan.isValid())
         return fail(plan.error);
-    core::Layout layout = core::photoLayout(plan, job.preset.marks, job.adjust);
-    core::GridImage image{job.pixels, job.adjust, {}, {}, {}};
-    nameForText(image, job.imagePaths.constFirst(), job.preset.text);
-    core::addPictureText(layout, {image}, job.preset.text);
+    const core::Layout layout = core::presetLayout(job.preset, {job.image});
     if (!write(job, layout))
         return 1;
 
-    const double dpi = core::imageResolutions(layout, {job.pixels}).front();
+    const double dpi = core::imageResolutions(layout, {job.image}).front();
     out() << QStringLiteral("%1 × %2 mm on %3 %4, %5 -> %6")
                  .arg(core::ptToMm(plan.frame.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.frame.height()), 0, 'f', 0)
@@ -1077,7 +1062,7 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
           << Qt::endl;
     noteSheets(job, layout);
     warnIfSoft(job, dpi);
-    warnAboutUndatedPhotos(layout, {image}, job.preset.text);
+    warnAboutUndatedPhotos(layout, {job.image}, job.preset.text);
     const double cut = 1.0 - plan.share.width() * plan.share.height();
     if (cut > 0.005)
         out() << QStringLiteral("note: %1 % of the image is cut off to fill the frame")
@@ -1208,26 +1193,22 @@ std::optional<core::BackSettings> backsValue(const QCommandLineParser &parser,
     return backs;
 }
 
-// The photos of a grid, sized from their files; a file that cannot be read leaves its
-// cell empty. Empty after reporting an error when no file can be read.
-std::vector<core::GridImage> readGridImages(const Job &job, bool captions)
+// The photos of a grid or a contact sheet, read from their files as batches read them; a
+// file that cannot be read leaves its cell empty. Empty after reporting an error when no
+// file can be read.
+std::vector<core::GridImage> readGridImages(const Job &job)
 {
     std::vector<core::GridImage> images;
     int readable = 0;
     for (const QString &path : job.imagePaths) {
         QString error;
-        const QSize pixels = render::readImageSize(path, &error);
-        if (pixels.isValid()) {
+        core::GridImage image =
+            batch::layoutImage(job.preset, {path, adjustFor(job, path)}, &error);
+        if (image.size.isValid()) {
             ++readable;
         } else {
             warn(QStringLiteral("cannot open %1: %2; its cell stays empty")
                      .arg(native(path), error));
-        }
-        core::GridImage image{QSizeF(pixels), adjustFor(job, path), QString(), {}, {}};
-        nameForText(image, path, job.preset.text);
-        if (captions) {
-            image.caption = core::contactCaption(render::sourceName(path),
-                                                 render::isVectorSource(path) ? QSize() : pixels);
         }
         images.push_back(std::move(image));
     }
@@ -1279,26 +1260,20 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     if (!backs)
         return 1;
     grid.backs = *backs;
-    const std::vector<core::GridImage> images = readGridImages(job, false);
+    const std::vector<core::GridImage> images = readGridImages(job);
     if (images.empty())
         return 1;
 
     const core::GridPlan plan = core::planGrid(job.preset, core::typicalAspectRatio(images));
     if (!plan.isValid())
         return fail(plan.error);
-    core::Layout layout =
-        core::gridLayout(plan, images, job.preset.marks, grid.copies, grid.backs);
+    const core::Layout layout = core::presetLayout(job.preset, images);
     if (!layout.isValid())
         return fail(layout.error);
-    core::addPictureText(layout, images, job.preset.text);
     if (!write(job, layout))
         return 1;
 
-    // Drawings never print soft: an empty size leaves them out.
-    std::vector<QSizeF> sizes;
-    for (size_t i = 0; i < images.size(); ++i)
-        sizes.push_back(render::isVectorSource(job.imagePaths[i]) ? QSizeF() : images[i].size);
-    const std::vector<double> dpi = core::imageResolutions(layout, sizes);
+    const std::vector<double> dpi = core::imageResolutions(layout, images);
     double lowest = std::numeric_limits<double>::infinity();
     for (double value : dpi) {
         if (value > 0.0)
@@ -1346,7 +1321,8 @@ int runContact(const QCommandLineParser &parser, const Options &options, Job job
     if (!readCells(parser, options, contact.cells, core::kMaxContactCells, core::kMaxContactGap))
         return 1;
     contact.captions = !parser.isSet(options.noCaptions);
-    const std::vector<core::GridImage> images = readGridImages(job, contact.captions);
+    contact.title = parser.value(options.title);
+    const std::vector<core::GridImage> images = readGridImages(job);
     if (images.empty())
         return 1;
 
@@ -1355,14 +1331,8 @@ int runContact(const QCommandLineParser &parser, const Options &options, Job job
     if (!plan.isValid())
         return fail(plan.error());
     // The folder the photos come from, unless told otherwise.
-    const QString &first = job.arguments.constFirst();
-    const QString title = parser.isSet(options.title) ? parser.value(options.title)
-                          : QFileInfo(first).isDir()
-                              ? sourceName(first)
-                              : QFileInfo(job.imagePaths.constFirst()).absoluteDir().dirName();
-    core::Layout layout = core::contactLayout(plan, images, title);
-    core::addPictureText(layout, images,
-                         core::modeText(core::LayoutMode::Contact, job.preset.text));
+    const core::Layout layout =
+        core::presetLayout(job.preset, images, batch::folderName(job.imagePaths.constFirst()));
     if (!write(job, layout))
         return 1;
 

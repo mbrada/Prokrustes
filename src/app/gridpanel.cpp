@@ -303,8 +303,7 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
     const std::vector<core::GridImage> images = gridImages(input);
     const core::BackSettings backs = this->backs();
     LayoutResult result;
-    result.layout = core::gridLayout(plan, images, input.marks, copies(), backs);
-    core::addPictureText(result.layout, images, input.text);
+    result.layout = layout(input);
     if (!plan.isValid()) {
         result.summary = plan.error;
         return result;

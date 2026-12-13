@@ -58,6 +58,18 @@ core::LayoutPreset ModePanel::preset(const LayoutInput &input) const
     return preset;
 }
 
+std::vector<core::GridImage> ModePanel::layoutImages(const LayoutInput &input) const
+{
+    if (usesAllImages())
+        return gridImages(input);
+    return {currentGridImage(input)};
+}
+
+core::Layout ModePanel::layout(const LayoutInput &input) const
+{
+    return core::presetLayout(preset(input), layoutImages(input), input.folder);
+}
+
 void ModePanel::adopt(const LayoutResult &)
 {
 }
@@ -116,12 +128,7 @@ std::vector<double> listResolutions(const LayoutInput &input, const core::Layout
 {
     std::vector<double> resolutions(input.images.size(), 0.0);
     if (allImages) {
-        // A drawing has no pixels to run out of: an empty size leaves it at 0.
-        std::vector<QSizeF> sizes;
-        sizes.reserve(input.images.size());
-        for (const InputImage &image : input.images)
-            sizes.emplace_back(image.vector ? QSizeF() : QSizeF(image.pixels));
-        resolutions = core::imageResolutions(layout, sizes);
+        resolutions = core::imageResolutions(layout, gridImages(input));
     } else if (input.current >= 0 && static_cast<size_t>(input.current) < resolutions.size()) {
         resolutions[static_cast<size_t>(input.current)] = currentImageDpi(input, layout);
     }
@@ -130,9 +137,7 @@ std::vector<double> listResolutions(const LayoutInput &input, const core::Layout
 
 double currentImageDpi(const LayoutInput &input, const core::Layout &layout)
 {
-    if (input.imageVector)
-        return 0.0;
-    return core::imageResolutions(layout, {QSizeF(input.imagePixels)}).front();
+    return core::imageResolutions(layout, {currentGridImage(input)}).front();
 }
 
 QString softImagesNote(const LayoutInput &input, const core::Layout &layout)
@@ -180,14 +185,16 @@ std::vector<core::GridImage> gridImages(const LayoutInput &input)
 {
     std::vector<core::GridImage> images;
     images.reserve(input.images.size());
-    for (const InputImage &image : input.images)
-        images.push_back({QSizeF(image.pixels), image.adjust, QString(), image.name, image.taken});
+    for (const InputImage &image : input.images) {
+        images.push_back(
+            {QSizeF(image.pixels), image.adjust, QString(), image.name, image.taken, image.vector});
+    }
     return images;
 }
 
 core::GridImage currentGridImage(const LayoutInput &input)
 {
-    core::GridImage image{QSizeF(input.imagePixels), input.adjust, {}, {}, {}};
+    core::GridImage image{QSizeF(input.imagePixels), input.adjust, {}, {}, {}, input.imageVector};
     if (input.current >= 0 && input.current < static_cast<int>(input.images.size())) {
         const InputImage &current = input.images[static_cast<size_t>(input.current)];
         image.name = current.name;

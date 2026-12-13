@@ -265,5 +265,8 @@ bool printsCaptions(LayoutMode mode);
 bool printsWatermark(LayoutMode mode);
 // `text` without what `mode` does not print.
 TextSettings modeText(LayoutMode mode, const TextSettings &text);
+// Whether the captions `mode` prints show the day a photo was taken, which then has to be
+// read from its file (GridImage::taken).
+bool showsDateTaken(LayoutMode mode, const TextSettings &text);
 
 } // namespace pk::core
