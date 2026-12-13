@@ -201,7 +201,9 @@ void TestLabels::keysAndCodesFindTheirSheet()
     QCOMPARE(findLabelSheet(u"letter-30-2.625x1in"), &sheetWith("5160"));
     QCOMPARE(findLabelSheet(u"herma4677"), &sheetWith("L7160"));
     QCOMPARE(findLabelSheet(u"j8160"), &sheetWith("L7160"));
-    QVERIFY(!findLabelSheet(u""));
+    // Not u"", which MSVC finds unreachable code for in Qt's length of a literal.
+    QVERIFY(!findLabelSheet(QString()));
+    QVERIFY(!findLabelSheet(u" - "));
     QVERIFY(!findLabelSheet(u"L9999"));
     QVERIFY(!findLabelSheet(u"Herma"));
 }
