@@ -12,7 +12,7 @@
 #include "core/preset.h"
 #include "render/sheet_renderer.h"
 
-#include <QHash>
+#include <QCache>
 #include <QImage>
 #include <QList>
 #include <QMainWindow>
@@ -247,8 +247,11 @@ private:
     QAction *m_softProofAction = nullptr;
     QAction *m_gamutWarningAction = nullptr;
     render::ColourConverter m_proof; // valid while the preview shows a soft proof
-    mutable QHash<qint64, QImage> m_proofs; // by the cache key of the image proofed
-    mutable QHash<QString, QImage> m_toned; // by the cache key of the image and the tones
+    // Copies of the preview's pictures as toned and soft-proofed, by the cache key of the
+    // picture they come from (and the tones); each costs its size in KiB, so that the
+    // large preview of the current image and the thumbnails share one budget.
+    mutable QCache<qint64, QImage> m_proofs;
+    mutable QCache<QString, QImage> m_toned;
     QTabWidget *m_modes = nullptr;
     QList<ModePanel *> m_panels;
     QSpinBox *m_sheet = nullptr;

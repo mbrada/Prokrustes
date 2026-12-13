@@ -106,8 +106,15 @@ bool isLandscape(const core::Sheet &sheet)
 {
     return sheet.size.width() > sheet.size.height();
 }
-// Soft proofs of preview images kept at most, by the images' cache keys.
-constexpr qsizetype kMaxProofs = 500;
+// What the copies of preview pictures, toned or soft-proofed, may take, in KiB for each
+// kind: a few large previews of the current image, or a few hundred thumbnails.
+constexpr qsizetype kPreviewCopiesKiB = 128 * 1024;
+// The cost of a picture in the caches of preview copies: its size in KiB, at least 1.
+qsizetype costInKiB(const QImage &image)
+{
+    return image.sizeInBytes() / 1024 + 1;
+}
+
 // Steps the undo history keeps.
 constexpr int kUndoLimit = 100;
 
@@ -144,6 +151,8 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
     setWindowTitle(QStringLiteral("Prokrustes"));
+    m_proofs.setMaxCost(kPreviewCopiesKiB);
+    m_toned.setMaxCost(kPreviewCopiesKiB);
 
     // Settings, the sheet as it prints, and the images to print.
     m_images = new ImageList;
@@ -1373,13 +1382,10 @@ QImage MainWindow::toned(const QImage &image, const core::ImageTones &tones) con
                             .arg(tones.brightness)
                             .arg(tones.contrast)
                             .arg(tones.gamma);
-    if (const auto found = m_toned.constFind(key); found != m_toned.cend())
+    if (const QImage *found = m_toned.object(key))
         return *found;
-    // Thumbnails come and go with the list: keep the copies from growing without end.
-    if (m_toned.size() > kMaxProofs)
-        m_toned.clear();
     const QImage result = render::withTones(image, tones);
-    m_toned.insert(key, result);
+    m_toned.insert(key, new QImage(result), costInKiB(result));
     return result;
 }
 
@@ -1387,13 +1393,10 @@ QImage MainWindow::proofed(const QImage &image) const
 {
     if (image.isNull())
         return image;
-    if (const auto found = m_proofs.constFind(image.cacheKey()); found != m_proofs.cend())
+    if (const QImage *found = m_proofs.object(image.cacheKey()))
         return *found;
-    // Thumbnails come and go with the list: keep the proofs from growing without end.
-    if (m_proofs.size() > kMaxProofs)
-        m_proofs.clear();
     const QImage proof = m_proof.proof(image, m_gamutWarningAction->isChecked());
-    m_proofs.insert(image.cacheKey(), proof);
+    m_proofs.insert(image.cacheKey(), new QImage(proof), costInKiB(proof));
     return proof;
 }
 

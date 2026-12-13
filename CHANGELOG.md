@@ -4,6 +4,13 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
+## Unreleased
+
+- **Memory of the preview.** The soft proof and the tones of the preview no longer keep a
+  copy of every picture they were shown on: switching between photos in the Poster or Photo
+  tab with the soft proof on took about 11 MB more each time, up to several gigabytes; the
+  copies now share 128 MB and the oldest go first.
+
 ## 0.5.0 — 2026-12-13
 
 Very large pictures: a poster or print from a scan or panorama of hundreds of megapixels now
