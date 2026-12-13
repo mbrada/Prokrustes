@@ -1311,10 +1311,10 @@ LayoutInput MainWindow::currentInput() const
         input.dataError = m_dataError;
         input.missingFonts = render::missingFontFamilies(input.fields);
         if (m_table) {
-            const batch::JobData &data = jobData();
-            input.data = data.pieces;
-            input.missingColumns = data.missingColumns;
-            input.missingPictures = static_cast<int>(data.missingPictures.size());
+            const batch::JobData &rows = jobData();
+            input.data = rows.pieces;
+            input.missingColumns = rows.missingColumns;
+            input.missingPictures = static_cast<int>(rows.missingPictures.size());
         }
     }
     input.orientation = static_cast<core::OrientationMode>(m_orientation->currentData().toInt());
@@ -1365,14 +1365,14 @@ render::ImageSource MainWindow::previewImages() const
         return {};
     const std::vector<core::ImageTones> tones = imageTones();
     // The data file's pictures come after those of the list, read small when first shown.
-    const QStringList data = dataPicturePaths();
+    const QStringList rowPictures = dataPicturePaths();
     const auto own = static_cast<int>(pictures.size());
     // The preview lives in this window, so it never outlives it.
-    return [this, pictures, tones, data, own](int index) {
+    return [this, pictures, tones, rowPictures, own](int index) {
         QImage picture;
         if (index < own) {
             picture = pictures.value(index);
-        } else if (const QString path = data.value(index - own); !path.isEmpty()) {
+        } else if (const QString path = rowPictures.value(index - own); !path.isEmpty()) {
             if (const QImage *found = m_dataPreviews.object(path)) {
                 picture = *found;
             } else {
