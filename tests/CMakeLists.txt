@@ -10,8 +10,11 @@ function(pk_add_test name)
     set_target_properties(${name} PROPERTIES WIN32_EXECUTABLE FALSE)
     target_link_libraries(${name} PRIVATE Qt6::Test ${ARG_LIBS} pk_project_options)
     add_test(NAME ${name} COMMAND ${name})
-    # Tests that need a QGuiApplication run without a display.
-    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # Tests that need a QGuiApplication run without a display. On Windows, Qt Test logs to
+    # the debugger instead of stdout when the process has no console window, as under CI,
+    # so CTest would show nothing of a failing test without QT_ASSUME_STDERR_HAS_CONSOLE.
+    set_tests_properties(${name} PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_ASSUME_STDERR_HAS_CONSOLE=1")
 endfunction()
 
 pk_add_test(tst_units LIBS Prokrustes::Core)
