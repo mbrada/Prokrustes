@@ -99,6 +99,10 @@
         <translation>Dávka Prokrusta</translation>
     </message>
     <message>
+        <source>Print</source>
+        <translation>Tisk</translation>
+    </message>
+    <message>
         <source>Starting…</source>
         <translation>Spouštění…</translation>
     </message>

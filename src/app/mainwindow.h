@@ -157,11 +157,6 @@ private:
     void exportPdf();
     void print();
     void printCalibrationPage();
-    // Asks for a printer and its paper, starting from the printer used last and
-    // `paperSize`; false when cancelled.
-    // `duplex` sets the printer to print both sides, for a layout with backs.
-    bool askForPrinter(QPrinter &printer, const QString &title, QSizeF paperSize,
-                       std::optional<core::DuplexFlip> duplex = {});
     void sendToPrinter(QPrinter &printer, const core::Layout &layout,
                        const render::PartSource &images, const QString &title);
     void openBatchDialog();

@@ -43,6 +43,12 @@ double tickLengthMm(int mm)
 
 QMarginsF printerMargins(const QMarginsF &hardware, Orientation orientation, double margin)
 {
+    return printerMargins(hardware, orientation, QMarginsF(margin, margin, margin, margin));
+}
+
+QMarginsF printerMargins(const QMarginsF &hardware, Orientation orientation,
+                         const QMarginsF &margins)
+{
     QMarginsF sides = hardware;
     if (orientation == Orientation::Landscape) {
         // Upright top and bottom become left and right, in one order or the other.
@@ -50,8 +56,27 @@ QMarginsF printerMargins(const QMarginsF &hardware, Orientation orientation, dou
         const double along = std::max(hardware.left(), hardware.right());
         sides = QMarginsF(across, along, across, along);
     }
-    return QMarginsF(std::max(margin, sides.left()), std::max(margin, sides.top()),
-                     std::max(margin, sides.right()), std::max(margin, sides.bottom()));
+    return QMarginsF(std::max(margins.left(), sides.left()), std::max(margins.top(), sides.top()),
+                     std::max(margins.right(), sides.right()),
+                     std::max(margins.bottom(), sides.bottom()));
+}
+
+Layout printerLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
+                     const QString &folderTitle, const QMarginsF &hardware)
+{
+    LayoutPreset upright = preset;
+    upright.margins = printerMargins(hardware, Orientation::Portrait, preset.margins);
+    Layout layout = presetLayout(upright, images, folderTitle);
+    if (layout.sheets.empty())
+        return layout;
+    const QSizeF first = layout.sheets.front().size;
+    if (first.width() <= first.height())
+        return layout;
+    // A landscape sheet turns the printer's margins with it.
+    LayoutPreset across = preset;
+    across.orientation = OrientationMode::Landscape;
+    across.margins = printerMargins(hardware, Orientation::Landscape, preset.margins);
+    return presetLayout(across, images, folderTitle);
 }
 
 double calibrationSquareSide(QSizeF paperSize)

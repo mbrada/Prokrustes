@@ -320,6 +320,17 @@ void TestBatch::printsOnAPagedDevice()
     QVERIFY(report.outputs.isEmpty());
     QCOMPARE(report.sheets, 18);
     QVERIFY(QFileInfo(path).size() > 1000);
+
+    // Clear of what the printer cannot print on, as the window prints: 30 mm all round
+    // leave a 3 × 3 poster of these photos smaller, on as many sheets.
+    spec.printerMargins = QMarginsF(core::mmToPt(30.0), core::mmToPt(30.0), core::mmToPt(30.0),
+                                    core::mmToPt(30.0));
+    {
+        QPdfWriter printer(path);
+        report = batch::runBatch(spec, &printer);
+    }
+    QVERIFY(report.succeeded());
+    QCOMPARE(report.sheets, 18);
 }
 
 void TestBatch::followsThePrintResolution()

@@ -40,6 +40,7 @@ class TestPrinting : public QObject
 
 private slots:
     void marginsPerSide();
+    void printerLayoutTurnsTheMargins();
     void squareFitsThePaper();
     void calibrationPage();
     void actualSizeOptions();
@@ -60,6 +61,46 @@ void TestPrinting::marginsPerSide()
                  QMarginsF(mmToPt(20.0), mmToPt(20.0), mmToPt(20.0), mmToPt(20.0))));
     // Borderless: nothing to keep clear of.
     QVERIFY(near(core::printerMargins({}, core::Orientation::Landscape, 0.0), QMarginsF()));
+    // A preset's margins may differ by side; each keeps what the printer needs.
+    const QMarginsF preset(mmToPt(2.0), mmToPt(20.0), mmToPt(8.0), mmToPt(4.0));
+    QVERIFY(near(core::printerMargins(hardware, core::Orientation::Portrait, preset),
+                 QMarginsF(mmToPt(3.0), mmToPt(20.0), mmToPt(8.0), mmToPt(12.0))));
+    QVERIFY(near(core::printerMargins(hardware, core::Orientation::Landscape, preset),
+                 QMarginsF(mmToPt(12.0), mmToPt(20.0), mmToPt(12.0), mmToPt(4.0))));
+}
+
+void TestPrinting::printerLayoutTurnsTheMargins()
+{
+    // A landscape photo as large as fits on A4, on the inkjet that needs 12 mm at the
+    // bottom of the paper as it feeds.
+    const QMarginsF hardware(mmToPt(3.0), mmToPt(3.0), mmToPt(3.0), mmToPt(12.0));
+    core::LayoutPreset preset;
+    preset.mode = core::LayoutMode::Photo;
+    preset.margins = QMarginsF(mmToPt(5.0), mmToPt(5.0), mmToPt(5.0), mmToPt(5.0));
+    preset.marks = core::MarkOptions::none();
+    core::GridImage photo;
+    photo.size = QSizeF(3000, 2000);
+    const core::Layout layout = core::printerLayout(preset, {photo}, QString(), hardware);
+    QVERIFY2(layout.isValid(), qPrintable(layout.error));
+    QCOMPARE(layout.sheetCount(), 1);
+    const core::Sheet &sheet = layout.sheets.front();
+    // The sheet lies across the paper, so the 12 mm turn to its left and right.
+    QVERIFY(sheet.size.width() > sheet.size.height());
+    const QRectF photoOnSheet = sheet.placements.front().drawn();
+    QVERIFY(photoOnSheet.left() >= mmToPt(12.0) - 1e-6);
+    QVERIFY(sheet.size.width() - photoOnSheet.right() >= mmToPt(12.0) - 1e-6);
+    QVERIFY(photoOnSheet.top() >= mmToPt(5.0) - 1e-6);
+
+    // An upright sheet keeps the printer's margins as they are.
+    photo.size = QSizeF(2000, 3000);
+    const core::Layout upright = core::printerLayout(preset, {photo}, QString(), hardware);
+    const core::Sheet &tall = upright.sheets.front();
+    QVERIFY(tall.size.width() < tall.size.height());
+    QVERIFY(tall.size.height() - tall.placements.front().drawn().bottom()
+            >= mmToPt(12.0) - 1e-6);
+    // Without a printer's margins it is the preset's layout.
+    QCOMPARE(core::printerLayout(preset, {photo}, QString(), QMarginsF()).sheets.front().size,
+             core::presetLayout(preset, {photo}).sheets.front().size);
 }
 
 void TestPrinting::squareFitsThePaper()

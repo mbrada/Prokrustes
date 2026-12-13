@@ -6,10 +6,12 @@
 #include "core/adjust.h"
 #include "core/preset.h"
 
+#include <QMarginsF>
 #include <QString>
 #include <QStringList>
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 class QPagedPaintDevice;
@@ -50,6 +52,9 @@ struct BatchSpec
     BatchOutput output = BatchOutput::PdfFiles;
     QString target; // the folder for PdfFiles, the file for CombinedPdf
     QString nameTemplate = QString::fromLatin1(kDefaultNameTemplate); // for PdfFiles
+    // For Printer: what the printer cannot print on, for the paper upright; each layout keeps
+    // clear of it the way its sheets lie (core::printerLayout()).
+    std::optional<QMarginsF> printerMargins;
 };
 
 // The file name of an output of BatchOutput::PdfFiles. In the template, {name} is `name`

@@ -4,6 +4,7 @@
 #include "batch/batch.h"
 
 #include "batch/presetstore.h"
+#include "core/printing.h"
 #include "core/resolution.h"
 #include "render/exif.h"
 #include "render/imageio.h"
@@ -63,6 +64,13 @@ struct DocumentLayout
 DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, BatchReport &report)
 {
     const core::LayoutPreset &preset = spec.preset;
+    // On a printer, clear of what it cannot print on, the way the sheets lie.
+    const auto layoutOf = [&spec, &preset](const std::vector<core::GridImage> &images,
+                                           const QString &folderTitle) {
+        if (spec.output == BatchOutput::Printer && spec.printerMargins)
+            return core::printerLayout(preset, images, folderTitle, *spec.printerMargins);
+        return core::presetLayout(preset, images, folderTitle);
+    };
     DocumentLayout result;
     core::Layout &layout = result.layout;
     std::vector<core::GridImage> laidOut(spec.images.size()); // by the batch's image index
@@ -79,7 +87,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
             images.push_back(std::move(grid));
         }
         const QString &first = spec.images[static_cast<size_t>(document.images.front())].path;
-        layout = core::presetLayout(preset, images, folderName(first));
+        layout = layoutOf(images, folderName(first));
         if (!layout.isValid()) {
             report.problems.push_back({document.output, layout.error});
             layout.sheets.clear();
@@ -100,7 +108,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
                 continue;
             }
             laidOut[static_cast<size_t>(index)] = grid;
-            core::Layout own = core::presetLayout(preset, {grid});
+            core::Layout own = layoutOf({grid}, QString());
             if (!own.isValid()) {
                 report.problems.push_back({image.path, own.error});
                 continue;

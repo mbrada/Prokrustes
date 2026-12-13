@@ -15,9 +15,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPageLayout>
+#include <QPageSize>
 #include <QPlainTextEdit>
-#include <QPrintDialog>
 #include <QPrinter>
 #include <QProgressBar>
 #include <QPushButton>
@@ -200,28 +199,18 @@ void BatchDialog::start()
     if (m_running.output == batch::BatchOutput::Printer) {
         m_printer = std::make_unique<QPrinter>(QPrinter::HighResolution);
         m_printer->setDocName(tr("Prokrustes batch"));
-        m_printer->setPageSize(QPageSize(m_running.preset.paperSize, QPageSize::Point, QString(),
-                                         QPageSize::FuzzyMatch));
         const core::GridSettings &grid = m_running.preset.grid;
+        std::optional<core::DuplexFlip> duplex;
         if (m_running.preset.mode == core::LayoutMode::Grid && grid.backs.isOn())
-            printBothSides(*m_printer, grid.backs.flip);
-        QPrintDialog dialog(m_printer.get(), this);
-        dialog.setOptions(QAbstractPrintDialog::PrintToFile
-                          | QAbstractPrintDialog::PrintShowPageSize);
-        if (dialog.exec() != QDialog::Accepted) {
+            duplex = grid.backs.flip;
+        if (!askForPrinter(*m_printer, this, tr("Print"), m_running.preset.paperSize, duplex)) {
             m_printer.reset();
             return;
         }
-        // The paper as the printer has it, and at least its hardware margins.
-        QPageLayout pageLayout = m_printer->pageLayout();
-        pageLayout.setUnits(QPageLayout::Point);
-        const QMarginsF hardware = pageLayout.minimumMargins();
-        core::LayoutPreset &preset = m_running.preset;
-        preset.paperSize = pageLayout.pageSize().size(QPageSize::Point);
-        preset.margins = QMarginsF(std::max(preset.margins.left(), hardware.left()),
-                                   std::max(preset.margins.top(), hardware.top()),
-                                   std::max(preset.margins.right(), hardware.right()),
-                                   std::max(preset.margins.bottom(), hardware.bottom()));
+        // The paper as the printer has it, and what it cannot print on, which each layout
+        // keeps clear of the way its sheets lie, as printing from the window does.
+        m_running.preset.paperSize = m_printer->pageLayout().pageSize().size(QPageSize::Point);
+        m_running.printerMargins = uprightHardwareMargins(*m_printer);
     }
     QSettings settings;
     settings.setValue(QStringLiteral("batch/folder"), m_folder->text().trimmed());
@@ -285,9 +274,11 @@ void BatchDialog::showProgress(int value)
 
 void BatchDialog::finish()
 {
-    m_printer.reset(); // the job went to the printer when the batch finished painting
     if (m_watcher.future().resultCount() > 0)
         m_report = m_watcher.result();
+    if (m_printer && m_report.sheets > 0)
+        rememberPrinter(*m_printer);
+    m_printer.reset(); // the job went to the printer when the batch finished painting
     if (!m_report.cancelled)
         m_progress->setValue(m_progress->maximum());
 

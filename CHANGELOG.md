@@ -10,6 +10,11 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   copy of every picture they were shown on: switching between photos in the Poster or Photo
   tab with the soft proof on took about 11 MB more each time, up to several gigabytes; the
   copies now share 128 MB and the oldest go first.
+- **Batches print as the window does.** A batch sent to a printer now prints at actual size
+  on CUPS, where the printer may have scaled it to fit the page; keeps clear of what the
+  printer cannot print on the way each sheet lies, where a landscape sheet could lose a strip
+  on a printer with a wider margin at one end of the paper; and starts from the printer used
+  last and remembers it, as printing from the window does.
 - **The same limits and keys everywhere.** The window, the command line and preset files now
   take the same range for every setting (core/preset.h): up to 50 columns or rows in a grid,
   30 on a contact sheet, 50 sheets across or down for a poster, 999 copies, margins up to

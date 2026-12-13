@@ -99,6 +99,10 @@
         <translation>Prokrustes – przetwarzanie wsadowe</translation>
     </message>
     <message>
+        <source>Print</source>
+        <translation>Drukuj</translation>
+    </message>
+    <message>
         <source>Starting…</source>
         <translation>Rozpoczynanie…</translation>
     </message>
