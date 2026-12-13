@@ -80,6 +80,7 @@ private slots:
     void readsLayoutImages();
     void namesOutputs_data();
     void namesOutputs();
+    void namesDocuments();
     void documentsPerOutput();
     void writesOnePdfPerImage();
     void combinesEverySheet();
@@ -151,6 +152,24 @@ void TestBatch::namesOutputs()
     QCOMPARE(batch::outputName(pattern, QStringLiteral("IMG_0042"), QStringLiteral("Holiday"),
                                preset("a4-poster-3x3"), number, count),
              expected);
+}
+
+void TestBatch::namesDocuments()
+{
+    const QString a = QStringLiteral("/photos/Holiday/a.jpg");
+    const QString b = QStringLiteral("/photos/Holiday/b.jpg");
+    core::LayoutPreset poster;
+    core::LayoutPreset grid;
+    grid.mode = core::LayoutMode::Grid;
+    // A poster after its picture; a grid of several after their folder, of one after it.
+    QCOMPARE(batch::documentName({a}, poster), QStringLiteral("a-poster.pdf"));
+    QCOMPARE(batch::documentName({a, b}, grid), QStringLiteral("Holiday-grid.pdf"));
+    QCOMPARE(batch::documentName({a}, grid), QStringLiteral("a-grid.pdf"));
+    // A page of a PDF with its number.
+    QCOMPARE(batch::documentName({QStringLiteral("/cards.pdf#page=2")}, poster),
+             QStringLiteral("cards-2-poster.pdf"));
+    QCOMPARE(batch::documentBaseName({a, b}, core::LayoutMode::Contact), QStringLiteral("Holiday"));
+    QCOMPARE(batch::documentBaseName({}, core::LayoutMode::Contact), QString());
 }
 
 void TestBatch::documentsPerOutput()

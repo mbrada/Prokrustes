@@ -211,6 +211,22 @@ QString outputName(const QString &nameTemplate, const QString &name, const QStri
     return result;
 }
 
+QString documentBaseName(const QStringList &paths, core::LayoutMode mode)
+{
+    if (paths.isEmpty())
+        return {};
+    if (core::usesAllImages(mode) && paths.size() > 1)
+        return folderName(paths.constFirst());
+    return render::sourceBaseName(paths.constFirst());
+}
+
+QString documentName(const QStringList &paths, const core::LayoutPreset &preset)
+{
+    const QString name = documentBaseName(paths, preset.mode);
+    const QString folder = paths.isEmpty() ? QString() : folderName(paths.constFirst());
+    return outputName(QString::fromLatin1(kDefaultNameTemplate), name, folder, preset, 1, 1);
+}
+
 std::vector<BatchDocument> batchDocuments(const BatchSpec &spec)
 {
     std::vector<BatchDocument> documents;
@@ -235,13 +251,18 @@ std::vector<BatchDocument> batchDocuments(const BatchSpec &spec)
     }
 
     BatchDocument all;
-    for (int i = 0; i < count; ++i)
+    QStringList paths;
+    for (int i = 0; i < count; ++i) {
         all.images.push_back(i);
+        paths << spec.images[static_cast<size_t>(i)].path;
+    }
     if (spec.output == BatchOutput::CombinedPdf) {
         all.output = spec.target;
     } else if (spec.output == BatchOutput::PdfFiles) {
-        const QString name = folderName(spec.images.front().path);
-        all.output = folder.filePath(outputName(spec.nameTemplate, name, name, spec.preset, 1, 1));
+        all.output = folder.filePath(outputName(spec.nameTemplate,
+                                                documentBaseName(paths, spec.preset.mode),
+                                                folderName(paths.constFirst()), spec.preset, 1,
+                                                1));
     }
     documents.push_back(std::move(all));
     return documents;

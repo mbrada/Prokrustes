@@ -98,7 +98,8 @@ struct Options
     // Common
     QCommandLineOption output{
         {QStringLiteral("o"), QStringLiteral("output")},
-        QStringLiteral("Output PDF (default: <image name>-<command>.pdf in the current folder). "
+        QStringLiteral("Output PDF (default: <image name>-<command>.pdf in the current folder, "
+                       "for grid and contact of several images <folder name>-<command>.pdf). "
                        "batch: a folder for a PDF per image, or a .pdf for all sheets in one "
                        "(default: the current folder)."),
         QStringLiteral("file")};
@@ -680,15 +681,6 @@ QString orientationName(core::Orientation orientation)
                                                       : QStringLiteral("landscape");
 }
 
-// A file's name without its suffix ("cards-2" for a page of a PDF), or a folder's name.
-QString sourceName(const QString &path)
-{
-    const QFileInfo info(path);
-    if (info.isDir())
-        return QDir(info.absoluteFilePath()).dirName();
-    return render::sourceBaseName(path);
-}
-
 // The image files of `arguments`, folders standing for the images in them and PDF files
 // for each of their pages ("cards.pdf#page=2" names one).
 QStringList expandImages(const QStringList &arguments)
@@ -850,9 +842,13 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         return std::nullopt;
 
     job.sheets = parser.value(options.sheets);
+    // In the current folder, named as the window and batches name PDFs.
     job.output = parser.isSet(options.output)
                      ? parser.value(options.output)
-                     : sourceName(arguments.constFirst()) + u'-' + command + ".pdf";
+                     : batch::documentName(core::usesAllImages(preset.mode)
+                                               ? job.imagePaths
+                                               : QStringList{job.imagePaths.constFirst()},
+                                           preset);
 
     if (core::usesAllImages(preset.mode))
         return job;

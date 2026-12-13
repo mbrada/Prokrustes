@@ -159,6 +159,13 @@ pk_add_cli_test(cli_grid_count grid --columns 3 --rows 1 --fit --no-rotate
     EXPECT "3 .+ 1 cells of 92.3 .+ 190 mm on A4 landscape: 1 photo on 1 sheet")
 pk_add_cli_test(cli_grid_pages grid --columns 2 --rows 1 ${sample} ${sample}
     EXPECT "3 photos on 2 sheets")
+# Named as the window and batches name PDFs: a grid of several images after their folder.
+add_test(NAME cli_grid_default_name
+    COMMAND prokrustes-cli grid --columns 2 --rows 1 ${sample} ${sample}
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(cli_grid_default_name PROPERTIES
+    ENVIRONMENT "${cli_environment}"
+    PASS_REGULAR_EXPRESSION "-> data-grid.pdf")
 # Step and repeat: business cards ten to a sheet, and a sheet of labels with no gap
 # between the rows.
 pk_add_cli_test(cli_grid_copies grid --cell 85x55mm --margin 5mm --copies 7 ${sample}

@@ -58,14 +58,25 @@ struct BatchSpec
 };
 
 // The file name of an output of BatchOutput::PdfFiles. In the template, {name} is `name`
-// (the image's file name without its suffix and with a PDF page's number after a dash,
-// render::sourceBaseName(), or for a grid or a contact sheet the folder's name),
+// (documentBaseName(): the image's file name without its suffix and with a PDF page's
+// number after a dash, or for a grid or a contact sheet of several images the folder's),
 // {folder} the name of the image's folder, {mode} the preset's mode
 // ("poster"), {preset} the preset's key ("a4-poster-3x3"), or the mode when it has no
 // name, and {n} `number` padded with zeros to the width of `count`. Characters that do
 // not belong in a file name become '_', and ".pdf" is added when it is missing.
 QString outputName(const QString &nameTemplate, const QString &name, const QString &folder,
                    const core::LayoutPreset &preset, int number, int count);
+
+// What a document of the pictures at `paths` laid out in `mode` is named after: for a
+// layout of several pictures together (core::usesAllImages()) the name of the folder the
+// first one is in (folderName()), otherwise the first picture's name without its suffix
+// and with a PDF page's number after a dash ("cards-2", render::sourceBaseName()).
+QString documentBaseName(const QStringList &paths, core::LayoutMode mode);
+
+// The file name a PDF of the pictures at `paths` laid out with `preset` gets unless told
+// otherwise: kDefaultNameTemplate with documentBaseName(), "holiday-contact.pdf". The
+// window, the command line and batches name their files so.
+QString documentName(const QStringList &paths, const core::LayoutPreset &preset);
 
 // A PDF, or the print job, of a batch.
 struct BatchDocument

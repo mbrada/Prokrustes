@@ -1296,7 +1296,7 @@ LayoutInput MainWindow::currentInput() const
     }
     input.current = m_images->currentIndex();
     if (m_images->count() > 0)
-        input.folder = QFileInfo(m_images->entry(0)->path).absoluteDir().dirName();
+        input.folder = batch::folderName(m_images->entry(0)->path);
     input.unit = m_unit;
     return input;
 }
@@ -1495,15 +1495,15 @@ void MainWindow::exportPdf()
         QMessageBox::warning(this, tr("Export PDF"), error);
         return;
     }
-    // Named after the image, or after the folder when the mode prints them all.
+    // Named after the image, or after the folder when the mode prints them all, as the
+    // command line and batches name PDFs; next to the pictures.
     const ImageEntry *current = m_images->currentEntry();
-    const QString sourcePath = current ? current->path : m_images->paths().value(0);
-    const QFileInfo source(render::splitSource(sourcePath).file);
-    const QString name = currentPanel()->usesAllImages() && m_images->count() > 1
-                             ? source.absoluteDir().dirName()
-                             : render::sourceBaseName(sourcePath);
-    const QString suggested = source.dir().filePath(name + u'-' + currentPanel()->key()
-                                                    + ".pdf");
+    const QStringList paths = currentPanel()->usesAllImages() || !current
+                                  ? m_images->paths()
+                                  : QStringList{current->path};
+    const QFileInfo source(render::splitSource(paths.value(0)).file);
+    const QString suggested = source.dir().filePath(
+        batch::documentName(paths, currentPanel()->preset(currentInput())));
     QString path = QFileDialog::getSaveFileName(this, tr("Export PDF"), suggested,
                                                 tr("PDF documents (*.pdf)"));
     if (path.isEmpty())
@@ -1828,7 +1828,7 @@ void MainWindow::saveJobDialog()
     const QFileInfo first(m_images->paths().value(0));
     const QString suffix = QLatin1StringView(batch::kJobSuffix);
     const QString suggested =
-        first.dir().filePath(first.absoluteDir().dirName() + u'.' + suffix);
+        first.dir().filePath(batch::folderName(first.filePath()) + u'.' + suffix);
     QString path = QFileDialog::getSaveFileName(this, tr("Save Job"), suggested,
                                                 tr("Prokrustes jobs (*.%1)").arg(suffix));
     if (path.isEmpty())
