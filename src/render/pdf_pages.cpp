@@ -109,6 +109,25 @@ int pdfPageRotation(QPDFPageObjectHelper &page)
     return 0;
 }
 
+void readPdfForPlacing(QPDF &pdf, const char *name)
+{
+    pdf.setSuppressWarnings(true);
+    pdf.processFile(name);
+    // What qpdf repairs in the file's structure, such as a damaged cross-reference table or
+    // a page without resources, it writes out sound; only what it warns of from here on
+    // stays for checkPdfPageForCmyk() to see.
+    QPDFPageDocumentHelper(pdf).getAllPages();
+    pdf.getWarnings();
+    // Annotations belong on paper, as Qt PDF renders them: into the content of their
+    // pages, before anything is copied. A page whose annotations do not flatten shows
+    // without them.
+    try {
+        QPDFAcroFormDocumentHelper(pdf).generateAppearancesIfNeeded();
+        QPDFPageDocumentHelper(pdf).flattenAnnotations(0, an_invisible | an_hidden | an_no_view);
+    } catch (const std::exception &) {
+    }
+}
+
 std::optional<QSizeF> pdfPageSize(const QString &path, int page)
 {
     if (page < 1)
@@ -143,17 +162,7 @@ struct PdfPageUnderlay::Private
         Source opened;
         opened.name = qpdfFileName(file);
         opened.pdf = std::make_unique<QPDF>();
-        opened.pdf->setSuppressWarnings(true);
-        opened.pdf->processFile(opened.name.constData());
-        // Annotations, such as filled-in form fields, belong on paper, as Qt PDF renders
-        // them: into the content of their pages, before anything is copied. A page whose
-        // annotations do not flatten shows without them.
-        try {
-            QPDFAcroFormDocumentHelper(*opened.pdf).generateAppearancesIfNeeded();
-            QPDFPageDocumentHelper(*opened.pdf)
-                .flattenAnnotations(0, an_invisible | an_hidden | an_no_view);
-        } catch (const std::exception &) {
-        }
+        readPdfForPlacing(*opened.pdf, opened.name.constData());
         opened.pages = QPDFPageDocumentHelper(*opened.pdf).getAllPages();
         return sources.emplace(file, std::move(opened)).first->second;
     }

@@ -32,8 +32,10 @@ inline constexpr qint64 kWholePictureBytes = qint64(256) * 1024 * 1024;
 // index in `tones` (withTones()), when there is one, and then `convert` with its index,
 // when given, each part of a picture read in parts alike; the cache keeps the result. A
 // drawing comes as a VectorPicture without pixels where `output` keeps its vectors
-// (keepsVectors()), a CMYK PDF whenever there is a `convert`; its VectorPicture::raster
-// renders it through the cache. Other drawings are rendered as large as the print needs
+// (keepsVectors()), a CMYK PDF whenever there is a `convert`; there, a PDF page that defines
+// a spot colour otherwise than a page handed out before it is rendered, as a PDF/X-4 defines
+// each spot colour once (spotColoursAgree()). VectorPicture::raster renders a drawing
+// through the cache. Other drawings are rendered as large as the print needs
 // (core::drawingRenderSize()).
 // Copies of the source share the cache and may be called from any thread.
 PartSource printImages(const QStringList &paths, const core::Layout &layout, double dpi,

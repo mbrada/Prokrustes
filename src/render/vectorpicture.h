@@ -20,8 +20,9 @@ class QPainter;
 namespace pk::render {
 
 // Drawings (render/drawing.h) printed as vectors: an SVG drawing is drawn with Qt SVG
-// straight onto the output's painter, a page of a PDF file is placed into an RGB PDF as a
-// form XObject (render/pdf_pages.h). See docs/adr/0005-vector-sources.md.
+// straight onto the output's painter, a page of a PDF file is placed into a PDF as a form
+// XObject (render/pdf_pages.h): into an RGB PDF, and into a CMYK one when it can pass as it
+// is (render/pdf_cmyk.h). See docs/adr/0005-vector-sources.md.
 
 // A drawing as a picture that an output may keep as vectors.
 struct VectorPicture
@@ -34,6 +35,10 @@ struct VectorPicture
     // Renders the whole picture for an output that cannot keep its vectors; a null image
     // when that fails.
     std::function<QImage()> raster;
+    // Whether the picture goes into a CMYK PDF (PDF/X-4) as it is, its colours unchanged:
+    // a PDF page that checkPdfPageForCmyk() passes, handed out by printImages() with a
+    // conversion to CMYK. Without, a CMYK PDF renders and converts it.
+    bool cmyk = false;
 
     bool isPdfPage() const { return page > 0; }
 };

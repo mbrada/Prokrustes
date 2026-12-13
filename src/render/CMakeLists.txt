@@ -10,6 +10,7 @@ add_library(prokrustes_render STATIC
     imageregion.cpp imageregion.h
     ink.cpp ink.h
     pdf_boxes.cpp pdf_boxes.h
+    pdf_cmyk.cpp pdf_cmyk.h
     pdf_pages.cpp pdf_pages.h
     printimages.cpp printimages.h
     sheet_renderer.cpp sheet_renderer.h

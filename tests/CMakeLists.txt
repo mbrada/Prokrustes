@@ -54,6 +54,7 @@ find_package(TIFF REQUIRED)
 pk_add_test(tst_imageregion LIBS Prokrustes::Render PNG::PNG TIFF::TIFF)
 pk_add_test(tst_exif LIBS Prokrustes::Render)
 pk_add_test(tst_colour LIBS Prokrustes::Render)
+pk_add_test(tst_pdfcmyk LIBS Prokrustes::Render)
 # Compresses an SVG drawing with zlib, as .svgz files are.
 find_package(ZLIB REQUIRED)
 pk_add_test(tst_vectors LIBS Prokrustes::Batch Qt6::PrintSupport ZLIB::ZLIB)
@@ -441,6 +442,11 @@ if(PK_WITH_QTPDF)
     # The card's two pages as a booklet: the covers outside, two blanks inside.
     pk_add_vector_test(cli_booklet_pdf booklet ${vector}/cards.pdf
         EXPECT "4 pages of .+ on A4 landscape: 1 sheet, both sides turned on the short edge, vector -> .+note: 2 blank pages go before the last page")
+    # data/vector/cmyk.pdf paints in CMYK, grey and a spot colour only: in a CMYK PDF it
+    # stays a page of vectors, beside a photo converted to CMYK (check_pdfx.cmake below).
+    pk_add_vector_test(cli_grid_cmyk_pdf grid ${vector}/cmyk.pdf ${sample} --cmyk
+                       --cell 80x60mm --bleed 2mm --registration-marks
+        EXPECT "2 photos on 1 sheet")
 endif()
 
 # batch: -o ends in .pdf, so every sheet goes into that one file.
@@ -611,17 +617,25 @@ if(QPDF_EXECUTABLE)
     # CMYK PDFs: PDF/X-4 as far as qpdf, pdfimages and Ghostscript can tell.
     find_program(PDFIMAGES_EXECUTABLE pdfimages)
     find_program(GHOSTSCRIPT_EXECUTABLE NAMES gs gswin64c)
-    foreach(source cli_grid_cmyk cli_grid_text_cmyk cli_poster_profile cli_photo_profile_file
-                   cli_batch_cmyk cli_grid_reduce_ink)
+    set(pdfx_outputs cli_grid_cmyk cli_grid_text_cmyk cli_poster_profile cli_photo_profile_file
+                     cli_batch_cmyk cli_grid_reduce_ink)
+    if(PK_WITH_QTPDF)
+        list(APPEND pdfx_outputs cli_grid_cmyk_pdf)
+    endif()
+    foreach(source IN LISTS pdfx_outputs)
         set(marks OFF)
         if(source MATCHES "grid|photo")
             set(marks ON)
+        endif()
+        set(forms OFF)
+        if(source STREQUAL "cli_grid_cmyk_pdf" AND PK_WITH_QPDF)
+            set(forms ON)
         endif()
         set_tests_properties(${source} PROPERTIES FIXTURES_SETUP ${source}_pdfx)
         add_test(NAME pdfx_check_${source}
             COMMAND ${CMAKE_COMMAND} -DPDF=${CMAKE_CURRENT_BINARY_DIR}/${source}.pdf
                     -DQPDF=${QPDF_EXECUTABLE} -DPDFIMAGES=${PDFIMAGES_EXECUTABLE}
-                    -DGHOSTSCRIPT=${GHOSTSCRIPT_EXECUTABLE} -DMARKS=${marks}
+                    -DGHOSTSCRIPT=${GHOSTSCRIPT_EXECUTABLE} -DMARKS=${marks} -DFORMS=${forms}
                     -P ${CMAKE_CURRENT_SOURCE_DIR}/check_pdfx.cmake)
         set_tests_properties(pdfx_check_${source} PROPERTIES FIXTURES_REQUIRED ${source}_pdfx)
     endforeach()

@@ -39,7 +39,10 @@ Qt 6.8 brought `PdfVersion_X4`, `QPdfWriter::setColorModel()`, `setOutputIntent(
   The source profile is the image's own (`QImage::colorSpace()`), sRGB when it has none or
   lcms2 cannot read it. Transparent pixels are laid on white, the colour of the paper.
   Grey images convert from their grey profile; CMYK images (CMYK JPEGs) from their profile,
-  and they pass unchanged when they have none. The rendering intent is a choice, relative
+  and they pass unchanged when they have none, taken as already in the output profile. Pages
+  of PDF files that paint only in CMYK, grey, ICC-based and spot colours pass the same way,
+  as vectors with their colours unchanged (ADR 0005, since Phase 8); other drawings are
+  rendered and converted. The rendering intent is a choice, relative
   colorimetric by default, and black point compensation is on by default; both are what
   prepress settings commonly use.
 - **Profiles**: two free basICColor profiles (zlib licence, the Debian package

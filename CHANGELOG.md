@@ -17,6 +17,13 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   file of addresses and text fields, each address goes on a label of its own. The command
   line takes `grid --labels L7160` (any code listed, or a key) and `labels` lists the
   sheets; presets and job files keep placed cells (job files as format version 4).
+- **PDF pages stay vectors in CMYK PDFs.** A print-ready page that paints only in CMYK, grey,
+  ICC-based and spot colours goes into a PDF/X-4 for a press as it is: sharp at any size,
+  its CMYK values and spot colours unchanged, taken as already in the output profile like
+  CMYK photos without one. A page with any RGB in it, a font that is not embedded or
+  anything else a PDF/X-4 refuses is rendered and converted with the output profile, as
+  before, so the file stays PDF/X-4. The summary, the image list and the command line say
+  which.
 - **Summaries tell vectors from pixels.** A drawing that stays vectors in the PDF is named
   so, sharp at any size, in the summary, the image list and on the command line, where they
   said "printed at 300 dpi". A drawing that is rendered, in a CMYK PDF, with its tones

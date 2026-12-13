@@ -7,11 +7,13 @@
 #include "render/drawing.h"
 #include "render/imageio.h"
 #include "render/imageregion.h"
+#include "render/pdf_cmyk.h"
 #include "render/tones.h"
 
 #include <algorithm>
 #include <cmath>
 #include <list>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -95,6 +97,9 @@ struct PrintImageCache : std::enable_shared_from_this<PrintImageCache>
     std::mutex mutex;
     std::vector<std::optional<PictureFile>> files; // by index, once looked at
     std::list<CachedPart> recent;                  // the most recently used first
+    // The spot colours of the PDF pages that pass into CMYK as they are, which the pages
+    // after them have to define the same way (spotColoursAgree()).
+    std::map<QByteArray, QByteArray> spots;
 
     const PictureFile &file(int index)
     {
@@ -127,9 +132,20 @@ struct PrintImageCache : std::enable_shared_from_this<PrintImageCache>
         const SourceFile source = splitSource(path);
         const int page = isPdfPage(path) ? std::max(source.page, 1) : 0;
         const Drawing drawing = loadDrawing(source.file, std::max(page, 1));
-        if (!drawing.isValid() || !keepsVectors(drawingVectors(path, drawing.size), own, output))
+        if (!drawing.isValid())
+            return nullptr;
+        const DrawingVectors vectors = drawingVectors(path, drawing.size);
+        if (!keepsVectors(vectors, own, output))
             return nullptr;
         auto picture = std::make_shared<VectorPicture>();
+        if (output == Output::CmykPdf) {
+            // A PDF page passing into a PDF/X-4 as it is, which has to define its spot
+            // colours as the pages before it.
+            if (!spotColoursAgree(spots, vectors.spots))
+                return nullptr;
+            spots.insert(vectors.spots.begin(), vectors.spots.end());
+            picture->cmyk = true;
+        }
         picture->file = source.file;
         picture->page = page;
         picture->size = drawing.size;

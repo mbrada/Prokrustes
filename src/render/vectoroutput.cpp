@@ -5,6 +5,7 @@
 
 #include "render/drawing.h"
 #include "render/imageio.h"
+#include "render/pdf_cmyk.h"
 #include "render/pdf_pages.h"
 #include "render/vectorpicture.h"
 
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 namespace pk::render {
 namespace {
@@ -56,6 +58,11 @@ DrawingVectors drawingVectors(const QString &path, QSizeF natural)
     if (drawing.pdfPage) {
         const std::optional<QSizeF> shown = pdfPageSize(source.file, page);
         drawing.canKeep = shown && sameSize(*shown, natural);
+        if (drawing.canKeep) {
+            PdfCmykCheck check = checkPdfPageForCmyk(source.file, page);
+            drawing.cmyk = check.passes();
+            drawing.spots = std::move(check.spots);
+        }
     } else {
         drawing.canKeep = !svgNeedsPixels(source.file);
     }
@@ -71,7 +78,9 @@ bool keepsVectors(const DrawingVectors &drawing, const core::ImageTones &tones, 
         // A PDF page that qpdf reads goes in as a form XObject (exportPdf()).
         return true;
     case Output::CmykPdf:
-        return false;
+        // A PDF page whose colours a PDF/X-4 takes as they are; SVG drawings, whose colours
+        // are RGB, are rendered and converted.
+        return drawing.pdfPage && drawing.cmyk;
     case Output::Printer:
         return !drawing.pdfPage;
     }
@@ -83,6 +92,7 @@ bool mayKeepVectors(const QString &path, const core::ImageTones &tones, Output o
     DrawingVectors best;
     best.pdfPage = isPdfPage(path);
     best.canKeep = true;
+    best.cmyk = true;
     return isVectorSource(path) && keepsVectors(best, tones, output);
 }
 

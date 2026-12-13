@@ -6,12 +6,13 @@
 # be checked:
 #
 #   cmake -DPDF=<file> -DQPDF=<qpdf> [-DPDFIMAGES=<pdfimages>] [-DGHOSTSCRIPT=<gs>]
-#         [-DMARKS=ON] -P check_pdfx.cmake
+#         [-DMARKS=ON] [-DFORMS=ON] -P check_pdfx.cmake
 #
 # qpdf: a sound file, PDF 1.6, a GTS_PDFX output intent with its profile, the PDF/X-4 key in
 # the XMP metadata, a TrimBox on every page and no DeviceRGB; with MARKS, marks in
-# registration colour. pdfimages: every picture CMYK. Ghostscript: CMYK on every page, all
-# four inks where there are marks.
+# registration colour; with FORMS, form XObjects, as PDF pages that pass into CMYK as they
+# are become (render/pdf_cmyk.h). pdfimages: every picture CMYK. Ghostscript: CMYK on every
+# page, all four inks where there are marks.
 cmake_minimum_required(VERSION 3.25)
 
 set(errors "")
@@ -74,6 +75,12 @@ count(pages "/Type /Page$")
 count(trims "/TrimBox \\[")
 if(pages EQUAL 0 OR NOT trims EQUAL pages)
     problem("${trims} TrimBoxes on ${pages} pages")
+endif()
+if(FORMS)
+    count(n "/Subtype /Form")
+    if(n EQUAL 0)
+        problem("no form XObjects: the PDF pages were rendered")
+    endif()
 endif()
 if(MARKS)
     count(n "^1 1 1 1 SCN$")

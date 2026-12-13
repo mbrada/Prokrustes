@@ -10,6 +10,7 @@
 #include "render/colour.h"
 #include "render/drawing.h"
 #include "render/imageio.h"
+#include "render/imageregion.h"
 #include "render/pdf_boxes.h"
 #include "render/pdf_pages.h"
 #include "render/printimages.h"
@@ -21,13 +22,16 @@
 #include <QFile>
 #include <QPainter>
 #include <QPrinter>
+#include <QProcess>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include <zlib.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -193,21 +197,22 @@ QPoint toPixel(QPointF points)
 }
 
 // Whether the guide across the picture lies over it: the paper under its dashes shows
-// along the row, which the pictures here never are, and its dashes are black.
-bool guideShows(const QImage &page, const core::Sheet &sheet)
+// along the row, which the pictures here never are, and its dashes are black: darker than
+// `black` (Qt PDF shows the black ink of a CMYK PDF as a dark grey).
+bool guideShows(const QImage &page, const core::Sheet &sheet, int black = 30)
 {
     const QRectF trim = sheet.placements.front().trim;
     const int y = toPixel(QPointF(0.0, trim.center().y())).y();
     int white = 0;
-    int black = 0;
+    int dark = 0;
     int total = 0;
     for (int x = toPixel(trim.topLeft()).x() + 4; x < toPixel(trim.topRight()).x() - 4; ++x) {
         const int grey = qGray(page.pixel(x, y));
         white += grey > 200;
-        black += grey < 30;
+        dark += grey < black;
         ++total;
     }
-    return total > 0 && white > total / 10 && black > total / 3;
+    return total > 0 && white > total / 10 && dark > total / 3;
 }
 
 QColor colourAt(const QImage &page, QPointF points)
@@ -219,6 +224,26 @@ bool similar(QColor a, QColor b)
 {
     return std::abs(a.red() - b.red()) < 24 && std::abs(a.green() - b.green()) < 24
            && std::abs(a.blue() - b.blue()) < 24;
+}
+
+// The converter of CMYK PDFs for a press, with the default profile.
+render::ColourConverter pressConverter()
+{
+    core::ColourSettings colour;
+    colour.cmyk = true;
+    const std::optional<render::ColourConverter> cmyk = render::pdfConverter(colour);
+    return cmyk ? *cmyk : render::ColourConverter();
+}
+
+// A layout of one 400 x 300 pt sheet with the picture whole in `trim`.
+core::Layout singleSheet(QRectF trim)
+{
+    core::Sheet sheet;
+    sheet.size = QSizeF(400, 300);
+    sheet.placements = {placement(QRectF(0, 0, 1, 1), trim)};
+    core::Layout layout;
+    layout.sheets = {sheet};
+    return layout;
 }
 
 } // namespace
@@ -243,8 +268,12 @@ private slots:
     void pdfPageAnnotationsArePrinted();
     void printersGetSvgAsVectorsAndPdfPagesRendered();
     void tonesAreRendered();
-    void cmykStaysRaster();
+    void cmykRendersSvgAndRgbPages();
     void outputsDecideWhatStaysVectors();
+    void cmykPdfPageIsAFormXObject();
+    void cmykPdfPageKeepsItsInks();
+    void cmykPageWithRgbIsRendered();
+    void cmykSpotColoursAgreeAcrossPages();
     void missingPdfPageFailsTheExport();
     void batchesKeepVectors();
 
@@ -252,6 +281,7 @@ private:
     QTemporaryDir m_dir;
     QString m_svg;
     QString m_cards;
+    QString m_cmyk; // CMYK, grey and a spot colour only, with a shading, a picture and a form
     QString m_turned; // a page with a CropBox inside an offset MediaBox and /Rotate 270
 };
 
@@ -260,8 +290,10 @@ void TestVectors::initTestCase()
     QVERIFY(m_dir.isValid());
     m_svg = QFINDTESTDATA("data/vector/drawing.svg");
     m_cards = QFINDTESTDATA("data/vector/cards.pdf");
+    m_cmyk = QFINDTESTDATA("data/vector/cmyk.pdf");
     QVERIFY(!m_svg.isEmpty());
     QVERIFY(!m_cards.isEmpty());
+    QVERIFY(!m_cmyk.isEmpty());
     // Black all over the MediaBox, green over the CropBox (250 x 150 pt), red in its
     // upper-left corner, blue in its lower-right one; shown turned anticlockwise, upright.
     m_turned = m_dir.filePath(QStringLiteral("turned.pdf"));
@@ -662,14 +694,14 @@ void TestVectors::tonesAreRendered()
     }
 }
 
-void TestVectors::cmykStaysRaster()
+void TestVectors::cmykRendersSvgAndRgbPages()
 {
     const core::Layout layout = testLayout();
-    core::ColourSettings colour;
-    colour.cmyk = true;
     QString error;
-    const std::optional<render::ColourConverter> cmyk = render::pdfConverter(colour, &error);
-    QVERIFY2(cmyk && cmyk->isValid(), qPrintable(error));
+    const render::ColourConverter cmyk = pressConverter();
+    QVERIFY(cmyk.isValid());
+    // SVG drawings, whose colours are RGB, and the business card, which paints in
+    // DeviceRGB, are rendered and converted.
     QStringList pictures{m_svg};
     if (render::canReadPdf())
         pictures << render::pageSource(m_cards, 1);
@@ -677,12 +709,12 @@ void TestVectors::cmykStaysRaster()
         // As the window, batches and the command line export it, and from a source that
         // hands out vectors all the same.
         const render::PartSource converted =
-            render::printImages({picture}, layout, 300.0, 2, render::cmykConversion(*cmyk));
+            render::printImages({picture}, layout, 300.0, 2, render::cmykConversion(cmyk));
         QVERIFY(!converted(layout.sheets.front().placements.front()).vector);
         for (const render::PartSource &parts :
              {converted, render::printImages({picture}, layout, 300.0)}) {
             const QString path = m_dir.filePath(QStringLiteral("press.pdf"));
-            QVERIFY2(render::exportPdf(path, layout, parts, *cmyk, &error), qPrintable(error));
+            QVERIFY2(render::exportPdf(path, layout, parts, cmyk, &error), qPrintable(error));
             const QByteArray pdf = readFile(path);
             QVERIFY(pdf.startsWith("%PDF-1.6"));
             QCOMPARE(countSubtype(pdf, "/Image"), 4);
@@ -758,6 +790,223 @@ void TestVectors::outputsDecideWhatStaysVectors()
     QCOMPARE(render::drawingVectors(page, render::loadDrawing(m_cards, 2).size).canKeep,
              render::canWritePageBoxes());
     QVERIFY(!render::drawingVectors(page, QSizeF(100, 100)).canKeep);
+
+    // A page that paints only in CMYK, grey and a spot colour goes into a PDF/X-4 as it is;
+    // the business card paints in DeviceRGB.
+    const render::DrawingVectors cmykPage = render::drawingVectors(m_cmyk);
+    QVERIFY(cmykPage.pdfPage);
+    QCOMPARE(cmykPage.cmyk, render::canWritePageBoxes());
+    QVERIFY(!pdf.cmyk);
+    QCOMPARE(render::keepsVectors(cmykPage, neutral, Output::CmykPdf), render::canWritePageBoxes());
+    QCOMPARE(render::keepsVectors(cmykPage, neutral, Output::RgbPdf), render::canWritePageBoxes());
+    QVERIFY(!render::keepsVectors(cmykPage, toned, Output::CmykPdf));
+    QVERIFY(!render::keepsVectors(cmykPage, neutral, Output::Printer));
+    QCOMPARE(cmykPage.spots.count("PANTONE 185 C"), size_t(render::canWritePageBoxes() ? 1 : 0));
+    QVERIFY(render::mayKeepVectors(page, neutral, Output::CmykPdf));
+    QVERIFY(!render::mayKeepVectors(m_svg, neutral, Output::CmykPdf));
+    QCOMPARE(render::keepsVectors(m_cmyk, neutral, Output::CmykPdf), render::canWritePageBoxes());
+    QVERIFY(!render::keepsVectors(page, neutral, Output::CmykPdf));
+}
+
+void TestVectors::cmykPdfPageIsAFormXObject()
+{
+    if (!render::canReadPdf() || !render::canWritePageBoxes())
+        QSKIP("built without Qt PDF or qpdf");
+    const render::ColourConverter cmyk = pressConverter();
+    const core::Layout layout = testLayout();
+    const render::PartSource parts =
+        render::printImages({m_cmyk}, layout, 300.0, 2, render::cmykConversion(cmyk));
+    const render::PicturePart part = parts(layout.sheets.front().placements.front());
+    QVERIFY(part.vector);
+    QVERIFY(part.vector->cmyk);
+    QCOMPARE(part.vector->page, 1);
+    // An RGB PDF takes it as vectors too, without asking.
+    const render::PicturePart rgb = render::printImages({m_cmyk}, layout, 300.0)(
+        layout.sheets.front().placements.front());
+    QVERIFY(rgb.vector);
+    QVERIFY(!rgb.vector->cmyk);
+
+    const QString vector = m_dir.filePath(QStringLiteral("cmyk-vector.pdf"));
+    const QString raster = m_dir.filePath(QStringLiteral("cmyk-raster.pdf"));
+    QString error;
+    QVERIFY2(render::exportPdf(vector, layout, parts, cmyk, &error), qPrintable(error));
+    QVERIFY2(render::exportPdf(raster, layout, rasterOnly(parts), cmyk, &error),
+             qPrintable(error));
+    const QByteArray pdf = readFile(vector);
+    QVERIFY(pdf.startsWith("%PDF-1.6"));
+    QVERIFY(pdf.contains("/GTS_PDFX"));
+    QVERIFY(!pdf.contains("DeviceRGB"));
+    // The page once, with the form it draws, its picture of 2 x 2 pixels and its spot
+    // colour; rendered, four pictures of the page.
+    QCOMPARE(countSubtype(pdf, "/Form"), 2);
+    QCOMPARE(countSubtype(pdf, "/Image"), 1);
+    QVERIFY(pdf.contains("/PANTONE#20185#20C"));
+    const QByteArray rendered = readFile(raster);
+    QCOMPARE(countSubtype(rendered, "/Form"), 0);
+    QCOMPARE(countSubtype(rendered, "/Image"), 4);
+    QVERIFY(!rendered.contains("/Separation"));
+
+    // The same geometry: the rendered page went through the output profile, whose colours
+    // Qt PDF shows a little otherwise than the page's own.
+    for (int sheet = 0; sheet < layout.sheetCount(); ++sheet) {
+        const QImage drawn = renderPage(vector, sheet + 1);
+        const double differing = differingShare(drawn, renderPage(raster, sheet + 1), 64);
+        QVERIFY2(differing < 0.01, qPrintable(QStringLiteral("sheet %1: %2 % of the pixels differ")
+                                                  .arg(sheet + 1)
+                                                  .arg(differing * 100.0)));
+        QVERIFY(guideShows(drawn, layout.sheets[static_cast<size_t>(sheet)], 64));
+    }
+}
+
+void TestVectors::cmykPdfPageKeepsItsInks()
+{
+    if (!render::canReadPdf() || !render::canWritePageBoxes())
+        QSKIP("built without Qt PDF or qpdf");
+    QString ghostscript = QStandardPaths::findExecutable(QStringLiteral("gs"));
+    if (ghostscript.isEmpty())
+        ghostscript = QStandardPaths::findExecutable(QStringLiteral("gswin64c"));
+    if (ghostscript.isEmpty())
+        QSKIP("Ghostscript, which separates the inks, is not installed");
+    // The page, 200 x 150 pt, at its own size, so that a point of it is a pixel at 72 dpi.
+    const QRectF trim(100, 75, 200, 150);
+    const core::Layout layout = singleSheet(trim);
+    const render::ColourConverter cmyk = pressConverter();
+    const QString path = m_dir.filePath(QStringLiteral("inks.pdf"));
+    QString error;
+    QVERIFY2(render::exportPdf(path, layout,
+                               render::printImages({m_cmyk}, layout, 300.0, 2,
+                                                   render::cmykConversion(cmyk)),
+                               cmyk, &error),
+             qPrintable(error));
+
+    // Each ink on a plate of its own, the spot colour as well; 255 is no ink.
+    QProcess separate;
+    separate.start(ghostscript, {QStringLiteral("-q"), QStringLiteral("-dNOPAUSE"),
+                                 QStringLiteral("-dBATCH"), QStringLiteral("-dSAFER"),
+                                 QStringLiteral("-sDEVICE=tiffsep"), QStringLiteral("-r72"),
+                                 QStringLiteral("-sOutputFile=") + m_dir.filePath(
+                                     QStringLiteral("inks.tif")),
+                                 path});
+    QVERIFY(separate.waitForFinished(120000));
+    QCOMPARE(separate.exitCode(), 0);
+    const QStringList plates = {QStringLiteral("Cyan"), QStringLiteral("Magenta"),
+                                QStringLiteral("Yellow"), QStringLiteral("Black"),
+                                QStringLiteral("PANTONE 185 C")};
+    std::vector<QImage> images;
+    for (const QString &plate : plates) {
+        const QString file = m_dir.filePath(QStringLiteral("inks(%1).tif").arg(plate));
+        QImage image = render::readImageRegion(file, QRect(0, 0, 4000, 4000));
+        QVERIFY2(!image.isNull(), qPrintable(file));
+        images.push_back(image.convertToFormat(QImage::Format_Grayscale8));
+    }
+    using Inks = std::array<int, 5>; // cyan, magenta, yellow, black, the spot colour
+    const auto inksAt = [&](QPointF onPage) {
+        // The page's user space has y up.
+        const QPoint pixel = (trim.topLeft() + QPointF(onPage.x(), 150.0 - onPage.y())).toPoint();
+        Inks inks{};
+        for (size_t i = 0; i < images.size(); ++i)
+            inks[i] = 255 - qGray(images[i].pixel(pixel));
+        return inks;
+    };
+    const auto same = [](const Inks &a, const Inks &b) {
+        for (size_t i = 0; i < a.size(); ++i) {
+            if (std::abs(a[i] - b[i]) > 1)
+                return false;
+        }
+        return true;
+    };
+    const auto print = [](const Inks &inks) {
+        return QStringLiteral("%1 %2 %3 %4 %5")
+            .arg(inks[0])
+            .arg(inks[1])
+            .arg(inks[2])
+            .arg(inks[3])
+            .arg(inks[4]);
+    };
+    const std::vector<std::pair<QPointF, Inks>> expected = {
+        {QPointF(50, 110), {153, 51, 0, 51, 0}},  // 0.6 0.2 0 0.2 k
+        {QPointF(150, 110), {0, 0, 0, 153, 0}},   // 0.4 g: black ink only
+        {QPointF(50, 40), {0, 0, 0, 0, 204}},     // the spot colour at 0.8, on its own plate
+        {QPointF(130, 50), {255, 0, 0, 0, 0}},    // the picture's pixels, as they are
+        {QPointF(150, 50), {0, 255, 0, 0, 0}},
+        {QPointF(130, 30), {0, 0, 255, 0, 0}},
+        {QPointF(150, 30), {0, 0, 0, 255, 0}},
+        {QPointF(100, 75), {0, 0, 0, 0, 0}},      // paper
+    };
+    for (const auto &[point, inks] : expected) {
+        const Inks found = inksAt(point);
+        QVERIFY2(same(found, inks), qPrintable(QStringLiteral("%1, %2: %3 instead of %4")
+                                                   .arg(point.x())
+                                                   .arg(point.y())
+                                                   .arg(print(found), print(inks))));
+    }
+}
+
+void TestVectors::cmykPageWithRgbIsRendered()
+{
+    if (!render::canReadPdf())
+        QSKIP("built without Qt PDF");
+    // CMYK all over, but for a square in DeviceRGB.
+    const QString mixed = m_dir.filePath(QStringLiteral("mixed.pdf"));
+    QVERIFY(writeFile(mixed, handMadePdf("/MediaBox [0 0 200 150]",
+                                         "0.6 0.2 0 0.2 k 0 0 200 150 re f\n"
+                                         "0.9 0.1 0.1 rg 80 50 40 40 re f\n")));
+    const core::Layout layout = testLayout();
+    const render::ColourConverter cmyk = pressConverter();
+    const render::PartSource parts =
+        render::printImages({mixed}, layout, 300.0, 2, render::cmykConversion(cmyk));
+    QVERIFY(!parts(layout.sheets.front().placements.front()).vector);
+    const QString path = m_dir.filePath(QStringLiteral("mixed-press.pdf"));
+    QString error;
+    QVERIFY2(render::exportPdf(path, layout, parts, cmyk, &error), qPrintable(error));
+    const QByteArray pdf = readFile(path);
+    QCOMPARE(countSubtype(pdf, "/Image"), 4);
+    QCOMPARE(countSubtype(pdf, "/Form"), 0);
+    if (render::canWritePageBoxes()) {
+        QVERIFY(!pdf.contains("DeviceRGB"));
+        // In RGB it stays vectors.
+        QVERIFY(render::printImages({mixed}, layout, 300.0)(layout.sheets.front().placements.front())
+                    .vector);
+    }
+}
+
+void TestVectors::cmykSpotColoursAgreeAcrossPages()
+{
+    if (!render::canReadPdf() || !render::canWritePageBoxes())
+        QSKIP("built without Qt PDF or qpdf");
+    // Gold of two shades: a PDF/X-4 holds one definition of each spot colour.
+    const auto gold = [this](const QString &name, const QByteArray &magenta) {
+        const QString path = m_dir.filePath(name);
+        writeFile(path, handMadePdf("/MediaBox [0 0 200 150] /Resources << /ColorSpace << /Gold "
+                                    "[/Separation /Gold /DeviceCMYK << /FunctionType 2 /Domain "
+                                    "[0 1] /C0 [0 0 0 0] /C1 [0 "
+                                        + magenta + " 0.9 0] /N 1 >>] >> >>",
+                                    "/Gold cs 1 scn 0 0 200 150 re f"));
+        return path;
+    };
+    const QString light = gold(QStringLiteral("gold-light.pdf"), "0.2");
+    const QString again = gold(QStringLiteral("gold-again.pdf"), "0.2");
+    const QString dark = gold(QStringLiteral("gold-dark.pdf"), "0.4");
+    core::Layout layout = testLayout();
+    layout.sheets.resize(3);
+    for (int i = 0; i < 3; ++i)
+        layout.sheets[static_cast<size_t>(i)].placements.front().image = i;
+    const render::ColourConverter cmyk = pressConverter();
+    const render::PartSource parts = render::printImages({light, again, dark}, layout, 300.0, 2,
+                                                         render::cmykConversion(cmyk));
+    const auto vectorOf = [&](int sheet) {
+        return parts(layout.sheets[static_cast<size_t>(sheet)].placements.front()).vector;
+    };
+    QVERIFY(vectorOf(0));
+    QVERIFY(vectorOf(1));
+    // The other gold is rendered and converted.
+    QVERIFY(!vectorOf(2));
+    const QString path = m_dir.filePath(QStringLiteral("gold.pdf"));
+    QString error;
+    QVERIFY2(render::exportPdf(path, layout, parts, cmyk, &error), qPrintable(error));
+    const QByteArray pdf = readFile(path);
+    QCOMPARE(countSubtype(pdf, "/Form"), 2);
+    QCOMPARE(countSubtype(pdf, "/Image"), 1);
 }
 
 void TestVectors::missingPdfPageFailsTheExport()

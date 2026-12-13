@@ -57,9 +57,10 @@ Screenshots and an overview are on the website,
   off when its text is too long; drag it in the preview to move or resize it.
 - **PDF and SVG as sources** — a poster from Canva, Inkscape or any PDF tiled sharp at any
   size, business cards from a PDF that already has its bleed: drawings go into PDFs as
-  vectors ([ADR 0005](docs/adr/0005-vector-sources.md)), each page of a PDF is an image of
-  its own, and a page exported with a bleed starts cut at its TrimBox, so the cut lands on its
-  trim and the bleed comes from the artwork beyond it.
+  vectors ([ADR 0005](docs/adr/0005-vector-sources.md)), print-ready pages in CMYK, grey and
+  spot colours into a CMYK PDF/X-4 too, their inks as they are; each page of a PDF is an
+  image of its own, and a page exported with a bleed starts cut at its TrimBox, so the cut
+  lands on its trim and the bleed comes from the artwork beyond it.
 - **Photos straight from a phone** — HEIC from iPhones and AVIF besides JPEG, PNG, TIFF and
   WebP, turned the way they were taken and in their own colours. The packages bring the
   plugins of KImageFormats that read them.
@@ -82,8 +83,8 @@ Screenshots and an overview are on the website,
   your choice, 300 dpi by default: larger ones are reduced to it, so a PDF stays as small as
   the print allows. Images too small for their print, below 150 dpi or a limit of your
   choice, are marked in the image list, named in the summary and in batch reports; drawings
-  that stay vectors are named so, sharp at any size, and those rendered, as for a CMYK PDF,
-  with the resolution they get. Export and print all sheets or only some, such as 1-3, 5 or
+  that stay vectors are named so, sharp at any size, and those rendered, as SVG drawings
+  for a CMYK PDF, with the resolution they get. Export and print all sheets or only some, such as 1-3, 5 or
   the poster sheet B3 that came out wrong.
 - **Cross-platform** — native on Linux and Windows.
 - **In your language** — English, Czech, Polish and Slovak: the system's language, or the one
@@ -228,9 +229,11 @@ them to straighten the picture. `--brightness`, `--contrast` and `--saturation` 
 100, `--gamma` 0.2 to 5; they apply to every image of the command.
 `grid` and `contact` take several images, and a folder stands for the images in it. A PDF
 stands for each of its pages and `file.pdf#page=2` for one; PDF pages and SVG drawings go
-into the PDF as vectors, so they never print soft (in a CMYK PDF, with tones changed, or for
-an SVG drawing with filters, masks or transparency, they are rendered as large as the print
-resolution needs, up to 256 megapixels), and a page exported with a bleed is cut at its
+into the PDF as vectors, so they never print soft (with tones changed, for an SVG drawing
+with filters, masks or transparency, and in a CMYK PDF for SVG drawings and for PDF pages
+that paint with RGB or hold anything else a PDF/X-4 refuses, they are rendered as large as
+the print resolution needs, up to 256 megapixels; a PDF page in CMYK, grey and spot colours
+keeps its inks as they are), and a page exported with a bleed is cut at its
 TrimBox unless `--crop` says otherwise. The summary line says which: `vector, sharp at any
 size`, or `vector, printed at 300 dpi` for a drawing rendered, with a warning when 256
 megapixels leave a large poster below the limit.

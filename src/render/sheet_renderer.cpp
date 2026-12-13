@@ -540,11 +540,16 @@ bool exportPdf(const QString &path, const core::Layout &layout, const PartSource
                const ColourConverter &cmyk, QString *error, const SheetProgress &progress)
 {
     const bool isCmyk = cmyk.isValid();
-    // Pictures already in the output profile come back from toCmyk() as they are. PDF/X
-    // stays raster: drawings are rendered and converted like any other picture.
+    const bool placesPages = canWritePageBoxes();
+    // Pictures already in the output profile come back from toCmyk() as they are, and so
+    // do the PDF pages that printImages() found can pass into a PDF/X-4 unchanged
+    // (VectorPicture::cmyk), which stay vectors. Other drawings are rendered and converted
+    // like any other picture.
     const PartSource pictures =
-        isCmyk ? PartSource([parts, cmyk](const core::Placement &placement) {
+        isCmyk ? PartSource([parts, cmyk, placesPages](const core::Placement &placement) {
             PicturePart part = parts ? parts(placement) : PicturePart{};
+            if (part.vector && part.vector->isPdfPage() && part.vector->cmyk && placesPages)
+                return part;
             if (part.vector) {
                 part.image = part.vector->raster ? part.vector->raster() : QImage();
                 part.share = QRectF(0.0, 0.0, 1.0, 1.0);
@@ -554,7 +559,7 @@ bool exportPdf(const QString &path, const core::Layout &layout, const PartSource
             return part;
         })
                : parts;
-    // An RGB PDF keeps the vectors of PDF pages: qpdf puts them in once Qt has written it.
+    // The vectors of PDF pages: qpdf puts them in once Qt has written the file.
     std::vector<PlacedPdfPage> pdfPages;
     bool rendered = false;
     {
@@ -570,7 +575,7 @@ bool exportPdf(const QString &path, const core::Layout &layout, const PartSource
         }
         rendered = renderSheets(writer, layout, pictures, error, progress,
                                 isCmyk ? SheetColours::cmyk(cmyk) : SheetColours::rgb(),
-                                !isCmyk && canWritePageBoxes() ? &pdfPages : nullptr);
+                                placesPages ? &pdfPages : nullptr);
     }
     if (!rendered || !writePageBoxes(path, layout, error, isCmyk, pdfPages)) {
         QFile::remove(path);

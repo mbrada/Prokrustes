@@ -54,6 +54,13 @@ QRectF pdfShownBox(QPDFPageObjectHelper &page);
 // The page's /Rotate, as normalizedPageRotation() reads it.
 int pdfPageRotation(QPDFPageObjectHelper &page);
 
+// Reads the PDF file `name` (qpdfFileName(), which has to stay until `pdf` goes) into `pdf`
+// for its pages to be placed: with its annotations, such as filled-in form fields,
+// flattened into the content of their pages, as Qt PDF renders them; hidden ones and those
+// not for viewing stay out. The warnings of repairing the file's structure are dropped, those
+// of flattening kept (QPDF::anyWarnings()). Throws when the file cannot be read.
+void readPdfForPlacing(QPDF &pdf, const char *name);
+
 // Why a page of a PDF file could not be placed, in words for people.
 class PdfPageError : public std::runtime_error
 {

@@ -627,11 +627,37 @@ time by its own agent.
       rendered. The command line says "vector, sharp at any size" or "vector, printed at
       300 dpi", and grids and booklets of drawings for a press "300 dpi or finer" instead of
       "vector". The rule for CMYK PDFs is still that they render every drawing.
-- [ ] **PDF pages as vectors in CMYK PDFs**: a page whose content paints only with
+- [x] **PDF pages as vectors in CMYK PDFs**: a page whose content paints only with
       DeviceCMYK, DeviceGray, ICC-based and spot colours goes into a PDF/X-4 unchanged, as a
       form XObject, as it does in RGB PDFs. A page with DeviceRGB content is still rendered
       and converted with the output profile, so the file stays PDF/X-4 (the user's choice,
       2026-12-13).
+      Done in `render/pdf_cmyk`: `checkPdfPageForCmyk()` reads the page as it is placed,
+      annotations flattened (`readPdfForPlacing()`, shared with `PdfPageUnderlay`), and walks
+      its content streams with qpdf's parser and every resource it reaches, recursively:
+      form XObjects, transparency groups and soft masks, patterns, shadings, images, inline
+      images with their abbreviations, Type 3 glyphs, fonts and graphics states. It passes
+      DeviceCMYK, DeviceGray, ICC-based (profiles 2 to 4.1, of the colours `/N` says),
+      CalGray, CalRGB, Lab and spot colours not built on DeviceRGB, and gives the first
+      obstacle otherwise (`PdfCmykObstacle`): DeviceRGB anywhere (`rg`, `RG`, colour spaces
+      used or not, inline `/RGB`, Indexed bases, spot alternates, DeviceN process colours,
+      blending spaces), other colour spaces, fonts not embedded, transfer functions,
+      halftones, black generation and undercolour removal, unknown blend modes and
+      rendering intents, layers, and PostScript, reference XObjects, OPI, alternate and
+      interpolated images, external streams, LZW, `BX`/`EX` and unknown operators, JPEG
+      2000 without its colour space, PDF 1.6's limits, loops, and content qpdf warns about.
+      It returns the spot colours too (`PdfCmykCheck::spots`). The rule is part of
+      `keepsVectors()`: `drawingVectors()` fills `DrawingVectors::cmyk` and `spots`,
+      `Output::CmykPdf` keeps such PDF pages, so the summaries say "sharp at any size" for
+      them, `printImages()` hands them out with `VectorPicture::cmyk` and renders a page whose
+      spot colour of one name is defined otherwise than an earlier page's
+      (`spotColoursAgree()`), and `exportPdf()` hands them to `writePageBoxes()` as in RGB
+      PDFs. Their CMYK values pass as they are, taken as already in the output profile like
+      CMYK pictures without one. `tst_pdfcmyk` checks 109 hand-made pages, `tst_vectors`
+      that the CMYK fixture `data/vector/cmyk.pdf` goes in as a form XObject with its spot
+      colour, agrees with its rendering, and separates with Ghostscript's `tiffsep` into
+      exactly its inks, that a page with `rg` is rendered, and that a second definition of a
+      spot colour is; `check_pdfx.cmake` takes `FORMS` for the command line's grid of it.
 - [ ] **More booklets**: right to left binding, a page size of one's own, and sheets of more
       than two pages a side (quarto and up), which *Booklet mode* left for later.
 - [x] **Total ink coverage**: CMYK output checks the ink of pictures that pass into it as
