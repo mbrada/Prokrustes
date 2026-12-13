@@ -1314,6 +1314,42 @@ Some registration marks are left out: the margins are too narrow.</source>
         <translation>
 Pominięto część znaczników pasowania: marginesy są zbyt wąskie.</translation>
     </message>
+    <message>
+        <source>Top left</source>
+        <translation>Lewy górny róg</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Prawy górny róg</translation>
+    </message>
+    <message>
+        <source>Top centre</source>
+        <translation>Na górze pośrodku</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Lewy dolny róg</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Prawy dolny róg</translation>
+    </message>
+    <message>
+        <source>Bottom centre</source>
+        <translation>Na dole pośrodku</translation>
+    </message>
+    <message>
+        <source>Middle left</source>
+        <translation>Pośrodku z lewej</translation>
+    </message>
+    <message>
+        <source>Middle right</source>
+        <translation>Pośrodku z prawej</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Środek</translation>
+    </message>
 </context>
 <context>
     <name>pk::app::PagePreview</name>
@@ -1341,16 +1377,8 @@ Pominięto część znaczników pasowania: marginesy są zbyt wąskie.</translat
         <translation>Rozmiar wydruku obraca się zgodnie z orientacją zdjęcia; zdjęcie jest przycinane do proporcji wydruku.</translation>
     </message>
     <message>
-        <source>Centre</source>
-        <translation>Środek</translation>
-    </message>
-    <message>
-        <source>Top left</source>
-        <translation>Lewy górny róg</translation>
-    </message>
-    <message>
-        <source>Top left keeps the rest of the sheet in one piece.</source>
-        <translation>Lewy górny róg pozostawia resztę arkusza w jednym kawałku.</translation>
+        <source>A corner keeps the rest of the sheet in one piece.</source>
+        <translation>Róg pozostawia resztę arkusza w jednym kawałku.</translation>
     </message>
     <message>
         <source>Print size:</source>
@@ -1539,30 +1567,6 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     <message>
         <source>Text on every photo</source>
         <translation>Tekst na każdym zdjęciu</translation>
-    </message>
-    <message>
-        <source>Bottom right</source>
-        <translation>Prawy dolny róg</translation>
-    </message>
-    <message>
-        <source>Bottom centre</source>
-        <translation>Na dole pośrodku</translation>
-    </message>
-    <message>
-        <source>Bottom left</source>
-        <translation>Lewy dolny róg</translation>
-    </message>
-    <message>
-        <source>Top right</source>
-        <translation>Prawy górny róg</translation>
-    </message>
-    <message>
-        <source>Top centre</source>
-        <translation>Na górze pośrodku</translation>
-    </message>
-    <message>
-        <source>Top left</source>
-        <translation>Lewy górny róg</translation>
     </message>
     <message>
         <source>Where on the photo as it stands upright, also when it is turned to fit its cell.</source>
@@ -1901,8 +1905,8 @@ lub 100 % zamiast dopasowania do strony.</translation>
         <translation>musi być rozmiarem, np. &quot;100 x 150 mm&quot;</translation>
     </message>
     <message>
-        <source>must be a whole number, %1 or more</source>
-        <translation>musi być liczbą całkowitą nie mniejszą niż %1</translation>
+        <source>must be a size with sides from %1 to %2</source>
+        <translation>musi być rozmiarem o bokach od %1 do %2</translation>
     </message>
     <message>
         <source>must be a whole number from %1 to %2</source>
@@ -1927,6 +1931,10 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>must be one of %1</source>
         <translation>musi mieć jedną z wartości: %1</translation>
+    </message>
+    <message>
+        <source>must be a length from %1 to %2</source>
+        <translation>musi być długością od %1 do %2</translation>
     </message>
     <message>
         <source>Perceptual</source>

@@ -18,8 +18,6 @@ namespace pk::core {
 namespace {
 
 const QString kFormat = QStringLiteral("prokrustes-preset");
-// The largest number of columns, rows or sheets a preset may ask for.
-constexpr int kMaxCount = 10000;
 
 // Gives this file tr(), with a context lupdate can see.
 struct Tr
@@ -293,7 +291,7 @@ public:
 
     bool has(const char *key) const { return m_json.contains(QLatin1StringView(key)); }
 
-    void length(const char *key, double &target) const
+    void length(const char *key, double &target, double minimum, double maximum) const
     {
         const QJsonValue value = m_json.value(QLatin1StringView(key));
         if (value.isUndefined())
@@ -303,14 +301,12 @@ public:
             length = parseLength(value.toString());
         else if (value.isDouble() && value.toDouble() >= 0.0)
             length = mmToPt(value.toDouble());
-        if (length && std::isfinite(*length))
-            target = *length;
-        else
-            fail(key, Tr::tr("must be a length such as \"10 mm\""));
+        checkLength(key, length, minimum, maximum, target,
+                    Tr::tr("must be a length such as \"10 mm\""));
     }
 
-    // A length that may be negative, such as "-0.5 mm".
-    void signedLength(const char *key, double &target) const
+    // A length that may be negative, such as "-0.5 mm", from -limit to limit.
+    void signedLength(const char *key, double &target, double limit) const
     {
         const QJsonValue value = m_json.value(QLatin1StringView(key));
         if (value.isUndefined())
@@ -320,28 +316,27 @@ public:
             length = parseSignedLength(value.toString());
         else if (value.isDouble())
             length = mmToPt(value.toDouble());
-        if (length && std::isfinite(*length))
-            target = *length;
-        else
-            fail(key, Tr::tr("must be a length such as \"-0.5 mm\""));
+        checkLength(key, length, -limit, limit, target,
+                    Tr::tr("must be a length such as \"-0.5 mm\""));
     }
 
-    void size(const char *key, QSizeF &target) const
+    // A size whose sides lie from `minimum` to `maximum`.
+    void size(const char *key, QSizeF &target, double minimum, double maximum) const
     {
         const QJsonValue value = m_json.value(QLatin1StringView(key));
         if (value.isUndefined())
             return;
-        const std::optional<QSizeF> size = parsePaperSize(value.toString());
-        if (value.isString() && size)
-            target = *size;
-        else
+        const std::optional<QSizeF> size =
+            value.isString() ? parsePaperSize(value.toString()) : std::nullopt;
+        if (!size) {
             fail(key, Tr::tr("must be a size such as \"100 x 150 mm\""));
-    }
-
-    void count(const char *key, int &target, int minimum) const
-    {
-        if (!whole(key, target, minimum, kMaxCount))
-            fail(key, Tr::tr("must be a whole number, %1 or more").arg(minimum));
+        } else if (!withinLimits(size->width(), minimum, maximum)
+                   || !withinLimits(size->height(), minimum, maximum)) {
+            fail(key, Tr::tr("must be a size with sides from %1 to %2")
+                          .arg(lengthText(minimum), lengthText(maximum)));
+        } else {
+            target = *size;
+        }
     }
 
     void count(const char *key, int &target, int minimum, int maximum) const
@@ -350,13 +345,18 @@ public:
             fail(key, Tr::tr("must be a whole number from %1 to %2").arg(minimum).arg(maximum));
     }
 
-    // A number of copies, or "fill" for kFillSheet.
+    // A number of copies, or "fill" for kFillSheet (copiesFromText()).
     void copies(const char *key, int &target) const
     {
-        if (m_json.value(QLatin1StringView(key)) == QJsonValue(QStringLiteral("fill")))
-            target = kFillSheet;
-        else if (!whole(key, target, 1, kMaxCount))
-            fail(key, Tr::tr("must be a whole number from 1 to %1, or \"fill\"").arg(kMaxCount));
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return;
+        const std::optional<int> copies = value.isString() ? copiesFromText(value.toString())
+                                                           : std::optional<int>();
+        if (copies)
+            target = *copies;
+        else if (value.isString() || !whole(key, target, 1, kMaxCopies))
+            fail(key, Tr::tr("must be a whole number from 1 to %1, or \"fill\"").arg(kMaxCopies));
     }
 
     void number(const char *key, double &target, double minimum, double maximum) const
@@ -404,10 +404,7 @@ public:
             target = *chosen;
             return;
         }
-        QStringList keys;
-        for (const Choice<T> &entry : choices)
-            keys << QString::fromLatin1(entry.key);
-        fail(key, Tr::tr("must be one of %1").arg(keys.join(QStringLiteral(", "))));
+        fail(key, Tr::tr("must be one of %1").arg(keysOf(choices).join(QStringLiteral(", "))));
     }
 
     // False when the value is there but no whole number from minimum to maximum.
@@ -425,6 +422,18 @@ public:
         return true;
     }
 
+    void checkLength(const char *key, std::optional<double> length, double minimum,
+                     double maximum, double &target, const QString &notLength) const
+    {
+        if (!length || !std::isfinite(*length))
+            fail(key, notLength);
+        else if (!withinLimits(*length, minimum, maximum))
+            fail(key, Tr::tr("must be a length from %1 to %2")
+                          .arg(lengthText(minimum), lengthText(maximum)));
+        else
+            target = *length;
+    }
+
     void fail(const char *key, const QString &problem) const
     {
         if (m_error->isEmpty())
@@ -437,15 +446,15 @@ private:
     QString *m_error;
 };
 
-void readCells(const Reader &reader, CellSettings &cells, int minimumCount)
+void readCells(const Reader &reader, CellSettings &cells, int maximumCount, double maximumGap)
 {
     reader.choice<GridCells>("cells", kGridCells, cells.cells);
-    reader.count("columns", cells.columns, minimumCount);
-    reader.count("rows", cells.rows, minimumCount);
-    reader.size("cell", cells.cellSize);
-    reader.length("gap", cells.columnGap);
+    reader.count("columns", cells.columns, 1, maximumCount);
+    reader.count("rows", cells.rows, 1, maximumCount);
+    reader.size("cell", cells.cellSize, kMinCellSide, kMaxCellSide);
+    reader.length("gap", cells.columnGap, 0.0, maximumGap);
     cells.rowGap = cells.columnGap;
-    reader.length("rowGap", cells.rowGap);
+    reader.length("rowGap", cells.rowGap, 0.0, maximumGap);
 }
 
 void readMode(const Reader &json, LayoutPreset &preset)
@@ -456,12 +465,12 @@ void readMode(const Reader &json, LayoutPreset &preset)
         PosterSettings &poster = preset.poster;
         reader.choice<PosterSizing>("sizing", kPosterSizings, poster.sizing);
         if (poster.sizing == PosterSizing::Width)
-            reader.length("width", poster.length);
+            reader.length("width", poster.length, kMinPosterLength, kMaxPosterLength);
         else if (poster.sizing == PosterSizing::Height)
-            reader.length("height", poster.length);
-        reader.count("columns", poster.columns, 0);
-        reader.count("rows", poster.rows, 0);
-        reader.length("overlap", poster.overlap);
+            reader.length("height", poster.length, kMinPosterLength, kMaxPosterLength);
+        reader.count("columns", poster.columns, 0, kMaxPosterSheetsAcross);
+        reader.count("rows", poster.rows, 0, kMaxPosterSheetsAcross);
+        reader.length("overlap", poster.overlap, 0.0, kMaxOverlap);
         reader.flag("assemblySheet", poster.assemblySheet);
         break;
     }
@@ -469,7 +478,7 @@ void readMode(const Reader &json, LayoutPreset &preset)
         const Reader reader = json.nested("photo");
         PhotoSettings &photo = preset.photo;
         reader.choice<PhotoSizing>("sizing", kPhotoSizings, photo.sizing);
-        reader.size("size", photo.exactSize);
+        reader.size("size", photo.exactSize, kMinPhotoSide, kMaxPhotoSide);
         int alignment = completeAlignment(photo.alignment);
         reader.choice<int>("align", kAlignments, alignment);
         photo.alignment = Qt::Alignment(alignment);
@@ -477,7 +486,7 @@ void readMode(const Reader &json, LayoutPreset &preset)
     }
     case LayoutMode::Grid: {
         const Reader reader = json.nested("grid");
-        readCells(reader, preset.grid.cells, 1);
+        readCells(reader, preset.grid.cells, kMaxGridCells, kMaxGridGap);
         reader.choice<CellSizing>("sizing", kCellSizings, preset.grid.sizing);
         reader.flag("autoRotate", preset.grid.autoRotate);
         reader.flag("mixedOrientation", preset.grid.mixedOrientation);
@@ -486,13 +495,13 @@ void readMode(const Reader &json, LayoutPreset &preset)
         BackSettings &settings = preset.grid.backs;
         backs.choice<BackImages>("images", kBackImages, settings.images);
         backs.choice<DuplexFlip>("flip", kDuplexFlips, settings.flip);
-        backs.signedLength("right", settings.offset.rx());
-        backs.signedLength("down", settings.offset.ry());
+        backs.signedLength("right", settings.offset.rx(), kMaxBackOffset);
+        backs.signedLength("down", settings.offset.ry(), kMaxBackOffset);
         break;
     }
     case LayoutMode::Contact: {
         const Reader reader = json.nested("contact");
-        readCells(reader, preset.contact.cells, 1);
+        readCells(reader, preset.contact.cells, kMaxContactCells, kMaxContactGap);
         reader.flag("captions", preset.contact.captions);
         reader.text("title", preset.contact.title);
         break;
@@ -539,10 +548,7 @@ std::optional<RenderingIntent> intentFromKey(QStringView key)
 
 QStringList intentKeys()
 {
-    QStringList keys;
-    for (const Choice<RenderingIntent> &choice : kIntents)
-        keys << QString::fromLatin1(choice.key);
-    return keys;
+    return keysOf<RenderingIntent>(kIntents);
 }
 
 QString backImagesKey(BackImages images)
@@ -555,6 +561,13 @@ std::optional<BackImages> backImagesFromKey(QStringView key)
     return valueOf<BackImages>(kBackImages, key);
 }
 
+QStringList backImagesKeys()
+{
+    QStringList keys = keysOf<BackImages>(kBackImages);
+    keys.removeAll(QStringLiteral("none"));
+    return keys;
+}
+
 QString duplexFlipKey(DuplexFlip flip)
 {
     return keyOf<DuplexFlip>(kDuplexFlips, flip);
@@ -563,6 +576,11 @@ QString duplexFlipKey(DuplexFlip flip)
 std::optional<DuplexFlip> duplexFlipFromKey(QStringView key)
 {
     return valueOf<DuplexFlip>(kDuplexFlips, key);
+}
+
+QStringList duplexFlipKeys()
+{
+    return keysOf<DuplexFlip>(kDuplexFlips);
 }
 
 QString captionContentKey(CaptionContent content)
@@ -616,6 +634,59 @@ QStringList alignmentKeys()
     return keys;
 }
 
+QString orientationKey(OrientationMode orientation)
+{
+    return keyOf<OrientationMode>(kOrientations, orientation);
+}
+
+std::optional<OrientationMode> orientationFromKey(QStringView key)
+{
+    return valueOf<OrientationMode>(kOrientations, key);
+}
+
+QStringList orientationKeys()
+{
+    return keysOf<OrientationMode>(kOrientations);
+}
+
+QString watermarkInkKey(TextInk ink)
+{
+    return keyOf<TextInk>(kWatermarkInks, watermarkInk(ink));
+}
+
+std::optional<TextInk> watermarkInkFromKey(QStringView key)
+{
+    return valueOf<TextInk>(kWatermarkInks, key);
+}
+
+QStringList watermarkInkKeys()
+{
+    return keysOf<TextInk>(kWatermarkInks);
+}
+
+TextInk watermarkInk(TextInk ink)
+{
+    return ink == TextInk::White ? TextInk::White : TextInk::Black;
+}
+
+std::optional<int> copiesFromText(QStringView text)
+{
+    const QStringView trimmed = text.trimmed();
+    if (trimmed.compare(u"fill", Qt::CaseInsensitive) == 0)
+        return kFillSheet;
+    bool ok = false;
+    const int copies = trimmed.toInt(&ok);
+    if (!ok || copies < 1 || copies > kMaxCopies)
+        return std::nullopt;
+    return copies;
+}
+
+bool withinLimits(double value, double minimum, double maximum)
+{
+    constexpr double kSlack = 1e-6; // points
+    return value >= minimum - kSlack && value <= maximum + kSlack;
+}
+
 QString intentName(RenderingIntent intent)
 {
     switch (intent) {
@@ -639,6 +710,11 @@ QString modeKey(LayoutMode mode)
 std::optional<LayoutMode> modeFromKey(QStringView key)
 {
     return valueOf<LayoutMode>(kModes, key);
+}
+
+QStringList modeKeys()
+{
+    return keysOf<LayoutMode>(kModes);
 }
 
 bool usesAllImages(LayoutMode mode)
@@ -680,7 +756,7 @@ QJsonObject presetToJson(const LayoutPreset &preset)
         json[u"name"] = preset.name;
     json[u"mode"] = modeKey(preset.mode);
     json[u"paper"] = paperText(preset.paperSize);
-    json[u"orientation"] = keyOf<OrientationMode>(kOrientations, preset.orientation);
+    json[u"orientation"] = orientationKey(preset.orientation);
     const QMarginsF &margins = preset.margins;
     if (margins.left() == margins.top() && margins.left() == margins.right()
         && margins.left() == margins.bottom()) {
@@ -727,8 +803,7 @@ QJsonObject presetToJson(const LayoutPreset &preset)
     if (const WatermarkSettings &watermark = preset.text.watermark; watermark.isOn()) {
         json[u"watermark"] = QJsonObject{
             {QStringLiteral("text"), watermark.text},
-            {QStringLiteral("colour"),
-             watermark.ink == TextInk::White ? QStringLiteral("white") : QStringLiteral("black")},
+            {QStringLiteral("colour"), watermarkInkKey(watermark.ink)},
             {QStringLiteral("opacity"), watermark.opacity},
         };
     }
@@ -759,21 +834,21 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
         return failed(Tr::tr("The preset has no mode."));
     reader.choice<LayoutMode>("mode", kModes, preset.mode);
     reader.text("name", preset.name);
-    reader.size("paper", preset.paperSize);
+    reader.size("paper", preset.paperSize, kMinPaperSide, kMaxPaperSide);
     reader.choice<OrientationMode>("orientation", kOrientations, preset.orientation);
     double margin = preset.margins.left();
-    reader.length("margin", margin);
+    reader.length("margin", margin, 0.0, kMaxMargin);
     preset.margins = QMarginsF(margin, margin, margin, margin);
     if (reader.has("margins")) {
         const Reader margins = reader.nested("margins");
         double left = margin, top = margin, right = margin, bottom = margin;
-        margins.length("left", left);
-        margins.length("top", top);
-        margins.length("right", right);
-        margins.length("bottom", bottom);
+        margins.length("left", left, 0.0, kMaxMargin);
+        margins.length("top", top, 0.0, kMaxMargin);
+        margins.length("right", right, 0.0, kMaxMargin);
+        margins.length("bottom", bottom, 0.0, kMaxMargin);
         preset.margins = QMarginsF(left, top, right, bottom);
     }
-    reader.length("bleed", preset.bleed);
+    reader.length("bleed", preset.bleed, 0.0, kMaxBleed);
     const Reader marks = reader.nested("marks");
     marks.flag("cropMarks", preset.marks.cropMarks);
     marks.flag("guides", preset.marks.guides);

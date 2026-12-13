@@ -1314,6 +1314,42 @@ Some registration marks are left out: the margins are too narrow.</source>
         <translation>
 Niektoré sútlačové značky sú vynechané: okraje sú príliš úzke.</translation>
     </message>
+    <message>
+        <source>Top left</source>
+        <translation>Vľavo hore</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Vpravo hore</translation>
+    </message>
+    <message>
+        <source>Top centre</source>
+        <translation>Hore v strede</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Vľavo dole</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Vpravo dole</translation>
+    </message>
+    <message>
+        <source>Bottom centre</source>
+        <translation>Dole v strede</translation>
+    </message>
+    <message>
+        <source>Middle left</source>
+        <translation>Vľavo v strede</translation>
+    </message>
+    <message>
+        <source>Middle right</source>
+        <translation>Vpravo v strede</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>V strede</translation>
+    </message>
 </context>
 <context>
     <name>pk::app::PagePreview</name>
@@ -1341,16 +1377,8 @@ Niektoré sútlačové značky sú vynechané: okraje sú príliš úzke.</trans
         <translation>Veľkosť výtlačku sa otočí podľa fotky; fotka sa oreže na tvar výtlačku.</translation>
     </message>
     <message>
-        <source>Centre</source>
-        <translation>Na stred</translation>
-    </message>
-    <message>
-        <source>Top left</source>
-        <translation>Vľavo hore</translation>
-    </message>
-    <message>
-        <source>Top left keeps the rest of the sheet in one piece.</source>
-        <translation>Poloha vľavo hore ponechá zvyšok hárka v jednom kuse.</translation>
+        <source>A corner keeps the rest of the sheet in one piece.</source>
+        <translation>Poloha v rohu ponechá zvyšok hárka v jednom kuse.</translation>
     </message>
     <message>
         <source>Print size:</source>
@@ -1539,30 +1567,6 @@ Posledný rad je vysoký len %1.%2</translation>
     <message>
         <source>Text on every photo</source>
         <translation>Text na každej fotke</translation>
-    </message>
-    <message>
-        <source>Bottom right</source>
-        <translation>Vpravo dole</translation>
-    </message>
-    <message>
-        <source>Bottom centre</source>
-        <translation>Dole v strede</translation>
-    </message>
-    <message>
-        <source>Bottom left</source>
-        <translation>Vľavo dole</translation>
-    </message>
-    <message>
-        <source>Top right</source>
-        <translation>Vpravo hore</translation>
-    </message>
-    <message>
-        <source>Top centre</source>
-        <translation>Hore v strede</translation>
-    </message>
-    <message>
-        <source>Top left</source>
-        <translation>Vľavo hore</translation>
     </message>
     <message>
         <source>Where on the photo as it stands upright, also when it is turned to fit its cell.</source>
@@ -1901,8 +1905,8 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
         <translation>musí byť rozmer, napríklad &quot;100 x 150 mm&quot;</translation>
     </message>
     <message>
-        <source>must be a whole number, %1 or more</source>
-        <translation>musí byť celé číslo, najmenej %1</translation>
+        <source>must be a size with sides from %1 to %2</source>
+        <translation>musí byť rozmer so stranami od %1 do %2</translation>
     </message>
     <message>
         <source>must be a whole number from %1 to %2</source>
@@ -1927,6 +1931,10 @@ alebo 100 % namiesto prispôsobenia strane.</translation>
     <message>
         <source>must be one of %1</source>
         <translation>musí byť jedna z hodnôt %1</translation>
+    </message>
+    <message>
+        <source>must be a length from %1 to %2</source>
+        <translation>musí byť dĺžka od %1 do %2</translation>
     </message>
     <message>
         <source>Perceptual</source>

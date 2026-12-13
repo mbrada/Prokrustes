@@ -19,7 +19,6 @@ namespace {
 constexpr double kDefaultPosterWidthMm = 841.0; // A0
 constexpr int kDefaultSheetsAcross = 3;
 constexpr int kDefaultSheetsDown = 3;
-constexpr int kMaxSheetsPerDirection = 50;
 constexpr double kDefaultOverlapMm = 10.0;
 
 // 0 shows as "any": that direction is not limited.
@@ -27,7 +26,7 @@ QSpinBox *createSheetCountBox(const QString &name, int value)
 {
     auto *box = new QSpinBox;
     box->setObjectName(name);
-    box->setRange(0, kMaxSheetsPerDirection);
+    box->setRange(0, core::kMaxPosterSheetsAcross);
     box->setSpecialValueText(PosterPanel::tr("any"));
     box->setValue(value);
     box->setKeyboardTracking(false);
@@ -47,18 +46,14 @@ PosterPanel::PosterPanel(QWidget *parent)
     m_sizeMode->setToolTip(tr("“Fit to sheets” makes the poster as large as fits on the "
                               "given number of sheets, without a half-empty last row."));
 
-    m_posterWidth = new LengthSpinBox;
-    m_posterWidth->setObjectName(QStringLiteral("posterWidth"));
-    m_posterWidth->setPointRange(core::mmToPt(10.0), core::mmToPt(100000.0));
-    m_posterWidth->setPoints(core::mmToPt(kDefaultPosterWidthMm));
+    m_posterWidth = createLengthBox(QStringLiteral("posterWidth"), core::kMinPosterLength,
+                                    core::kMaxPosterLength, core::mmToPt(kDefaultPosterWidthMm));
 
     m_sheetsAcross = createSheetCountBox(QStringLiteral("sheetsAcross"), kDefaultSheetsAcross);
     m_sheetsDown = createSheetCountBox(QStringLiteral("sheetsDown"), kDefaultSheetsDown);
 
-    m_overlap = new LengthSpinBox;
-    m_overlap->setObjectName(QStringLiteral("overlap"));
-    m_overlap->setPointRange(0.0, core::mmToPt(200.0));
-    m_overlap->setPoints(core::mmToPt(kDefaultOverlapMm));
+    m_overlap = createLengthBox(QStringLiteral("overlap"), 0.0, core::kMaxOverlap,
+                                core::mmToPt(kDefaultOverlapMm));
     m_overlap->setToolTip(tr("How far neighbouring sheets overlap, for gluing."));
 
     m_assemblySheet = new QCheckBox(tr("Assembly sheet"));
@@ -92,9 +87,9 @@ PosterPanel::PosterPanel(QWidget *parent)
     connect(m_assemblySheet, &QCheckBox::toggled, this, &ModePanel::changed);
 }
 
-QString PosterPanel::key() const
+core::LayoutMode PosterPanel::mode() const
 {
-    return QStringLiteral("poster");
+    return core::LayoutMode::Poster;
 }
 
 QString PosterPanel::title() const
@@ -127,7 +122,7 @@ void PosterPanel::updateSizeControls()
 
 void PosterPanel::writePreset(core::LayoutPreset &preset) const
 {
-    preset.mode = core::LayoutMode::Poster;
+    preset.mode = mode();
     core::PosterSettings &poster = preset.poster;
     poster.sizing = sizing();
     poster.length = m_posterWidth->points();

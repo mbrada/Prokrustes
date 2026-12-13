@@ -99,7 +99,9 @@ class ModePanel : public QWidget
 public:
     using QWidget::QWidget;
 
-    virtual QString key() const = 0;   // stable, for settings and file names: "poster"
+    virtual core::LayoutMode mode() const = 0;
+    // Stable, for settings and file names: the mode's key, "poster" (core::modeKey()).
+    QString key() const;
     virtual QString title() const = 0; // tab text
     virtual QString autoOrientationText() const = 0;
 
@@ -125,8 +127,9 @@ public:
     virtual double frameAspect(const LayoutInput &input) const;
 
     // True when the layout places every image of the list, Placement::image being its
-    // index there; false when it prints the current image alone, as image 0.
-    virtual bool usesAllImages() const;
+    // index there; false when it prints the current image alone, as image 0
+    // (core::usesAllImages()).
+    bool usesAllImages() const;
 
     virtual MarkSupport markSupport() const;
 
@@ -188,6 +191,9 @@ double typicalAspectRatio(const LayoutInput &input);
 
 // A note when the margins left out marks that were asked for; empty otherwise.
 QString marksSummary(const LayoutInput &input, const core::Layout &layout);
+
+// The name of a position on a sheet or a photo to show, translated: "Top left", "Centre".
+QString alignmentName(Qt::Alignment alignment);
 
 // The text of a label, menu entry or button without its mnemonic, colon or ellipsis:
 // "Rotate &Left" gives "Rotate Left", "Overlap:" gives "Overlap".

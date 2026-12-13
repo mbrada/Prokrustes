@@ -161,6 +161,7 @@ private slots:
     void printsTextOnPictures();
     void contactSheetOfTheImages();
     void appliesBuiltInPresets();
+    void showsEveryPresetPosition();
     void savesAndDeletesPresets();
     void savesAndOpensJobs();
     void drawingsPrintSharp();
@@ -1097,6 +1098,25 @@ void TestMainWindow::gridPrintsBacks()
 }
 
 // The words of the text on the pictures of every sheet of the window's layout.
+void TestMainWindow::showsEveryPresetPosition()
+{
+    pk::app::MainWindow window;
+    pk::core::LayoutPreset preset;
+    preset.mode = pk::core::LayoutMode::Photo;
+    preset.photo.alignment = Qt::AlignBottom | Qt::AlignRight;
+    preset.text.caption.content = pk::core::CaptionContent::FileName;
+    preset.text.caption.alignment = Qt::AlignVCenter | Qt::AlignLeft;
+    window.applyPreset(preset);
+    // Every position a preset file or the command line can give shows as it is, rather than
+    // leaving the one shown before.
+    QCOMPARE(child<QComboBox>(window, "photoPosition")->currentText(),
+             QStringLiteral("Bottom right"));
+    QCOMPARE(child<QComboBox>(window, "captionPosition")->currentText(),
+             QStringLiteral("Middle left"));
+    QCOMPARE(window.currentPreset().photo.alignment, preset.photo.alignment);
+    QCOMPARE(window.currentPreset().text.caption.alignment, preset.text.caption.alignment);
+}
+
 QStringList pictureTexts(const pk::app::MainWindow &window)
 {
     QStringList words;

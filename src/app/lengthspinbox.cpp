@@ -76,6 +76,16 @@ QString formatLength(double points, core::LengthUnit unit)
     return number(points, unit) + unitSuffix(unit);
 }
 
+LengthSpinBox *createLengthBox(const QString &name, double minimum, double maximum,
+                               double value)
+{
+    auto *box = new LengthSpinBox;
+    box->setObjectName(name);
+    box->setPointRange(minimum, maximum);
+    box->setPoints(value);
+    return box;
+}
+
 QString formatSize(QSizeF points, core::LengthUnit unit)
 {
     return QStringLiteral("%1 × %2%3")

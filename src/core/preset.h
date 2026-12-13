@@ -32,6 +32,7 @@ enum class LayoutMode { Poster, Photo, Grid, Contact };
 // window's settings and of preset files.
 QString modeKey(LayoutMode mode);
 std::optional<LayoutMode> modeFromKey(QStringView key);
+QStringList modeKeys();
 
 // True for the modes that lay out all images together (grid, contact sheet); posters and
 // photos lay out each image on its own sheets.
@@ -56,8 +57,10 @@ QString intentName(RenderingIntent intent);
 // command line.
 QString backImagesKey(BackImages images);
 std::optional<BackImages> backImagesFromKey(QStringView key);
+QStringList backImagesKeys(); // without "none"
 QString duplexFlipKey(DuplexFlip flip);
 std::optional<DuplexFlip> duplexFlipFromKey(QStringView key);
+QStringList duplexFlipKeys();
 
 // "name", "date", "name-date" and "text" (and "none"), "white", "black" and
 // "black-on-white", and "top-left", "top", …, "bottom-right": for preset files and the
@@ -71,6 +74,47 @@ QStringList textInkKeys();
 QString alignmentKey(Qt::Alignment alignment);
 std::optional<Qt::Alignment> alignmentFromKey(QStringView key);
 QStringList alignmentKeys();
+
+// "auto", "portrait" and "landscape": for preset files and the command line.
+QString orientationKey(OrientationMode orientation);
+std::optional<OrientationMode> orientationFromKey(QStringView key);
+QStringList orientationKeys();
+
+// Watermarks are white or black: "white" and "black", for preset files and the command
+// line. watermarkInk() is the ink a watermark of `ink` prints in, black for black on white.
+QString watermarkInkKey(TextInk ink);
+std::optional<TextInk> watermarkInkFromKey(QStringView key);
+QStringList watermarkInkKeys();
+TextInk watermarkInk(TextInk ink);
+
+// The copies of a grid: a whole number from 1 to kMaxCopies, or "fill" for kFillSheet, in
+// any case. nullopt for anything else.
+std::optional<int> copiesFromText(QStringView text);
+
+// The ranges of the settings, the same in the window, on the command line and in preset
+// files, which are refused beyond them. Lengths in points.
+inline constexpr double kMinPaperSide = mmToPt(10.0);
+inline constexpr double kMaxPaperSide = mmToPt(10000.0);
+inline constexpr double kMaxMargin = mmToPt(100.0);
+inline constexpr double kMaxBleed = mmToPt(20.0);
+inline constexpr double kMinPosterLength = mmToPt(10.0); // PosterSettings::length
+inline constexpr double kMaxPosterLength = mmToPt(100000.0);
+inline constexpr int kMaxPosterSheetsAcross = 50; // or down; 0 stands for any number
+inline constexpr double kMaxOverlap = mmToPt(200.0);
+inline constexpr double kMinPhotoSide = mmToPt(1.0); // PhotoSettings::exactSize
+inline constexpr double kMaxPhotoSide = mmToPt(10000.0);
+inline constexpr int kMaxGridCells = 50;    // columns or rows of a grid
+inline constexpr int kMaxContactCells = 30; // columns or rows of a contact sheet
+inline constexpr double kMinCellSide = mmToPt(5.0); // CellSettings::cellSize
+inline constexpr double kMaxCellSide = mmToPt(2000.0);
+inline constexpr double kMaxGridGap = mmToPt(100.0);
+inline constexpr double kMaxContactGap = mmToPt(50.0);
+inline constexpr int kMaxCopies = 999;
+inline constexpr double kMaxBackOffset = mmToPt(20.0); // right or down, and left or up
+
+// Whether `value` lies from `minimum` to `maximum`, a little beyond them included, which
+// conversions between units leave.
+bool withinLimits(double value, double minimum, double maximum);
 
 // The colours of PDFs: RGB for home and office printers, or CMYK as PDF/X-4 for a press
 // (docs/adr/0003-colour-management.md). Printing on a printer stays RGB.

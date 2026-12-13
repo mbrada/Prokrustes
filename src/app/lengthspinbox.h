@@ -18,6 +18,13 @@ QString unitSuffix(core::LengthUnit unit);
 QString formatSize(QSizeF points, core::LengthUnit unit);
 QString formatLength(double points, core::LengthUnit unit);
 
+class LengthSpinBox;
+
+// A length box named `name` (for tests and settings), from `minimum` to `maximum` and set
+// to `value`, all in points.
+LengthSpinBox *createLengthBox(const QString &name, double minimum, double maximum,
+                               double value);
+
 // Edits a length that the program keeps in points, shown in the unit the user
 // prefers. Switching the unit only changes the display: the length stays exact.
 class LengthSpinBox : public QDoubleSpinBox

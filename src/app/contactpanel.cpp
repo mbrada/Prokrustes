@@ -15,14 +15,13 @@
 namespace pk::app {
 namespace {
 
-constexpr int kMaxCells = 30;
 constexpr double kDefaultGapMm = 5.0;
 
 QSpinBox *createCountBox(const QString &name, int value)
 {
     auto *box = new QSpinBox;
     box->setObjectName(name);
-    box->setRange(1, kMaxCells);
+    box->setRange(1, core::kMaxContactCells);
     box->setValue(value);
     return box;
 }
@@ -34,10 +33,8 @@ ContactPanel::ContactPanel(QWidget *parent)
 {
     m_columns = createCountBox(QStringLiteral("contactColumns"), 4);
     m_rows = createCountBox(QStringLiteral("contactRows"), 5);
-    m_gap = new LengthSpinBox;
-    m_gap->setObjectName(QStringLiteral("contactGap"));
-    m_gap->setPointRange(0.0, core::mmToPt(50.0));
-    m_gap->setPoints(core::mmToPt(kDefaultGapMm));
+    m_gap = createLengthBox(QStringLiteral("contactGap"), 0.0, core::kMaxContactGap,
+                            core::mmToPt(kDefaultGapMm));
     m_captions = new QCheckBox(tr("File names under the photos"));
     m_captions->setObjectName(QStringLiteral("contactCaptions"));
     m_captions->setChecked(true);
@@ -60,9 +57,9 @@ ContactPanel::ContactPanel(QWidget *parent)
     connect(m_title, &QLineEdit::textChanged, this, &ModePanel::changed);
 }
 
-QString ContactPanel::key() const
+core::LayoutMode ContactPanel::mode() const
 {
-    return QStringLiteral("contact");
+    return core::LayoutMode::Contact;
 }
 
 QString ContactPanel::title() const
@@ -75,11 +72,6 @@ QString ContactPanel::autoOrientationText() const
     return tr("Automatic (largest photos)");
 }
 
-bool ContactPanel::usesAllImages() const
-{
-    return true;
-}
-
 MarkSupport ContactPanel::markSupport() const
 {
     // An overview is not cut.
@@ -88,7 +80,7 @@ MarkSupport ContactPanel::markSupport() const
 
 void ContactPanel::writePreset(core::LayoutPreset &preset) const
 {
-    preset.mode = core::LayoutMode::Contact;
+    preset.mode = mode();
     core::ContactSettings &contact = preset.contact;
     contact.cells.cells = core::GridCells::Count;
     contact.cells.columns = m_columns->value();

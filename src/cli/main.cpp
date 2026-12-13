@@ -39,9 +39,6 @@ using namespace pk;
 
 namespace {
 
-// The most copies of each image --copies takes, as in a preset file.
-constexpr int kMaxCopies = 10000;
-
 QTextStream &out()
 {
     static QTextStream stream(stdout);
@@ -74,6 +71,15 @@ QString counted(int count, const char *one, const char *many)
 QString mm(double pt)
 {
     return QString::number(std::round(core::ptToMm(pt) * 10.0) / 10.0);
+}
+
+// "white, black or black-on-white".
+QString alternatives(const QStringList &keys)
+{
+    if (keys.size() < 2)
+        return keys.join(QString());
+    return keys.first(keys.size() - 1).join(QStringLiteral(", ")) + QStringLiteral(" or ")
+           + keys.constLast();
 }
 
 QString optionName(const QCommandLineOption &option)
@@ -217,7 +223,9 @@ struct Options
         QStringLiteral("fill"),
         QStringLiteral("photo: fill the sheet inside the margins, cutting the image to fit."));
     QCommandLineOption align = makeOption(
-        QStringLiteral("align"), QStringLiteral("photo: centre (default) or top-left."),
+        QStringLiteral("align"),
+        QStringLiteral("photo: where the photo goes on the sheet: %1 (default centre).")
+            .arg(alternatives(core::alignmentKeys())),
         QStringLiteral("position"), QStringLiteral("centre"));
     // grid and contact
     QCommandLineOption cell = makeOption(
@@ -290,9 +298,9 @@ struct Options
         QStringLiteral("text"));
     QCommandLineOption captionAt = makeOption(
         QStringLiteral("caption-at"),
-        QStringLiteral("photo, grid: where the caption goes on the photo standing upright: "
-                       "bottom-right (default), bottom, bottom-left, top-right, top or "
-                       "top-left."),
+        QStringLiteral("photo, grid: where the caption goes on the photo standing upright: %1 "
+                       "(default bottom-right).")
+            .arg(alternatives(core::alignmentKeys())),
         QStringLiteral("position"));
     QCommandLineOption captionSize = makeOption(
         QStringLiteral("caption-size"),
@@ -300,7 +308,7 @@ struct Options
         QStringLiteral("points"));
     QCommandLineOption captionColour = makeOption(
         QStringLiteral("caption-colour"),
-        QStringLiteral("photo, grid: white (default), black or black-on-white."),
+        QStringLiteral("photo, grid: %1 (default white).").arg(alternatives(core::textInkKeys())),
         QStringLiteral("colour"));
     QCommandLineOption watermark = makeOption(
         QStringLiteral("watermark"),
@@ -309,7 +317,8 @@ struct Options
         QStringLiteral("text"));
     QCommandLineOption watermarkColour = makeOption(
         QStringLiteral("watermark-colour"),
-        QStringLiteral("photo, grid, contact: white (default) or black."),
+        QStringLiteral("photo, grid, contact: %1 (default white).")
+            .arg(alternatives(core::watermarkInkKeys())),
         QStringLiteral("colour"));
     QCommandLineOption watermarkOpacity = makeOption(
         QStringLiteral("watermark-opacity"),
@@ -354,10 +363,10 @@ struct Options
     // Options that belong to some commands only; the rest apply to all.
     QList<std::pair<QCommandLineOption, QStringList>> restricted() const
     {
-        const QString poster = QStringLiteral("poster");
-        const QString photo = QStringLiteral("photo");
-        const QString grid = QStringLiteral("grid");
-        const QString contact = QStringLiteral("contact");
+        const QString poster = core::modeKey(core::LayoutMode::Poster);
+        const QString photo = core::modeKey(core::LayoutMode::Photo);
+        const QString grid = core::modeKey(core::LayoutMode::Grid);
+        const QString contact = core::modeKey(core::LayoutMode::Contact);
         const QString batch = QStringLiteral("batch");
         return {
             {width, {poster}},
@@ -402,27 +411,54 @@ struct Options
     }
 };
 
-// Reads a length option; reports the error and returns nullopt if it is not a length.
+// Reads a length option from `minimum` to `maximum` (core/preset.h); reports the error and
+// returns nullopt for anything else.
 std::optional<double> lengthValue(const QCommandLineParser &parser,
-                                  const QCommandLineOption &option)
+                                  const QCommandLineOption &option, double minimum,
+                                  double maximum)
 {
     const QString text = parser.value(option);
     const std::optional<double> value = core::parseLength(text);
-    if (!value)
+    if (!value) {
         fail(QStringLiteral("invalid length for %1: %2").arg(optionName(option), text));
+        return std::nullopt;
+    }
+    if (!core::withinLimits(*value, minimum, maximum)) {
+        fail(QStringLiteral("%1 takes a length from %2 to %3 mm: %4")
+                 .arg(optionName(option), mm(minimum), mm(maximum), text));
+        return std::nullopt;
+    }
     return value;
 }
 
-// Reads a sheet count: 0 when the option is not given, otherwise 1 or more.
-std::optional<int> countValue(const QCommandLineParser &parser, const QCommandLineOption &option)
+// Checks that the sides of `size`, given as `text` for `name`, lie from `minimum` to
+// `maximum`; false after reporting an error.
+bool sidesWithin(const QString &name, const QString &text, QSizeF size, double minimum,
+                 double maximum)
+{
+    if (core::withinLimits(size.width(), minimum, maximum)
+        && core::withinLimits(size.height(), minimum, maximum)) {
+        return true;
+    }
+    fail(QStringLiteral("%1 takes sides from %2 to %3 mm: %4")
+             .arg(name, mm(minimum), mm(maximum), text));
+    return false;
+}
+
+// Reads a count of sheets or cells: 0 when the option is not given, otherwise 1 to
+// `maximum`.
+std::optional<int> countValue(const QCommandLineParser &parser, const QCommandLineOption &option,
+                              int maximum)
 {
     if (!parser.isSet(option))
         return 0;
     bool ok = false;
     const int value = parser.value(option).toInt(&ok);
-    if (!ok || value < 1) {
-        fail(QStringLiteral("%1 needs a whole number, 1 or more: %2")
-                 .arg(optionName(option), parser.value(option)));
+    if (!ok || value < 1 || value > maximum) {
+        fail(QStringLiteral("%1 needs a whole number from 1 to %2: %3")
+                 .arg(optionName(option))
+                 .arg(maximum)
+                 .arg(parser.value(option)));
         return std::nullopt;
     }
     return value;
@@ -497,9 +533,10 @@ bool readText(const QCommandLineParser &parser, const Options &options, core::Te
             core::captionContentFromKey(parser.value(options.caption));
         if (!content || *content == core::CaptionContent::None
             || *content == core::CaptionContent::Text) {
-            fail(QStringLiteral("--caption takes name, date or name-date (or use --caption-text "
-                                "for your own): %1")
-                     .arg(parser.value(options.caption)));
+            QStringList keys = core::captionContentKeys();
+            keys.removeAll(core::captionContentKey(core::CaptionContent::Text));
+            fail(QStringLiteral("--caption takes %1 (or use --caption-text for your own): %2")
+                     .arg(alternatives(keys), parser.value(options.caption)));
             return false;
         }
         caption.content = *content;
@@ -525,7 +562,7 @@ bool readText(const QCommandLineParser &parser, const Options &options, core::Te
         const std::optional<Qt::Alignment> alignment = core::alignmentFromKey(position);
         if (!alignment) {
             fail(QStringLiteral("--caption-at takes %1: %2")
-                     .arg(core::alignmentKeys().join(QStringLiteral(", ")), position));
+                     .arg(alternatives(core::alignmentKeys()), position));
             return false;
         }
         caption.alignment = *alignment;
@@ -546,8 +583,8 @@ bool readText(const QCommandLineParser &parser, const Options &options, core::Te
         const std::optional<core::TextInk> ink =
             core::textInkFromKey(parser.value(options.captionColour));
         if (!ink) {
-            fail(QStringLiteral("--caption-colour takes white, black or black-on-white: %1")
-                     .arg(parser.value(options.captionColour)));
+            fail(QStringLiteral("--caption-colour takes %1: %2")
+                     .arg(alternatives(core::textInkKeys()), parser.value(options.captionColour)));
             return false;
         }
         caption.ink = *ink;
@@ -570,10 +607,11 @@ bool readText(const QCommandLineParser &parser, const Options &options, core::Te
     }
     if (parser.isSet(options.watermarkColour)) {
         const std::optional<core::TextInk> ink =
-            core::textInkFromKey(parser.value(options.watermarkColour));
-        if (!ink || *ink == core::TextInk::BlackOnPaper) {
-            fail(QStringLiteral("--watermark-colour takes white or black: %1")
-                     .arg(parser.value(options.watermarkColour)));
+            core::watermarkInkFromKey(parser.value(options.watermarkColour));
+        if (!ink) {
+            fail(QStringLiteral("--watermark-colour takes %1: %2")
+                     .arg(alternatives(core::watermarkInkKeys()),
+                          parser.value(options.watermarkColour)));
             return false;
         }
         watermark.ink = *ink;
@@ -642,17 +680,6 @@ QString orientationName(core::Orientation orientation)
 {
     return orientation == core::Orientation::Portrait ? QStringLiteral("portrait")
                                                       : QStringLiteral("landscape");
-}
-
-std::optional<core::OrientationMode> parseOrientation(const QString &text)
-{
-    if (text == u"auto")
-        return core::OrientationMode::Auto;
-    if (text == u"portrait")
-        return core::OrientationMode::Portrait;
-    if (text == u"landscape")
-        return core::OrientationMode::Landscape;
-    return std::nullopt;
 }
 
 // A file's name without its suffix ("cards-2" for a page of a PDF), or a folder's name.
@@ -759,16 +786,22 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         fail(QStringLiteral("unknown paper format: %1").arg(paperText));
         return std::nullopt;
     }
+    if (!sidesWithin(optionName(options.paper), paperText, *paperSize, core::kMinPaperSide,
+                     core::kMaxPaperSide)) {
+        return std::nullopt;
+    }
     preset.paperSize = *paperSize;
 
-    const auto orientation = parseOrientation(parser.value(options.orientation));
+    const std::optional<core::OrientationMode> orientation =
+        core::orientationFromKey(parser.value(options.orientation));
     if (!orientation) {
-        fail(QStringLiteral("unknown orientation: %1").arg(parser.value(options.orientation)));
+        fail(QStringLiteral("--orientation takes %1: %2")
+                 .arg(alternatives(core::orientationKeys()), parser.value(options.orientation)));
         return std::nullopt;
     }
     preset.orientation = *orientation;
 
-    const auto margin = lengthValue(parser, options.margin);
+    const auto margin = lengthValue(parser, options.margin, 0.0, core::kMaxMargin);
     if (!margin)
         return std::nullopt;
     preset.margins = QMarginsF(*margin, *margin, *margin, *margin);
@@ -795,7 +828,7 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
     }
     if (!readTones(parser, options, job.adjust.tones))
         return std::nullopt;
-    const auto bleed = lengthValue(parser, options.bleed);
+    const auto bleed = lengthValue(parser, options.bleed, 0.0, core::kMaxBleed);
     if (!bleed)
         return std::nullopt;
     preset.bleed = *bleed;
@@ -821,7 +854,7 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
                      ? parser.value(options.output)
                      : sourceName(arguments.constFirst()) + u'-' + command + ".pdf";
 
-    if (command != u"poster" && command != u"photo")
+    if (core::usesAllImages(preset.mode))
         return job;
     // The image itself is read when the PDF is written, only as large as the print needs.
     const QString &imagePath = job.imagePaths.constFirst();
@@ -927,15 +960,17 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
     if (parser.isSet(options.width) && parser.isSet(options.height))
         return fail(QStringLiteral("give only one of --width and --height"));
 
-    const auto overlap = lengthValue(parser, options.overlap);
+    const auto overlap = lengthValue(parser, options.overlap, 0.0, core::kMaxOverlap);
     if (!overlap)
         return 1;
     core::PosterSettings &poster = job.preset.poster;
     poster.overlap = *overlap;
     poster.assemblySheet = parser.isSet(options.assemblySheet);
     if (bySheets) {
-        const std::optional<int> columns = countValue(parser, options.columns);
-        const std::optional<int> rows = countValue(parser, options.rows);
+        const std::optional<int> columns =
+            countValue(parser, options.columns, core::kMaxPosterSheetsAcross);
+        const std::optional<int> rows =
+            countValue(parser, options.rows, core::kMaxPosterSheetsAcross);
         if (!columns || !rows)
             return 1;
         poster.sizing = core::PosterSizing::Sheets;
@@ -944,7 +979,8 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
     } else {
         const bool byWidth = parser.isSet(options.width);
         const std::optional<double> size =
-            lengthValue(parser, byWidth ? options.width : options.height);
+            lengthValue(parser, byWidth ? options.width : options.height,
+                        core::kMinPosterLength, core::kMaxPosterLength);
         if (!size)
             return 1;
         poster.sizing = byWidth ? core::PosterSizing::Width : core::PosterSizing::Height;
@@ -1005,16 +1041,21 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
         if (!size)
             return fail(QStringLiteral("--size needs WIDTHxHEIGHT, e.g. 100x150mm: %1")
                             .arg(parser.value(options.size)));
+        if (!sidesWithin(optionName(options.size), parser.value(options.size), *size,
+                         core::kMinPhotoSide, core::kMaxPhotoSide)) {
+            return 1;
+        }
         spec.sizing = core::PhotoSizing::Exact;
         spec.exactSize = *size;
     } else if (parser.isSet(options.fill)) {
         spec.sizing = core::PhotoSizing::FillPage;
     }
     const QString align = parser.value(options.align);
-    if (align == u"top-left")
-        spec.alignment = Qt::AlignTop | Qt::AlignLeft;
-    else if (align != u"centre" && align != u"center")
-        return fail(QStringLiteral("--align takes centre or top-left: %1").arg(align));
+    const std::optional<Qt::Alignment> alignment = core::alignmentFromKey(align);
+    if (!alignment)
+        return fail(QStringLiteral("--align takes %1: %2")
+                        .arg(alternatives(core::alignmentKeys()), align));
+    spec.alignment = *alignment;
 
     const core::PhotoPlan plan = core::planPhoto(job.preset, job.aspectRatio());
     if (!plan.isValid())
@@ -1045,9 +1086,11 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
     return 0;
 }
 
-// The cells and gaps of a grid or contact sheet; false after reporting an error. Options
-// that are not given keep the values in `cells`.
-bool readCells(const QCommandLineParser &parser, const Options &options, core::CellSettings &cells)
+// The cells and gaps of a grid or contact sheet, with at most `maximumCount` columns or rows
+// and `maximumGap` between them; false after reporting an error. Options that are not given
+// keep the values in `cells`.
+bool readCells(const QCommandLineParser &parser, const Options &options, core::CellSettings &cells,
+               int maximumCount, double maximumGap)
 {
     if (parser.isSet(options.cell)) {
         if (parser.isSet(options.columns) || parser.isSet(options.rows)) {
@@ -1060,11 +1103,15 @@ bool readCells(const QCommandLineParser &parser, const Options &options, core::C
                      .arg(parser.value(options.cell)));
             return false;
         }
+        if (!sidesWithin(optionName(options.cell), parser.value(options.cell), *size,
+                         core::kMinCellSide, core::kMaxCellSide)) {
+            return false;
+        }
         cells.cells = core::GridCells::Size;
         cells.cellSize = *size;
     } else {
-        const std::optional<int> columns = countValue(parser, options.columns);
-        const std::optional<int> rows = countValue(parser, options.rows);
+        const std::optional<int> columns = countValue(parser, options.columns, maximumCount);
+        const std::optional<int> rows = countValue(parser, options.rows, maximumCount);
         if (!columns || !rows)
             return false;
         cells.cells = core::GridCells::Count;
@@ -1074,14 +1121,14 @@ bool readCells(const QCommandLineParser &parser, const Options &options, core::C
             cells.rows = *rows;
     }
     if (parser.isSet(options.gap)) {
-        const std::optional<double> gap = lengthValue(parser, options.gap);
+        const std::optional<double> gap = lengthValue(parser, options.gap, 0.0, maximumGap);
         if (!gap)
             return false;
         cells.columnGap = *gap;
         cells.rowGap = *gap;
     }
     if (parser.isSet(options.rowGap)) {
-        const std::optional<double> gap = lengthValue(parser, options.rowGap);
+        const std::optional<double> gap = lengthValue(parser, options.rowGap, 0.0, maximumGap);
         if (!gap)
             return false;
         cells.rowGap = *gap;
@@ -1096,17 +1143,13 @@ std::optional<int> copiesValue(const QCommandLineParser &parser, const Options &
     if (!parser.isSet(options.copies))
         return 1;
     const QString text = parser.value(options.copies);
-    if (text.compare(u"fill", Qt::CaseInsensitive) == 0)
-        return core::kFillSheet;
-    bool ok = false;
-    const int value = text.toInt(&ok);
-    if (!ok || value < 1 || value > kMaxCopies) {
+    const std::optional<int> copies = core::copiesFromText(text);
+    if (!copies) {
         fail(QStringLiteral("--copies needs a whole number from 1 to %1, or fill: %2")
-                 .arg(kMaxCopies)
+                 .arg(core::kMaxCopies)
                  .arg(text));
-        return std::nullopt;
     }
-    return value;
+    return copies;
 }
 
 // Reads --backs, --flip and --back-offset; reports the error and returns nullopt when one
@@ -1119,7 +1162,8 @@ std::optional<core::BackSettings> backsValue(const QCommandLineParser &parser,
         const std::optional<core::BackImages> images =
             core::backImagesFromKey(parser.value(options.backs));
         if (!images || *images == core::BackImages::None) {
-            fail(QStringLiteral("--backs takes last or pairs: %1").arg(parser.value(options.backs)));
+            fail(QStringLiteral("--backs takes %1: %2")
+                     .arg(alternatives(core::backImagesKeys()), parser.value(options.backs)));
             return std::nullopt;
         }
         backs.images = *images;
@@ -1134,8 +1178,8 @@ std::optional<core::BackSettings> backsValue(const QCommandLineParser &parser,
         const std::optional<core::DuplexFlip> flip =
             core::duplexFlipFromKey(parser.value(options.flip));
         if (!flip) {
-            fail(QStringLiteral("--flip takes long-edge or short-edge: %1")
-                     .arg(parser.value(options.flip)));
+            fail(QStringLiteral("--flip takes %1: %2")
+                     .arg(alternatives(core::duplexFlipKeys()), parser.value(options.flip)));
             return std::nullopt;
         }
         backs.flip = *flip;
@@ -1151,6 +1195,12 @@ std::optional<core::BackSettings> backsValue(const QCommandLineParser &parser,
             fail(QStringLiteral("--back-offset needs two lengths, right and down, such as "
                                 "0.5mm,-1mm: %1")
                      .arg(text));
+            return std::nullopt;
+        }
+        const double limit = core::kMaxBackOffset;
+        if (!core::withinLimits(*x, -limit, limit) || !core::withinLimits(*y, -limit, limit)) {
+            fail(QStringLiteral("--back-offset takes lengths from -%1 to %1 mm: %2")
+                     .arg(mm(limit), text));
             return std::nullopt;
         }
         backs.offset = QPointF(*x, *y);
@@ -1211,7 +1261,7 @@ void warnAboutSoftImages(const Job &job, const std::vector<double> &dpi)
 int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
 {
     core::GridSettings &grid = job.preset.grid;
-    if (!readCells(parser, options, grid.cells))
+    if (!readCells(parser, options, grid.cells, core::kMaxGridCells, core::kMaxGridGap))
         return 1;
     grid.sizing = parser.isSet(options.fit) ? core::CellSizing::Fit : core::CellSizing::Fill;
     grid.autoRotate = !parser.isSet(options.noRotate);
@@ -1293,7 +1343,7 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
 int runContact(const QCommandLineParser &parser, const Options &options, Job job)
 {
     core::ContactSettings &contact = job.preset.contact;
-    if (!readCells(parser, options, contact.cells))
+    if (!readCells(parser, options, contact.cells, core::kMaxContactCells, core::kMaxContactGap))
         return 1;
     contact.captions = !parser.isSet(options.noCaptions);
     const std::vector<core::GridImage> images = readGridImages(job, contact.captions);
@@ -1525,12 +1575,12 @@ int main(int argc, char *argv[])
 
     const QStringList arguments = parser.positionalArguments();
     const QString command = arguments.value(0);
-    const QStringList commands = {QStringLiteral("poster"), QStringLiteral("photo"),
-                                  QStringLiteral("grid"),   QStringLiteral("contact"),
-                                  QStringLiteral("batch"),  QStringLiteral("presets"),
-                                  QStringLiteral("calibration")};
-    const bool needsImages =
-        command != u"batch" && command != u"presets" && command != u"calibration";
+    const std::optional<core::LayoutMode> mode = core::modeFromKey(command);
+    const QStringList commands = core::modeKeys()
+                                 + QStringList{QStringLiteral("batch"), QStringLiteral("presets"),
+                                               QStringLiteral("calibration")};
+    // The layout modes print images; the other commands take them or not.
+    const bool needsImages = mode.has_value();
     if (!commands.contains(command) || (needsImages && arguments.size() < 2))
         return fail(QStringLiteral("usage: prokrustes-cli (poster | photo) <image> [options], "
                                    "prokrustes-cli (grid | contact) <image or folder>... "
@@ -1538,7 +1588,7 @@ int main(int argc, char *argv[])
                                    "<file>) [<image or folder>...] [-o <folder or file.pdf>], "
                                    "prokrustes-cli presets, prokrustes-cli calibration "
                                    "[--paper <format>] [-o <file.pdf>]; see --help"));
-    const bool oneImage = command == u"poster" || command == u"photo";
+    const bool oneImage = mode && !core::usesAllImages(*mode);
     if (oneImage && arguments.size() != 2)
         return fail(QStringLiteral("%1 takes one image").arg(command));
 
@@ -1573,11 +1623,15 @@ int main(int argc, char *argv[])
     const std::optional<Job> job = readJob(parser, options, command, arguments.mid(1));
     if (!job)
         return 1;
-    if (command == u"poster")
+    switch (job->preset.mode) {
+    case core::LayoutMode::Poster:
         return runPoster(parser, options, *job);
-    if (command == u"photo")
+    case core::LayoutMode::Photo:
         return runPhoto(parser, options, *job);
-    if (command == u"grid")
+    case core::LayoutMode::Grid:
         return runGrid(parser, options, *job);
-    return runContact(parser, options, *job);
+    case core::LayoutMode::Contact:
+        return runContact(parser, options, *job);
+    }
+    return 1;
 }

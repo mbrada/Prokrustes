@@ -77,9 +77,14 @@ double ModePanel::frameAspect(const LayoutInput &) const
     return 0.0;
 }
 
+QString ModePanel::key() const
+{
+    return core::modeKey(mode());
+}
+
 bool ModePanel::usesAllImages() const
 {
-    return false;
+    return core::usesAllImages(mode());
 }
 
 MarkSupport ModePanel::markSupport() const
@@ -248,6 +253,25 @@ bool sameSize(QSizeF a, QSizeF b)
     constexpr double kTolerance = 0.01;
     return std::abs(a.width() - b.width()) < kTolerance
            && std::abs(a.height() - b.height()) < kTolerance;
+}
+
+QString alignmentName(Qt::Alignment alignment)
+{
+    const Qt::Alignment vertical = alignment & Qt::AlignVertical_Mask;
+    const Qt::Alignment horizontal = alignment & Qt::AlignHorizontal_Mask;
+    if (vertical == Qt::AlignTop) {
+        return horizontal == Qt::AlignLeft    ? ModePanel::tr("Top left")
+               : horizontal == Qt::AlignRight ? ModePanel::tr("Top right")
+                                              : ModePanel::tr("Top centre");
+    }
+    if (vertical == Qt::AlignBottom) {
+        return horizontal == Qt::AlignLeft    ? ModePanel::tr("Bottom left")
+               : horizontal == Qt::AlignRight ? ModePanel::tr("Bottom right")
+                                              : ModePanel::tr("Bottom centre");
+    }
+    return horizontal == Qt::AlignLeft    ? ModePanel::tr("Middle left")
+           : horizontal == Qt::AlignRight ? ModePanel::tr("Middle right")
+                                          : ModePanel::tr("Centre");
 }
 
 QString labelText(const QString &label)

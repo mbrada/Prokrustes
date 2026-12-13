@@ -1314,6 +1314,42 @@ Some registration marks are left out: the margins are too narrow.</source>
         <translation>
 Některé soutiskové značky chybí: okraje jsou příliš úzké.</translation>
     </message>
+    <message>
+        <source>Top left</source>
+        <translation>Vlevo nahoře</translation>
+    </message>
+    <message>
+        <source>Top right</source>
+        <translation>Vpravo nahoře</translation>
+    </message>
+    <message>
+        <source>Top centre</source>
+        <translation>Nahoře uprostřed</translation>
+    </message>
+    <message>
+        <source>Bottom left</source>
+        <translation>Vlevo dole</translation>
+    </message>
+    <message>
+        <source>Bottom right</source>
+        <translation>Vpravo dole</translation>
+    </message>
+    <message>
+        <source>Bottom centre</source>
+        <translation>Dole uprostřed</translation>
+    </message>
+    <message>
+        <source>Middle left</source>
+        <translation>Vlevo uprostřed</translation>
+    </message>
+    <message>
+        <source>Middle right</source>
+        <translation>Vpravo uprostřed</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Uprostřed</translation>
+    </message>
 </context>
 <context>
     <name>pk::app::PagePreview</name>
@@ -1341,16 +1377,8 @@ Některé soutiskové značky chybí: okraje jsou příliš úzké.</translation
         <translation>Formát výtisku se natočí podle fotky; fotka se ořízne do tvaru výtisku.</translation>
     </message>
     <message>
-        <source>Centre</source>
-        <translation>Na střed</translation>
-    </message>
-    <message>
-        <source>Top left</source>
-        <translation>Vlevo nahoře</translation>
-    </message>
-    <message>
-        <source>Top left keeps the rest of the sheet in one piece.</source>
-        <translation>Umístění vlevo nahoře ponechá zbytek listu v jednom kuse.</translation>
+        <source>A corner keeps the rest of the sheet in one piece.</source>
+        <translation>Umístění do rohu ponechá zbytek listu v jednom kuse.</translation>
     </message>
     <message>
         <source>Print size:</source>
@@ -1539,30 +1567,6 @@ Poslední řada je vysoká jen %1.%2</translation>
     <message>
         <source>Text on every photo</source>
         <translation>Text na každé fotce</translation>
-    </message>
-    <message>
-        <source>Bottom right</source>
-        <translation>Vpravo dole</translation>
-    </message>
-    <message>
-        <source>Bottom centre</source>
-        <translation>Dole uprostřed</translation>
-    </message>
-    <message>
-        <source>Bottom left</source>
-        <translation>Vlevo dole</translation>
-    </message>
-    <message>
-        <source>Top right</source>
-        <translation>Vpravo nahoře</translation>
-    </message>
-    <message>
-        <source>Top centre</source>
-        <translation>Nahoře uprostřed</translation>
-    </message>
-    <message>
-        <source>Top left</source>
-        <translation>Vlevo nahoře</translation>
     </message>
     <message>
         <source>Where on the photo as it stands upright, also when it is turned to fit its cell.</source>
@@ -1901,8 +1905,8 @@ nebo 100 % místo přizpůsobení stránce.</translation>
         <translation>musí být rozměr, například &quot;100 x 150 mm&quot;</translation>
     </message>
     <message>
-        <source>must be a whole number, %1 or more</source>
-        <translation>musí být celé číslo, nejméně %1</translation>
+        <source>must be a size with sides from %1 to %2</source>
+        <translation>musí být rozměr se stranami od %1 do %2</translation>
     </message>
     <message>
         <source>must be a whole number from %1 to %2</source>
@@ -1927,6 +1931,10 @@ nebo 100 % místo přizpůsobení stránce.</translation>
     <message>
         <source>must be one of %1</source>
         <translation>musí být jedna z hodnot %1</translation>
+    </message>
+    <message>
+        <source>must be a length from %1 to %2</source>
+        <translation>musí být délka od %1 do %2</translation>
     </message>
     <message>
         <source>Perceptual</source>

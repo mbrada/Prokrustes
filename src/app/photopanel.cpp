@@ -48,20 +48,19 @@ PhotoPanel::PhotoPanel(QWidget *parent)
     m_size->setToolTip(tr("A print size turns to match the photo; the photo is cut to the "
                           "shape of the print."));
 
-    m_width = new LengthSpinBox;
-    m_width->setObjectName(QStringLiteral("photoWidth"));
-    m_width->setPointRange(core::mmToPt(1.0), core::mmToPt(10000.0));
-    m_width->setPoints(core::mmToPt(kDefaultWidthMm));
-    m_height = new LengthSpinBox;
-    m_height->setObjectName(QStringLiteral("photoHeight"));
-    m_height->setPointRange(core::mmToPt(1.0), core::mmToPt(10000.0));
-    m_height->setPoints(core::mmToPt(kDefaultHeightMm));
+    m_width = createLengthBox(QStringLiteral("photoWidth"), core::kMinPhotoSide,
+                              core::kMaxPhotoSide, core::mmToPt(kDefaultWidthMm));
+    m_height = createLengthBox(QStringLiteral("photoHeight"), core::kMinPhotoSide,
+                               core::kMaxPhotoSide, core::mmToPt(kDefaultHeightMm));
 
     m_position = new QComboBox;
     m_position->setObjectName(QStringLiteral("photoPosition"));
-    m_position->addItem(tr("Centre"), static_cast<int>(Qt::AlignCenter));
-    m_position->addItem(tr("Top left"), static_cast<int>(Qt::AlignTop | Qt::AlignLeft));
-    m_position->setToolTip(tr("Top left keeps the rest of the sheet in one piece."));
+    // Every position a preset file or the command line can give, the centre first.
+    for (const QString &key : core::alignmentKeys()) {
+        const Qt::Alignment alignment = *core::alignmentFromKey(key);
+        m_position->addItem(alignmentName(alignment), static_cast<int>(alignment));
+    }
+    m_position->setToolTip(tr("A corner keeps the rest of the sheet in one piece."));
 
     m_form = new QFormLayout(this);
     m_form->addRow(tr("Print size:"), m_size);
@@ -79,9 +78,9 @@ PhotoPanel::PhotoPanel(QWidget *parent)
         connect(box, &LengthSpinBox::pointsChanged, this, &ModePanel::changed);
 }
 
-QString PhotoPanel::key() const
+core::LayoutMode PhotoPanel::mode() const
 {
-    return QStringLiteral("photo");
+    return core::LayoutMode::Photo;
 }
 
 QString PhotoPanel::title() const
@@ -105,7 +104,7 @@ void PhotoPanel::updateSizeControls()
 
 void PhotoPanel::writePreset(core::LayoutPreset &preset) const
 {
-    preset.mode = core::LayoutMode::Photo;
+    preset.mode = mode();
     core::PhotoSettings &spec = preset.photo;
     spec.alignment = Qt::Alignment(m_position->currentData().toInt());
     spec.exactSize = QSizeF(m_width->points(), m_height->points());

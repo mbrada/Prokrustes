@@ -10,6 +10,16 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   copy of every picture they were shown on: switching between photos in the Poster or Photo
   tab with the soft proof on took about 11 MB more each time, up to several gigabytes; the
   copies now share 128 MB and the oldest go first.
+- **The same limits and keys everywhere.** The window, the command line and preset files now
+  take the same range for every setting (core/preset.h): up to 50 columns or rows in a grid,
+  30 on a contact sheet, 50 sheets across or down for a poster, 999 copies, margins up to
+  100 mm, bleed up to 20 mm, backs moved up to 20 mm, and so on. A preset or job file beyond
+  them is refused with the limit named, where the window used to cut the value down without a
+  word and save it so; the command line refuses what it used to take without a limit.
+  `--orientation` and the other keys take any case, as preset files do, `--align` takes all
+  nine positions a preset file can name, and the Photo tab and the caption list show all
+  nine too, so a preset's position is no longer left out. Preset files take "fill" for the
+  copies in any case.
 
 ## 0.5.0 — 2026-12-13
 

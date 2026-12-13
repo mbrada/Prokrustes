@@ -53,16 +53,16 @@ TextPanel::TextPanel(QWidget *parent)
     m_captionText->setClearButtonEnabled(true);
 
     m_position = createCombo(QStringLiteral("captionPosition"));
-    const std::pair<Qt::Alignment, QString> positions[] = {
-        {Qt::AlignBottom | Qt::AlignRight, tr("Bottom right")},
-        {Qt::AlignBottom | Qt::AlignHCenter, tr("Bottom centre")},
-        {Qt::AlignBottom | Qt::AlignLeft, tr("Bottom left")},
-        {Qt::AlignTop | Qt::AlignRight, tr("Top right")},
-        {Qt::AlignTop | Qt::AlignHCenter, tr("Top centre")},
-        {Qt::AlignTop | Qt::AlignLeft, tr("Top left")},
+    // Every position a preset file or the command line can give, the usual ones first.
+    const Qt::Alignment positions[] = {
+        Qt::AlignBottom | Qt::AlignRight,  Qt::AlignBottom | Qt::AlignHCenter,
+        Qt::AlignBottom | Qt::AlignLeft,   Qt::AlignTop | Qt::AlignRight,
+        Qt::AlignTop | Qt::AlignHCenter,   Qt::AlignTop | Qt::AlignLeft,
+        Qt::AlignVCenter | Qt::AlignRight, Qt::AlignCenter,
+        Qt::AlignVCenter | Qt::AlignLeft,
     };
-    for (const auto &[alignment, name] : positions)
-        m_position->addItem(name, core::alignmentKey(alignment));
+    for (const Qt::Alignment alignment : positions)
+        m_position->addItem(alignmentName(alignment), core::alignmentKey(alignment));
     m_position->setToolTip(tr("Where on the photo as it stands upright, also when it is turned "
                               "to fit its cell."));
 
@@ -89,8 +89,8 @@ TextPanel::TextPanel(QWidget *parent)
                                "PROOF or your name, so that a proof cannot pass for the print."));
 
     m_watermarkColour = createCombo(QStringLiteral("watermarkColour"));
-    m_watermarkColour->addItem(tr("White"), core::textInkKey(core::TextInk::White));
-    m_watermarkColour->addItem(tr("Black"), core::textInkKey(core::TextInk::Black));
+    m_watermarkColour->addItem(tr("White"), core::watermarkInkKey(core::TextInk::White));
+    m_watermarkColour->addItem(tr("Black"), core::watermarkInkKey(core::TextInk::Black));
 
     m_opacity = new QSpinBox;
     m_opacity->setObjectName(QStringLiteral("watermarkOpacity"));
@@ -138,7 +138,7 @@ core::TextSettings TextPanel::textSettings() const
     caption.ink = core::textInkFromKey(key(m_captionColour)).value_or(caption.ink);
     core::WatermarkSettings &watermark = text.watermark;
     watermark.text = m_watermark->text().trimmed();
-    watermark.ink = core::textInkFromKey(key(m_watermarkColour)).value_or(watermark.ink);
+    watermark.ink = core::watermarkInkFromKey(key(m_watermarkColour)).value_or(watermark.ink);
     watermark.opacity = m_opacity->value();
     return text;
 }
@@ -149,15 +149,12 @@ void TextPanel::setTextSettings(const core::TextSettings &text)
     restoreComboData(m_caption, core::captionContentKey(caption.content));
     if (caption.content == core::CaptionContent::Text)
         m_captionText->setText(caption.text);
-    // A position the list lacks, such as the middle of the photo, keeps the one shown.
     restoreComboData(m_position, core::alignmentKey(caption.alignment));
     m_size->setValue(caption.fontSize);
     restoreComboData(m_captionColour, core::textInkKey(caption.ink));
     const core::WatermarkSettings &watermark = text.watermark;
     m_watermark->setText(watermark.text);
-    const core::TextInk ink =
-        watermark.ink == core::TextInk::White ? core::TextInk::White : core::TextInk::Black;
-    restoreComboData(m_watermarkColour, core::textInkKey(ink));
+    restoreComboData(m_watermarkColour, core::watermarkInkKey(watermark.ink));
     m_opacity->setValue(watermark.opacity);
 }
 

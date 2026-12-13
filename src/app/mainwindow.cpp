@@ -128,16 +128,6 @@ bool undoesItself(const QWidget *widget, bool undo)
     return undo ? edit->isUndoAvailable() : edit->isRedoAvailable();
 }
 
-LengthSpinBox *createLengthBox(const QString &name, double minimumMm, double maximumMm,
-                               double valueMm)
-{
-    auto *box = new LengthSpinBox;
-    box->setObjectName(name);
-    box->setPointRange(core::mmToPt(minimumMm), core::mmToPt(maximumMm));
-    box->setPoints(core::mmToPt(valueMm));
-    return box;
-}
-
 QString defaultImageDirectory()
 {
     const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
@@ -526,10 +516,10 @@ QWidget *MainWindow::createSettingsPanel()
     m_paper->addItem(tr("Custom size"), kCustomPaper);
     m_paper->setCurrentIndex(m_paper->findData(QStringLiteral("A4")));
 
-    m_paperWidth = createLengthBox(QStringLiteral("paperWidth"), 10.0, 10000.0,
-                                   kDefaultCustomWidthMm);
-    m_paperHeight = createLengthBox(QStringLiteral("paperHeight"), 10.0, 10000.0,
-                                    kDefaultCustomHeightMm);
+    m_paperWidth = createLengthBox(QStringLiteral("paperWidth"), core::kMinPaperSide,
+                                   core::kMaxPaperSide, core::mmToPt(kDefaultCustomWidthMm));
+    m_paperHeight = createLengthBox(QStringLiteral("paperHeight"), core::kMinPaperSide,
+                                    core::kMaxPaperSide, core::mmToPt(kDefaultCustomHeightMm));
 
     m_orientation = new QComboBox;
     m_orientation->setObjectName(QStringLiteral("orientation"));
@@ -541,7 +531,8 @@ QWidget *MainWindow::createSettingsPanel()
     m_orientation->addItem(tr("Portrait"), static_cast<int>(core::OrientationMode::Portrait));
     m_orientation->addItem(tr("Landscape"), static_cast<int>(core::OrientationMode::Landscape));
 
-    m_margin = createLengthBox(QStringLiteral("margin"), 0.0, 100.0, kDefaultMarginMm);
+    m_margin = createLengthBox(QStringLiteral("margin"), 0.0, core::kMaxMargin,
+                               core::mmToPt(kDefaultMarginMm));
     m_margin->setToolTip(tr("Border of each sheet kept free for crop marks and the printer."));
 
     m_printDpi = new QComboBox;
@@ -594,7 +585,7 @@ QWidget *MainWindow::createSettingsPanel()
     updatePrintDpiControls();
 
     // Marks and bleed, also shared.
-    m_bleed = createLengthBox(QStringLiteral("bleed"), 0.0, 20.0, 0.0);
+    m_bleed = createLengthBox(QStringLiteral("bleed"), 0.0, core::kMaxBleed, 0.0);
     m_bleed->setToolTip(tr("How far the picture runs past the cut, so a slightly uneven cut "
                            "leaves no white edge. Print shops usually ask for 3 mm."));
     m_cropMarks = new QCheckBox(tr("Crop marks"));

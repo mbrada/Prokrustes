@@ -23,13 +23,12 @@ class ContactPanel : public ModePanel
 public:
     explicit ContactPanel(QWidget *parent = nullptr);
 
-    QString key() const override;
+    core::LayoutMode mode() const override;
     QString title() const override;
     QString autoOrientationText() const override;
     LayoutResult compute(const LayoutInput &input) const override;
     void writePreset(core::LayoutPreset &preset) const override;
     void readPreset(const core::LayoutPreset &preset) override;
-    bool usesAllImages() const override;
     MarkSupport markSupport() const override;
     QVariantMap settings() const override;
     void setSettings(const QVariantMap &settings) override;

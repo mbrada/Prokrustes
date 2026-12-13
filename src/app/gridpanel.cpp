@@ -44,9 +44,6 @@ constexpr CellSize kCellSizes[] = {
     {"3.5x2in", "3.5 × 2 in (business card)"},
 };
 
-constexpr int kMaxCells = 50;
-constexpr double kMaxBackOffsetMm = 20.0;
-constexpr int kMaxCopies = 999;
 constexpr double kDefaultCellWidthMm = 90.0;
 constexpr double kDefaultCellHeightMm = 130.0;
 
@@ -54,18 +51,8 @@ QSpinBox *createCountBox(const QString &name, int value)
 {
     auto *box = new QSpinBox;
     box->setObjectName(name);
-    box->setRange(1, kMaxCells);
+    box->setRange(1, core::kMaxGridCells);
     box->setValue(value);
-    return box;
-}
-
-LengthSpinBox *createLengthBox(const QString &name, double minimumMm, double maximumMm,
-                               double valueMm)
-{
-    auto *box = new LengthSpinBox;
-    box->setObjectName(name);
-    box->setPointRange(core::mmToPt(minimumMm), core::mmToPt(maximumMm));
-    box->setPoints(core::mmToPt(valueMm));
     return box;
 }
 
@@ -85,12 +72,12 @@ GridPanel::GridPanel(QWidget *parent)
 
     m_columns = createCountBox(QStringLiteral("gridColumns"), 2);
     m_rows = createCountBox(QStringLiteral("gridRows"), 2);
-    m_cellWidth = createLengthBox(QStringLiteral("gridCellWidth"), 5.0, 2000.0,
-                                  kDefaultCellWidthMm);
-    m_cellHeight = createLengthBox(QStringLiteral("gridCellHeight"), 5.0, 2000.0,
-                                   kDefaultCellHeightMm);
-    m_columnGap = createLengthBox(QStringLiteral("gridGap"), 0.0, 100.0, 0.0);
-    m_rowGap = createLengthBox(QStringLiteral("gridRowGap"), 0.0, 100.0, 0.0);
+    m_cellWidth = createLengthBox(QStringLiteral("gridCellWidth"), core::kMinCellSide,
+                                  core::kMaxCellSide, core::mmToPt(kDefaultCellWidthMm));
+    m_cellHeight = createLengthBox(QStringLiteral("gridCellHeight"), core::kMinCellSide,
+                                   core::kMaxCellSide, core::mmToPt(kDefaultCellHeightMm));
+    m_columnGap = createLengthBox(QStringLiteral("gridGap"), 0.0, core::kMaxGridGap, 0.0);
+    m_rowGap = createLengthBox(QStringLiteral("gridRowGap"), 0.0, core::kMaxGridGap, 0.0);
     for (LengthSpinBox *box : {m_columnGap, m_rowGap}) {
         box->setToolTip(tr("Paper between photos. With none, one cut separates two photos; "
                            "with a bleed, a gap needs at least twice the bleed."));
@@ -105,7 +92,7 @@ GridPanel::GridPanel(QWidget *parent)
 
     m_copies = new QSpinBox;
     m_copies->setObjectName(QStringLiteral("gridCopies"));
-    m_copies->setRange(1, kMaxCopies);
+    m_copies->setRange(1, core::kMaxCopies);
     m_copies->setToolTip(tr("How many cells each photo gets: more than one for business "
                             "cards, labels or ID photos."));
     m_fillSheets = new QCheckBox(tr("A sheet of each"));
@@ -145,10 +132,10 @@ GridPanel::GridPanel(QWidget *parent)
                           "as its two-sided printing calls it. Each back lies behind its photo "
                           "and reads upright when the cut piece is turned over sideways, as "
                           "business cards are."));
-    m_backRight = createLengthBox(QStringLiteral("gridBackRight"), -kMaxBackOffsetMm,
-                                  kMaxBackOffsetMm, 0.0);
-    m_backDown = createLengthBox(QStringLiteral("gridBackDown"), -kMaxBackOffsetMm,
-                                 kMaxBackOffsetMm, 0.0);
+    m_backRight = createLengthBox(QStringLiteral("gridBackRight"), -core::kMaxBackOffset,
+                                  core::kMaxBackOffset, 0.0);
+    m_backDown = createLengthBox(QStringLiteral("gridBackDown"), -core::kMaxBackOffset,
+                                 core::kMaxBackOffset, 0.0);
     m_backRight->setToolTip(tr("Moves everything on the backs to the right, as you look at "
                                "the back; a negative length moves it to the left. For a "
                                "printer that prints the second side off."));
@@ -208,9 +195,9 @@ GridPanel::GridPanel(QWidget *parent)
         connect(box, &LengthSpinBox::pointsChanged, this, &ModePanel::changed);
 }
 
-QString GridPanel::key() const
+core::LayoutMode GridPanel::mode() const
 {
-    return QStringLiteral("grid");
+    return core::LayoutMode::Grid;
 }
 
 QString GridPanel::title() const
@@ -221,11 +208,6 @@ QString GridPanel::title() const
 QString GridPanel::autoOrientationText() const
 {
     return tr("Automatic (most photos)");
-}
-
-bool GridPanel::usesAllImages() const
-{
-    return true;
 }
 
 void GridPanel::updateCellControls()
@@ -263,7 +245,7 @@ core::BackSettings GridPanel::backs() const
 
 void GridPanel::writePreset(core::LayoutPreset &preset) const
 {
-    preset.mode = core::LayoutMode::Grid;
+    preset.mode = mode();
     core::GridSettings &grid = preset.grid;
     grid.cells.columnGap = m_columnGap->points();
     grid.cells.rowGap = m_rowGap->points();

@@ -174,6 +174,19 @@ pk_add_cli_test(cli_rejects_mixed_columns grid --columns 2 --rows 2 --mixed WILL
 pk_add_cli_test(cli_rejects_mixed_without_turning grid --cell 10x15cm --mixed --no-rotate
     WILL_FAIL)
 pk_add_cli_test(cli_rejects_no_copies grid --copies 0 WILL_FAIL)
+# The limits are those of the window and of preset files (core/preset.h).
+pk_add_cli_test(cli_rejects_too_many_copies grid --copies 1000
+    EXPECT "--copies needs a whole number from 1 to 999, or fill")
+pk_add_cli_test(cli_rejects_too_many_columns grid --columns 51
+    EXPECT "--columns needs a whole number from 1 to 50")
+pk_add_cli_test(cli_rejects_wide_margin photo --margin 101mm
+    EXPECT "--margin takes a length from 0 to 100 mm")
+pk_add_cli_test(cli_rejects_far_back_offset grid --backs last --back-offset 25mm,0 ${sample}
+    EXPECT "--back-offset takes lengths from -20 to 20 mm")
+# Keys in any case, as in preset files; a photo goes to any of nine positions.
+pk_add_cli_test(cli_photo_keys_any_case photo --orientation Portrait --align Bottom-Right
+                --size 100x150mm
+    EXPECT "150 .+ 100 mm on A4 portrait")
 # Business cards with the last image on every back, the paper turned over on its short edge.
 pk_add_cli_test(cli_grid_backs grid --cell 85x55mm --margin 5mm --copies fill --backs last
                 --flip short-edge --back-offset 0.5mm,-0.3mm ${sample}

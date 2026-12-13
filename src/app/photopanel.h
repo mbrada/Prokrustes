@@ -21,7 +21,7 @@ class PhotoPanel : public ModePanel
 public:
     explicit PhotoPanel(QWidget *parent = nullptr);
 
-    QString key() const override;
+    core::LayoutMode mode() const override;
     QString title() const override;
     QString autoOrientationText() const override;
     LayoutResult compute(const LayoutInput &input) const override;

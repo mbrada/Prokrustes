@@ -107,6 +107,9 @@ class TestPreset : public QObject
 private slots:
     void modeKeys();
     void intentKeys();
+    void otherKeys();
+    void copies();
+    void limits();
     void roundTrips_data();
     void roundTrips();
     void writesReadableJson();
@@ -131,6 +134,80 @@ void TestPreset::modeKeys()
     QVERIFY(!usesAllImages(LayoutMode::Photo));
     QVERIFY(usesAllImages(LayoutMode::Grid));
     QVERIFY(usesAllImages(LayoutMode::Contact));
+}
+
+void TestPreset::otherKeys()
+{
+    QCOMPARE(pk::core::modeKeys(),
+             QStringList({QStringLiteral("poster"), QStringLiteral("photo"),
+                          QStringLiteral("grid"), QStringLiteral("contact")}));
+    QCOMPARE(orientationKeys(), QStringList({QStringLiteral("auto"), QStringLiteral("portrait"),
+                                             QStringLiteral("landscape")}));
+    for (const QString &key : orientationKeys())
+        QCOMPARE(orientationKey(orientationFromKey(key).value()), key);
+    // In any case, as in preset files.
+    QVERIFY(orientationFromKey(u"Portrait") == OrientationMode::Portrait);
+    QVERIFY(!orientationFromKey(u"upright"));
+
+    QCOMPARE(watermarkInkKeys(), QStringList({QStringLiteral("white"), QStringLiteral("black")}));
+    QVERIFY(!watermarkInkFromKey(u"black-on-white"));
+    QCOMPARE(watermarkInk(TextInk::BlackOnPaper), TextInk::Black);
+    QCOMPARE(watermarkInkKey(TextInk::BlackOnPaper), QStringLiteral("black"));
+    QCOMPARE(watermarkInkKey(TextInk::White), QStringLiteral("white"));
+
+    QCOMPARE(backImagesKeys(), QStringList({QStringLiteral("last"), QStringLiteral("pairs")}));
+    QCOMPARE(duplexFlipKeys(),
+             QStringList({QStringLiteral("long-edge"), QStringLiteral("short-edge")}));
+    // Every position of a photo or a caption, the middle of the sheet too.
+    QCOMPARE(alignmentKeys().size(), 9);
+    for (const QString &key : alignmentKeys())
+        QCOMPARE(alignmentKey(alignmentFromKey(key).value()), key);
+}
+
+void TestPreset::copies()
+{
+    QCOMPARE(copiesFromText(u"1"), 1);
+    QCOMPARE(copiesFromText(u" 12 "), 12);
+    QCOMPARE(copiesFromText(u"999"), kMaxCopies);
+    QCOMPARE(copiesFromText(u"fill"), kFillSheet);
+    QCOMPARE(copiesFromText(u"FILL"), kFillSheet);
+    QVERIFY(!copiesFromText(u"0"));
+    QVERIFY(!copiesFromText(u"1000"));
+    QVERIFY(!copiesFromText(u"2.5"));
+    QVERIFY(!copiesFromText(u"many"));
+}
+
+void TestPreset::limits()
+{
+    QVERIFY(withinLimits(0.0, 0.0, kMaxMargin));
+    QVERIFY(withinLimits(kMaxMargin, 0.0, kMaxMargin));
+    // What a conversion between units leaves over the limit is still within it.
+    QVERIFY(withinLimits(kMaxMargin + 1e-9, 0.0, kMaxMargin));
+    QVERIFY(!withinLimits(kMaxMargin + 0.01, 0.0, kMaxMargin));
+    QVERIFY(!withinLimits(-0.01, 0.0, kMaxMargin));
+    // The defaults and the built-in sizes lie within them.
+    const LayoutPreset preset;
+    QVERIFY(withinLimits(preset.margins.left(), 0.0, kMaxMargin));
+    QVERIFY(withinLimits(preset.poster.length, kMinPosterLength, kMaxPosterLength));
+    QVERIFY(preset.grid.cells.columns <= kMaxGridCells);
+    QVERIFY(preset.contact.cells.rows <= kMaxContactCells);
+    QVERIFY(withinLimits(preset.contact.cells.columnGap, 0.0, kMaxContactGap));
+    // A preset at the limits reads back.
+    LayoutPreset limits;
+    limits.mode = LayoutMode::Grid;
+    limits.margins = QMarginsF(kMaxMargin, 0.0, kMaxMargin, 0.0);
+    limits.bleed = kMaxBleed;
+    limits.grid.cells.columns = kMaxGridCells;
+    limits.grid.cells.rows = kMaxGridCells;
+    limits.grid.cells.columnGap = kMaxGridGap;
+    limits.grid.copies = kMaxCopies;
+    limits.grid.backs.images = BackImages::Last;
+    limits.grid.backs.offset = QPointF(-kMaxBackOffset, kMaxBackOffset);
+    QString error;
+    const std::optional<LayoutPreset> read = presetFromJson(presetToJson(limits), &error);
+    QVERIFY2(read, qPrintable(error));
+    QCOMPARE(read->grid.copies, kMaxCopies);
+    QCOMPARE(read->grid.cells.columns, kMaxGridCells);
 }
 
 void TestPreset::intentKeys()
@@ -390,10 +467,11 @@ void TestPreset::readsShortPresets()
     QVERIFY(near(grid->grid.cells.columnGap, mmToPt(10.0)));
     QVERIFY(near(grid->grid.cells.rowGap, mmToPt(10.0)));
     QCOMPARE(grid->grid.copies, 1);
-    // "rowGap" sets the rows apart from "gap"; "fill" asks for a sheet of each.
+    // "rowGap" sets the rows apart from "gap"; "fill" asks for a sheet of each, in any case
+    // as every key.
     const std::optional<LayoutPreset> labels = presetFromJson(
         json(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
-                 "grid": {"gap": "2.54 mm", "rowGap": 0, "copies": "fill"}})"));
+                 "grid": {"gap": "2.54 mm", "rowGap": 0, "copies": "Fill"}})"));
     QVERIFY(labels);
     QVERIFY(near(labels->grid.cells.columnGap, mmToPt(2.54)));
     QCOMPARE(labels->grid.cells.rowGap, 0.0);
@@ -504,13 +582,57 @@ void TestPreset::rejectsBadPresets_data()
     QTest::newRow("columns")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
                           "grid": {"columns": 0}})")
-        << QStringLiteral("Invalid preset: \"grid.columns\" must be a whole number, 1 or "
-                          "more.");
+        << QStringLiteral("Invalid preset: \"grid.columns\" must be a whole number from 1 to "
+                          "50.");
+    // The limits are those of the window and the command line (core/preset.h).
+    QTest::newRow("too many columns")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "contact",
+                          "contact": {"columns": 31}})")
+        << QStringLiteral("Invalid preset: \"contact.columns\" must be a whole number from 1 "
+                          "to 30.");
+    QTest::newRow("too many sheets")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
+                          "poster": {"sizing": "sheets", "columns": 51}})")
+        << QStringLiteral("Invalid preset: \"poster.columns\" must be a whole number from 0 "
+                          "to 50.");
+    QTest::newRow("too many copies")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "grid": {"copies": 1000}})")
+        << QStringLiteral("Invalid preset: \"grid.copies\" must be a whole number from 1 to "
+                          "999, or \"fill\".");
+    QTest::newRow("wide margin")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
+                          "margin": "12 cm"})")
+        << QStringLiteral("Invalid preset: \"margin\" must be a length from 0 mm to 100 mm.");
+    QTest::newRow("wide bleed")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
+                          "bleed": 25})")
+        << QStringLiteral("Invalid preset: \"bleed\" must be a length from 0 mm to 20 mm.");
+    QTest::newRow("wide gap")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "contact",
+                          "contact": {"gap": "60 mm"}})")
+        << QStringLiteral("Invalid preset: \"contact.gap\" must be a length from 0 mm to "
+                          "50 mm.");
+    QTest::newRow("far back offset")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "grid": {"backs": {"images": "last", "down": "-21 mm"}}})")
+        << QStringLiteral("Invalid preset: \"grid.backs.down\" must be a length from -20 mm "
+                          "to 20 mm.");
+    QTest::newRow("huge paper")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
+                          "paper": "20000 x 500 mm"})")
+        << QStringLiteral("Invalid preset: \"paper\" must be a size with sides from 10 mm to "
+                          "10000 mm.");
+    QTest::newRow("tiny cell")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "grid": {"cells": "size", "cell": "4 x 10 mm"}})")
+        << QStringLiteral("Invalid preset: \"grid.cell\" must be a size with sides from 5 mm "
+                          "to 2000 mm.");
     QTest::newRow("no copies")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
                           "grid": {"copies": 0}})")
         << QStringLiteral("Invalid preset: \"grid.copies\" must be a whole number from 1 to "
-                          "10000, or \"fill\".");
+                          "999, or \"fill\".");
     QTest::newRow("backs")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
                           "grid": {"backs": {"images": "first"}}})")
@@ -530,12 +652,12 @@ void TestPreset::rejectsBadPresets_data()
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
                           "grid": {"copies": "sheet"}})")
         << QStringLiteral("Invalid preset: \"grid.copies\" must be a whole number from 1 to "
-                          "10000, or \"fill\".");
+                          "999, or \"fill\".");
     QTest::newRow("fraction")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "poster": {"rows": 1.5}})")
-        << QStringLiteral("Invalid preset: \"poster.rows\" must be a whole number, 0 or "
-                          "more.");
+        << QStringLiteral("Invalid preset: \"poster.rows\" must be a whole number from 0 to "
+                          "50.");
     QTest::newRow("dpi too low")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "poster",
                           "dpi": 20})")
