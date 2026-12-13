@@ -634,8 +634,21 @@ void TestRender::drawsFields()
     page = renderSheet(sheet, solidImage(Qt::white));
     ink = inkBounds(page);
     QVERIFY(box(field).adjusted(-0.5, -0.5, 0.5, 0.5).contains(ink));
-    QVERIFY(ink.right() > box(field).right() - 2.0);
     QVERIFY(ink.height() > shrunk);
+    // In a box three times as wide the same text starts where it did and runs past the
+    // narrow box's edge. (Where the narrow box cuts it depends on the font: its edge may fall
+    // between two letters.)
+    core::PictureText wide = field;
+    wide.size.setWidth(3.0 * field.size.width());
+    wide.centre.rx() += field.size.width();
+    sheet.texts = {wide};
+    const QRectF wideInk = inkBounds(renderSheet(sheet, solidImage(Qt::white)));
+    QVERIFY2(std::abs(wideInk.left() - ink.left()) < 1.0
+                 && wideInk.right() > box(field).right() + 20.0,
+             qPrintable(QStringLiteral("%1 %2, wide %3 %4, box right %5")
+                            .arg(ink.left()).arg(ink.right())
+                            .arg(wideInk.left()).arg(wideInk.right())
+                            .arg(box(field).right())));
 
     // Words wrap onto lines of their own, and shrink only as far as they must.
     field.text = QStringLiteral("MMM MMM MMM");
