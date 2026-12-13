@@ -151,6 +151,14 @@
         <translation>%1 listy</translation>
     </message>
     <message>
+        <source>1 row of data</source>
+        <translation>1 řádku dat</translation>
+    </message>
+    <message>
+        <source>%1 rows of data</source>
+        <translation>%1 řádků dat</translation>
+    </message>
+    <message>
         <source>1 image</source>
         <translation>1 obrázku</translation>
     </message>
@@ -469,6 +477,197 @@ Strany s jiným tvarem než první se vytisknou menší, s papírem vedle sebe: 
     </message>
 </context>
 <context>
+    <name>pk::app::FieldsPanel</name>
+    <message>
+        <source>Variable data</source>
+        <translation>Proměnná data</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Žádný</translation>
+    </message>
+    <message>
+        <source>A CSV file whose rows are the pieces: a card of the grid or a sheet of the photo for each row, in place of the copies. Its first row names the columns, which fields show as {Name}.</source>
+        <translation>Soubor CSV, jehož řádky jsou jednotlivé kusy: pro každý řádek kartička mřížky nebo list fotky, místo kopií. Jeho první řádek pojmenovává sloupce, které pole ukazují jako {Jméno}.</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Vybrat…</translation>
+    </message>
+    <message>
+        <source>No data file</source>
+        <translation>Bez datového souboru</translation>
+    </message>
+    <message>
+        <source>A column naming each row&apos;s picture, a file next to the data file or in a folder beside it, such as a guest&apos;s photo on a badge. Rows without one show the image of the list.</source>
+        <translation>Sloupec s obrázkem každého řádku, souborem vedle datového souboru nebo ve složce vedle něj, třeba fotkou hosta na jmenovce. Řádky bez něj ukazují obrázek ze seznamu.</translation>
+    </message>
+    <message>
+        <source>from </source>
+        <translation>od </translation>
+    </message>
+    <message>
+        <source>step </source>
+        <translation>krok </translation>
+    </message>
+    <message>
+        <source>digits </source>
+        <translation>číslic </translation>
+    </message>
+    <message>
+        <source>any digits</source>
+        <translation>libovolně číslic</translation>
+    </message>
+    <message>
+        <source>The number {n} in a field: the first piece gets the first number, each next one a step more, with zeros in front up to the digits, as 007. {n:000} gives the zeros in the field itself.</source>
+        <translation>Číslo {n} v poli: první kus dostane první číslo, každý další o krok víc, s nulami na začátku do zadaného počtu číslic, třeba 007. {n:000} určí nuly přímo v poli.</translation>
+    </message>
+    <message>
+        <source>Text on every piece. Drag a field in the preview to move it, or its edges and corners to resize it.</source>
+        <translation>Text na každém kusu. Pole přesunete tažením v náhledu, velikost změníte tažením jeho okrajů a rohů.</translation>
+    </message>
+    <message>
+        <source>Add Field</source>
+        <translation>Přidat pole</translation>
+    </message>
+    <message>
+        <source>Remove Field</source>
+        <translation>Odebrat pole</translation>
+    </message>
+    <message>
+        <source>Text, such as No. {n} or {Name}</source>
+        <translation>Text, třeba Č. {n} nebo {Jméno}</translation>
+    </message>
+    <message>
+        <source>{n} is the piece&apos;s number, {n:000} the number with zeros in front, {Name} the value of the data file&apos;s column Name; {{ and }} write braces.</source>
+        <translation>{n} je číslo kusu, {n:000} číslo s nulami na začátku, {Jméno} hodnota sloupce Jméno datového souboru; {{ a }} napíšou složené závorky.</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Vložit</translation>
+    </message>
+    <message>
+        <source>Insert the number or a column of the data file</source>
+        <translation>Vloží číslo nebo sloupec datového souboru</translation>
+    </message>
+    <message>
+        <source>From the left and top edges of the piece as it stands upright, also when it is turned to fit its cell.</source>
+        <translation>Od levého a horního okraje kusu v jeho správné poloze, i když se otočí, aby se vešel do políčka.</translation>
+    </message>
+    <message>
+        <source>Width and height of the field&apos;s box.</source>
+        <translation>Šířka a výška rámečku pole.</translation>
+    </message>
+    <message>
+        <source>Any font of this computer; the PDF carries it. A computer without the font prints a job or preset with a default one.</source>
+        <translation>Libovolné písmo tohoto počítače; PDF ho nese v sobě. Počítač bez tohoto písma vytiskne úlohu nebo předvolbu výchozím písmem.</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Tučně</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>Kurzíva</translation>
+    </message>
+    <message>
+        <source>A PDF for a press prints black in black ink alone and converts other colours with the CMYK profile.</source>
+        <translation>PDF pro tiskový stroj tiskne černou jen černou barvou a ostatní barvy převede profilem CMYK.</translation>
+    </message>
+    <message>
+        <source>Shrink to fit</source>
+        <translation>Zmenšit, aby se vešel</translation>
+    </message>
+    <message>
+        <source>Wrap, then shrink</source>
+        <translation>Zalomit, pak zmenšit</translation>
+    </message>
+    <message>
+        <source>Cut off</source>
+        <translation>Oříznout</translation>
+    </message>
+    <message>
+        <source>What becomes of text too long for its box: it gets smaller, its words wrap onto more lines first, or it keeps its size and is cut off at the box.</source>
+        <translation>Co se stane s textem příliš dlouhým pro svůj rámeček: zmenší se, nejdřív se jeho slova zalomí na více řádků, nebo si nechá velikost a na okraji rámečku se ořízne.</translation>
+    </message>
+    <message>
+        <source>Data file:</source>
+        <translation>Datový soubor:</translation>
+    </message>
+    <message>
+        <source>Picture column:</source>
+        <translation>Sloupec obrázků:</translation>
+    </message>
+    <message>
+        <source>Numbering:</source>
+        <translation>Číslování:</translation>
+    </message>
+    <message>
+        <source>Fields:</source>
+        <translation>Pole:</translation>
+    </message>
+    <message>
+        <source>Text:</source>
+        <translation>Text:</translation>
+    </message>
+    <message>
+        <source>Position:</source>
+        <translation>Umístění:</translation>
+    </message>
+    <message>
+        <source>Box:</source>
+        <translation>Rámeček:</translation>
+    </message>
+    <message>
+        <source>Font:</source>
+        <translation>Písmo:</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>Velikost:</translation>
+    </message>
+    <message>
+        <source>Colour:</source>
+        <translation>Barva:</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation>Zarovnání:</translation>
+    </message>
+    <message>
+        <source>Long text:</source>
+        <translation>Dlouhý text:</translation>
+    </message>
+    <message>
+        <source>Number {n}</source>
+        <translation>Číslo {n}</translation>
+    </message>
+    <message>
+        <source>Number with zeros {n:000}</source>
+        <translation>Číslo s nulami {n:000}</translation>
+    </message>
+    <message>
+        <source>Columns of a data file</source>
+        <translation>Sloupce datového souboru</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(prázdné)</translation>
+    </message>
+    <message>
+        <source>Field Colour</source>
+        <translation>Barva pole</translation>
+    </message>
+</context>
+<context>
     <name>pk::app::GridPanel</name>
     <message>
         <source>Columns and rows</source>
@@ -635,10 +834,22 @@ Strany s jiným tvarem než první se vytisknou menší, s papírem vedle sebe: 
 </translation>
     </message>
     <message>
+        <source>1 card from %1</source>
+        <translation>1 kartička z %1</translation>
+    </message>
+    <message>
+        <source>%1 cards from %2</source>
+        <translation>Kartičky z %2: %1</translation>
+    </message>
+    <message>
         <source>
 The last photo has no back: add its back after it.</source>
         <translation>
 Poslední fotka nemá rub: přidejte ho za ni.</translation>
+    </message>
+    <message>
+        <source>Each row of the data file is one card.</source>
+        <translation>Každý řádek datového souboru je jedna kartička.</translation>
     </message>
     <message>
         <source>portrait</source>
@@ -1265,6 +1476,14 @@ při 150 dpi: %5</translation>
         <translation>Přidat obrázky</translation>
     </message>
     <message>
+        <source>Data File</source>
+        <translation>Datový soubor</translation>
+    </message>
+    <message>
+        <source>CSV files (*.csv *.txt);;All files (*)</source>
+        <translation>Soubory CSV (*.csv *.txt);;Všechny soubory (*)</translation>
+    </message>
+    <message>
         <source>Sheets to print: %1</source>
         <translation>Listy k tisku: %1</translation>
     </message>
@@ -1426,6 +1645,58 @@ Soubory, které nelze přečíst: %1; jejich místa zůstanou prázdná.</transl
 Počet fotek bez data pořízení v souboru: %1. Jejich popisky datum vynechají.</translation>
     </message>
     <message>
+        <source>
+The data file cannot be read: %1</source>
+        <translation>
+Datový soubor nelze přečíst: %1</translation>
+    </message>
+    <message>
+        <source>“%1”</source>
+        <translation>„%1“</translation>
+    </message>
+    <message>
+        <source>
+The data file has no column %1, which the fields name.</source>
+        <translation>
+Datový soubor nemá sloupec %1, který pole uvádějí.</translation>
+    </message>
+    <message>
+        <source>
+The data file has no columns %1, which the fields name.</source>
+        <translation>
+Datový soubor nemá sloupce %1, které pole uvádějí.</translation>
+    </message>
+    <message>
+        <source>
+1 picture the data file names cannot be read; its row shows the image instead.</source>
+        <translation>
+1 obrázek uvedený v datovém souboru nelze přečíst; jeho řádek místo něj ukazuje obrázek ze seznamu.</translation>
+    </message>
+    <message>
+        <source>
+%1 pictures the data file names cannot be read; their rows show the image instead.</source>
+        <translation>
+Obrázky uvedené v datovém souboru, které nelze přečíst: %1; jejich řádky místo nich ukazují obrázek ze seznamu.</translation>
+    </message>
+    <message>
+        <source>
+The font “%1” is not on this computer: its fields print in a default font.</source>
+        <translation>
+Písmo „%1“ na tomto počítači není: jeho pole se vytisknou výchozím písmem.</translation>
+    </message>
+    <message>
+        <source>
+Numbered %1.</source>
+        <translation>
+Číslo %1.</translation>
+    </message>
+    <message>
+        <source>
+Numbered %1 to %2.</source>
+        <translation>
+Číslováno od %1 do %2.</translation>
+    </message>
+    <message>
         <source>Top left</source>
         <translation>Vlevo nahoře</translation>
     </message>
@@ -1528,6 +1799,18 @@ Počet fotek bez data pořízení v souboru: %1. Jejich popisky datum vynechají
     <message>
         <source>landscape</source>
         <translation>na šířku</translation>
+    </message>
+    <message>
+        <source>
+1 sheet from %1</source>
+        <translation>
+1 list z %1</translation>
+    </message>
+    <message>
+        <source>
+%1 sheets from %2</source>
+        <translation>
+Listy z %2: %1</translation>
     </message>
     <message>
         <source>
@@ -1775,6 +2058,14 @@ Poslední řada je vysoká jen %1.%2</translation>
         <translation>Složku nelze vytvořit.</translation>
     </message>
     <message>
+        <source>The fields name the column “%1”, which the file does not have.</source>
+        <translation>Pole uvádějí sloupec „%1“, který soubor nemá.</translation>
+    </message>
+    <message>
+        <source>The font “%1” is not on this computer: its fields are printed in a default font.</source>
+        <translation>Písmo „%1“ na tomto počítači není: jeho pole se tisknou výchozím písmem.</translation>
+    </message>
+    <message>
         <source>The image cannot be read.</source>
         <translation>Obrázek nelze přečíst.</translation>
     </message>
@@ -1796,6 +2087,10 @@ Poslední řada je vysoká jen %1.%2</translation>
     <message>
         <source>The job has no preset.</source>
         <translation>Úloha nemá předvolbu.</translation>
+    </message>
+    <message>
+        <source>The job&apos;s data file has no path.</source>
+        <translation>Datový soubor úlohy nemá cestu.</translation>
     </message>
     <message>
         <source>The job lists no images.</source>
@@ -1824,6 +2119,13 @@ Poslední řada je vysoká jen %1.%2</translation>
     <message>
         <source>This is not JSON: %1 at character %2.</source>
         <translation>Toto není platný JSON: %1 na znaku %2.</translation>
+    </message>
+</context>
+<context>
+    <name>pk::batch::JobData</name>
+    <message>
+        <source>Row %1 of %2 names this picture, which cannot be read (%3); the row shows the image of the list instead.</source>
+        <translation>Řádek %1 souboru %2 uvádí tento obrázek, který nelze přečíst (%3); řádek místo něj ukazuje obrázek ze seznamu.</translation>
     </message>
 </context>
 <context>
@@ -1978,6 +2280,25 @@ nebo 100 % místo přizpůsobení stránce.</translation>
     </message>
 </context>
 <context>
+    <name>pk::core::DataTable</name>
+    <message>
+        <source>The file is not UTF-8 text: save it as CSV in UTF-8.</source>
+        <translation>Soubor není text v UTF-8: uložte ho jako CSV v UTF-8.</translation>
+    </message>
+    <message>
+        <source>The file has more than %L1 rows.</source>
+        <translation>Soubor má víc než %L1 řádků.</translation>
+    </message>
+    <message>
+        <source>A quote is not closed: a value that begins with &quot; must end with &quot;.</source>
+        <translation>Uvozovky nejsou uzavřené: hodnota, která začíná znakem &quot;, musí znakem &quot; končit.</translation>
+    </message>
+    <message>
+        <source>The file has no header row naming the columns.</source>
+        <translation>Soubor nemá záhlaví s názvy sloupců.</translation>
+    </message>
+</context>
+<context>
     <name>pk::core::GridPlan</name>
     <message>
         <source>The margins and the bleed leave no room for the grid.</source>
@@ -2049,6 +2370,18 @@ nebo 100 % místo přizpůsobení stránce.</translation>
     <message>
         <source>must be an object</source>
         <translation>musí být objekt</translation>
+    </message>
+    <message>
+        <source>must be a list of objects</source>
+        <translation>musí být seznam objektů</translation>
+    </message>
+    <message>
+        <source>may have at most %1 entries</source>
+        <translation>smí mít nejvýš %1 položek</translation>
+    </message>
+    <message>
+        <source>must be a colour such as &quot;#1d4e89&quot;</source>
+        <translation>musí být barva, třeba &quot;#1d4e89&quot;</translation>
     </message>
     <message>
         <source>must be a length such as &quot;10 mm&quot;</source>
@@ -2153,6 +2486,18 @@ nebo 100 % místo přizpůsobení stránce.</translation>
     <message>
         <source>The image has no size.</source>
         <translation>Obrázek má nulovou velikost.</translation>
+    </message>
+    <message>
+        <source>%1 has no rows.</source>
+        <translation>%1 nemá žádné řádky.</translation>
+    </message>
+    <message>
+        <source>The data</source>
+        <translation>Data</translation>
+    </message>
+    <message>
+        <source>Backs in pairs do not go with data: choose the last image on every back.</source>
+        <translation>Ruby po dvojicích nejdou dohromady s daty: zvolte poslední obrázek na každém rubu.</translation>
     </message>
 </context>
 <context>

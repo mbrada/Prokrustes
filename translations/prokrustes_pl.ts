@@ -151,6 +151,14 @@
         <translation>%1 arkuszach</translation>
     </message>
     <message>
+        <source>1 row of data</source>
+        <translation>1 wiersza danych</translation>
+    </message>
+    <message>
+        <source>%1 rows of data</source>
+        <translation>%1 wierszy danych</translation>
+    </message>
+    <message>
         <source>1 image</source>
         <translation>1 obrazu</translation>
     </message>
@@ -469,6 +477,197 @@ Strony o innym kształcie niż pierwsza drukują się mniejsze, z papierem obok:
     </message>
 </context>
 <context>
+    <name>pk::app::FieldsPanel</name>
+    <message>
+        <source>Variable data</source>
+        <translation>Dane zmienne</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Brak</translation>
+    </message>
+    <message>
+        <source>A CSV file whose rows are the pieces: a card of the grid or a sheet of the photo for each row, in place of the copies. Its first row names the columns, which fields show as {Name}.</source>
+        <translation>Plik CSV, którego wiersze są poszczególnymi egzemplarzami: dla każdego wiersza karta siatki lub arkusz zdjęcia, zamiast kopii. Jego pierwszy wiersz nazywa kolumny, które pola pokazują jako {Imię}.</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Wybierz…</translation>
+    </message>
+    <message>
+        <source>No data file</source>
+        <translation>Bez pliku danych</translation>
+    </message>
+    <message>
+        <source>A column naming each row&apos;s picture, a file next to the data file or in a folder beside it, such as a guest&apos;s photo on a badge. Rows without one show the image of the list.</source>
+        <translation>Kolumna z obrazem każdego wiersza, plikiem obok pliku danych lub w folderze obok niego, np. zdjęciem gościa na identyfikatorze. Wiersze bez niego pokazują obraz z listy.</translation>
+    </message>
+    <message>
+        <source>from </source>
+        <translation>od </translation>
+    </message>
+    <message>
+        <source>step </source>
+        <translation>krok </translation>
+    </message>
+    <message>
+        <source>digits </source>
+        <translation>cyfr </translation>
+    </message>
+    <message>
+        <source>any digits</source>
+        <translation>dowolnie cyfr</translation>
+    </message>
+    <message>
+        <source>The number {n} in a field: the first piece gets the first number, each next one a step more, with zeros in front up to the digits, as 007. {n:000} gives the zeros in the field itself.</source>
+        <translation>Numer {n} w polu: pierwszy egzemplarz dostaje pierwszy numer, każdy następny o krok więcej, z zerami na początku do podanej liczby cyfr, np. 007. {n:000} określa zera w samym polu.</translation>
+    </message>
+    <message>
+        <source>Text on every piece. Drag a field in the preview to move it, or its edges and corners to resize it.</source>
+        <translation>Tekst na każdym egzemplarzu. Przeciągnij pole na podglądzie, aby je przesunąć, albo jego krawędzie i rogi, aby zmienić rozmiar.</translation>
+    </message>
+    <message>
+        <source>Add Field</source>
+        <translation>Dodaj pole</translation>
+    </message>
+    <message>
+        <source>Remove Field</source>
+        <translation>Usuń pole</translation>
+    </message>
+    <message>
+        <source>Text, such as No. {n} or {Name}</source>
+        <translation>Tekst, np. Nr {n} lub {Imię}</translation>
+    </message>
+    <message>
+        <source>{n} is the piece&apos;s number, {n:000} the number with zeros in front, {Name} the value of the data file&apos;s column Name; {{ and }} write braces.</source>
+        <translation>{n} to numer egzemplarza, {n:000} numer z zerami na początku, {Imię} wartość kolumny Imię pliku danych; {{ i }} wpisują nawiasy klamrowe.</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Wstaw</translation>
+    </message>
+    <message>
+        <source>Insert the number or a column of the data file</source>
+        <translation>Wstawia numer lub kolumnę pliku danych</translation>
+    </message>
+    <message>
+        <source>From the left and top edges of the piece as it stands upright, also when it is turned to fit its cell.</source>
+        <translation>Od lewej i górnej krawędzi egzemplarza we właściwym położeniu, także gdy obraca się, aby zmieścić się w komórce.</translation>
+    </message>
+    <message>
+        <source>Width and height of the field&apos;s box.</source>
+        <translation>Szerokość i wysokość ramki pola.</translation>
+    </message>
+    <message>
+        <source>Any font of this computer; the PDF carries it. A computer without the font prints a job or preset with a default one.</source>
+        <translation>Dowolna czcionka tego komputera; PDF zawiera ją w sobie. Komputer bez tej czcionki wydrukuje zadanie lub ustawienie predefiniowane czcionką domyślną.</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Pogrubienie</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>Kursywa</translation>
+    </message>
+    <message>
+        <source>A PDF for a press prints black in black ink alone and converts other colours with the CMYK profile.</source>
+        <translation>PDF dla maszyny drukarskiej drukuje czerń samą czarną farbą, a pozostałe kolory przelicza profilem CMYK.</translation>
+    </message>
+    <message>
+        <source>Shrink to fit</source>
+        <translation>Zmniejsz, aby się zmieścił</translation>
+    </message>
+    <message>
+        <source>Wrap, then shrink</source>
+        <translation>Zawiń, potem zmniejsz</translation>
+    </message>
+    <message>
+        <source>Cut off</source>
+        <translation>Przytnij</translation>
+    </message>
+    <message>
+        <source>What becomes of text too long for its box: it gets smaller, its words wrap onto more lines first, or it keeps its size and is cut off at the box.</source>
+        <translation>Co dzieje się z tekstem za długim dla swojej ramki: zmniejsza się, najpierw jego słowa zawijają się na więcej wierszy, albo zachowuje rozmiar i jest przycinany na krawędzi ramki.</translation>
+    </message>
+    <message>
+        <source>Data file:</source>
+        <translation>Plik danych:</translation>
+    </message>
+    <message>
+        <source>Picture column:</source>
+        <translation>Kolumna obrazów:</translation>
+    </message>
+    <message>
+        <source>Numbering:</source>
+        <translation>Numeracja:</translation>
+    </message>
+    <message>
+        <source>Fields:</source>
+        <translation>Pola:</translation>
+    </message>
+    <message>
+        <source>Text:</source>
+        <translation>Tekst:</translation>
+    </message>
+    <message>
+        <source>Position:</source>
+        <translation>Położenie:</translation>
+    </message>
+    <message>
+        <source>Box:</source>
+        <translation>Ramka:</translation>
+    </message>
+    <message>
+        <source>Font:</source>
+        <translation>Czcionka:</translation>
+    </message>
+    <message>
+        <source>Size:</source>
+        <translation>Rozmiar:</translation>
+    </message>
+    <message>
+        <source>Colour:</source>
+        <translation>Kolor:</translation>
+    </message>
+    <message>
+        <source>Alignment:</source>
+        <translation>Wyrównanie:</translation>
+    </message>
+    <message>
+        <source>Long text:</source>
+        <translation>Długi tekst:</translation>
+    </message>
+    <message>
+        <source>Number {n}</source>
+        <translation>Numer {n}</translation>
+    </message>
+    <message>
+        <source>Number with zeros {n:000}</source>
+        <translation>Numer z zerami {n:000}</translation>
+    </message>
+    <message>
+        <source>Columns of a data file</source>
+        <translation>Kolumny pliku danych</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Tekst</translation>
+    </message>
+    <message>
+        <source>(empty)</source>
+        <translation>(puste)</translation>
+    </message>
+    <message>
+        <source>Field Colour</source>
+        <translation>Kolor pola</translation>
+    </message>
+</context>
+<context>
     <name>pk::app::GridPanel</name>
     <message>
         <source>Columns and rows</source>
@@ -635,10 +834,22 @@ Strony o innym kształcie niż pierwsza drukują się mniejsze, z papierem obok:
 </translation>
     </message>
     <message>
+        <source>1 card from %1</source>
+        <translation>1 karta z %1</translation>
+    </message>
+    <message>
+        <source>%1 cards from %2</source>
+        <translation>Karty z %2: %1</translation>
+    </message>
+    <message>
         <source>
 The last photo has no back: add its back after it.</source>
         <translation>
 Ostatnie zdjęcie nie ma rewersu: dodaj jego rewers za nim.</translation>
+    </message>
+    <message>
+        <source>Each row of the data file is one card.</source>
+        <translation>Każdy wiersz pliku danych to jedna karta.</translation>
     </message>
     <message>
         <source>portrait</source>
@@ -1265,6 +1476,14 @@ przy 150 dpi: %5</translation>
         <translation>Dodaj obrazy</translation>
     </message>
     <message>
+        <source>Data File</source>
+        <translation>Plik danych</translation>
+    </message>
+    <message>
+        <source>CSV files (*.csv *.txt);;All files (*)</source>
+        <translation>Pliki CSV (*.csv *.txt);;Wszystkie pliki (*)</translation>
+    </message>
+    <message>
         <source>Sheets to print: %1</source>
         <translation>Arkusze do druku: %1</translation>
     </message>
@@ -1426,6 +1645,58 @@ Nie można odczytać %1 plików; ich miejsca pozostają puste.</translation>
 Liczba zdjęć bez daty wykonania w pliku: %1. Ich podpisy pomijają datę.</translation>
     </message>
     <message>
+        <source>
+The data file cannot be read: %1</source>
+        <translation>
+Nie można odczytać pliku danych: %1</translation>
+    </message>
+    <message>
+        <source>“%1”</source>
+        <translation>„%1”</translation>
+    </message>
+    <message>
+        <source>
+The data file has no column %1, which the fields name.</source>
+        <translation>
+Plik danych nie ma kolumny %1, którą podają pola.</translation>
+    </message>
+    <message>
+        <source>
+The data file has no columns %1, which the fields name.</source>
+        <translation>
+Plik danych nie ma kolumn %1, które podają pola.</translation>
+    </message>
+    <message>
+        <source>
+1 picture the data file names cannot be read; its row shows the image instead.</source>
+        <translation>
+Nie można odczytać 1 obrazu podanego w pliku danych; jego wiersz pokazuje zamiast niego obraz z listy.</translation>
+    </message>
+    <message>
+        <source>
+%1 pictures the data file names cannot be read; their rows show the image instead.</source>
+        <translation>
+Obrazy podane w pliku danych, których nie można odczytać: %1; ich wiersze pokazują zamiast nich obraz z listy.</translation>
+    </message>
+    <message>
+        <source>
+The font “%1” is not on this computer: its fields print in a default font.</source>
+        <translation>
+Czcionki „%1” nie ma na tym komputerze: jej pola zostaną wydrukowane czcionką domyślną.</translation>
+    </message>
+    <message>
+        <source>
+Numbered %1.</source>
+        <translation>
+Numer %1.</translation>
+    </message>
+    <message>
+        <source>
+Numbered %1 to %2.</source>
+        <translation>
+Numeracja od %1 do %2.</translation>
+    </message>
+    <message>
         <source>Top left</source>
         <translation>Lewy górny róg</translation>
     </message>
@@ -1528,6 +1799,18 @@ Liczba zdjęć bez daty wykonania w pliku: %1. Ich podpisy pomijają datę.</tra
     <message>
         <source>landscape</source>
         <translation>poziomym</translation>
+    </message>
+    <message>
+        <source>
+1 sheet from %1</source>
+        <translation>
+1 arkusz z %1</translation>
+    </message>
+    <message>
+        <source>
+%1 sheets from %2</source>
+        <translation>
+Arkusze z %2: %1</translation>
     </message>
     <message>
         <source>
@@ -1775,6 +2058,14 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
         <translation>Nie można utworzyć folderu.</translation>
     </message>
     <message>
+        <source>The fields name the column “%1”, which the file does not have.</source>
+        <translation>Pola podają kolumnę „%1”, której plik nie ma.</translation>
+    </message>
+    <message>
+        <source>The font “%1” is not on this computer: its fields are printed in a default font.</source>
+        <translation>Czcionki „%1” nie ma na tym komputerze: jej pola są drukowane czcionką domyślną.</translation>
+    </message>
+    <message>
         <source>The image cannot be read.</source>
         <translation>Nie można odczytać obrazu.</translation>
     </message>
@@ -1796,6 +2087,10 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     <message>
         <source>The job has no preset.</source>
         <translation>Zadanie nie zawiera ustawienia predefiniowanego.</translation>
+    </message>
+    <message>
+        <source>The job&apos;s data file has no path.</source>
+        <translation>Plik danych zadania nie ma ścieżki.</translation>
     </message>
     <message>
         <source>The job lists no images.</source>
@@ -1824,6 +2119,13 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     <message>
         <source>This is not JSON: %1 at character %2.</source>
         <translation>To nie jest poprawny JSON: %1 (znak %2).</translation>
+    </message>
+</context>
+<context>
+    <name>pk::batch::JobData</name>
+    <message>
+        <source>Row %1 of %2 names this picture, which cannot be read (%3); the row shows the image of the list instead.</source>
+        <translation>Wiersz %1 pliku %2 podaje ten obraz, którego nie można odczytać (%3); wiersz pokazuje zamiast niego obraz z listy.</translation>
     </message>
 </context>
 <context>
@@ -1978,6 +2280,25 @@ lub 100 % zamiast dopasowania do strony.</translation>
     </message>
 </context>
 <context>
+    <name>pk::core::DataTable</name>
+    <message>
+        <source>The file is not UTF-8 text: save it as CSV in UTF-8.</source>
+        <translation>Plik nie jest tekstem w UTF-8: zapisz go jako CSV w UTF-8.</translation>
+    </message>
+    <message>
+        <source>The file has more than %L1 rows.</source>
+        <translation>Plik ma więcej niż %L1 wierszy.</translation>
+    </message>
+    <message>
+        <source>A quote is not closed: a value that begins with &quot; must end with &quot;.</source>
+        <translation>Cudzysłów nie jest zamknięty: wartość zaczynająca się od &quot; musi kończyć się na &quot;.</translation>
+    </message>
+    <message>
+        <source>The file has no header row naming the columns.</source>
+        <translation>Plik nie ma wiersza nagłówka z nazwami kolumn.</translation>
+    </message>
+</context>
+<context>
     <name>pk::core::GridPlan</name>
     <message>
         <source>The margins and the bleed leave no room for the grid.</source>
@@ -2049,6 +2370,18 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>must be an object</source>
         <translation>musi być obiektem</translation>
+    </message>
+    <message>
+        <source>must be a list of objects</source>
+        <translation>musi być listą obiektów</translation>
+    </message>
+    <message>
+        <source>may have at most %1 entries</source>
+        <translation>może mieć najwyżej %1 pozycji</translation>
+    </message>
+    <message>
+        <source>must be a colour such as &quot;#1d4e89&quot;</source>
+        <translation>musi być kolorem, np. &quot;#1d4e89&quot;</translation>
     </message>
     <message>
         <source>must be a length such as &quot;10 mm&quot;</source>
@@ -2153,6 +2486,18 @@ lub 100 % zamiast dopasowania do strony.</translation>
     <message>
         <source>The image has no size.</source>
         <translation>Obraz ma zerowy rozmiar.</translation>
+    </message>
+    <message>
+        <source>%1 has no rows.</source>
+        <translation>%1 nie ma wierszy.</translation>
+    </message>
+    <message>
+        <source>The data</source>
+        <translation>Dane</translation>
+    </message>
+    <message>
+        <source>Backs in pairs do not go with data: choose the last image on every back.</source>
+        <translation>Rewersy parami nie pasują do danych: wybierz ostatni obraz na każdym rewersie.</translation>
     </message>
 </context>
 <context>

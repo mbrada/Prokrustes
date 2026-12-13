@@ -46,6 +46,11 @@ Screenshots and an overview are on the website,
   copyright, in a corner or the middle of an edge, upright on the photo even where it is
   turned to fit its cell; and a watermark such as PROOF across every photo, corner to corner,
   half seen through. In a PDF for a press the text is black ink alone.
+- **Variable data** — text fields on every card of a grid or sheet of a photo: numbers such as
+  No. 007 for tickets, and the values of a CSV file for name badges or certificates, a card or
+  a sheet for each of its rows, with a photo of each guest if a column names one. Each field
+  has its own place, size, font, style, colour and alignment, and shrinks, wraps or is cut
+  off when its text is too long; drag it in the preview to move or resize it.
 - **PDF and SVG as sources** — a poster from Canva, Inkscape or any PDF tiled sharp at any
   size, business cards from a PDF that already has its bleed: drawings go into PDFs as
   vectors ([ADR 0005](docs/adr/0005-vector-sources.md)), each page of a PDF is an image of
@@ -190,6 +195,9 @@ prokrustes-cli photo photo.jpg --caption-text "© 2026 Jan Novák" --caption-col
 prokrustes-cli contact shoot/ --watermark PROOF --watermark-opacity 20   # proofs to choose from
 prokrustes-cli booklet zine.pdf --margin 0 --no-marks           # A5 pages on A4, both sides
 prokrustes-cli booklet novel.pdf --binding signatures --paper-thickness 0.1mm  # sewn, 16 pages each
+prokrustes-cli grid badge.png --cell 85x55mm --data guests.csv --fields badges.json  # a badge each
+prokrustes-cli photo diploma.png --fill --margin 0 --data winners.csv --fields certificate
+prokrustes-cli batch --preset badges.json --data guests.csv badge.png -o badges.pdf
 prokrustes-cli poster design.pdf#page=2 --width 120cm   # page 2 of a PDF, sharp at any size
 prokrustes-cli batch --preset labels-63-5x38-1-mm-avery-l7160-herma-4677 label.png -o labels.pdf
 prokrustes-cli contact holidays/ --columns 5 --rows 6                # an overview with captions
@@ -228,7 +236,14 @@ grid: `name`, `date` (the day it was taken, from its EXIF data) or `name-date`, 
 `bottom-left`, `top-right`, `top` or `top-left`), `--caption-size` gives its size in points and
 `--caption-colour` its colour (`white`, `black` or `black-on-white`). `--watermark` writes text
 across every photo, contact sheets too, in `--watermark-colour` (`white` or `black`) at
-`--watermark-opacity` (5 to 100 %, default 30). `batch` takes a preset by its name or key, a
+`--watermark-opacity` (5 to 100 %, default 30). Text fields are made in the window and kept in
+presets: `--fields` takes those of a preset for `grid` and `photo`, `batch` those of its
+preset. In a field `{n}` is the piece's number, `{n:000}` with zeros in front, `{Name}` the
+value of the column Name of the CSV file `--data` names, and `{{` and `}}` are braces; with
+`--data` each row is one card of a grid, in place of `--copies`, or one sheet of a photo.
+The CSV file is UTF-8, with commas, semicolons or tabs and a header row naming the columns;
+a column the preset names as its picture column gives each row its own picture, a file
+relative to the CSV file. `batch` takes a preset by its name or key, a
 preset file, or a job file saved in the window; the window and the command line share the
 saved presets (`PROKRUSTES_PRESETS` points them at another folder). PDFs are RGB unless
 `--cmyk` or `--profile` asks for a CMYK PDF/X-4: `fogra39` (coated paper, the default),

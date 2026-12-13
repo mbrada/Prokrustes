@@ -541,3 +541,43 @@ features.
       one with an annotation.
       The summaries still say "printed at 300 dpi" for drawings, which holds for those
       rendered.
+- [x] **Variable data on cards and sheets** (the user's request, 2026-12-13): numbering and a
+      CSV merge, free text fields, and an editor in the window that drags them in the
+      preview, for grids (a card for each row) and photos (a sheet for each row).
+      Done in `core/datatable` and `core/fields`: `parseCsv()` reads UTF-8 with or without a
+      byte order mark, the separator (comma, semicolon or tab) from the header row, quotes
+      with `""` and line breaks inside them, at most 10 000 rows. `TextField` is a box on
+      the piece standing upright, in points from its top-left corner, with a font family,
+      size, bold, italic, an RGB colour (core has no `QColor`), alignment and `TextFit`
+      (shrink, wrap then shrink, or clip); `Numbering` (start, step, digits) and the picture
+      column make `FieldSettings`, `LayoutPreset::fields`. `fieldText()` expands `{n}`,
+      `{n:000}` and `{Column}` (the exact name, then in any case), `{{` and `}}` for braces;
+      a placeholder of a column the table lacks stays as written, so the misspelling shows,
+      and `missingColumns()` names it. `presetLayout()` takes `PieceData`: with a table each
+      row is one piece, a grid's cell (the copies do not count) or a photo's sheet, showing
+      the row's own picture (after the images given, `images.size() + i`) or the first
+      image; a grid whose backs are the last image keeps it as every row's back, backs in
+      pairs go with no table. Without a table the fields go on every piece, numbered as a
+      grid's copies make them, or for photos from `PieceData::firstPiece`, so batches number
+      their sheets one after another. Fields become `PictureText` (now with a family,
+      italic, a colour and `TextFit`) placed by `pieceToSheet()`, turned with the piece and
+      clipped to its trim; render fits the text, as only it measures, draws black as
+      `SheetColours::ink` and white as the paper, and converts other colours through
+      `SheetColours::convert`, which a CMYK PDF sets to the new
+      `ColourConverter::toCmyk(QColor)`; `missingFontFamilies()` names fonts the computer
+      lacks, which Qt replaces with a default one. `batch/data` reads a data file for a
+      preset: the table and each row's picture, relative to the CSV's folder and read once
+      however many rows name it; a picture that cannot be read leaves its row the image of
+      the list. Presets keep `"fields"`, `"numbering"` and `"pictureColumn"` (limits in
+      `core/preset.h`), job files the data file as `"data"` (version 3, only then), and
+      `BatchSpec::dataPath` makes one document of every row named after the data file;
+      missing columns and pictures are problems of a batch, missing fonts notes. The
+      window's *Variable data* group has the data file, the picture column, the numbering
+      and the list of fields with the chosen one's settings, *Insert* for the number and the
+      columns; `PagePreview` draws the boxes on the first piece of the sheet shown and moves
+      and resizes them with the mouse within the piece, a whole drag one step of the undo
+      history. Each field's settings are settings of their own (`data/field1/x`), so that
+      undo names a step after its control. The command line takes `--data` for grid, photo
+      and batch and `--fields` (a preset's fields, numbering and picture column) for grid and
+      photo, as fields are made in the window and kept in presets; `--copies` does not go
+      with `--data`. Pieces need a picture: blank cards take a white image.

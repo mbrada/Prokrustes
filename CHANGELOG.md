@@ -21,6 +21,22 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   where the blanks go and which pages have another shape than the first. The built-in preset
   "A5 booklet on A4", `prokrustes-cli booklet` with `--binding`, `--sheets-per-signature` and
   `--paper-thickness`, and batches, which make one booklet of all their images.
+- **Variable data: numbers, names and a card for each row.** Grids and photos can print
+  text fields on every card or sheet, in the new *Variable data* group: as many as you
+  like, each with its own place and size on the piece, any font of the computer (the PDF
+  carries it), size, bold, italic, colour, alignment, and what happens to text too long for
+  its box: it shrinks, wraps first, or is cut off. Drag a field in the preview to move it,
+  or its edges and corners to resize it; it turns with a photo turned to fit its cell. A
+  field may show the piece's number, `{n}`, or `{n:000}` with zeros in front, numbered from
+  any start in any step, and the values of a CSV file, `{Name}` for the column Name (`{{`
+  and `}}` write braces). With a data file, each of its rows is one card of the grid,
+  instead of the copies, or one sheet of the photo, such as name badges, tickets or
+  certificates; a column can name each row's picture, such as a guest's photo on a badge.
+  The summary says "24 cards from names.csv on 3 sheets", which numbers the pieces get,
+  and which columns, pictures or fonts are missing. Presets keep the fields and job files
+  the data file; on the command line `--data names.csv` takes a data file for grid, photo
+  and batch, and `--fields` the fields of a preset. In a PDF for a press a field's colour
+  is converted with the CMYK profile, and black stays black ink alone.
 - **Memory of the preview.** The soft proof and the tones of the preview no longer keep a
   copy of every picture they were shown on: switching between photos in the Poster or Photo
   tab with the soft proof on took about 11 MB more each time, up to several gigabytes; the

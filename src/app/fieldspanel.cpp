@@ -27,6 +27,8 @@
 #include <QToolButton>
 
 #include <algorithm>
+#include <initializer_list>
+#include <utility>
 
 namespace pk::app {
 namespace {
