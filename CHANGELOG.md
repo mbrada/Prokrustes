@@ -4,7 +4,11 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
-## Unreleased
+## 0.6.0 — 2026-12-13
+
+Booklets, variable data and sharp drawings: a fifth mode imposes pages for folding and
+binding, grids and photos print numbers, names and a card or sheet for each row of a CSV
+file, and SVG drawings and PDF pages stay vectors in PDFs.
 
 - **Booklets.** A fifth tab, Booklet, makes every image of the list a page of a booklet, in
   order, PDF pages included: two pages to each side of a sheet, each sheet followed by its

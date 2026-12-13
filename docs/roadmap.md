@@ -581,3 +581,8 @@ features.
       and batch and `--fields` (a preset's fields, numbering and picture column) for grid and
       photo, as fields are made in the window and kept in presets; `--copies` does not go
       with `--data`. Pieces need a picture: blank cards take a white image.
+- [x] **Release `v0.6.0`** (the user's request, 2026-12-13): booklets, variable data and
+      vector drawings, with the shared limits, keys, warnings, names and printing of the
+      window, the command line and batches. Version 0.6.0 in CMake, its section in
+      `CHANGELOG.md` and its release in the AppStream metadata; the website's download links
+      point at it.

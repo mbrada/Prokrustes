@@ -60,6 +60,16 @@
 
   <!-- Newest first, in step with CHANGELOG.md. -->
   <releases>
+    <release version="0.6.0" date="2026-12-13">
+      <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.6.0</url>
+      <description>
+        <p>
+          Booklets, variable data and sharp drawings: a fifth mode imposes pages for folding
+          and binding, grids and photos print numbers, names and a card or sheet for each row
+          of a CSV file, and SVG drawings and PDF pages stay vectors in PDFs.
+        </p>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-12-13">
       <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.5.0</url>
       <description>
