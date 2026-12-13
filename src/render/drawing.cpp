@@ -206,22 +206,4 @@ Drawing loadDrawing(const QString &file, int page,
     return loadSvg(file, page, renderSize);
 }
 
-QSize drawingRenderSize(QSizeF natural, QSizeF minimum)
-{
-    if (natural.isEmpty())
-        return {};
-    double scale = 1.0;
-    if (!minimum.isEmpty())
-        scale = std::max(minimum.width() / natural.width(), minimum.height() / natural.height());
-    double width = natural.width() * scale;
-    double height = natural.height() * scale;
-    if (width * height > kMaxDrawingPixels) {
-        const double fit = std::sqrt(kMaxDrawingPixels / (width * height));
-        return QSize(std::max(1, static_cast<int>(std::floor(width * fit))),
-                     std::max(1, static_cast<int>(std::floor(height * fit))));
-    }
-    return QSize(std::max(1, static_cast<int>(std::ceil(width))),
-                 std::max(1, static_cast<int>(std::ceil(height))));
-}
-
 } // namespace pk::render

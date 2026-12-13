@@ -954,6 +954,10 @@ Ostatnie zdjęcie nie ma rewersu: dodaj jego rewers za nim.</translation>
         <translation>Nie można odczytać tego pliku</translation>
     </message>
     <message>
+        <source>Vector, printed at %1 dpi</source>
+        <translation>Wektor, drukowany w %1 dpi</translation>
+    </message>
+    <message>
         <source>Vector, sharp at any size</source>
         <translation>Wektor, ostry w każdym rozmiarze</translation>
     </message>
@@ -1703,6 +1707,10 @@ Numer %1.</translation>
 Numbered %1 to %2.</source>
         <translation>
 Numeracja od %1 do %2.</translation>
+    </message>
+    <message>
+        <source>Vector drawing, sharp at any size</source>
+        <translation>Rysunek wektorowy, ostry w każdym rozmiarze</translation>
     </message>
     <message>
         <source>Top left</source>

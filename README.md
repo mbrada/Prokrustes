@@ -76,9 +76,10 @@ Screenshots and an overview are on the website,
   calibration page to catch printers that scale. Photos are prepared at a print resolution of
   your choice, 300 dpi by default: larger ones are reduced to it, so a PDF stays as small as
   the print allows. Images too small for their print, below 150 dpi or a limit of your
-  choice, are marked in the image list, named in the summary and in batch reports. Export
-  and print all sheets or only some, such as 1-3, 5 or the poster sheet B3 that came out
-  wrong.
+  choice, are marked in the image list, named in the summary and in batch reports; drawings
+  that stay vectors are named so, sharp at any size, and those rendered, as for a CMYK PDF,
+  with the resolution they get. Export and print all sheets or only some, such as 1-3, 5 or
+  the poster sheet B3 that came out wrong.
 - **Cross-platform** — native on Linux and Windows.
 - **In your language** — English, Czech, Polish and Slovak: the system's language, or the one
   chosen in *View › Language*. The command line stays English, so that scripts can read it.
@@ -221,7 +222,9 @@ stands for each of its pages and `file.pdf#page=2` for one; PDF pages and SVG dr
 into the PDF as vectors, so they never print soft (in a CMYK PDF, with tones changed, or for
 an SVG drawing with filters, masks or transparency, they are rendered as large as the print
 resolution needs, up to 256 megapixels), and a page exported with a bleed is cut at its
-TrimBox unless `--crop` says otherwise.
+TrimBox unless `--crop` says otherwise. The summary line says which: `vector, sharp at any
+size`, or `vector, printed at 300 dpi` for a drawing rendered, with a warning when 256
+megapixels leave a large poster below the limit.
 Photos are
 loaded only as large as the print resolution needs: 300 dpi, or what `--dpi` or the preset
 says (50 to 2400); a smaller photo is used as it is. A photo that prints below 150 dpi, or

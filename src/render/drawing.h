@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "core/resolution.h"
+
 #include <QImage>
 #include <QSize>
 #include <QSizeF>
@@ -17,10 +19,11 @@ namespace pk::render {
 // own, so they are rendered as large as the print needs and stay sharp at any size, where
 // the output does not keep them as vectors (render/vectorpicture.h).
 
-// Drawings are rendered at most this large: 256 megapixels, 1 GiB in memory, enough for a
-// poster of 1.8 m² at 300 dpi. A larger print gets a lower resolution. Drawings printed as
-// vectors are not rendered, and have no such limit.
-inline constexpr double kMaxDrawingPixels = 256.0 * 1024 * 1024;
+// Drawings are rendered at most core::kMaxDrawingPixels large, at the size
+// core::drawingRenderSize() gives, which summaries take the resolution of a rendered
+// drawing from. Drawings printed as vectors are not rendered, and have no such limit.
+using core::drawingRenderSize;
+using core::kMaxDrawingPixels;
 
 // Whether this build reads PDF files: that needs Qt PDF (the PK_WITH_QTPDF option).
 bool canReadPdf();
@@ -48,10 +51,5 @@ struct Drawing
 // The file is opened once. Safe to call from any thread.
 Drawing loadDrawing(const QString &file, int page,
                     const std::function<QSize(QSizeF natural)> &renderSize = {});
-
-// The size to render a drawing of `natural` size at so that it is at least `minimum`
-// (in pixels) in both directions, keeping its shape, but at most kMaxDrawingPixels. An
-// empty `minimum` gives the natural size.
-QSize drawingRenderSize(QSizeF natural, QSizeF minimum);
 
 } // namespace pk::render

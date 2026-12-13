@@ -117,10 +117,30 @@ void TestBatch::readsLayoutImages()
     QVERIFY(!image.vector);
     QVERIFY(!image.taken.isValid());
 
-    const core::GridImage drawing =
-        batch::layoutImage(grid, {QFINDTESTDATA("data/vector/drawing.svg"), {}});
+    QVERIFY(!image.keepsVectors);
+    const QString svg = QFINDTESTDATA("data/vector/drawing.svg");
+    const core::GridImage drawing = batch::layoutImage(grid, {svg, {}});
     QVERIFY(drawing.vector);
     QVERIFY(drawing.size.isValid());
+    // Whether the output keeps it as vectors (render::keepsVectors()): an RGB PDF and a
+    // printer do, a CMYK PDF and changed tones render it.
+    QVERIFY(drawing.keepsVectors);
+    QVERIFY(batch::layoutImage(grid, {svg, {}}, nullptr, batch::BatchOutput::Printer).keepsVectors);
+    core::LayoutPreset press = grid;
+    press.colour.cmyk = true;
+    const core::GridImage rendered = batch::layoutImage(press, {svg, {}});
+    QVERIFY(rendered.vector);
+    QVERIFY(!rendered.keepsVectors);
+    core::ImageAdjust toned;
+    toned.tones.gamma = 1.5;
+    QVERIFY(!batch::layoutImage(grid, {svg, toned}).keepsVectors);
+    if (render::canReadPdf()) {
+        // Printers get PDF pages rendered.
+        const QString card = render::pageSource(QFINDTESTDATA("data/vector/cards.pdf"), 1);
+        QCOMPARE(batch::layoutImage(grid, {card, {}}).keepsVectors, render::canWritePageBoxes());
+        QVERIFY(!batch::layoutImage(grid, {card, {}}, nullptr, batch::BatchOutput::Printer)
+                     .keepsVectors);
+    }
 
     const core::GridImage missing =
         batch::layoutImage(grid, {dir.filePath(QStringLiteral("gone.png")), {}}, &error);
@@ -642,6 +662,12 @@ void TestBatch::drawingsNeverPrintSoft()
     QCOMPARE(report.sheets, 1);
     QVERIFY(report.softImages.empty());
     QCOMPARE(fileNames(report.outputs), QStringList{QStringLiteral("drawing-photo.pdf")});
+    // Rendered for a press, it prints at the print resolution, no softer.
+    spec.preset.colour.cmyk = true;
+    report = batch::runBatch(spec);
+    QVERIFY(report.succeeded());
+    QVERIFY(report.softImages.empty());
+    spec.preset.colour.cmyk = false;
 
     // Each page of a PDF its own document, named with the page.
     if (!render::canReadPdf())

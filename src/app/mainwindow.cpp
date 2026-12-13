@@ -704,6 +704,8 @@ QWidget *MainWindow::createSettingsPanel()
         m_pdfColourIndex = m_pdfColour->currentIndex();
         noteSettingsChange();
         updateColourControls();
+        // CMYK PDFs render drawings that RGB ones keep as vectors: the summary says so.
+        updateLayout();
     });
     connect(m_pdfColour, &QComboBox::activated, this, [this] {
         if (m_pdfColour->currentData().toString() == kProfileFile)
@@ -1321,16 +1323,23 @@ LayoutInput MainWindow::currentInput() const
     input.printDpi = printDpi();
     input.minimumDpi = m_minimumDpi->value();
     input.colour = colourSettings();
+    // The summary and the list speak of the PDF: printing lays out again on the printer's
+    // paper, and renders the pages of PDF files.
+    const render::Output output = render::pdfOutput(input.colour);
+    const auto keepsVectors = [output](const ImageEntry &image) {
+        return image.vector && render::keepsVectors(image.vectors, image.adjust.tones, output);
+    };
     if (const ImageEntry *current = m_images->currentEntry(); current && current->isReady()) {
         input.imagePixels = current->pixels;
         input.imageVector = current->vector;
+        input.imageKeepsVectors = keepsVectors(*current);
         input.adjust = current->adjust;
     }
     for (int i = 0; i < m_images->count(); ++i) {
         const ImageEntry *image = m_images->entry(i);
         input.images.push_back({image->isReady() ? image->pixels : QSize(), image->adjust,
-                                render::sourceName(image->path), image->loading,
-                                image->vector, image->taken});
+                                render::sourceName(image->path), image->loading, image->vector,
+                                keepsVectors(*image), image->taken});
     }
     input.current = m_images->currentIndex();
     if (m_images->count() > 0)
@@ -1533,7 +1542,8 @@ QImage MainWindow::proofed(const QImage &image) const
 }
 
 render::PartSource MainWindow::printImages(const core::Layout &layout,
-                                           const render::ImageConversion &convert) const
+                                           const render::ImageConversion &convert,
+                                           render::Output output) const
 {
     const int dpi = printDpi();
     const ImageEntry *current = m_images->currentEntry();
@@ -1545,7 +1555,8 @@ render::PartSource MainWindow::printImages(const core::Layout &layout,
     tones.resize(static_cast<size_t>(paths.size()));
     paths += dataPicturePaths();
     tones.resize(static_cast<size_t>(paths.size()));
-    return render::printImages(paths, layout, dpi, 2, convert, tones);
+    return render::printImages(paths, layout, dpi, 2, convert, tones, render::kWholePictureBytes,
+                               output);
 }
 
 void MainWindow::updateLayout()
@@ -1741,7 +1752,7 @@ void MainWindow::print()
         QMessageBox::warning(this, tr("Print"), error);
         return;
     }
-    sendToPrinter(printer, *layout, printImages(*layout), tr("Print"));
+    sendToPrinter(printer, *layout, printImages(*layout, {}, render::Output::Printer), tr("Print"));
 }
 
 void MainWindow::printCalibrationPage()

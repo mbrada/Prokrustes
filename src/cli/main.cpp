@@ -997,12 +997,16 @@ void noteSheets(const Job &job, const core::Layout &layout)
 }
 
 // "150 dpi", or "450 dpi, printed at 300 dpi" when the image is reduced for the print,
-// or for a drawing "vector, printed at 300 dpi".
+// or for a drawing "vector, sharp at any size" when the PDF keeps it as vectors, otherwise
+// "vector, printed at 300 dpi", what it is rendered at.
 QString dpiText(const Job &job, double dpi)
 {
     const int printDpi = job.preset.printDpi;
+    if (job.image.vector && job.image.keepsVectors)
+        return QStringLiteral("vector, sharp at any size");
     if (job.image.vector)
-        return QStringLiteral("vector, printed at %1 dpi").arg(printDpi);
+        return QStringLiteral("vector, printed at %1 dpi")
+            .arg(dpi > 0.0 ? dpi : double(printDpi), 0, 'f', 0);
     if (std::lround(dpi) > printDpi)
         return QStringLiteral("%1 dpi, printed at %2 dpi").arg(std::lround(dpi)).arg(printDpi);
     return QStringLiteral("%1 dpi").arg(dpi, 0, 'f', 0);
@@ -1099,7 +1103,7 @@ int runPoster(const QCommandLineParser &parser, const Options &options, Job job)
     if (!write(job, layout))
         return 1;
 
-    const double dpi = core::imageResolutions(layout, {job.image}).front();
+    const double dpi = core::imageResolutions(layout, {job.image}, job.preset.printDpi).front();
     out() << QStringLiteral("%1 × %2 mm on %3 %4: %5 × %6 = %7 sheets, %8 -> %9")
                  .arg(core::ptToMm(plan.posterSize.width()), 0, 'f', 0)
                  .arg(core::ptToMm(plan.posterSize.height()), 0, 'f', 0)
@@ -1173,7 +1177,7 @@ int runPhoto(const QCommandLineParser &parser, const Options &options, Job job)
     if (!write(job, layout))
         return 1;
 
-    const double dpi = core::imageResolutions(layout, {job.image}).front();
+    const double dpi = core::imageResolutions(layout, {job.image}, job.preset.printDpi).front();
     // "3 sheets from winners.csv, " for a sheet of each row.
     const QString rows =
         job.data.pieces.hasTable()
@@ -1411,7 +1415,7 @@ int runGrid(const QCommandLineParser &parser, const Options &options, Job job)
     if (!write(job, layout))
         return 1;
 
-    const std::vector<double> dpi = core::imageResolutions(layout, pictures);
+    const std::vector<double> dpi = core::imageResolutions(layout, pictures, job.preset.printDpi);
     const double lowest = core::lowestResolution(dpi);
     const QString sharpness = lowest > 0.0
                                   ? QStringLiteral("%1 dpi or finer").arg(lowest, 0, 'f', 0)
@@ -1544,7 +1548,7 @@ int runBooklet(const QCommandLineParser &parser, const Options &options, Job job
     if (!write(job, layout))
         return 1;
 
-    const std::vector<double> dpi = core::imageResolutions(layout, images);
+    const std::vector<double> dpi = core::imageResolutions(layout, images, job.preset.printDpi);
     const double lowest = core::lowestResolution(dpi);
     const QString sharpness = lowest > 0.0
                                   ? QStringLiteral("%1 dpi or finer").arg(lowest, 0, 'f', 0)

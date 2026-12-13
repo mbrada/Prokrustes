@@ -40,6 +40,39 @@ QSizeF pixelsNeeded(const Placement &placement, double dpi)
     return straightened / straightenScale(straightened, placement.straighten);
 }
 
+std::vector<QSizeF> imagePixelsNeeded(const Layout &layout, size_t count, double dpi)
+{
+    std::vector<QSizeF> needed(count);
+    for (const Sheet &sheet : layout.sheets) {
+        for (const Placement &placement : sheet.placements) {
+            if (placement.image < 0 || static_cast<size_t>(placement.image) >= count
+                || placement.source.isEmpty())
+                continue;
+            QSizeF &largest = needed[static_cast<size_t>(placement.image)];
+            largest = largest.expandedTo(pixelsNeeded(placement, dpi));
+        }
+    }
+    return needed;
+}
+
+QSize drawingRenderSize(QSizeF natural, QSizeF minimum)
+{
+    if (natural.isEmpty())
+        return {};
+    double scale = 1.0;
+    if (!minimum.isEmpty())
+        scale = std::max(minimum.width() / natural.width(), minimum.height() / natural.height());
+    double width = natural.width() * scale;
+    double height = natural.height() * scale;
+    if (width * height > kMaxDrawingPixels) {
+        const double fit = std::sqrt(kMaxDrawingPixels / (width * height));
+        return QSize(std::max(1, static_cast<int>(std::floor(width * fit))),
+                     std::max(1, static_cast<int>(std::floor(height * fit))));
+    }
+    return QSize(std::max(1, static_cast<int>(std::ceil(width))),
+                 std::max(1, static_cast<int>(std::ceil(height))));
+}
+
 std::vector<double> imageResolutions(const Layout &layout, const std::vector<QSizeF> &imageSizes)
 {
     std::vector<double> resolutions(imageSizes.size(), 0.0);
@@ -58,13 +91,30 @@ std::vector<double> imageResolutions(const Layout &layout, const std::vector<QSi
     return resolutions;
 }
 
-std::vector<double> imageResolutions(const Layout &layout, const std::vector<GridImage> &images)
+std::vector<double> imageResolutions(const Layout &layout, const std::vector<GridImage> &images,
+                                     double printDpi)
 {
+    // What printing renders a drawing at: as large as its largest placement needs.
+    const std::vector<QSizeF> needed = imagePixelsNeeded(layout, images.size(), printDpi);
     std::vector<QSizeF> sizes;
     sizes.reserve(images.size());
-    for (const GridImage &image : images)
-        sizes.push_back(image.vector ? QSizeF() : image.size);
-    return imageResolutions(layout, sizes);
+    for (size_t i = 0; i < images.size(); ++i) {
+        const GridImage &image = images[i];
+        if (image.keepsVectors)
+            sizes.emplace_back();
+        else if (image.vector)
+            sizes.emplace_back(needed[i].isEmpty() ? QSize()
+                                                   : drawingRenderSize(image.size, needed[i]));
+        else
+            sizes.push_back(image.size);
+    }
+    std::vector<double> resolutions = imageResolutions(layout, sizes);
+    // Rounding the size up makes no drawing finer than the resolution it is rendered for.
+    for (size_t i = 0; i < images.size(); ++i) {
+        if (images[i].vector && !images[i].keepsVectors)
+            resolutions[i] = std::min(resolutions[i], printDpi);
+    }
+    return resolutions;
 }
 
 double lowestResolution(const std::vector<double> &resolutions)

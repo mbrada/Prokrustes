@@ -38,6 +38,12 @@ hands one out, without pixels, for an SVG drawing or a PDF page when nothing tha
 can take applies (see the fallbacks below). The window, batches and the command line print
 through `printImages()` and `exportPdf()` or `renderLayout()`, so they changed in nothing but
 batches' check for pictures that cannot be read, which now asks `PicturePart::isNull()`.
+Since Phase 8, the rules are one function, `keepsVectors()` (`render/vectoroutput`): it takes
+what the drawing's file allows (`drawingVectors()`), its tones and the output (an RGB or CMYK
+PDF, or a printer). `printImages()` asks it, and so do the summaries of the window, the
+command line and batches, which name a drawing kept as vectors so, sharp at any size, and
+give one that is rendered the resolution it gets (`core::imageResolutions()` with
+`GridImage::keepsVectors`).
 
 **One geometry.** `pictureTransform()` maps the whole drawing, as stored, onto the sheet the
 way raster pictures are drawn: the share `Placement::source` of the straightened drawing

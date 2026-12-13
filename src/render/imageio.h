@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "render/vectoroutput.h"
+
 #include <QDate>
 #include <QImage>
 #include <QRectF>
@@ -57,7 +59,8 @@ struct ImagePreview
     QSize pixelSize;  // size of the full image, EXIF orientation applied; of a drawing,
                       // its natural size (drawing.h), which gives its shape
     QString error;    // set when the file cannot be read as an image
-    bool vector = false; // a drawing: it prints sharp at any size
+    bool vector = false;    // a drawing, sharp at any size where it stays vectors
+    DrawingVectors vectors; // of a drawing, which outputs can keep it as vectors
     int pages = 0;       // the pages of the PDF file it is in; 0 for other files
     QRectF trim; // of a PDF page exported with a bleed, where it is cut (sourceTrim())
     QDate taken; // the day a photo was taken, from its EXIF data (photoTakenOn())

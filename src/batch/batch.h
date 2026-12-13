@@ -35,10 +35,11 @@ inline constexpr char kDefaultNameTemplate[] = "{name}-{mode}.pdf";
 
 // An image as a layout of `preset` sees it, read from its file: its size (invalid, with
 // `error` set, when the file cannot be read), its adjustment, its name, whether it is a
-// drawing and, when the preset's captions show it, the day it was taken. The same for
-// batches and the command line.
+// drawing and whether `output` keeps that as vectors (render::keepsVectors(); a PDF output
+// is in the preset's colours) and, when the preset's captions show it, the day it was
+// taken. The same for batches and the command line.
 core::GridImage layoutImage(const core::LayoutPreset &preset, const BatchImage &image,
-                            QString *error = nullptr);
+                            QString *error = nullptr, BatchOutput output = BatchOutput::PdfFiles);
 
 // The name of the folder the picture at `path` is in: a contact sheet's title, and the name
 // of the files of a layout of several pictures.

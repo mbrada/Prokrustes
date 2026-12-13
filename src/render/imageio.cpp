@@ -253,6 +253,7 @@ ImagePreview loadImagePreview(const QString &path, int maxSide)
         preview.pixelSize = roundedSize(drawing.size);
         preview.thumbnail = drawing.image;
         preview.trim = sourceTrim(path).value_or(QRectF());
+        preview.vectors = drawingVectors(path, drawing.size);
         return preview;
     }
     const QImage image = readScaled(

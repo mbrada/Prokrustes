@@ -12,6 +12,7 @@
 #include "core/layout.h"
 #include "core/preset.h"
 #include "render/sheet_renderer.h"
+#include "render/vectoroutput.h"
 
 #include <QCache>
 #include <QImage>
@@ -230,9 +231,10 @@ private:
     QImage toned(const QImage &image, const core::ImageTones &tones) const;
     QImage proofed(const QImage &image) const;
     // Image files for export and printing, loaded as large as `layout` needs and passed
-    // through `convert`.
+    // through `convert`, drawings as vectors where `output` keeps them.
     render::PartSource printImages(const core::Layout &layout,
-                                   const render::ImageConversion &convert = {}) const;
+                                   const render::ImageConversion &convert = {},
+                                   render::Output output = render::Output::RgbPdf) const;
     // Whether the current mode has what it needs from the image list.
     bool hasImages() const;
 

@@ -36,7 +36,7 @@ std::optional<core::DataTable> readDataTable(const QString &path, QString *error
 }
 
 JobData jobData(const QString &path, std::shared_ptr<const core::DataTable> table,
-                const core::LayoutPreset &preset)
+                const core::LayoutPreset &preset, BatchOutput output)
 {
     JobData data;
     data.pieces.name = QFileInfo(path).fileName();
@@ -65,7 +65,7 @@ JobData jobData(const QString &path, std::shared_ptr<const core::DataTable> tabl
             if (const std::optional<QRectF> trim = render::sourceTrim(picture))
                 image.adjust.crop = *trim;
             QString error;
-            core::GridImage grid = layoutImage(preset, image, &error);
+            core::GridImage grid = layoutImage(preset, image, &error, output);
             int index = -1;
             if (grid.size.isValid()) {
                 index = static_cast<int>(data.pieces.pictures.size());
@@ -86,12 +86,13 @@ JobData jobData(const QString &path, std::shared_ptr<const core::DataTable> tabl
 }
 
 std::optional<JobData> readJobData(const QString &path, const core::LayoutPreset &preset,
-                                   QString *error)
+                                   QString *error, BatchOutput output)
 {
     std::optional<core::DataTable> table = readDataTable(path, error);
     if (!table)
         return std::nullopt;
-    return jobData(path, std::make_shared<const core::DataTable>(std::move(*table)), preset);
+    return jobData(path, std::make_shared<const core::DataTable>(std::move(*table)), preset,
+                   output);
 }
 
 } // namespace pk::batch

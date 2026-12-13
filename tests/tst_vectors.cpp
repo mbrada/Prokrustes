@@ -14,6 +14,7 @@
 #include "render/pdf_pages.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
+#include "render/vectoroutput.h"
 #include "render/vectorpicture.h"
 
 #include <QDir>
@@ -243,6 +244,7 @@ private slots:
     void printersGetSvgAsVectorsAndPdfPagesRendered();
     void tonesAreRendered();
     void cmykStaysRaster();
+    void outputsDecideWhatStaysVectors();
     void missingPdfPageFailsTheExport();
     void batchesKeepVectors();
 
@@ -690,6 +692,72 @@ void TestVectors::cmykStaysRaster()
                 QVERIFY(!pdf.contains("DeviceRGB"));
         }
     }
+}
+
+// keepsVectors() decides for printImages() and for the summaries alike.
+void TestVectors::outputsDecideWhatStaysVectors()
+{
+    using render::Output;
+    const core::ImageTones neutral;
+    core::ImageTones toned;
+    toned.contrast = 10;
+
+    const render::DrawingVectors svg = render::drawingVectors(m_svg);
+    QVERIFY(!svg.pdfPage);
+    QVERIFY(svg.canKeep);
+    QVERIFY(render::keepsVectors(svg, neutral, Output::RgbPdf));
+    QVERIFY(!render::keepsVectors(svg, neutral, Output::CmykPdf));
+    QVERIFY(render::keepsVectors(svg, neutral, Output::Printer));
+    for (const Output output : {Output::RgbPdf, Output::CmykPdf, Output::Printer})
+        QVERIFY(!render::keepsVectors(svg, toned, output));
+    QVERIFY(render::keepsVectors(m_svg, neutral, Output::RgbPdf));
+    QCOMPARE(render::pdfOutput({}), Output::RgbPdf);
+    core::ColourSettings press;
+    press.cmyk = true;
+    QCOMPARE(render::pdfOutput(press), Output::CmykPdf);
+
+    // A drawing that Qt SVG paints through pixels may be kept as far as the output goes,
+    // but not as far as its file goes; a photo never.
+    const QString masked = m_dir.filePath(QStringLiteral("masked.svg"));
+    QVERIFY(writeFile(masked, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"60\" "
+                              "height=\"40\"><mask id=\"m\"><rect width=\"30\" height=\"40\" "
+                              "fill=\"white\"/></mask><rect width=\"60\" height=\"40\" "
+                              "fill=\"#1d4e89\" mask=\"url(#m)\"/></svg>"));
+    QVERIFY(!render::drawingVectors(masked).canKeep);
+    QVERIFY(render::mayKeepVectors(masked, neutral, Output::RgbPdf));
+    QVERIFY(!render::keepsVectors(masked, neutral, Output::RgbPdf));
+    const QString photo = QFINDTESTDATA("data/sample.png");
+    QVERIFY(!render::drawingVectors(photo).canKeep);
+    QVERIFY(!render::mayKeepVectors(photo, neutral, Output::RgbPdf));
+    QVERIFY(!render::drawingVectors(m_dir.filePath(QStringLiteral("missing.svg"))).canKeep);
+
+    // Printers draw SVG drawings as vectors: printImages() hands them out so.
+    const core::Layout layout = testLayout();
+    const core::Placement &first = layout.sheets.front().placements.front();
+    const auto printed = [&](const QString &picture) {
+        return render::printImages({picture}, layout, 300.0, 2, {}, {}, render::kWholePictureBytes,
+                                   Output::Printer)(first);
+    };
+    QVERIFY(printed(m_svg).vector);
+    if (!render::canReadPdf())
+        return;
+
+    // A PDF page goes into RGB PDFs as vectors, where qpdf places it, and nowhere else.
+    const QString page = render::pageSource(m_cards, 2);
+    const render::DrawingVectors pdf = render::drawingVectors(page);
+    QVERIFY(pdf.pdfPage);
+    QCOMPARE(pdf.canKeep, render::canWritePageBoxes());
+    QCOMPARE(render::keepsVectors(pdf, neutral, Output::RgbPdf), render::canWritePageBoxes());
+    QVERIFY(!render::keepsVectors(pdf, neutral, Output::CmykPdf)); // it paints in RGB
+    QVERIFY(!render::keepsVectors(pdf, neutral, Output::Printer));
+    QVERIFY(!render::mayKeepVectors(page, neutral, Output::Printer));
+    const render::PicturePart part = printed(page);
+    QVERIFY(!part.vector);
+    QVERIFY(!part.image.isNull());
+    // The natural size given saves reading the page, and has to be the one qpdf reads.
+    QCOMPARE(render::drawingVectors(page, render::loadDrawing(m_cards, 2).size).canKeep,
+             render::canWritePageBoxes());
+    QVERIFY(!render::drawingVectors(page, QSizeF(100, 100)).canKeep);
 }
 
 void TestVectors::missingPdfPageFailsTheExport()

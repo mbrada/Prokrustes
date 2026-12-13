@@ -213,6 +213,7 @@ void ImageList::addLoaded(const QString &path, const render::ImagePreview &previ
     entry.pixels = preview.pixelSize;
     entry.error = preview.error;
     entry.vector = preview.vector;
+    entry.vectors = preview.vectors;
     entry.trim = preview.trim;
     entry.taken = preview.taken;
     entry.adjust = firstAdjust(entry);
@@ -434,6 +435,7 @@ void ImageList::finishLoading(int id, const render::ImagePreview &preview)
     image->pixels = preview.pixelSize;
     image->error = preview.error;
     image->vector = preview.vector;
+    image->vectors = preview.vectors;
     image->trim = preview.trim;
     image->taken = preview.taken;
     // A PDF exported with a bleed starts cut at its trim, unless it was adjusted meanwhile
@@ -452,12 +454,14 @@ void ImageList::updateItem(int index)
     const ImageEntry *image = entry(index);
     if (!item || !image)
         return;
-    const bool soft = image->isReady() && !image->vector && core::isSoft(image->dpi, m_softLimit);
+    const bool soft = image->isReady() && core::isSoft(image->dpi, m_softLimit);
     QString detail;
     if (image->loading)
         detail = tr("Reading…");
     else if (!image->isReady())
         detail = tr("Cannot read this file");
+    else if (image->vector && image->dpi > 0.0)
+        detail = tr("Vector, printed at %1 dpi").arg(image->dpi, 0, 'f', 0); // rendered
     else if (image->vector)
         detail = tr("Vector, sharp at any size");
     else if (image->dpi > 0.0)

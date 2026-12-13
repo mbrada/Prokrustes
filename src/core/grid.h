@@ -114,9 +114,12 @@ struct GridImage
     QString caption; // under the photo on a contact sheet; empty for its name and size
     QString name;    // the file's name, for captions (core/text.h, contactCaption())
     QDate taken;     // the day it was taken, from its EXIF data; invalid when unknown
-    // A drawing, sharp at any size: its size is its natural size, no pixel count, so it
-    // never prints soft (imageResolutions()) and a contact sheet names it alone.
+    // A drawing: its size is its natural size, no pixel count, so a contact sheet names it
+    // alone, and it prints as large as the print resolution needs (imageResolutions()).
     bool vector = false;
+    // A drawing that the output keeps as vectors (render::keepsVectors()): sharp at any
+    // size, it has no resolution and never prints soft. Other drawings are rendered.
+    bool keepsVectors = false;
 };
 
 // For gridLayout()'s `copies`: as many copies of each image as fill a sheet.

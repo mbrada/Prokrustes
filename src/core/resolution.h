@@ -6,6 +6,7 @@
 #include "core/grid.h"
 #include "core/layout.h"
 
+#include <QSize>
 #include <QSizeF>
 
 #include <vector>
@@ -31,13 +32,31 @@ double placementDpi(const Placement &placement, QSizeF imageSize);
 // `dpi`; it has the shape of the image.
 QSizeF pixelsNeeded(const Placement &placement, double dpi);
 
+// pixelsNeeded() for each of `count` images of `layout`, by the index placements call them:
+// as large as the largest of its placements needs. Empty for an image the layout leaves out.
+std::vector<QSizeF> imagePixelsNeeded(const Layout &layout, size_t count, double dpi);
+
+// Drawings that an output does not keep as vectors are rendered at most this large: 256
+// megapixels, 1 GiB in memory, enough for a poster of 1.8 m² at 300 dpi. A larger print
+// gets a lower resolution.
+inline constexpr double kMaxDrawingPixels = 256.0 * 1024 * 1024;
+
+// The size to render a drawing of `natural` size at so that it is at least `minimum`
+// (in pixels) in both directions, keeping its shape, but at most kMaxDrawingPixels. An
+// empty `minimum` gives the natural size.
+QSize drawingRenderSize(QSizeF natural, QSizeF minimum);
+
 // The lowest resolution, in dpi, each image prints at in `layout`: entry i is for the
 // image that placements call i, whose size as stored (what Placement::source is a share
 // of) is imageSizes[i]. 0 for an image the layout leaves out or whose size is not known.
 std::vector<double> imageResolutions(const Layout &layout, const std::vector<QSizeF> &imageSizes);
-// The same for the images of a layout by their sizes; 0 for drawings (GridImage::vector),
-// which never print soft.
-std::vector<double> imageResolutions(const Layout &layout, const std::vector<GridImage> &images);
+// The same for the images of a layout printed at `printDpi`, the print resolution: a photo
+// by its size; a drawing that the output keeps as vectors (GridImage::keepsVectors) 0, as
+// it never prints soft; another drawing `printDpi`, which it is rendered for, or less where
+// that would take more than kMaxDrawingPixels (drawingRenderSize()), as a poster beyond
+// 1.8 m² at 300 dpi does.
+std::vector<double> imageResolutions(const Layout &layout, const std::vector<GridImage> &images,
+                                     double printDpi);
 
 // The lowest of `resolutions` above 0, as imageResolutions() gives them: what the softest
 // image of a layout prints at. 0 when none has a resolution.

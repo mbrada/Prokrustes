@@ -13,6 +13,7 @@ add_library(prokrustes_render STATIC
     printimages.cpp printimages.h
     sheet_renderer.cpp sheet_renderer.h
     tones.cpp tones.h
+    vectoroutput.cpp vectoroutput.h
     vectorpicture.cpp vectorpicture.h
 )
 add_library(Prokrustes::Render ALIAS prokrustes_render)

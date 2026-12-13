@@ -11,6 +11,7 @@
 #include "render/imageio.h"
 #include "render/printimages.h"
 #include "render/sheet_renderer.h"
+#include "render/vectoroutput.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -90,7 +91,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
         for (int index : document.images) {
             const BatchImage &image = spec.images[static_cast<size_t>(index)];
             QString error;
-            core::GridImage grid = layoutImage(preset, image, &error);
+            core::GridImage grid = layoutImage(preset, image, &error, spec.output);
             if (!grid.size.isValid())
                 report.problems.push_back({image.path, error});
             laidOut[static_cast<size_t>(index)] = grid;
@@ -131,7 +132,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
         for (int index : document.images) {
             const BatchImage &image = spec.images[static_cast<size_t>(index)];
             QString error;
-            const core::GridImage grid = layoutImage(preset, image, &error);
+            const core::GridImage grid = layoutImage(preset, image, &error, spec.output);
             if (!grid.size.isValid()) {
                 report.problems.push_back({image.path, error});
                 continue;
@@ -169,7 +170,7 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
         report.notes.push_back({document.output, note});
     }
     if (core::checksResolution(preset.mode)) {
-        const std::vector<double> dpi = core::imageResolutions(layout, laidOut);
+        const std::vector<double> dpi = core::imageResolutions(layout, laidOut, preset.printDpi);
         const int limit = core::softResolutionLimit(preset.minimumDpi, preset.printDpi);
         for (int index : core::softImages(dpi, limit)) {
             const auto count = static_cast<int>(spec.images.size());
@@ -187,13 +188,19 @@ DocumentLayout layOut(const BatchSpec &spec, const BatchDocument &document, Batc
 } // namespace
 
 core::GridImage layoutImage(const core::LayoutPreset &preset, const BatchImage &image,
-                            QString *error)
+                            QString *error, BatchOutput output)
 {
     core::GridImage grid;
     grid.size = QSizeF(render::readImageSize(image.path, error));
     grid.adjust = image.adjust;
     grid.name = render::sourceName(image.path);
     grid.vector = render::isVectorSource(image.path);
+    if (grid.vector && grid.size.isValid()) {
+        const render::Output target = output == BatchOutput::Printer
+                                          ? render::Output::Printer
+                                          : render::pdfOutput(preset.colour);
+        grid.keepsVectors = render::keepsVectors(image.path, image.adjust.tones, target);
+    }
     if (core::showsDateTaken(preset.mode, preset.text))
         grid.taken = render::photoTakenOn(image.path);
     return grid;
@@ -373,7 +380,7 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
     std::optional<JobData> data;
     if (!spec.dataPath.isEmpty() && core::printsFields(spec.preset.mode)) {
         QString error;
-        data = readJobData(spec.dataPath, spec.preset, &error);
+        data = readJobData(spec.dataPath, spec.preset, &error, spec.output);
         if (!data)
             return failed(spec.dataPath, error);
         for (const QString &column : data->missingColumns) {
@@ -409,7 +416,10 @@ BatchReport runBatch(const BatchSpec &spec, QPagedPaintDevice *printer,
         // Images that turn out unreadable now leave a blank where they go.
         std::set<int> missing;
         const render::PartSource load = render::printImages(
-            paths, layout, spec.preset.printDpi, 1, render::cmykConversion(cmyk), tones);
+            paths, layout, spec.preset.printDpi, 1, render::cmykConversion(cmyk), tones,
+            render::kWholePictureBytes,
+            spec.output == BatchOutput::Printer ? render::Output::Printer
+                                                : render::pdfOutput(spec.preset.colour));
         const render::PartSource images = [&](const core::Placement &placement) {
             render::PicturePart part = load(placement);
             if (part.isNull()) {

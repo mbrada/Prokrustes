@@ -7,10 +7,7 @@
 #include "render/drawing.h"
 #include "render/imageio.h"
 #include "render/imageregion.h"
-#include "render/pdf_pages.h"
 #include "render/tones.h"
-
-#include <QFileInfo>
 
 #include <algorithm>
 #include <cmath>
@@ -75,16 +72,6 @@ struct CachedPart
     double scale = 1.0; // of the part against the picture's own pixels
 };
 
-// Whether a size qpdf gives for a PDF page is the one Qt PDF gives, to the precision Qt
-// PDF reads it with.
-bool sameSize(QSizeF a, QSizeF b)
-{
-    const auto near = [](double x, double y) {
-        return std::abs(x - y) <= std::max(0.01, 1e-4 * std::max(x, y));
-    };
-    return near(a.width(), b.width()) && near(a.height(), b.height());
-}
-
 // What is known of a picture file.
 struct PictureFile
 {
@@ -103,6 +90,7 @@ struct PrintImageCache : std::enable_shared_from_this<PrintImageCache>
     ImageConversion convert;
     std::vector<core::ImageTones> tones; // by index; missing ones change nothing
     qint64 wholeLimit = kWholePictureBytes;
+    Output output = Output::RgbPdf;
 
     std::mutex mutex;
     std::vector<std::optional<PictureFile>> files; // by index, once looked at
@@ -126,27 +114,21 @@ struct PrintImageCache : std::enable_shared_from_this<PrintImageCache>
         return *known;
     }
 
-    // The drawing at `index` as vectors, when the output may keep them: in RGB (no
-    // conversion) and without tones, which only pixels can take; an SVG drawing only when
-    // Qt SVG draws all of it as vectors (svgNeedsPixels()), a PDF page only when qpdf reads
-    // it as Qt PDF does. Null for the drawings rendered as pictures.
+    // The drawing at `index` as vectors, when the output keeps them (keepsVectors()); null
+    // for the drawings rendered as pictures.
     std::shared_ptr<const VectorPicture> vectorPicture(int index)
     {
-        if (convert
-            || (static_cast<size_t>(index) < tones.size()
-                && !tones[static_cast<size_t>(index)].isNeutral()))
-            return nullptr;
-        const SourceFile source = splitSource(paths[index]);
-        const bool pdf = QFileInfo(source.file).suffix().compare(u"pdf", Qt::CaseInsensitive) == 0;
-        const int page = pdf ? std::max(source.page, 1) : 0;
+        const core::ImageTones none;
+        const core::ImageTones &own =
+            static_cast<size_t>(index) < tones.size() ? tones[static_cast<size_t>(index)] : none;
+        const QString &path = paths[index];
+        if (!mayKeepVectors(path, own, output))
+            return nullptr; // whatever its file holds
+        const SourceFile source = splitSource(path);
+        const int page = isPdfPage(path) ? std::max(source.page, 1) : 0;
         const Drawing drawing = loadDrawing(source.file, std::max(page, 1));
-        if (!drawing.isValid() || (!pdf && svgNeedsPixels(source.file)))
+        if (!drawing.isValid() || !keepsVectors(drawingVectors(path, drawing.size), own, output))
             return nullptr;
-        if (pdf) {
-            const std::optional<QSizeF> shown = pdfPageSize(source.file, page);
-            if (!shown || !sameSize(*shown, drawing.size))
-                return nullptr;
-        }
         auto picture = std::make_shared<VectorPicture>();
         picture->file = source.file;
         picture->page = page;
@@ -273,28 +255,21 @@ struct PrintImageCache : std::enable_shared_from_this<PrintImageCache>
 
 } // namespace
 
-PartSource printImages(const QStringList &paths, const core::Layout &layout, double dpi,
-                       int cached, const ImageConversion &convert,
-                       const std::vector<core::ImageTones> &tones, qint64 wholeLimit)
+PartSource printImages(const QStringList &paths, const core::Layout &layout, double dpi, int cached,
+                       const ImageConversion &convert, const std::vector<core::ImageTones> &tones,
+                       qint64 wholeLimit, Output output)
 {
     auto cache = std::make_shared<PrintImageCache>();
     cache->paths = paths;
-    cache->needed.resize(static_cast<size_t>(paths.size()));
+    cache->needed = core::imagePixelsNeeded(layout, static_cast<size_t>(paths.size()), dpi);
     cache->files.resize(static_cast<size_t>(paths.size()));
     cache->dpi = dpi;
     cache->capacity = static_cast<size_t>(std::max(cached, 0));
     cache->convert = convert;
     cache->tones = tones;
     cache->wholeLimit = wholeLimit;
-    for (const core::Sheet &sheet : layout.sheets) {
-        for (const core::Placement &placement : sheet.placements) {
-            if (placement.image < 0 || placement.image >= paths.size()
-                || placement.source.isEmpty())
-                continue;
-            QSizeF &needed = cache->needed[static_cast<size_t>(placement.image)];
-            needed = needed.expandedTo(core::pixelsNeeded(placement, dpi));
-        }
-    }
+    // Pictures converted into CMYK go into a PDF/X-4.
+    cache->output = convert ? Output::CmykPdf : output;
     return [cache](const core::Placement &placement) { return cache->part(placement); };
 }
 

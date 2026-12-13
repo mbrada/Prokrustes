@@ -37,8 +37,11 @@ struct InputImage
     core::ImageAdjust adjust;
     QString name; // the file's name, for captions
     bool loading = false;
-    bool vector = false; // a drawing, sharp at any size
-    QDate taken;         // the day the photo was taken, from its EXIF data; invalid if unknown
+    bool vector = false; // a drawing
+    // A drawing that the PDF keeps as vectors (render::keepsVectors()), sharp at any size;
+    // other drawings are rendered at the print resolution.
+    bool keepsVectors = false;
+    QDate taken; // the day the photo was taken, from its EXIF data; invalid if unknown
 };
 
 // What every mode lays out from: the sheet settings all modes share, and the images.
@@ -50,6 +53,7 @@ struct LayoutInput
     core::OrientationMode orientation = core::OrientationMode::Auto;
     QSize imagePixels; // the current image, as stored, after the EXIF orientation
     bool imageVector = false; // the current image is a drawing
+    bool imageKeepsVectors = false; // and the PDF keeps it as vectors (InputImage::keepsVectors)
     core::ImageAdjust adjust; // of the current image
     std::vector<InputImage> images; // every image of the list, in order
     int current = -1;               // the current image's index in `images`
@@ -182,18 +186,20 @@ signals:
 bool sameSize(QSizeF a, QSizeF b);
 
 // "Image 1600 × 1200 px, 150 dpi", with "printed at 300 dpi" when that is more than the
-// print resolution, and a warning when it prints soft. For a drawing, that it is one.
+// print resolution, and a warning when it prints soft. For a drawing, that it is one, and
+// that it is sharp at any size where the PDF keeps it as vectors, otherwise the resolution
+// it is rendered at.
 QString imageSummary(const LayoutInput &input, double dpi);
 
 // The resolution each image of the list prints at in `layout`, by its index in
 // input.images: every image for a layout of them all (`allImages`), otherwise only the
 // current one, which such a layout calls image 0. 0 for an image the layout leaves out,
-// and for drawings, which never print soft.
+// and for drawings the PDF keeps as vectors, which never print soft.
 std::vector<double> listResolutions(const LayoutInput &input, const core::Layout &layout,
                                     bool allImages);
 
 // The lowest resolution the current image prints at in a layout of it alone; 0 when the
-// layout leaves it out or it is a drawing.
+// layout leaves it out or it is a drawing the PDF keeps as vectors.
 double currentImageDpi(const LayoutInput &input, const core::Layout &layout);
 
 // A line naming the images of a layout of them all that print soft, below the input's

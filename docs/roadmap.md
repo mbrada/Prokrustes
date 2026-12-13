@@ -602,10 +602,31 @@ Proposed on 2026-12-13, when Phase 7 was done; the user chose to go on with the 
 before the Flathub and winget listings. The steps are independent, each built at the same
 time by its own agent.
 
-- [ ] **Summaries name drawings as vectors**: the summaries say "printed at 300 dpi" for
+- [x] **Summaries name drawings as vectors**: the summaries say "printed at 300 dpi" for
       drawings that stay vectors in the output. Say that they are vectors, sharp at any size,
       and keep them out of the lowest resolution and its warning, in the window, on the
       command line and in batch reports; drawings that are rendered keep their resolution.
+      Done: `keepsVectors()` (`render/vectoroutput`) is the one place that decides whether
+      an output, `render::Output` (an RGB or a CMYK PDF, or a printer), keeps a drawing as
+      vectors, from its tones and what its file allows, `DrawingVectors` read by
+      `drawingVectors()` (an SVG drawing that Qt SVG draws wholly as vectors, a PDF page that
+      qpdf reads at Qt PDF's size); `mayKeepVectors()` says it without reading the file.
+      `printImages()` asks it, now told the output, so printers get PDF pages rendered
+      straight away, and so do the summaries. `GridImage::keepsVectors` carries the answer
+      into core: `imageResolutions()` takes the print resolution and gives a drawing kept as
+      vectors none, and one that is rendered the print resolution, or less where
+      `drawingRenderSize()` holds a poster beyond 1.8 m² at 300 dpi to 256 megapixels, which
+      then warns like a soft photo; `drawingRenderSize()` and `kMaxDrawingPixels` moved into
+      core for it, beside `imagePixelsNeeded()`, which `printImages()` shares. The window
+      reads what the file allows with the image (`ImagePreview::vectors`) and decides for the
+      PDF of the Paper group's colour, as printing lays out again on the printer's paper
+      anyway: the summary says "Vector drawing, sharp at any size" or "Vector drawing,
+      printed at 300 dpi", the image list "Vector, printed at 300 dpi" for a rendered drawing,
+      and both follow a change between RGB and CMYK or of the tones. `batch::layoutImage()`
+      and `jobData()` take the `BatchOutput`, so a batch for a printer counts PDF pages as
+      rendered. The command line says "vector, sharp at any size" or "vector, printed at
+      300 dpi", and grids and booklets of drawings for a press "300 dpi or finer" instead of
+      "vector". The rule for CMYK PDFs is still that they render every drawing.
 - [ ] **PDF pages as vectors in CMYK PDFs**: a page whose content paints only with
       DeviceCMYK, DeviceGray, ICC-based and spot colours goes into a PDF/X-4 unchanged, as a
       form XObject, as it does in RGB PDFs. A page with DeviceRGB content is still rendered

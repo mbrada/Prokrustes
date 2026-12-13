@@ -954,6 +954,10 @@ Poslední fotka nemá rub: přidejte ho za ni.</translation>
         <translation>Soubor nelze přečíst</translation>
     </message>
     <message>
+        <source>Vector, printed at %1 dpi</source>
+        <translation>Vektor, tisk při %1 dpi</translation>
+    </message>
+    <message>
         <source>Vector, sharp at any size</source>
         <translation>Vektor, ostrý v každé velikosti</translation>
     </message>
@@ -1703,6 +1707,10 @@ Numbered %1.</source>
 Numbered %1 to %2.</source>
         <translation>
 Číslováno od %1 do %2.</translation>
+    </message>
+    <message>
+        <source>Vector drawing, sharp at any size</source>
+        <translation>Vektorová kresba, ostrá v každé velikosti</translation>
     </message>
     <message>
         <source>Top left</source>

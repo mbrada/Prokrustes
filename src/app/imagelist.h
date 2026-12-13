@@ -34,10 +34,13 @@ struct ImageEntry
     QImage thumbnail; // small, for the list and for previews of many images
     QString error;    // why the file cannot be read
     bool loading = true;
-    bool vector = false; // a drawing: sharp at any size, so dpi does not matter
+    bool vector = false;            // a drawing
+    render::DrawingVectors vectors; // of a drawing, which outputs can keep it as vectors
     bool adjusted = false; // setAdjust() set `adjust`, so reading it changes it no more
     QRectF trim; // the share of a PDF page inside its TrimBox, once read; empty otherwise
-    double dpi = 0.0; // what it prints at in the window's layout; 0 when it does not print
+    // What it prints at in the window's layout; 0 when it does not print, or prints as
+    // vectors
+    double dpi = 0.0;
     bool back = false; // the window's layout prints it on backs
     QDate taken; // the day the photo was taken, from its EXIF data; invalid when unknown
 
@@ -122,8 +125,8 @@ public:
     void setAdjust(int index, const core::ImageAdjust &adjust);
 
     // The resolution each image prints at, by index (0, or no entry, for one that does not
-    // print), and the limit below which it prints soft: the list shows the resolution, and
-    // a warning on the icons of soft images. changed() does not follow.
+    // print or prints as vectors), and the limit below which it prints soft: the list shows
+    // the resolution, and a warning on the icons of soft images. changed() does not follow.
     void setResolutions(const std::vector<double> &dpi, int softLimit);
     // The images, by index, that the window's layout prints on backs: the list says so
     // after their names. changed() does not follow.

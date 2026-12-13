@@ -55,7 +55,6 @@ private slots:
     void sortsNamesNaturally();
     void sourcePathsNamePages();
     void svgPrintsSharpAtAnySize();
-    void drawingRenderSizeHasALimit();
     void pdfPagesAreSources();
     void pdfPagesRenderTurned();
     void pdfTrimBoxIsTheCrop();
@@ -422,19 +421,6 @@ void TestImageIo::svgPrintsSharpAtAnySize()
     QVERIFY(!readImageSize(file.fileName(), &error).isValid());
     QVERIFY(!error.isEmpty());
     QVERIFY(!loadImagePreview(file.fileName(), 100).error.isEmpty());
-}
-
-void TestImageIo::drawingRenderSizeHasALimit()
-{
-    QCOMPARE(drawingRenderSize(QSizeF(100, 50), QSizeF(1000, 100)), QSize(1000, 500));
-    QCOMPARE(drawingRenderSize(QSizeF(100, 50), QSizeF(10, 1)), QSize(10, 5));
-    QCOMPARE(drawingRenderSize(QSizeF(100.4, 50.2), QSizeF()), QSize(101, 51));
-    QCOMPARE(drawingRenderSize(QSizeF(), QSizeF(10, 10)), QSize());
-    // A wall: the most pixels there may be, in its shape.
-    const QSize wall = drawingRenderSize(QSizeF(200, 100), QSizeF(200000, 100000));
-    QVERIFY(double(wall.width()) * wall.height() <= kMaxDrawingPixels);
-    QVERIFY(double(wall.width()) * wall.height() > 0.99 * kMaxDrawingPixels);
-    QCOMPARE(wall.width() / 2, wall.height());
 }
 
 void TestImageIo::pdfPagesAreSources()

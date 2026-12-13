@@ -171,21 +171,29 @@ QString ModePanel::fieldsSummary(const LayoutInput &input, const core::Layout &l
 
 QString imageSummary(const LayoutInput &input, double dpi)
 {
-    if (input.imageVector)
-        return ModePanel::tr("Vector drawing, printed at %1 dpi").arg(input.printDpi);
-    const QSizeF pixels = input.adjustedPixels();
-    // Printing loads a larger image only as large as the print resolution needs.
-    const bool reduced = std::lround(dpi) > input.printDpi;
-    const QString text = (reduced ? ModePanel::tr("Image %1 × %2 px, %3 dpi, printed at %4 dpi")
-                                  : ModePanel::tr("Image %1 × %2 px, %3 dpi"))
-                             .arg(std::lround(pixels.width()))
-                             .arg(std::lround(pixels.height()))
-                             .arg(dpi, 0, 'f', 0);
-    QString note;
+    if (input.imageVector && input.imageKeepsVectors)
+        return ModePanel::tr("Vector drawing, sharp at any size");
+    QString text;
+    if (input.imageVector) {
+        // Rendered for the print resolution, or below it where a poster is too large.
+        text = ModePanel::tr("Vector drawing, printed at %1 dpi")
+                   .arg(dpi > 0.0 ? dpi : double(input.printDpi), 0, 'f', 0);
+    } else {
+        const QSizeF pixels = input.adjustedPixels();
+        // Printing loads a larger image only as large as the print resolution needs.
+        const bool reduced = std::lround(dpi) > input.printDpi;
+        text = (reduced ? ModePanel::tr("Image %1 × %2 px, %3 dpi, printed at %4 dpi")
+                        : ModePanel::tr("Image %1 × %2 px, %3 dpi"))
+                   .arg(std::lround(pixels.width()))
+                   .arg(std::lround(pixels.height()))
+                   .arg(dpi, 0, 'f', 0);
+        if (reduced)
+            text = text.arg(input.printDpi);
+    }
     if (core::isSoft(dpi, input.softLimit()))
-        note = ModePanel::tr("\nLow resolution, below %1 dpi: the print will look soft.")
-                   .arg(input.softLimit());
-    return (reduced ? text.arg(input.printDpi) : text) + note;
+        text += ModePanel::tr("\nLow resolution, below %1 dpi: the print will look soft.")
+                    .arg(input.softLimit());
+    return text;
 }
 
 std::vector<double> listResolutions(const LayoutInput &input, const core::Layout &layout,
@@ -193,7 +201,7 @@ std::vector<double> listResolutions(const LayoutInput &input, const core::Layout
 {
     std::vector<double> resolutions(input.images.size(), 0.0);
     if (allImages) {
-        resolutions = core::imageResolutions(layout, gridImages(input));
+        resolutions = core::imageResolutions(layout, gridImages(input), input.printDpi);
     } else if (input.current >= 0 && static_cast<size_t>(input.current) < resolutions.size()) {
         resolutions[static_cast<size_t>(input.current)] = currentImageDpi(input, layout);
     }
@@ -202,7 +210,7 @@ std::vector<double> listResolutions(const LayoutInput &input, const core::Layout
 
 double currentImageDpi(const LayoutInput &input, const core::Layout &layout)
 {
-    return core::imageResolutions(layout, {currentGridImage(input)}).front();
+    return core::imageResolutions(layout, {currentGridImage(input)}, input.printDpi).front();
 }
 
 QString softImagesNote(const LayoutInput &input, const core::Layout &layout)
@@ -251,15 +259,16 @@ std::vector<core::GridImage> gridImages(const LayoutInput &input)
     std::vector<core::GridImage> images;
     images.reserve(input.images.size());
     for (const InputImage &image : input.images) {
-        images.push_back(
-            {QSizeF(image.pixels), image.adjust, QString(), image.name, image.taken, image.vector});
+        images.push_back({QSizeF(image.pixels), image.adjust, QString(), image.name, image.taken,
+                          image.vector, image.keepsVectors});
     }
     return images;
 }
 
 core::GridImage currentGridImage(const LayoutInput &input)
 {
-    core::GridImage image{QSizeF(input.imagePixels), input.adjust, {}, {}, {}, input.imageVector};
+    core::GridImage image{QSizeF(input.imagePixels), input.adjust, {}, {}, {},
+                          input.imageVector, input.imageKeepsVectors};
     if (input.current >= 0 && input.current < static_cast<int>(input.images.size())) {
         const InputImage &current = input.images[static_cast<size_t>(input.current)];
         image.name = current.name;

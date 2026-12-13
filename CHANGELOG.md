@@ -6,6 +6,13 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
 
 ## Unreleased
 
+- **Summaries tell vectors from pixels.** A drawing that stays vectors in the PDF is named
+  so, sharp at any size, in the summary, the image list and on the command line, where they
+  said "printed at 300 dpi". A drawing that is rendered, in a CMYK PDF, with its tones
+  changed or for an SVG drawing with filters, masks or transparency, shows the resolution it
+  is rendered at and counts towards the lowest resolution of a grid or a booklet; on a poster
+  so large that 256 megapixels hold it below the limit, it is warned about like a soft
+  photo, in the window, on the command line and in batch reports.
 - **Saturation in the image editor.** *Edit Image* sets how colourful a picture is, next to
   its brightness, contrast and gamma: from -100, black and white, to 100, colours twice as
   strong, seen as the slider moves. Greys stay grey; a CMYK picture keeps its black. The

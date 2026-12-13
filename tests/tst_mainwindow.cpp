@@ -1825,6 +1825,8 @@ void TestMainWindow::keepsFieldsInPresetsAndJobs()
 }
 
 // A drawing of 60 x 40 px as a poster: a photo that small would print soft, a drawing never.
+// It stays vectors in the PDF, or is rendered at the print resolution for a press or with
+// its tones changed.
 void TestMainWindow::drawingsPrintSharp()
 {
     pk::app::MainWindow window;
@@ -1832,14 +1834,34 @@ void TestMainWindow::drawingsPrintSharp()
     QVERIFY2(window.openImage(QFINDTESTDATA("data/vector/drawing.svg"), &error), qPrintable(error));
     const pk::app::ImageEntry *entry = window.imageList()->currentEntry();
     QVERIFY(entry && entry->vector);
+    QVERIFY(entry->vectors.canKeep);
     QCOMPARE(entry->pixels, QSize(60, 40));
-    QVERIFY2(summaryText(window).contains(QStringLiteral("Vector drawing, printed at 300 dpi")),
+    QVERIFY2(summaryText(window).contains(QStringLiteral("Vector drawing, sharp at any size")),
              qPrintable(summaryText(window)));
+    QVERIFY(!summaryText(window).contains(QStringLiteral("dpi")));
     QVERIFY(!summaryText(window).contains(QStringLiteral("soft")));
     const QListWidgetItem *item = child<QListWidget>(window, "imageList")->item(0);
     QVERIFY2(item->text().contains(QStringLiteral("Vector, sharp at any size")),
              qPrintable(item->text()));
     QVERIFY(item->toolTip().indexOf(QStringLiteral("soft")) < 0);
+
+    auto *colour = child<QComboBox>(window, "pdfColour");
+    colour->setCurrentIndex(colour->findData(QStringLiteral("fogra39")));
+    QVERIFY2(summaryText(window).contains(QStringLiteral("Vector drawing, printed at 300 dpi")),
+             qPrintable(summaryText(window)));
+    QVERIFY(!summaryText(window).contains(QStringLiteral("soft")));
+    QVERIFY2(item->text().contains(QStringLiteral("Vector, printed at 300 dpi")),
+             qPrintable(item->text()));
+    QVERIFY(item->toolTip().indexOf(QStringLiteral("soft")) < 0);
+
+    colour->setCurrentIndex(0); // RGB
+    QVERIFY(summaryText(window).contains(QStringLiteral("Vector drawing, sharp at any size")));
+    pk::core::ImageAdjust adjust;
+    adjust.tones.saturation = 50;
+    window.setAdjust(adjust);
+    QVERIFY2(summaryText(window).contains(QStringLiteral("Vector drawing, printed at 300 dpi")),
+             qPrintable(summaryText(window)));
+    QVERIFY(item->text().contains(QStringLiteral("Vector, printed at 300 dpi")));
 }
 
 // A PDF of two pages opens as two images, each cut at its trim when it has a bleed, and a

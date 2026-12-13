@@ -353,9 +353,10 @@ set_tests_properties(cli_contact_folder PROPERTIES
     ENVIRONMENT "${cli_environment}"
     PASS_REGULAR_EXPRESSION "4 .+ 5 photos per sheet on A4 portrait: 1 photo on 1 sheet")
 
-# Drawings print sharp at any size: no resolution, no warning about one. PDFs stand for
-# each of their pages, "#page=" names one; data/vector/cards.pdf is a business card of
-# 91 x 61 mm with a 3 mm bleed and a TrimBox, and its back.
+# Drawings that stay vectors print sharp at any size: no resolution, no warning about one.
+# Those rendered, for a press or with changed tones, print at the print resolution. PDFs
+# stand for each of their pages, "#page=" names one; data/vector/cards.pdf is a business
+# card of 91 x 61 mm with a 3 mm bleed and a TrimBox, and its back.
 set(vector ${CMAKE_CURRENT_SOURCE_DIR}/data/vector)
 function(pk_add_vector_test name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "WILL_FAIL" "EXPECT" "")
@@ -371,8 +372,13 @@ function(pk_add_vector_test name)
     endif()
 endfunction()
 pk_add_vector_test(cli_poster_svg poster ${vector}/drawing.svg --columns 2
-    EXPECT "2 .+ 2 = 4 sheets, vector, printed at 300 dpi")
-set_tests_properties(cli_poster_svg PROPERTIES FAIL_REGULAR_EXPRESSION "warning")
+    EXPECT "2 .+ 2 = 4 sheets, vector, sharp at any size -> ")
+set_tests_properties(cli_poster_svg PROPERTIES FAIL_REGULAR_EXPRESSION "warning|dpi")
+pk_add_vector_test(cli_poster_svg_cmyk poster ${vector}/drawing.svg --columns 2 --cmyk
+    EXPECT "2 .+ 2 = 4 sheets, vector, printed at 300 dpi -> ")
+set_tests_properties(cli_poster_svg_cmyk PROPERTIES FAIL_REGULAR_EXPRESSION "warning")
+pk_add_vector_test(cli_photo_svg_tones photo ${vector}/drawing.svg --gamma 1.2 --dpi 200
+    EXPECT "on A4 landscape, vector, printed at 200 dpi -> ")
 if(PK_WITH_QTPDF)
     pk_add_vector_test(cli_grid_pdf grid ${vector}/cards.pdf --cell 85x55mm --margin 5mm
                        --copies fill
@@ -382,7 +388,11 @@ if(PK_WITH_QTPDF)
                        --copies fill --backs pairs
         EXPECT "1 photo, 10 copies each, on 1 sheet with backs \\(long edge\\), vector -> ")
     pk_add_vector_test(cli_photo_pdf_page photo "${vector}/cards.pdf#page=2"
-        EXPECT "on A4 portrait, vector, printed at 300 dpi")
+        EXPECT "on A4 portrait, vector, sharp at any size -> ")
+    # Rendered for a press: the cards print at the print resolution.
+    pk_add_vector_test(cli_grid_pdf_cmyk grid ${vector}/cards.pdf --cell 85x55mm --margin 5mm
+                       --cmyk
+        EXPECT "on A4 portrait: 2 photos on 1 sheet, 300 dpi or finer -> ")
     pk_add_vector_test(cli_poster_pdf_first_page poster ${vector}/cards.pdf --columns 2
         EXPECT "note: .+cards.pdf has 2 pages; this prints the first")
     pk_add_vector_test(cli_rejects_missing_pdf_page photo "${vector}/cards.pdf#page=3" WILL_FAIL)
