@@ -147,8 +147,13 @@ LayoutResult PhotoPanel::compute(const LayoutInput &input) const
     const core::PhotoPlan plan = this->plan(input);
     LayoutResult result;
     result.layout = layout(input);
+    result.fromRows = core::laysOutRows(mode(), input.data);
     if (!plan.isValid()) {
         result.summary = plan.error;
+        return result;
+    }
+    if (!result.layout.isValid()) {
+        result.summary = result.layout.error + fieldsSummary(input, result.layout);
         return result;
     }
     result.printSize = plan.frame.size();
@@ -159,12 +164,18 @@ LayoutResult PhotoPanel::compute(const LayoutInput &input) const
                             plan.orientation == core::Orientation::Portrait ? tr("portrait")
                                                                             : tr("landscape"));
     text += imageSummary(input, dpi);
+    if (result.fromRows) {
+        const int sheets = result.layout.sheetCount();
+        text += sheets == 1 ? tr("\n1 sheet from %1").arg(input.data.name)
+                            : tr("\n%1 sheets from %2").arg(sheets).arg(input.data.name);
+    }
     if (plan.cutShare() > core::kNoticeableCut) {
         text += tr("\n%1 % of the image is cut off to fill the print.")
                     .arg(100.0 * plan.cutShare(), 0, 'f', 0);
     }
     text += marksSummary(input, result.layout);
     text += captionDatesNote(input, result.layout);
+    text += fieldsSummary(input, result.layout);
     result.summary = text;
     return result;
 }

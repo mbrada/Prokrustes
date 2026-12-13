@@ -176,7 +176,7 @@ GridPanel::GridPanel(QWidget *parent)
         connect(box, &LengthSpinBox::pointsChanged, this, &ModePanel::changed);
     connect(m_sizing, &QComboBox::currentIndexChanged, this, &ModePanel::changed);
     connect(m_fillSheets, &QCheckBox::toggled, this, [this](bool fill) {
-        m_copies->setEnabled(!fill);
+        m_copies->setEnabled(!fill && m_fillSheets->isEnabled());
         emit changed();
     });
     connect(m_autoRotate, &QCheckBox::toggled, this, [this] {
@@ -306,6 +306,7 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
         result.summary = plan.error;
         return result;
     }
+    result.fromRows = core::laysOutRows(mode(), input.data);
     const core::DuplexImages sides =
         core::duplexImages(static_cast<int>(images.size()), backs.images);
     if (backs.isOn()) {
@@ -316,7 +317,7 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
         }
     }
     if (!result.layout.isValid()) {
-        result.summary = result.layout.error;
+        result.summary = result.layout.error + fieldsSummary(input, result.layout);
         return result;
     }
     result.printSize = plan.cellSize;
@@ -344,9 +345,16 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
                    .arg(plan.rows)
                    .arg(orientation);
     }
-    text += photos == 1 ? tr("1 photo") : tr("%1 photos").arg(photos);
-    if (const int each = core::copiesPerImage(plan, copies()); each > 1)
-        text += tr(", %1 copies each,").arg(each);
+    if (result.fromRows) {
+        // "24 cards from names.csv": the copies have no say.
+        const int rows = input.data.rowCount();
+        text += rows == 1 ? tr("1 card from %1").arg(input.data.name)
+                          : tr("%1 cards from %2").arg(rows).arg(input.data.name);
+    } else {
+        text += photos == 1 ? tr("1 photo") : tr("%1 photos").arg(photos);
+        if (const int each = core::copiesPerImage(plan, copies()); each > 1)
+            text += tr(", %1 copies each,").arg(each);
+    }
     text += sheets == 1 ? tr(" on 1 sheet") : tr(" on %1 sheets").arg(sheets);
     if (backs.isOn())
         text += tr(", backs on the other side");
@@ -358,12 +366,24 @@ LayoutResult GridPanel::compute(const LayoutInput &input) const
         text += softImagesNote(input, result.layout);
     }
     text += marksSummary(input, result.layout);
-    if (core::lastBackMissing(static_cast<int>(images.size()), backs.images))
+    if (!result.fromRows && core::lastBackMissing(static_cast<int>(images.size()), backs.images))
         text += tr("\nThe last photo has no back: add its back after it.");
+    text += fieldsSummary(input, result.layout);
     text += captionDatesNote(input, result.layout);
     text += unreadImagesNote(input);
     result.summary = text;
     return result;
+}
+
+void GridPanel::adopt(const LayoutResult &result)
+{
+    // Each row of a data file is one card: the copies have no say then.
+    m_fillSheets->setEnabled(!result.fromRows);
+    m_copies->setEnabled(!result.fromRows && !m_fillSheets->isChecked());
+    const QString rows = tr("Each row of the data file is one card.");
+    m_copies->setToolTip(result.fromRows ? rows
+                                         : tr("How many cells each photo gets: more than one "
+                                              "for business cards, labels or ID photos."));
 }
 
 double GridPanel::frameAspect(const LayoutInput &input) const

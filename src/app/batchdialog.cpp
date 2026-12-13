@@ -176,6 +176,7 @@ batch::BatchSpec BatchDialog::spec() const
     batch::BatchSpec spec;
     spec.preset = m_presets[static_cast<size_t>(std::max(0, m_preset->currentIndex()))];
     spec.images = m_images;
+    spec.dataPath = m_dataPath;
     spec.output = static_cast<batch::BatchOutput>(m_output->currentData().toInt());
     spec.nameTemplate = m_template->text();
     if (spec.output == batch::BatchOutput::CombinedPdf) {
@@ -305,7 +306,10 @@ QString BatchDialog::reportText() const
     const batch::BatchReport &report = m_report;
     QStringList lines;
     const QString sheets = counted(report.sheets, tr("1 sheet"), tr("%1 sheets"));
-    const QString images = counted(report.images, tr("1 image"), tr("%1 images"));
+    // Pieces made from the rows of a data file are what the batch printed.
+    const QString images = report.pieces > 0
+                               ? counted(report.pieces, tr("1 row of data"), tr("%1 rows of data"))
+                               : counted(report.images, tr("1 image"), tr("%1 images"));
     if (m_running.output == batch::BatchOutput::Printer) {
         lines << tr("Sent %1 of %2 to the printer.").arg(sheets, images);
     } else {

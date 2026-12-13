@@ -5,6 +5,7 @@
 
 #include "app/modepanel.h"
 #include "batch/batch.h"
+#include "batch/data.h"
 #include "batch/jobfile.h"
 #include "batch/presetstore.h"
 #include "core/adjust.h"
@@ -21,6 +22,7 @@
 #include <QVariantMap>
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -41,6 +43,7 @@ class QUndoStack;
 
 namespace pk::app {
 
+class FieldsPanel;
 class ImageList;
 class LengthSpinBox;
 class PagePreview;
@@ -92,6 +95,13 @@ public:
     bool openJob(const QString &path, QString *error = nullptr);
     // Keeps the images of the list, their crops and the current settings in a job file.
     bool saveJob(const QString &path, QString *error = nullptr) const;
+
+    // The CSV file whose rows are the pieces of photos and grids, read at once; empty for
+    // none. A file that cannot be read stays chosen, and the summary says why.
+    QString dataFile() const;
+    void setDataFile(const QString &path);
+    FieldsPanel *fieldsPanel() const { return m_fields; }
+    PagePreview *preview() const { return m_preview; }
 
     // The colour of PDFs: RGB, or CMYK with a built-in profile or a profile file.
     core::ColourSettings colourSettings() const;
@@ -199,6 +209,19 @@ private:
     // Chooses `dpi` from the list when it is there, otherwise as a custom value.
     void setPrintDpi(int dpi);
     void updateLayout();
+    // Reads the data file the fields panel names.
+    void readDataFile();
+    void chooseDataFileDialog();
+    // The pieces of the data file for the current settings: its table, and the pictures its
+    // rows name, read again when the picture column changes.
+    const batch::JobData &jobData() const;
+    // The pictures the data file names, after those of the current mode.
+    QStringList dataPicturePaths() const;
+    // The fields' boxes on the first piece of each sheet, for the preview to edit.
+    void updateFieldBoxes(const LayoutInput &input);
+    // A field's box dragged in the preview: one step of the undo history when it is let go.
+    void dragField(int field, const QRectF &box);
+    void dropField();
     // Images for the preview: thumbnails, or the current image larger; as they print in
     // CMYK when the soft proof is on.
     render::ImageSource previewImages() const;
@@ -235,6 +258,16 @@ private:
     QCheckBox *m_registrationMarks = nullptr;
     QCheckBox *m_cutLines = nullptr;
     TextPanel *m_text = nullptr;
+    FieldsPanel *m_fields = nullptr;
+    // The data file's table; null without one, or when it cannot be read (m_dataError).
+    std::shared_ptr<const core::DataTable> m_table;
+    QString m_dataError;
+    mutable batch::JobData m_data; // jobData(), for the settings in m_dataKey
+    mutable QString m_dataKey;
+    // Small copies of the pictures the data file names, for the preview, by path.
+    mutable QCache<QString, QImage> m_dataPreviews;
+    bool m_draggingField = false;   // a field's box is being dragged in the preview
+    QVariantMap m_settingsBeforeDrag; // the settings when the drag began
     QComboBox *m_pdfColour = nullptr;
     int m_pdfColourIndex = 0; // the last colour chosen, for when choosing a file fails
     QComboBox *m_intent = nullptr;

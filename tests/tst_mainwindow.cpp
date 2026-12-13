@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "app/application.h"
+#include "app/fieldspanel.h"
 #include "app/imagelist.h"
 #include "app/lengthspinbox.h"
 #include "app/mainwindow.h"
@@ -26,6 +27,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPushButton>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -159,6 +161,10 @@ private slots:
     void gridMixesOrientations();
     void gridPrintsBacks();
     void printsTextOnPictures();
+    void numbersPiecesWithFields();
+    void piecesFromADataFile();
+    void dragsFieldsInThePreview();
+    void keepsFieldsInPresetsAndJobs();
     void contactSheetOfTheImages();
     void bookletOfTheImages();
     void remembersBookletSettings();
@@ -1498,6 +1504,299 @@ void TestMainWindow::savesAndOpensJobs()
     QCOMPARE(child<QLineEdit>(window, "contactTitle")->text(), QStringLiteral("Holiday"));
     QVERIFY2(window.layout().isValid(), qPrintable(window.layout().error));
     QCOMPARE(window.layout().sheets.front().placements.size(), size_t(2));
+}
+
+namespace {
+
+// Writes `text` into the file `name` in `dir`; its path, or empty when it cannot.
+QString writeText(const QTemporaryDir &dir, const QString &name, const QByteArray &text)
+{
+    QFile file(dir.filePath(name));
+    if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size())
+        return QString();
+    return file.fileName();
+}
+
+// The window's mode tabs: 0 poster, 1 photo, 2 grid, 3 contact sheet.
+void showMode(pk::app::MainWindow &window, int index)
+{
+    child<QTabWidget>(window, "modes")->setCurrentIndex(index);
+}
+
+// Business cards of 85 × 55 mm on A4, ten to a sheet.
+pk::core::LayoutPreset cardPreset()
+{
+    pk::core::LayoutPreset preset;
+    preset.mode = pk::core::LayoutMode::Grid;
+    preset.margins = QMarginsF(pk::core::mmToPt(5), pk::core::mmToPt(5), pk::core::mmToPt(5),
+                               pk::core::mmToPt(5));
+    preset.grid.cells.cells = pk::core::GridCells::Size;
+    preset.grid.cells.cellSize = QSizeF(pk::core::mmToPt(85), pk::core::mmToPt(55));
+    return preset;
+}
+
+} // namespace
+
+void TestMainWindow::numbersPiecesWithFields()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *fields = child<pk::app::FieldsPanel>(w.window, "fields");
+    auto *add = child<QPushButton>(w.window, "addField");
+    auto *text = child<QLineEdit>(w.window, "fieldText");
+    auto *list = child<QListWidget>(w.window, "fieldList");
+    auto *size = child<QDoubleSpinBox>(w.window, "fieldSize");
+    QVERIFY(fields && add && text && list && size);
+    // Posters and contact sheets print no fields.
+    QVERIFY(!fields->isEnabled());
+    showMode(w.window, 3);
+    QVERIFY(!fields->isEnabled());
+
+    // Ten numbered tickets of one picture.
+    w.window.applyPreset(cardPreset());
+    QVERIFY(fields->isEnabled());
+    child<QCheckBox>(w.window, "gridFillSheets")->setChecked(true);
+    QVERIFY(!text->isEnabled()); // no field chosen yet
+    add->click();
+    QCOMPARE(list->count(), 1);
+    QVERIFY(text->isEnabled());
+    text->setText(QStringLiteral("No. {n:000}"));
+    QCOMPARE(list->item(0)->text(), QStringLiteral("No. {n:000}"));
+    child<QSpinBox>(w.window, "numberStart")->setValue(41);
+    QTRY_COMPARE(w.window.undoStack()->undoText(), QStringLiteral("A sheet of each"));
+    size->setValue(9.5);
+    QStringList numbers = pictureTexts(w.window);
+    QCOMPARE(numbers.size(), 10);
+    QCOMPARE(numbers.first(), QStringLiteral("No. 041"));
+    QCOMPARE(numbers.last(), QStringLiteral("No. 050"));
+    QCOMPARE(w.window.layout().sheets[0].texts[0].fontSize, 9.5);
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("Numbered 41 to 50.")),
+             qPrintable(summaryText(w.window)));
+    // The settings are steps of the undo history, named after their controls.
+    QTRY_COMPARE(w.window.undoStack()->undoText(), QStringLiteral("Size"));
+    w.window.undo();
+    QCOMPARE(w.window.layout().sheets[0].texts[0].fontSize, pk::core::kDefaultFieldSize);
+    QCOMPARE(size->value(), pk::core::kDefaultFieldSize);
+    w.window.redo();
+    QCOMPARE(size->value(), 9.5);
+
+    // A second field, and the first one removed again.
+    add->click();
+    QCOMPARE(list->count(), 2);
+    QCOMPARE(fields->currentField(), 1);
+    text->setText(QStringLiteral("Admit one"));
+    QCOMPARE(pictureTexts(w.window).size(), 20);
+    QTRY_COMPARE(w.window.undoStack()->undoText(), QStringLiteral("Fields"));
+    const int steps = w.window.undoStack()->count();
+    list->setCurrentRow(0);
+    child<QPushButton>(w.window, "removeField")->click();
+    QCOMPARE(list->count(), 1);
+    QCOMPARE(pictureTexts(w.window).first(), QStringLiteral("Admit one"));
+    QTRY_COMPARE(w.window.undoStack()->count(), steps + 1);
+    QCOMPARE(w.window.undoStack()->undoText(), QStringLiteral("Fields"));
+    w.window.undo();
+    QCOMPARE(list->count(), 2);
+    QCOMPARE(pictureTexts(w.window).first(), QStringLiteral("No. 041"));
+
+    // The current preset keeps them, and the settings keep them for the next run.
+    const pk::core::FieldSettings kept = w.window.currentPreset().fields;
+    QCOMPARE(kept.fields.size(), size_t(2));
+    QCOMPARE(kept.numbering.start, 41);
+    QCOMPARE(w.window.jobSettings().value(QStringLiteral("data/field1/text")).toString(),
+             QStringLiteral("No. {n:000}"));
+    w.window.close();
+    pk::app::MainWindow next;
+    QCOMPARE(next.fieldsPanel()->fieldSettings(), kept);
+    saveScreenshot(w.window, QStringLiteral("mainwindow-fields.png"));
+}
+
+void TestMainWindow::piecesFromADataFile()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    QVERIFY(QDir(w.dir.path()).mkdir(QStringLiteral("photos")));
+    QImage portrait(600, 900, QImage::Format_RGB32);
+    portrait.fill(Qt::darkGreen);
+    QVERIFY(portrait.save(w.dir.filePath(QStringLiteral("photos/ada.png"))));
+    const QString csv = writeText(w.dir, QStringLiteral("guests.csv"),
+                                  "Name;Photo\nAda;photos/ada.png\nAlan;\nGrace;gone.png\n");
+    w.window.applyPreset(cardPreset());
+    auto *fields = w.window.fieldsPanel();
+    fields->addField();
+    child<QLineEdit>(w.window, "fieldText")->setText(QStringLiteral("{Name} {Title}"));
+    child<QSpinBox>(w.window, "gridCopies")->setValue(5);
+
+    // Each row is a card; the copies have no say.
+    w.window.setDataFile(csv);
+    QCOMPARE(child<QLineEdit>(w.window, "dataFile")->text(), QStringLiteral("guests.csv"));
+    QCOMPARE(w.window.layout().sheets.front().placements.size(), size_t(3));
+    QCOMPARE(pictureTexts(w.window),
+             (QStringList{"Ada {Title}", "Alan {Title}", "Grace {Title}"}));
+    QVERIFY(!child<QSpinBox>(w.window, "gridCopies")->isEnabled());
+    QString summary = summaryText(w.window);
+    QVERIFY2(summary.contains(QStringLiteral("3 cards from guests.csv on 1 sheet")),
+             qPrintable(summary));
+    QVERIFY(summary.contains(QStringLiteral("The data file has no column “Title”")));
+
+    // A column names each row's picture; one that cannot be read leaves its row the image
+    // of the list.
+    auto *pictureColumn = child<QComboBox>(w.window, "pictureColumn");
+    QCOMPARE(pictureColumn->count(), 3); // none and the two columns
+    pictureColumn->setCurrentIndex(pictureColumn->findData(QStringLiteral("Photo")));
+    const pk::core::Sheet &sheet = w.window.layout().sheets.front();
+    QCOMPARE(sheet.placements[0].image, 1); // after the one image of the list
+    QCOMPARE(sheet.placements[1].image, 0);
+    QCOMPARE(sheet.placements[2].image, 0);
+    summary = summaryText(w.window);
+    QVERIFY2(summary.contains(QStringLiteral("1 picture the data file names cannot be read")),
+             qPrintable(summary));
+    saveScreenshot(w.window, QStringLiteral("mainwindow-data.png"));
+    saveScreenshot(*fields, QStringLiteral("mainwindow-data-panel.png"));
+
+    // A photo is a sheet for each row.
+    showMode(w.window, 1);
+    QCOMPARE(w.window.layout().sheetCount(), 3);
+    QVERIFY(summaryText(w.window).contains(QStringLiteral("3 sheets from guests.csv")));
+    QCOMPARE(w.window.layout().sheets[0].placements[0].image, 1);
+
+    // Choosing the file is a step of the undo history.
+    QTRY_COMPARE(w.window.undoStack()->undoText(), QStringLiteral("Mode"));
+    w.window.setDataFile(QString());
+    QTRY_COMPARE(w.window.undoStack()->undoText(), QStringLiteral("Data file"));
+    QCOMPARE(w.window.layout().sheetCount(), 1);
+    w.window.undo();
+    QCOMPARE(w.window.dataFile(), csv);
+    QCOMPARE(w.window.layout().sheetCount(), 3);
+    w.window.redo();
+    QVERIFY(w.window.dataFile().isEmpty());
+
+    // A file that is not UTF-8 says so.
+    w.window.setDataFile(writeText(w.dir, QStringLiteral("old.csv"), "Jm\xe9no\nA\n"));
+    QVERIFY2(summaryText(w.window).contains(QStringLiteral("The data file cannot be read")),
+             qPrintable(summaryText(w.window)));
+}
+
+void TestMainWindow::dragsFieldsInThePreview()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    showMode(w.window, 1);
+    auto *fields = w.window.fieldsPanel();
+    fields->addField();
+    child<QLineEdit>(w.window, "fieldText")->setText(QStringLiteral("Certificate"));
+    QTRY_COMPARE(w.window.undoStack()->undoText(), QStringLiteral("Mode"));
+    const int steps = w.window.undoStack()->count();
+    pk::app::PagePreview *preview = w.window.preview();
+    const QRectF before = preview->fieldOnScreen(0);
+    QVERIFY(!before.isEmpty());
+    const QRectF box = fields->fieldSettings().fields.front().box;
+
+    // Moved by its middle: the box moves with the mouse, and the numbers follow.
+    const QPoint start = before.center().toPoint();
+    QTest::mousePress(preview, Qt::LeftButton, {}, start);
+    QTest::mouseMove(preview, start + QPoint(20, 10));
+    QTest::mouseMove(preview, start + QPoint(40, 20));
+    QTest::mouseRelease(preview, Qt::LeftButton, {}, start + QPoint(40, 20));
+    const QRectF moved = preview->fieldOnScreen(0);
+    QVERIFY(std::abs(moved.left() - before.left() - 40.0) < 1.0);
+    QVERIFY(std::abs(moved.top() - before.top() - 20.0) < 1.0);
+    QVERIFY(std::abs(moved.width() - before.width()) < 0.01);
+    const QRectF movedBox = fields->fieldSettings().fields.front().box;
+    QVERIFY(movedBox.left() > box.left() && movedBox.top() > box.top());
+    QCOMPARE(child<pk::app::LengthSpinBox>(w.window, "fieldX")->points(), movedBox.left());
+    QCOMPARE(w.window.layout().sheets[0].texts[0].centre,
+             w.window.layout().sheets[0].placements[0].trim.topLeft() + movedBox.center());
+    // The whole drag is one step of the history.
+    QCOMPARE(w.window.undoStack()->count(), steps + 1);
+    QCOMPARE(w.window.undoStack()->undoText(), QStringLiteral("Position"));
+
+    // Resized by its bottom-right corner.
+    const QPoint corner = moved.bottomRight().toPoint() - QPoint(1, 1);
+    QTest::mousePress(preview, Qt::LeftButton, {}, corner);
+    QTest::mouseMove(preview, corner + QPoint(30, 15));
+    QTest::mouseRelease(preview, Qt::LeftButton, {}, corner + QPoint(30, 15));
+    const QRectF resized = preview->fieldOnScreen(0);
+    QVERIFY(std::abs(resized.left() - moved.left()) < 0.5);
+    QVERIFY(resized.width() > moved.width() + 25.0);
+    QVERIFY(resized.height() > moved.height() + 10.0);
+    QCOMPARE(w.window.undoStack()->undoText(), QStringLiteral("Box"));
+
+    w.window.undo();
+    w.window.undo();
+    QCOMPARE(fields->fieldSettings().fields.front().box, box);
+    QVERIFY(std::abs(preview->fieldOnScreen(0).left() - before.left()) < 0.5);
+
+    // A photo turned to fit its cell turns its fields too, and a drag still moves the box
+    // with the mouse. A preset brings its fields: this one none.
+    w.window.applyPreset(cardPreset());
+    QVERIFY(fields->fieldSettings().fields.empty());
+    fields->addField();
+    child<QLineEdit>(w.window, "fieldText")->setText(QStringLiteral("Name"));
+    child<pk::app::LengthSpinBox>(w.window, "fieldWidth")->setPoints(pk::core::mmToPt(30));
+    QImage tall(600, 900, QImage::Format_RGB32);
+    tall.fill(Qt::darkBlue);
+    const QString tallPath = w.dir.filePath(QStringLiteral("tall.png"));
+    QVERIFY(tall.save(tallPath));
+    QVERIFY(w.window.openImage(tallPath));
+    QCOMPARE(w.window.layout().sheets[0].texts[0].angle, 90.0);
+    const QRectF turned = preview->fieldOnScreen(0);
+    QVERIFY(!turned.isEmpty());
+    QVERIFY(turned.height() > turned.width()); // the box runs down the card
+    const QPoint grab = turned.center().toPoint();
+    QTest::mousePress(preview, Qt::LeftButton, {}, grab);
+    QTest::mouseMove(preview, grab + QPoint(-10, 15));
+    QTest::mouseRelease(preview, Qt::LeftButton, {}, grab + QPoint(-10, 15));
+    const QRectF after = preview->fieldOnScreen(0);
+    QVERIFY(std::abs(after.left() - turned.left() + 10.0) < 1.0);
+    QVERIFY(std::abs(after.top() - turned.top() - 15.0) < 1.0);
+    // Clicking a box chooses its field.
+    fields->addField();
+    QCOMPARE(fields->currentField(), 1);
+    QTest::mouseClick(preview, Qt::LeftButton, {}, preview->fieldOnScreen(0).center().toPoint());
+    QCOMPARE(fields->currentField(), 0);
+}
+
+void TestMainWindow::keepsFieldsInPresetsAndJobs()
+{
+    QTemporaryDir dir;
+    const QString photo = writeSamplePhoto(dir);
+    const QString csv = writeText(dir, QStringLiteral("names.csv"), "Name\nAda\nAlan\n");
+    QTemporaryDir presets;
+    const QString jobPath = dir.filePath(QStringLiteral("badges.pkjob"));
+    {
+        pk::app::MainWindow window;
+        window.setPresetFolder(presets.path());
+        QVERIFY(window.openImage(photo));
+        pk::core::LayoutPreset preset = cardPreset();
+        pk::core::TextField name;
+        name.text = QStringLiteral("{Name}");
+        name.colour = 0x1d4e89;
+        name.fit = pk::core::TextFit::Wrap;
+        preset.fields.fields = {name};
+        preset.fields.numbering.digits = 3;
+        window.applyPreset(preset);
+        QCOMPARE(window.fieldsPanel()->fieldSettings(), preset.fields);
+        QCOMPARE(child<QPushButton>(window, "fieldColour")->text(), QStringLiteral("#1d4e89"));
+        QVERIFY(window.savePreset(QStringLiteral("Badges")));
+        window.setDataFile(csv);
+        QString error;
+        QVERIFY2(window.saveJob(jobPath, &error), qPrintable(error));
+        QCOMPARE(pictureTexts(window), (QStringList{"Ada", "Alan"}));
+    }
+    pk::app::MainWindow window;
+    window.setPresetFolder(presets.path());
+    const auto stored = window.presetStore().find(QStringLiteral("Badges"));
+    QVERIFY(stored);
+    QCOMPARE(stored->preset.fields.fields.front().text, QStringLiteral("{Name}"));
+    QCOMPARE(stored->preset.fields.numbering.digits, 3);
+    QString error;
+    QVERIFY2(window.openJob(jobPath, &error), qPrintable(error));
+    QTRY_VERIFY(!window.imageList()->isLoading());
+    QCOMPARE(window.dataFile(), csv);
+    QCOMPARE(pictureTexts(window), (QStringList{"Ada", "Alan"}));
+    // Opening the job is one step: undoing it takes the data file back too.
+    window.undo();
+    QVERIFY(window.dataFile().isEmpty());
 }
 
 // A drawing of 60 x 40 px as a poster: a photo that small would print soft, a drawing never.

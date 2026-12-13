@@ -10,6 +10,7 @@ add_library(prokrustes_ui STATIC
     contactpanel.cpp contactpanel.h
     cropeditor.cpp cropeditor.h
     editimagedialog.cpp editimagedialog.h
+    fieldspanel.cpp fieldspanel.h
     gridpanel.cpp gridpanel.h
     imagefiledialog.cpp imagefiledialog.h
     imagelist.cpp imagelist.h

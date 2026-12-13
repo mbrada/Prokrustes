@@ -44,6 +44,7 @@ core::LayoutPreset LayoutInput::sheetPreset() const
     preset.bleed = bleed;
     preset.marks = marks;
     preset.text = text;
+    preset.fields = fields;
     preset.printDpi = printDpi;
     preset.minimumDpi = minimumDpi;
     preset.colour = colour;
@@ -66,7 +67,7 @@ std::vector<core::GridImage> ModePanel::layoutImages(const LayoutInput &input) c
 
 core::Layout ModePanel::layout(const LayoutInput &input) const
 {
-    return core::presetLayout(preset(input), layoutImages(input), input.folder);
+    return core::presetLayout(preset(input), layoutImages(input), input.folder, input.data);
 }
 
 void ModePanel::adopt(const LayoutResult &)
@@ -122,6 +123,48 @@ QString ModePanel::marksSummary(const LayoutInput &input, const core::Layout &la
     for (const QString &note :
          core::missingMarksNotes(core::missingMarks(layout, input.marks, mode()), mode())) {
         text += u'\n' + note;
+    }
+    return text;
+}
+
+QString ModePanel::fieldsSummary(const LayoutInput &input, const core::Layout &layout) const
+{
+    QString text;
+    if (!input.dataError.isEmpty())
+        text += tr("\nThe data file cannot be read: %1").arg(input.dataError);
+    if (!input.missingColumns.isEmpty()) {
+        QStringList names;
+        for (const QString &column : input.missingColumns)
+            names << tr("“%1”").arg(column);
+        text += input.missingColumns.size() == 1
+                    ? tr("\nThe data file has no column %1, which the fields name.")
+                          .arg(names.constFirst())
+                    : tr("\nThe data file has no columns %1, which the fields name.")
+                          .arg(names.join(QStringLiteral(", ")));
+    }
+    if (input.missingPictures == 1)
+        text += tr("\n1 picture the data file names cannot be read; its row shows the image "
+                   "instead.");
+    else if (input.missingPictures > 1)
+        text += tr("\n%1 pictures the data file names cannot be read; their rows show the "
+                   "image instead.")
+                    .arg(input.missingPictures);
+    for (const QString &family : input.missingFonts) {
+        text += tr("\nThe font “%1” is not on this computer: its fields print in a default "
+                   "font.")
+                    .arg(family);
+    }
+    if (core::usesNumber(input.fields) && layout.isValid()) {
+        int pieces = 0;
+        for (const core::Sheet &sheet : layout.sheets)
+            pieces += sheet.back ? 0 : static_cast<int>(sheet.placements.size());
+        const core::Numbering &numbering = input.fields.numbering;
+        if (pieces == 1)
+            text += tr("\nNumbered %1.").arg(core::pieceNumber(numbering, input.data.firstPiece));
+        else if (pieces > 1)
+            text += tr("\nNumbered %1 to %2.")
+                        .arg(core::pieceNumber(numbering, input.data.firstPiece),
+                             core::pieceNumber(numbering, input.data.firstPiece + pieces - 1));
     }
     return text;
 }

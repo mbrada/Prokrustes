@@ -9,6 +9,7 @@
 #include "app/bookletpanel.h"
 #include "app/contactpanel.h"
 #include "app/editimagedialog.h"
+#include "app/fieldspanel.h"
 #include "app/gridpanel.h"
 #include "app/imagefiledialog.h"
 #include "app/imagelist.h"
@@ -83,6 +84,8 @@ constexpr double kDefaultCustomHeightMm = 400.0;
 constexpr int kStatusTimeoutMs = 5000;
 // The current image is shown this large for posters and single photos.
 constexpr int kPreviewSide = 2048;
+// The pictures a data file names are shown this large.
+constexpr int kDataPreviewSide = 512;
 
 const QString kCustomPaper = QStringLiteral("custom");
 // The data of the Custom entry of the resolutions; the others hold their dpi.
@@ -127,6 +130,7 @@ MainWindow::MainWindow(QWidget *parent)
     setWindowTitle(QStringLiteral("Prokrustes"));
     m_proofs.setMaxCost(kPreviewCopiesKiB);
     m_toned.setMaxCost(kPreviewCopiesKiB);
+    m_dataPreviews.setMaxCost(kPreviewCopiesKiB);
 
     // Settings, the sheet as it prints, and the images to print.
     m_images = new ImageList;
@@ -223,6 +227,9 @@ QVariantMap MainWindow::settingsValues(bool job) const
     const QVariantMap text = m_text->settings();
     for (auto it = text.cbegin(); it != text.cend(); ++it)
         values.insert(QStringLiteral("text/") + it.key(), it.value());
+    const QVariantMap fields = job ? m_fields->jobSettings() : m_fields->settings();
+    for (auto it = fields.cbegin(); it != fields.cend(); ++it)
+        values.insert(QStringLiteral("data/") + it.key(), it.value());
     for (const ModePanel *panel : m_panels) {
         const QVariantMap own = job ? panel->jobSettings() : panel->settings();
         for (auto it = own.cbegin(); it != own.cend(); ++it)
@@ -303,6 +310,7 @@ void MainWindow::setJobSettings(const QVariantMap &settings)
         return own;
     };
     m_text->setSettings(group(QStringLiteral("text/")));
+    m_fields->setJobSettings(group(QStringLiteral("data/")));
     for (ModePanel *panel : m_panels)
         panel->setJobSettings(group(panel->key() + u'/'));
     const QString mode = value("mode").toString();
@@ -594,6 +602,9 @@ QWidget *MainWindow::createSettingsPanel()
     // Text on the pictures, also shared.
     m_text = new TextPanel;
     m_text->setObjectName(QStringLiteral("text"));
+    // Variable data, which photos and grids share.
+    m_fields = new FieldsPanel;
+    m_fields->setObjectName(QStringLiteral("fields"));
 
     // The colour of PDFs; printing on a printer always sends RGB.
     m_pdfColour = new QComboBox;
@@ -660,6 +671,7 @@ QWidget *MainWindow::createSettingsPanel()
     layout->addWidget(paperGroup);
     layout->addWidget(marksGroup);
     layout->addWidget(m_text);
+    layout->addWidget(m_fields);
     layout->addWidget(colourGroup);
     layout->addWidget(m_summary);
     layout->addStretch();
@@ -681,6 +693,11 @@ QWidget *MainWindow::createSettingsPanel()
     for (QCheckBox *box : {m_cropMarks, m_registrationMarks, m_cutLines})
         connect(box, &QCheckBox::toggled, this, &MainWindow::settingsChanged);
     connect(m_text, &TextPanel::changed, this, &MainWindow::settingsChanged);
+    connect(m_fields, &FieldsPanel::changed, this, &MainWindow::settingsChanged);
+    connect(m_fields, &FieldsPanel::dataFileChanged, this, &MainWindow::readDataFile);
+    connect(m_fields, &FieldsPanel::dataFileRequested, this, &MainWindow::chooseDataFileDialog);
+    connect(m_fields, &FieldsPanel::currentFieldChanged, this,
+            [this] { updateFieldBoxes(currentInput()); });
     connect(m_pdfColour, &QComboBox::currentIndexChanged, this, [this] {
         if (m_pdfColour->currentData().toString() == kProfileFile)
             return; // activated() asks for the file
@@ -812,6 +829,11 @@ void MainWindow::colourChanged()
 QWidget *MainWindow::createPreviewPane()
 {
     m_preview = new PagePreview;
+    m_preview->setObjectName(QStringLiteral("preview"));
+    connect(m_preview, &PagePreview::fieldPressed, this,
+            [this](int field) { m_fields->setCurrentField(field); });
+    connect(m_preview, &PagePreview::fieldDragged, this, &MainWindow::dragField);
+    connect(m_preview, &PagePreview::fieldDropped, this, &MainWindow::dropField);
 
     m_previousSheet =
         new QAction(actionIcon(QStringLiteral("previous-sheet")), tr("&Previous Sheet"), this);
@@ -967,6 +989,9 @@ void MainWindow::showPreset(const core::LayoutPreset &preset, ModePanel *panel)
     if (core::printsWatermark(preset.mode))
         text.watermark = preset.text.watermark;
     m_text->setTextSettings(text);
+    // And fields, for the modes that print them.
+    if (core::printsFields(preset.mode))
+        m_fields->setFieldSettings(preset.fields);
     panel->readPreset(preset);
     m_modes->setCurrentWidget(panel);
     m_applyingPreset = false;
@@ -1281,6 +1306,17 @@ LayoutInput MainWindow::currentInput() const
     input.marks.registrationMarks = support.registrationMarks && m_registrationMarks->isChecked();
     input.marks.cutLines = support.cutLines && m_cutLines->isChecked();
     input.text = core::modeText(currentMode(), m_text->textSettings());
+    input.fields = core::modeFields(currentMode(), m_fields->fieldSettings());
+    if (core::printsFields(currentMode())) {
+        input.dataError = m_dataError;
+        input.missingFonts = render::missingFontFamilies(input.fields);
+        if (m_table) {
+            const batch::JobData &data = jobData();
+            input.data = data.pieces;
+            input.missingColumns = data.missingColumns;
+            input.missingPictures = static_cast<int>(data.missingPictures.size());
+        }
+    }
     input.orientation = static_cast<core::OrientationMode>(m_orientation->currentData().toInt());
     input.printDpi = printDpi();
     input.minimumDpi = m_minimumDpi->value();
@@ -1328,13 +1364,132 @@ render::ImageSource MainWindow::previewImages() const
     if (pictures.isEmpty())
         return {};
     const std::vector<core::ImageTones> tones = imageTones();
+    // The data file's pictures come after those of the list, read small when first shown.
+    const QStringList data = dataPicturePaths();
+    const auto own = static_cast<int>(pictures.size());
     // The preview lives in this window, so it never outlives it.
-    return [this, pictures, tones](int index) {
-        QImage picture = pictures.value(index);
+    return [this, pictures, tones, data, own](int index) {
+        QImage picture;
+        if (index < own) {
+            picture = pictures.value(index);
+        } else if (const QString path = data.value(index - own); !path.isEmpty()) {
+            if (const QImage *found = m_dataPreviews.object(path)) {
+                picture = *found;
+            } else {
+                picture = render::loadImagePreview(path, kDataPreviewSide).thumbnail;
+                m_dataPreviews.insert(path, new QImage(picture), costInKiB(picture));
+            }
+        }
         if (static_cast<size_t>(index) < tones.size())
             picture = toned(picture, tones[static_cast<size_t>(index)]);
         return m_proof.isValid() ? proofed(picture) : picture;
     };
+}
+
+QString MainWindow::dataFile() const
+{
+    return m_fields->dataFile();
+}
+
+void MainWindow::setDataFile(const QString &path)
+{
+    m_fields->setDataFile(path);
+}
+
+void MainWindow::readDataFile()
+{
+    const QString path = m_fields->dataFile();
+    m_table.reset();
+    m_dataError.clear();
+    m_data = {};
+    m_dataKey.clear();
+    m_dataPreviews.clear();
+    if (!path.isEmpty()) {
+        std::optional<core::DataTable> table = batch::readDataTable(path, &m_dataError);
+        if (table)
+            m_table = std::make_shared<const core::DataTable>(std::move(*table));
+    }
+    // The layout follows with the change of the settings that comes with a new file.
+    m_fields->setColumns(m_table ? m_table->columns : QStringList());
+}
+
+void MainWindow::chooseDataFileDialog()
+{
+    const QString current = m_fields->dataFile();
+    const QString start = current.isEmpty() ? m_imageDirectory : QFileInfo(current).absolutePath();
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("Data File"), start, tr("CSV files (*.csv *.txt);;All files (*)"));
+    if (!path.isEmpty())
+        m_fields->setDataFile(path);
+}
+
+const batch::JobData &MainWindow::jobData() const
+{
+    if (!m_table) {
+        static const batch::JobData none;
+        return none;
+    }
+    // Read again only when what the pictures are read for changes: the picture column, and
+    // whether captions ask for the day a picture was taken.
+    core::LayoutPreset preset;
+    preset.mode = currentMode();
+    preset.text = core::modeText(preset.mode, m_text->textSettings());
+    preset.fields = m_fields->fieldSettings();
+    const QString key = preset.fields.pictureColumn + u'|'
+                        + (core::showsDateTaken(preset.mode, preset.text) ? u'd' : u'-');
+    if (key != m_dataKey) {
+        m_data = batch::jobData(m_fields->dataFile(), m_table, preset);
+        m_dataKey = key;
+    }
+    return m_data;
+}
+
+QStringList MainWindow::dataPicturePaths() const
+{
+    return core::printsFields(currentMode()) ? jobData().picturePaths : QStringList();
+}
+
+void MainWindow::updateFieldBoxes(const LayoutInput &input)
+{
+    std::vector<std::optional<core::PieceFrame>> pieces;
+    std::vector<QRectF> boxes;
+    if (core::printsFields(currentMode()) && input.fields.isOn()) {
+        const std::vector<core::GridImage> pictures =
+            core::layoutPictures(currentPanel()->layoutImages(input), input.data);
+        for (const core::Sheet &sheet : m_result.layout.sheets) {
+            const std::vector<core::PieceFrame> frames = core::pieceFrames(sheet, pictures);
+            pieces.push_back(frames.empty() ? std::nullopt
+                                            : std::optional<core::PieceFrame>(frames.front()));
+        }
+        for (const core::TextField &field : input.fields.fields)
+            boxes.push_back(field.box);
+    }
+    m_preview->setFields(std::move(pieces), std::move(boxes), m_fields->currentField());
+}
+
+void MainWindow::dragField(int field, const QRectF &box)
+{
+    if (!m_draggingField) {
+        recordSettings(); // a change of the controls that has not settled yet comes first
+        m_draggingField = true;
+        m_settingsBeforeDrag = jobSettings();
+    }
+    // One step for the whole drag, when it is let go.
+    const bool editing = std::exchange(m_editing, true);
+    m_fields->setFieldBox(field, box);
+    m_editing = editing;
+}
+
+void MainWindow::dropField()
+{
+    if (!std::exchange(m_draggingField, false) || !m_recording || m_editing)
+        return;
+    JobState before;
+    before.settings = m_settingsBeforeDrag;
+    JobState after;
+    after.settings = jobSettings();
+    pushStep(settingsStepName(*before.settings, *after.settings), before, after);
+    m_recordedSettings = *after.settings;
 }
 
 std::vector<core::ImageTones> MainWindow::imageTones() const
@@ -1380,11 +1535,16 @@ render::PartSource MainWindow::printImages(const core::Layout &layout,
                                            const render::ImageConversion &convert) const
 {
     const int dpi = printDpi();
-    if (currentPanel()->usesAllImages())
-        return render::printImages(m_images->paths(), layout, dpi, 2, convert, imageTones());
     const ImageEntry *current = m_images->currentEntry();
-    return render::printImages(QStringList{current ? current->path : QString()}, layout, dpi, 2,
-                               convert, imageTones());
+    // The data file's pictures come after the images, as the layout numbers them.
+    QStringList paths = currentPanel()->usesAllImages()
+                            ? m_images->paths()
+                            : QStringList{current ? current->path : QString()};
+    std::vector<core::ImageTones> tones = imageTones();
+    tones.resize(static_cast<size_t>(paths.size()));
+    paths += dataPicturePaths();
+    tones.resize(static_cast<size_t>(paths.size()));
+    return render::printImages(paths, layout, dpi, 2, convert, tones);
 }
 
 void MainWindow::updateLayout()
@@ -1399,6 +1559,7 @@ void MainWindow::updateLayout()
     m_registrationMarks->setEnabled(support.registrationMarks);
     m_cutLines->setEnabled(support.cutLines);
     m_text->setSupport(core::printsCaptions(currentMode()), core::printsWatermark(currentMode()));
+    m_fields->setSupport(core::printsFields(currentMode()));
 
     const bool hasImages = this->hasImages();
     const LayoutInput input = currentInput();
@@ -1419,6 +1580,7 @@ void MainWindow::updateLayout()
     }
     m_preview->setContent(m_result.layout, previewImages());
     m_preview->setSheet(m_sheet->value() - 1);
+    updateFieldBoxes(input);
     updateSheetControls();
 
     // Printing all images waits until every one has been read.
@@ -1504,8 +1666,9 @@ void MainWindow::exportPdf()
                                   ? m_images->paths()
                                   : QStringList{current->path};
     const QFileInfo source(render::splitSource(paths.value(0)).file);
-    const QString suggested = source.dir().filePath(
-        batch::documentName(paths, currentPanel()->preset(currentInput())));
+    const LayoutInput input = currentInput();
+    const QString suggested = source.dir().filePath(batch::documentName(
+        paths, currentPanel()->preset(input), input.data.hasTable() ? dataFile() : QString()));
     QString path = QFileDialog::getSaveFileName(this, tr("Export PDF"), suggested,
                                                 tr("PDF documents (*.pdf)"));
     if (path.isEmpty())
@@ -1569,7 +1732,7 @@ void MainWindow::print()
     preset.paperSize = printer.pageLayout().pageSize().size(QPageSize::Point);
     const core::Layout printed =
         core::printerLayout(preset, currentPanel()->layoutImages(input), input.folder,
-                            uprightHardwareMargins(printer));
+                            uprightHardwareMargins(printer), input.data);
     // The sheets chosen, as the printer's paper lays them out.
     QString error;
     const std::optional<core::Layout> layout = chosenSheets(printed, &error);
@@ -1695,6 +1858,8 @@ QString MainWindow::settingsStepName(const QVariantMap &before, const QVariantMa
         names.push_back({QString::fromLatin1(key), labelText(label)});
     for (const SettingName &name : m_text->settingNames())
         names.push_back({QStringLiteral("text/") + name.key, name.name});
+    for (const SettingName &name : m_fields->settingNames())
+        names.push_back({QStringLiteral("data/") + name.key, name.name});
     for (const SettingName &name : names) {
         if (changed.contains(name.key))
             return name.name;
@@ -1795,6 +1960,7 @@ bool MainWindow::openJob(const QString &path, QString *error)
             m_images->setAdjust(i, job->images[static_cast<size_t>(i)].adjust);
         m_images->setCurrentIndex(0);
         applyPreset(job->preset);
+        m_fields->setDataFile(job->dataPath);
     });
     m_imageDirectory = QFileInfo(path).absolutePath();
     return true;
@@ -1805,6 +1971,8 @@ bool MainWindow::saveJob(const QString &path, QString *error) const
     batch::Job job;
     job.preset = currentPreset();
     job.images = batchImages();
+    if (core::printsFields(job.preset.mode))
+        job.dataPath = dataFile();
     return batch::writeJobFile(path, job, error);
 }
 
@@ -1848,6 +2016,7 @@ void MainWindow::saveJobDialog()
 void MainWindow::openBatchDialog()
 {
     BatchDialog dialog(batchImages(), currentPreset(), m_presetStore, this);
+    dialog.setDataFile(dataFile());
     dialog.exec();
 }
 

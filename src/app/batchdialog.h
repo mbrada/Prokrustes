@@ -41,6 +41,8 @@ public:
 
     // The batch the controls describe.
     batch::BatchSpec spec() const;
+    // The data file of the window's job, whose rows are the pieces of photos and grids.
+    void setDataFile(const QString &path) { m_dataPath = path; }
 
     // Starts the batch; for the printer it asks which one first. Returns at once.
     void start();
@@ -83,6 +85,7 @@ private:
     std::shared_ptr<std::atomic_bool> m_stop;
     std::unique_ptr<QPrinter> m_printer; // painted on by the batch while it runs
     batch::BatchSpec m_running;
+    QString m_dataPath;
     batch::BatchReport m_report;
 };
 

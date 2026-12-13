@@ -4,6 +4,7 @@
 #pragma once
 
 #include "core/adjust.h"
+#include "core/fields.h"
 #include "core/grid.h"
 #include "core/paper.h"
 #include "core/layout.h"
@@ -17,6 +18,7 @@
 #include <QSize>
 #include <QSizeF>
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 #include <QWidget>
 
@@ -54,6 +56,14 @@ struct LayoutInput
     QString folder; // the name of the folder the first image is in
     core::MarkOptions marks;
     core::TextSettings text; // on the pictures, as far as the mode prints it (core::modeText())
+    // Text fields on the pieces, as far as the mode prints them (core::modeFields()), and the
+    // rows of the data file for a mode that makes pieces of them.
+    core::FieldSettings fields;
+    core::PieceData data;
+    QString dataError;          // why the data file cannot be read; empty when it can
+    QStringList missingColumns; // columns the fields name that the data file lacks
+    int missingPictures = 0;    // pictures the data file names that cannot be read
+    QStringList missingFonts;   // fonts of the fields this computer does not have
     int printDpi = core::kDefaultPrintDpi; // images are reduced to this when printed
     int minimumDpi = core::kDefaultMinimumDpi; // images below it are named as soft
     core::ColourSettings colour;             // of PDFs
@@ -83,6 +93,7 @@ struct LayoutResult
     QString summary;  // plain text shown below the settings
     QSizeF printSize; // the printed picture: the whole poster, the photo frame
     std::vector<int> backImages; // images of the list that print on backs, by index
+    bool fromRows = false; // one piece for each row of the data file
 };
 
 // The settings of one layout mode (poster, photo, …) on its tab of the window.
@@ -143,6 +154,11 @@ public:
     // A note when the margins left out marks that were asked for (core::missingMarks());
     // empty otherwise.
     QString marksSummary(const LayoutInput &input, const core::Layout &layout) const;
+
+    // Lines about the fields and the data file of `layout`: the numbers its pieces get, a
+    // data file that cannot be read, columns it lacks, pictures it names that cannot be
+    // read and fonts this computer lacks; empty when there is nothing to say.
+    QString fieldsSummary(const LayoutInput &input, const core::Layout &layout) const;
 
     // The panel's settings by name, as the window keeps them between runs.
     virtual QVariantMap settings() const = 0;
