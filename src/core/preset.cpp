@@ -7,9 +7,11 @@
 #include "core/paper.h"
 
 #include <QCoreApplication>
+#include <QJsonArray>
 #include <QJsonValue>
 #include <QLatin1StringView>
 
+#include <algorithm>
 #include <cmath>
 #include <set>
 #include <span>
@@ -116,6 +118,12 @@ constexpr Choice<TextInk> kTextInks[] = {
 constexpr Choice<TextInk> kWatermarkInks[] = {
     {"white", TextInk::White},
     {"black", TextInk::Black},
+};
+
+constexpr Choice<TextFit> kTextFits[] = {
+    {"shrink", TextFit::Shrink},
+    {"wrap", TextFit::Wrap},
+    {"clip", TextFit::Clip},
 };
 
 constexpr Choice<RenderingIntent> kIntents[] = {
@@ -307,6 +315,48 @@ public:
 
     bool has(const char *key) const { return m_json.contains(QLatin1StringView(key)); }
 
+    // The objects of the array `key`, at most `maximum` of them, each read as "key[1].",
+    // "key[2]." and so on; none when it is missing or no such array.
+    std::vector<Reader> objects(const char *key, int maximum) const
+    {
+        std::vector<Reader> readers;
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return readers;
+        const QJsonArray array = value.toArray();
+        const bool objects = std::all_of(array.begin(), array.end(),
+                                         [](const QJsonValue &item) { return item.isObject(); });
+        if (!value.isArray() || !objects) {
+            fail(key, Tr::tr("must be a list of objects"));
+            return readers;
+        }
+        if (array.size() > maximum) {
+            fail(key, Tr::tr("may have at most %1 entries").arg(maximum));
+            return readers;
+        }
+        for (qsizetype i = 0; i < array.size(); ++i) {
+            readers.emplace_back(array.at(i).toObject(),
+                                 m_path + QStringLiteral("%1[%2].")
+                                              .arg(QLatin1StringView(key))
+                                              .arg(i + 1),
+                                 m_error);
+        }
+        return readers;
+    }
+
+    void colour(const char *key, quint32 &target) const
+    {
+        const QJsonValue value = m_json.value(QLatin1StringView(key));
+        if (value.isUndefined())
+            return;
+        if (const std::optional<quint32> rgb = colourFromKey(value.toString());
+            value.isString() && rgb) {
+            target = *rgb;
+            return;
+        }
+        fail(key, Tr::tr("must be a colour such as \"#1d4e89\""));
+    }
+
     void length(const char *key, double &target, double minimum, double maximum) const
     {
         const QJsonValue value = m_json.value(QLatin1StringView(key));
@@ -471,6 +521,58 @@ void readCells(const Reader &reader, CellSettings &cells, int maximumCount, doub
     reader.length("gap", cells.columnGap, 0.0, maximumGap);
     cells.rowGap = cells.columnGap;
     reader.length("rowGap", cells.rowGap, 0.0, maximumGap);
+}
+
+void readFields(const Reader &reader, FieldSettings &settings)
+{
+    for (const Reader &entry : reader.objects("fields", kMaxFields)) {
+        TextField field;
+        entry.text("text", field.text);
+        double x = field.box.x(), y = field.box.y();
+        double width = field.box.width(), height = field.box.height();
+        entry.length("x", x, 0.0, kMaxFieldSide);
+        entry.length("y", y, 0.0, kMaxFieldSide);
+        entry.length("width", width, kMinFieldSide, kMaxFieldSide);
+        entry.length("height", height, kMinFieldSide, kMaxFieldSide);
+        field.box = QRectF(x, y, width, height);
+        entry.text("font", field.family);
+        field.family = field.family.trimmed();
+        entry.number("size", field.size, kMinFieldSize, kMaxFieldSize);
+        entry.flag("bold", field.bold);
+        entry.flag("italic", field.italic);
+        entry.colour("colour", field.colour);
+        int alignment = completeAlignment(field.alignment);
+        entry.choice<int>("align", kAlignments, alignment);
+        field.alignment = Qt::Alignment(alignment);
+        entry.choice<TextFit>("fit", kTextFits, field.fit);
+        settings.fields.push_back(field);
+    }
+    const Reader numbering = reader.nested("numbering");
+    numbering.count("start", settings.numbering.start, 0, kMaxNumberStart);
+    numbering.count("step", settings.numbering.step, 1, kMaxNumberStep);
+    numbering.count("digits", settings.numbering.digits, 0, kMaxNumberDigits);
+    reader.text("pictureColumn", settings.pictureColumn);
+    settings.pictureColumn = settings.pictureColumn.trimmed();
+}
+
+QJsonObject fieldToJson(const TextField &field)
+{
+    QJsonObject json{
+        {QStringLiteral("text"), field.text},
+        {QStringLiteral("x"), lengthText(field.box.x())},
+        {QStringLiteral("y"), lengthText(field.box.y())},
+        {QStringLiteral("width"), lengthText(field.box.width())},
+        {QStringLiteral("height"), lengthText(field.box.height())},
+        {QStringLiteral("size"), field.size},
+        {QStringLiteral("bold"), field.bold},
+        {QStringLiteral("italic"), field.italic},
+        {QStringLiteral("colour"), colourKey(field.colour)},
+        {QStringLiteral("align"), keyOf<int>(kAlignments, completeAlignment(field.alignment))},
+        {QStringLiteral("fit"), keyOf<TextFit>(kTextFits, field.fit)},
+    };
+    if (!field.family.isEmpty())
+        json[u"font"] = field.family;
+    return json;
 }
 
 void readMode(const Reader &json, LayoutPreset &preset)
@@ -673,6 +775,42 @@ QStringList alignmentKeys()
     return keys;
 }
 
+QString textFitKey(TextFit fit)
+{
+    return keyOf<TextFit>(kTextFits, fit);
+}
+
+std::optional<TextFit> textFitFromKey(QStringView key)
+{
+    return valueOf<TextFit>(kTextFits, key);
+}
+
+QStringList textFitKeys()
+{
+    return keysOf<TextFit>(kTextFits);
+}
+
+QString colourKey(quint32 rgb)
+{
+    return QStringLiteral("#%1").arg(rgb & 0xffffffU, 6, 16, QLatin1Char('0'));
+}
+
+std::optional<quint32> colourFromKey(QStringView key)
+{
+    const QStringView text = key.trimmed();
+    const auto isHex = [](QChar c) {
+        return (c >= u'0' && c <= u'9') || (c.toLower() >= u'a' && c.toLower() <= u'f');
+    };
+    if (text.size() != 7 || !text.startsWith(u'#')
+        || !std::all_of(text.begin() + 1, text.end(), isHex))
+        return std::nullopt;
+    bool ok = false;
+    const uint rgb = text.sliced(1).toUInt(&ok, 16);
+    if (!ok)
+        return std::nullopt;
+    return static_cast<quint32>(rgb);
+}
+
 QString orientationKey(OrientationMode orientation)
 {
     return keyOf<OrientationMode>(kOrientations, orientation);
@@ -774,6 +912,21 @@ bool printsCaptions(LayoutMode mode)
 bool printsWatermark(LayoutMode mode)
 {
     return mode != LayoutMode::Poster;
+}
+
+bool printsFields(LayoutMode mode)
+{
+    return mode == LayoutMode::Photo || mode == LayoutMode::Grid;
+}
+
+FieldSettings modeFields(LayoutMode mode, const FieldSettings &fields)
+{
+    return printsFields(mode) ? fields : FieldSettings{};
+}
+
+bool laysOutRows(LayoutMode mode, const PieceData &data)
+{
+    return printsFields(mode) && data.hasTable();
 }
 
 TextSettings modeText(LayoutMode mode, const TextSettings &text)
@@ -923,6 +1076,21 @@ QJsonObject presetToJson(const LayoutPreset &preset)
             {QStringLiteral("opacity"), watermark.opacity},
         };
     }
+    if (const FieldSettings &fields = preset.fields; fields.isOn()) {
+        QJsonArray array;
+        for (const TextField &field : fields.fields)
+            array.append(fieldToJson(field));
+        json[u"fields"] = array;
+    }
+    if (const Numbering &numbering = preset.fields.numbering; numbering != Numbering{}) {
+        json[u"numbering"] = QJsonObject{
+            {QStringLiteral("start"), numbering.start},
+            {QStringLiteral("step"), numbering.step},
+            {QStringLiteral("digits"), numbering.digits},
+        };
+    }
+    if (!preset.fields.pictureColumn.isEmpty())
+        json[u"pictureColumn"] = preset.fields.pictureColumn;
     json[modeKey(preset.mode)] = modeToJson(preset);
     return json;
 }
@@ -994,6 +1162,7 @@ std::optional<LayoutPreset> presetFromJson(const QJsonObject &json, QString *err
     watermark.choice<TextInk>("colour", kWatermarkInks, preset.text.watermark.ink);
     watermark.count("opacity", preset.text.watermark.opacity, kMinWatermarkOpacity,
                     kMaxWatermarkOpacity);
+    readFields(reader, preset.fields);
     if (problem.isEmpty())
         readMode(reader, preset);
     if (!problem.isEmpty())
@@ -1120,13 +1289,112 @@ Layout layoutWithoutText(const LayoutPreset &preset, const std::vector<GridImage
     return {};
 }
 
+// The picture of each row of `data`: its own (after `imageCount` images) or the first
+// image, -1 when there is none.
+std::vector<int> rowPictureIndices(const PieceData &data, int imageCount, int fallback)
+{
+    std::vector<int> pictures;
+    for (int row = 0; row < data.rowCount(); ++row) {
+        const int own = static_cast<size_t>(row) < data.rowPictures.size()
+                            ? data.rowPictures[static_cast<size_t>(row)]
+                            : -1;
+        pictures.push_back(own >= 0 && own < static_cast<int>(data.pictures.size())
+                               ? imageCount + own
+                               : fallback);
+    }
+    return pictures;
+}
+
+// One piece for each row of data: a cell of a grid, or a sheet of photo, with its fields.
+Layout rowsLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
+                  const PieceData &data)
+{
+    Layout layout;
+    if (data.rowCount() == 0) {
+        layout.error = Tr::tr("%1 has no rows.").arg(data.name.isEmpty() ? Tr::tr("The data")
+                                                                         : data.name);
+        return layout;
+    }
+    const FieldSettings fields = modeFields(preset.mode, preset.fields);
+    const std::vector<GridImage> all = layoutPictures(images, data);
+    const int imageCount = static_cast<int>(images.size());
+    const DataTable *table = data.table.get();
+
+    if (preset.mode == LayoutMode::Photo) {
+        const std::vector<int> pictures =
+            rowPictureIndices(data, imageCount, images.empty() ? -1 : 0);
+        for (int row = 0; row < data.rowCount(); ++row) {
+            const int picture = pictures[static_cast<size_t>(row)];
+            const GridImage none;
+            const GridImage &image = picture >= 0 ? all[static_cast<size_t>(picture)] : none;
+            const QSizeF size = adjustedSize(image.size, image.adjust);
+            if (size.isEmpty()) {
+                layout.error = images.empty() ? Tr::tr("There is no image to place.")
+                                              : Tr::tr("The image has no size.");
+                layout.sheets.clear();
+                return layout;
+            }
+            Layout own = photoLayout(planPhoto(preset, size.width() / size.height()),
+                                     preset.marks, image.adjust);
+            if (!own.isValid())
+                return own;
+            for (Sheet &sheet : own.sheets) {
+                for (Placement &placement : sheet.placements)
+                    placement.image = picture;
+                for (const PieceFrame &frame : pieceFrames(sheet, all))
+                    addPieceFields(sheet, frame, fields, data.firstPiece + row, table, row);
+                layout.sheets.push_back(std::move(sheet));
+            }
+        }
+        return layout;
+    }
+
+    // A grid: the rows are its photos, one cell each; the last image is every row's back
+    // when the backs are the last image.
+    const BackSettings &backs = preset.grid.backs;
+    if (backs.images == BackImages::Pairs) {
+        layout.error = Tr::tr("Backs in pairs do not go with data: choose the last image on "
+                              "every back.");
+        return layout;
+    }
+    const bool lastIsBack = backs.images == BackImages::Last && imageCount > 0;
+    const int fallback = imageCount > (lastIsBack ? 1 : 0) ? 0 : -1;
+    const std::vector<int> pictures = rowPictureIndices(data, imageCount, fallback);
+    std::vector<GridImage> rows; // the grid's photos: a row's picture for each row
+    for (int picture : pictures)
+        rows.push_back(picture >= 0 ? all[static_cast<size_t>(picture)] : GridImage{});
+    if (lastIsBack)
+        rows.push_back(images.back());
+    layout = gridLayout(planGrid(preset, typicalAspectRatio(rows)), rows, preset.marks, 1, backs);
+    for (Sheet &sheet : layout.sheets) {
+        for (Placement &placement : sheet.placements) {
+            const int row = placement.image;
+            placement.image = row < data.rowCount() ? pictures[static_cast<size_t>(row)]
+                                                    : imageCount - 1; // the back
+            if (sheet.back)
+                continue;
+            const int own = all[static_cast<size_t>(placement.image)].adjust.quarterTurns;
+            addPieceFields(sheet, {placement.trim, normalizedTurns(placement.quarterTurns - own)},
+                           fields, data.firstPiece + row, table, row);
+        }
+    }
+    return layout;
+}
+
 } // namespace
 
 Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
-                    const QString &folderTitle)
+                    const QString &folderTitle, const PieceData &data)
 {
-    Layout layout = layoutWithoutText(preset, images, folderTitle);
-    addPictureText(layout, images, modeText(preset.mode, preset.text));
+    const FieldSettings fields = modeFields(preset.mode, preset.fields);
+    Layout layout;
+    if (laysOutRows(preset.mode, data)) {
+        layout = rowsLayout(preset, images, data);
+    } else {
+        layout = layoutWithoutText(preset, images, folderTitle);
+        addFields(layout, images, fields, data.firstPiece);
+    }
+    addPictureText(layout, layoutPictures(images, data), modeText(preset.mode, preset.text));
     return layout;
 }
 

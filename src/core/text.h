@@ -70,6 +70,10 @@ struct TextSettings
     bool operator==(const TextSettings &) const = default;
 };
 
+// The point `p` of a picture standing upright, its top-left corner at the origin, on the
+// sheet, where the picture lies in `trim` turned `turns` quarters clockwise.
+QPointF uprightToSheet(QPointF p, const QRectF &trim, int turns);
+
 // The day as captions print it: the default locale's short date with the year in full.
 QString captionDate(const QDate &date);
 

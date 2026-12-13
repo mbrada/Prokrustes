@@ -5,6 +5,7 @@
 
 #include "core/booklet.h"
 #include "core/contact.h"
+#include "core/fields.h"
 #include "core/grid.h"
 #include "core/layout.h"
 #include "core/photo.h"
@@ -81,6 +82,16 @@ QString alignmentKey(Qt::Alignment alignment);
 std::optional<Qt::Alignment> alignmentFromKey(QStringView key);
 QStringList alignmentKeys();
 
+// "shrink", "wrap" and "clip", what becomes of a field's text too large for its box: for
+// preset files and the command line.
+QString textFitKey(TextFit fit);
+std::optional<TextFit> textFitFromKey(QStringView key);
+QStringList textFitKeys();
+
+// A field's colour as "#rrggbb", and back from that; nullopt for anything else.
+QString colourKey(quint32 rgb);
+std::optional<quint32> colourFromKey(QStringView key);
+
 // "auto", "portrait" and "landscape": for preset files and the command line.
 QString orientationKey(OrientationMode orientation);
 std::optional<OrientationMode> orientationFromKey(QStringView key);
@@ -119,6 +130,14 @@ inline constexpr int kMaxCopies = 999;
 inline constexpr double kMaxBackOffset = mmToPt(20.0); // right or down, and left or up
 inline constexpr int kMaxSheetsPerSignature = 16;      // 64 pages; at least 1
 inline constexpr double kMaxPaperThickness = mmToPt(1.0); // thicker than any card
+inline constexpr int kMaxFields = 50; // text fields on a piece
+inline constexpr double kMinFieldSize = 2.0;   // points, TextField::size
+inline constexpr double kMaxFieldSize = 500.0;
+inline constexpr double kMinFieldSide = mmToPt(1.0); // TextField::box
+inline constexpr double kMaxFieldSide = kMaxPaperSide;
+inline constexpr int kMaxNumberStart = 99999999; // Numbering::start, from 0
+inline constexpr int kMaxNumberStep = 10000;     // Numbering::step, from 1
+inline constexpr int kMaxNumberDigits = 9;       // Numbering::digits, from 0
 
 // Whether `value` lies from `minimum` to `maximum`, a little beyond them included, which
 // conversions between units leave.
@@ -221,6 +240,9 @@ struct LayoutPreset
     // Captions and a watermark on the pictures of photos, grids and contact sheets, which
     // have their own captions, so they get the watermark alone.
     TextSettings text;
+    // Text fields on every piece of photos and grids, their numbering and the column of
+    // the data naming each piece's picture (core/fields.h).
+    FieldSettings fields;
     // Every mode's settings, so a change of mode keeps them; files keep the mode's own.
     PosterSettings poster;
     PhotoSettings photo;
@@ -254,6 +276,13 @@ inline constexpr int kPresetVersion = 1;
 // A booklet has "binding": "saddle" or "signatures", "sheetsPerSignature" for signatures,
 // and "paperThickness" (a length) when its creep is not 0; versions that predate booklets
 // refuse the mode.
+// Text fields add "fields": [{"text": "No. {n}", "x": "5 mm", "y": "5 mm", "width":
+// "50 mm", "height": "10 mm", "font": "DejaVu Sans", "size": 12 (points), "bold": false,
+// "italic": false, "colour": "#000000", "align": "left", "fit": "shrink", "wrap" or
+// "clip"}, ...], the font only when one is chosen; "numbering": {"start": 1, "step": 1,
+// "digits": 3} when it is not the default; and "pictureColumn": "Photo" when a column of
+// the data names each piece's picture. Versions that predate them print the pieces
+// without.
 QJsonObject presetToJson(const LayoutPreset &preset);
 
 // A preset from JSON as presetToJson() writes it. Missing values keep their defaults, so
@@ -282,8 +311,15 @@ std::optional<DuplexFlip> presetDuplex(const LayoutPreset &preset, double aspect
 // captions the images carry and the preset's title, or `folderTitle` when it has none. Photos
 // and grids get the preset's text (addPictureText()), contact sheets and booklets its
 // watermark alone (modeText()).
+// Photos and grids get the preset's fields too (addFields()), numbered as the copies of a
+// grid make its pieces, or for a photo from data.firstPiece. With a table in `data`,
+// each row of it is one piece instead: a cell of a grid, which then has no copies, or a
+// sheet of photo. A row's picture is its own from `data` (Placement::image is then
+// images.size() plus its index in PieceData::pictures), or else the first image; in a
+// grid whose backs are the last image, the last image is every row's back, and backs in
+// pairs go with no table. A table without rows gives a layout with an error.
 Layout presetLayout(const LayoutPreset &preset, const std::vector<GridImage> &images,
-                    const QString &folderTitle = {});
+                    const QString &folderTitle = {}, const PieceData &data = {});
 
 // Whether a mode prints captions on its pictures (photos and grids) and a watermark
 // (contact sheets too, which have captions of their own under the pictures, and booklets,
@@ -293,6 +329,12 @@ bool printsCaptions(LayoutMode mode);
 bool printsWatermark(LayoutMode mode);
 // `text` without what `mode` does not print.
 TextSettings modeText(LayoutMode mode, const TextSettings &text);
+// Whether a mode prints text fields and lays out pieces from data: photos and grids.
+bool printsFields(LayoutMode mode);
+// `fields` without the fields when `mode` does not print them.
+FieldSettings modeFields(LayoutMode mode, const FieldSettings &fields);
+// Whether a layout of `mode` lays out one piece for each row of `data`'s table.
+bool laysOutRows(LayoutMode mode, const PieceData &data);
 // Whether the captions `mode` prints show the day a photo was taken, which then has to be
 // read from its file (GridImage::taken).
 bool showsDateTaken(LayoutMode mode, const TextSettings &text);

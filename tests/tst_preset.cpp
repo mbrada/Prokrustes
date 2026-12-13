@@ -3,6 +3,7 @@
 
 #include "core/preset.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QTest>
 
@@ -42,6 +43,30 @@ bool sameCells(const CellSettings &a, const CellSettings &b)
                                        : near(a.cellSize, b.cellSize);
 }
 
+bool near(const QRectF &a, const QRectF &b)
+{
+    return near(a.topLeft().x(), b.topLeft().x()) && near(a.topLeft().y(), b.topLeft().y())
+           && near(a.size(), b.size());
+}
+
+// Fields compare with their boxes to a thousandth of a point, which files keep.
+bool sameFields(const FieldSettings &a, const FieldSettings &b)
+{
+    if (a.fields.size() != b.fields.size() || a.numbering != b.numbering
+        || a.pictureColumn != b.pictureColumn)
+        return false;
+    for (size_t i = 0; i < a.fields.size(); ++i) {
+        TextField x = a.fields[i];
+        const TextField &y = b.fields[i];
+        if (!near(x.box, y.box))
+            return false;
+        x.box = y.box;
+        if (!(x == y))
+            return false;
+    }
+    return true;
+}
+
 // Equal as far as a file keeps them: the shared settings and those of the preset's mode.
 bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
 {
@@ -51,7 +76,7 @@ bool samePreset(const LayoutPreset &a, const LayoutPreset &b)
         || !near(a.margins, b.margins) || a.orientation != b.orientation
         || !near(a.bleed, b.bleed) || !sameMarks(a.marks, b.marks)
         || a.printDpi != b.printDpi || a.minimumDpi != b.minimumDpi
-        || a.colour != b.colour || a.text != b.text) {
+        || a.colour != b.colour || a.text != b.text || !sameFields(a.fields, b.fields)) {
         return false;
     }
     switch (a.mode) {
@@ -127,6 +152,8 @@ private slots:
     void laysOutEachMode();
     void layoutNeedsAnImage();
     void layoutsPrintText();
+    void fieldKeys();
+    void writesFields();
 };
 
 void TestPreset::modeKeys()
@@ -316,6 +343,30 @@ void TestPreset::limits()
     QVERIFY2(thick, qPrintable(error));
     QCOMPARE(thick->booklet.sheetsPerSignature, kMaxSheetsPerSignature);
     QVERIFY(near(thick->booklet.paperThickness, kMaxPaperThickness));
+
+    // Fields at their limits read back too, and the default field lies within them.
+    const TextField plain;
+    QVERIFY(plain.size >= kMinFieldSize && plain.size <= kMaxFieldSize);
+    QVERIFY(plain.box.width() >= kMinFieldSide && plain.box.height() >= kMinFieldSide);
+    LayoutPreset fields;
+    fields.mode = LayoutMode::Photo;
+    TextField largest;
+    largest.box = QRectF(kMaxFieldSide, kMaxFieldSide, kMaxFieldSide, kMinFieldSide);
+    largest.size = kMaxFieldSize;
+    TextField smallest;
+    smallest.size = kMinFieldSize;
+    fields.fields.fields.assign(kMaxFields - 1, smallest);
+    fields.fields.fields.push_back(largest);
+    fields.fields.numbering = {kMaxNumberStart, kMaxNumberStep, kMaxNumberDigits};
+    const std::optional<LayoutPreset> readFields = presetFromJson(presetToJson(fields), &error);
+    QVERIFY2(readFields, qPrintable(error));
+    QCOMPARE(readFields->fields.fields.size(), size_t(kMaxFields));
+    QCOMPARE(readFields->fields.fields.back().size, kMaxFieldSize);
+    QCOMPARE(readFields->fields.numbering, fields.fields.numbering);
+    // One field more is refused.
+    fields.fields.fields.push_back(smallest);
+    QVERIFY(!presetFromJson(presetToJson(fields), &error));
+    QCOMPARE(error, QStringLiteral("Invalid preset: \"fields\" may have at most 50 entries."));
 }
 
 void TestPreset::intentKeys()
@@ -455,6 +506,40 @@ void TestPreset::roundTrips_data()
     sewn.marks.registrationMarks = true;
     sewn.text.watermark.text = QStringLiteral("PROOF");
     QTest::newRow("booklet signatures") << sewn;
+
+    LayoutPreset badges;
+    badges.mode = LayoutMode::Grid;
+    badges.grid.cells.cells = GridCells::Size;
+    badges.grid.cells.cellSize = QSizeF(mmToPt(85.0), mmToPt(55.0));
+    TextField name;
+    name.text = QStringLiteral("{Jméno} {Příjmení}");
+    name.box = QRectF(mmToPt(5.0), mmToPt(30.5), mmToPt(75.0), mmToPt(12.25));
+    name.family = QStringLiteral("DejaVu Serif");
+    name.size = 18.5;
+    name.bold = true;
+    name.colour = 0x1d4e89;
+    name.alignment = Qt::AlignHCenter | Qt::AlignBottom;
+    name.fit = TextFit::Wrap;
+    TextField number;
+    number.text = QStringLiteral("No. {n:0000} {{free}}");
+    number.box = QRectF(0.0, 0.0, kMinFieldSide, inToPt(0.5));
+    number.italic = true;
+    number.alignment = Qt::AlignRight | Qt::AlignTop;
+    number.fit = TextFit::Clip;
+    badges.fields.fields = {name, number};
+    badges.fields.numbering = {100, 5, 4};
+    badges.fields.pictureColumn = QStringLiteral("Fotka");
+    QTest::newRow("grid fields") << badges;
+
+    LayoutPreset certificate;
+    certificate.mode = LayoutMode::Photo;
+    certificate.fields.fields.push_back(TextField{});
+    QTest::newRow("photo field") << certificate;
+
+    LayoutPreset numbered;
+    numbered.mode = LayoutMode::Grid;
+    numbered.fields.numbering.digits = 3;
+    QTest::newRow("numbering alone") << numbered;
 
     LayoutPreset contact;
     contact.mode = LayoutMode::Contact;
@@ -797,6 +882,57 @@ void TestPreset::rejectsBadPresets_data()
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
                           "photo": {"sizing": "stretch"}})")
         << QStringLiteral("Invalid preset: \"photo.sizing\" must be one of fit, fill, exact.");
+    QTest::newRow("fields")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "fields": {"text": "{n}"}})")
+        << QStringLiteral("Invalid preset: \"fields\" must be a list of objects.");
+    QTest::newRow("field")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "fields": [{"text": "{n}"}, "{Name}"]})")
+        << QStringLiteral("Invalid preset: \"fields\" must be a list of objects.");
+    QTest::newRow("field size")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "fields": [{"text": "{n}"}, {"size": 600}]})")
+        << QStringLiteral("Invalid preset: \"fields[2].size\" must be a number from 2 to "
+                          "500.");
+    QTest::newRow("field width")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
+                          "fields": [{"width": "0.5 mm"}]})")
+        << QStringLiteral("Invalid preset: \"fields[1].width\" must be a length from 1 mm "
+                          "to 10000 mm.");
+    QTest::newRow("field place")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
+                          "fields": [{"x": "-1 mm"}]})")
+        << QStringLiteral("Invalid preset: \"fields[1].x\" must be a length such as "
+                          "\"10 mm\".");
+    QTest::newRow("field colour")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
+                          "fields": [{"colour": "navy"}]})")
+        << QStringLiteral("Invalid preset: \"fields[1].colour\" must be a colour such as "
+                          "\"#1d4e89\".");
+    QTest::newRow("field fit")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
+                          "fields": [{"fit": "squeeze"}]})")
+        << QStringLiteral("Invalid preset: \"fields[1].fit\" must be one of shrink, wrap, "
+                          "clip.");
+    QTest::newRow("field bold")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
+                          "fields": [{"bold": 1}]})")
+        << QStringLiteral("Invalid preset: \"fields[1].bold\" must be true or false.");
+    QTest::newRow("numbering step")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "numbering": {"step": 0}})")
+        << QStringLiteral("Invalid preset: \"numbering.step\" must be a whole number from 1 "
+                          "to 10000.");
+    QTest::newRow("numbering digits")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "numbering": {"digits": 10}})")
+        << QStringLiteral("Invalid preset: \"numbering.digits\" must be a whole number from "
+                          "0 to 9.");
+    QTest::newRow("picture column")
+        << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "grid",
+                          "pictureColumn": 3})")
+        << QStringLiteral("Invalid preset: \"pictureColumn\" must be text.");
     QTest::newRow("caption content")
         << QByteArray(R"({"format": "prokrustes-preset", "version": 1, "mode": "photo",
                           "caption": {"content": "exif"}})")
@@ -1023,6 +1159,65 @@ void TestPreset::layoutsPrintText()
     QVERIFY(printsWatermark(LayoutMode::Contact));
     QVERIFY(!printsWatermark(LayoutMode::Poster));
     QVERIFY(!modeText(LayoutMode::Contact, preset.text).caption.isOn());
+}
+
+void TestPreset::fieldKeys()
+{
+    QCOMPARE(textFitKeys(), (QStringList{QStringLiteral("shrink"), QStringLiteral("wrap"),
+                                         QStringLiteral("clip")}));
+    for (const QString &key : textFitKeys())
+        QCOMPARE(textFitKey(textFitFromKey(key).value()), key);
+    QVERIFY(textFitFromKey(u"Wrap") == TextFit::Wrap);
+    QVERIFY(!textFitFromKey(u"elide"));
+    QCOMPARE(colourKey(0x1d4e89), QStringLiteral("#1d4e89"));
+    QCOMPARE(colourKey(0), QStringLiteral("#000000"));
+    QCOMPARE(colourFromKey(u"#1D4E89").value(), quint32(0x1d4e89));
+    QCOMPARE(colourFromKey(u" #ffffff ").value(), quint32(0xffffff));
+    for (const char16_t *bad : {u"1d4e89", u"#1d4e8", u"#1d4e899", u"#1d4g89", u"#-1d4e8",
+                                u"#+1d4e8", u"navy"})
+        QVERIFY2(!colourFromKey(QStringView(bad)), qPrintable(QString::fromUtf16(bad)));
+}
+
+void TestPreset::writesFields()
+{
+    LayoutPreset preset;
+    preset.mode = LayoutMode::Grid;
+    // No fields, no numbering of its own and no picture column: nothing of them is written.
+    QJsonObject written = presetToJson(preset);
+    QVERIFY(!written.contains(u"fields"));
+    QVERIFY(!written.contains(u"numbering"));
+    QVERIFY(!written.contains(u"pictureColumn"));
+
+    TextField field;
+    field.text = QStringLiteral("{Name}");
+    field.box = QRectF(mmToPt(5.0), mmToPt(10.0), mmToPt(40.0), mmToPt(8.0));
+    preset.fields.fields.push_back(field);
+    preset.fields.numbering.digits = 3;
+    preset.fields.pictureColumn = QStringLiteral("Photo");
+    written = presetToJson(preset);
+    QCOMPARE(written.value(u"fields"), QJsonValue(QJsonArray{json(R"({
+        "text": "{Name}", "x": "5 mm", "y": "10 mm", "width": "40 mm", "height": "8 mm",
+        "size": 12, "bold": false, "italic": false, "colour": "#000000", "align": "left",
+        "fit": "shrink"})")}));
+    QCOMPARE(written.value(u"numbering").toObject(),
+             json(R"({"start": 1, "step": 1, "digits": 3})"));
+    QCOMPARE(written.value(u"pictureColumn").toString(), QStringLiteral("Photo"));
+
+    // A short field takes the defaults for the rest, and lengths in any unit.
+    const std::optional<LayoutPreset> read = presetFromJson(json(R"({
+        "format": "prokrustes-preset", "version": 1, "mode": "photo",
+        "fields": [{"text": "{n}", "x": "1 cm", "width": "2 in", "font": " Liberation Sans "}],
+        "numbering": {"start": 0}})"));
+    QVERIFY(read);
+    QCOMPARE(read->fields.fields.size(), size_t(1));
+    const TextField &short_ = read->fields.fields.front();
+    QVERIFY(near(short_.box.x(), mmToPt(10.0)));
+    QVERIFY(near(short_.box.y(), TextField{}.box.y()));
+    QVERIFY(near(short_.box.width(), inToPt(2.0)));
+    QCOMPARE(short_.family, QStringLiteral("Liberation Sans"));
+    QCOMPARE(short_.fit, TextFit::Shrink);
+    QCOMPARE(read->fields.numbering.start, 0);
+    QCOMPARE(read->fields.numbering.step, 1);
 }
 
 QTEST_GUILESS_MAIN(TestPreset)

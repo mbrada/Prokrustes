@@ -6,7 +6,9 @@ add_library(prokrustes_core STATIC
     adjust.cpp adjust.h
     booklet.cpp booklet.h
     contact.cpp contact.h
+    datatable.cpp datatable.h
     duplex.cpp duplex.h
+    fields.cpp fields.h
     fit.cpp fit.h
     grid.cpp grid.h
     layout.h

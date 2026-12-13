@@ -51,8 +51,16 @@ struct SheetLabel
 // readable on any picture. In CMYK output black is black ink alone and white is the paper.
 enum class TextInk { White, Black, BlackOnPaper };
 
-// Text over a picture, such as a caption or a watermark: it turns with the picture and
-// never shows past its trim.
+// What becomes of text of a given size that is too large for its box.
+enum class TextFit {
+    Elide,  // a line too long loses its middle
+    Shrink, // it gets smaller until it fits
+    Wrap,   // lines break between words, and get smaller if they still do not fit
+    Clip,   // it keeps its size, and what goes past the box is cut off
+};
+
+// Text over a picture, such as a caption, a watermark or a field: it turns with the picture
+// and never shows past its trim.
 struct PictureText
 {
     QString text; // lines separated by '\n'
@@ -60,12 +68,18 @@ struct PictureText
     QSizeF size;    // of its box as the text reads: the lines run along its width
     double angle = 0.0; // clockwise degrees the box is turned about its centre
     Qt::Alignment alignment = Qt::AlignCenter; // of the text in its box
-    // In points; 0 for as large as the box holds. A line too long for the box loses its
-    // middle.
+    // In points; 0 for as large as the box holds, otherwise `fit` says what becomes of
+    // text too large for the box.
     double fontSize = 0.0;
+    TextFit fit = TextFit::Elide;
     TextInk ink = TextInk::Black;
+    // Any colour as 0xRRGGBB, in place of `ink`. Black prints as black ink does and white
+    // as the paper; other colours are converted for a CMYK output.
+    std::optional<quint32> colour;
     double opacity = 1.0; // 0 to 1
     bool bold = false;
+    bool italic = false;
+    QString family; // of the font; empty for the default font
     QRectF clip; // the picture's trim
 };
 

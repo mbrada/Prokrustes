@@ -24,22 +24,6 @@ constexpr double kLineHeight = 1.25;
 constexpr double kWatermarkHeight = 0.2;
 constexpr double kWatermarkRoom = 0.9;
 
-// The point `p` of a picture standing upright, its top-left corner at the origin, on the
-// sheet, where the picture lies in `trim` turned `turns` quarters clockwise.
-QPointF onSheet(QPointF p, const QRectF &trim, int turns)
-{
-    switch (turns) {
-    case 1:
-        return {trim.right() - p.y(), trim.top() + p.x()};
-    case 2:
-        return {trim.right() - p.x(), trim.bottom() - p.y()};
-    case 3:
-        return {trim.left() + p.y(), trim.bottom() - p.x()};
-    default:
-        return trim.topLeft() + p;
-    }
-}
-
 std::optional<PictureText> captionOn(const CaptionSettings &settings, const QString &text,
                                      const QRectF &trim, int turns)
 {
@@ -61,7 +45,7 @@ std::optional<PictureText> captionOn(const CaptionSettings &settings, const QStr
 
     PictureText caption;
     caption.text = text;
-    caption.centre = onSheet(QPointF(upright.width() / 2.0, y), trim, turns);
+    caption.centre = uprightToSheet(QPointF(upright.width() / 2.0, y), trim, turns);
     caption.size = box;
     caption.angle = 90.0 * turns;
     caption.alignment = horizontal | Qt::AlignVCenter;
@@ -106,6 +90,20 @@ std::optional<PictureText> watermarkOn(const WatermarkSettings &settings, const 
 }
 
 } // namespace
+
+QPointF uprightToSheet(QPointF p, const QRectF &trim, int turns)
+{
+    switch (normalizedTurns(turns)) {
+    case 1:
+        return {trim.right() - p.y(), trim.top() + p.x()};
+    case 2:
+        return {trim.right() - p.x(), trim.bottom() - p.y()};
+    case 3:
+        return {trim.left() + p.y(), trim.bottom() - p.x()};
+    default:
+        return trim.topLeft() + p;
+    }
+}
 
 bool CaptionSettings::isOn() const
 {
