@@ -452,6 +452,10 @@ Strony o innym kształcie niż pierwsza drukują się mniejsze, z papierem obok:
         <translation>Powyżej 1 rozjaśnia półtony, poniżej 1 je przyciemnia; czerń i biel pozostają bez zmian.</translation>
     </message>
     <message>
+        <source>Below 0 fades the colours towards grey, down to black and white at -100; above 0 makes them stronger, twice as strong at 100.</source>
+        <translation>Poniżej 0 wygasza kolory w stronę szarości, przy -100 aż do czerni i bieli; powyżej 0 je wzmacnia, przy 100 dwukrotnie.</translation>
+    </message>
+    <message>
         <source>Tones</source>
         <translation>Tony</translation>
     </message>
@@ -466,6 +470,10 @@ Strony o innym kształcie niż pierwsza drukują się mniejsze, z papierem obok:
     <message>
         <source>&amp;Gamma:</source>
         <translation>&amp;Gamma:</translation>
+    </message>
+    <message>
+        <source>Sat&amp;uration:</source>
+        <translation>&amp;Nasycenie:</translation>
     </message>
     <message>
         <source>Re&amp;set</source>
@@ -1122,8 +1130,8 @@ przy 150 dpi: %5</translation>
         <translation>&amp;Edytuj obraz…</translation>
     </message>
     <message>
-        <source>Crop, straighten, and set brightness, contrast and gamma</source>
-        <translation>Kadrowanie, prostowanie oraz jasność, kontrast i gamma</translation>
+        <source>Crop, straighten, and set brightness, contrast, gamma and saturation</source>
+        <translation>Kadrowanie, prostowanie oraz jasność, kontrast, gamma i nasycenie</translation>
     </message>
     <message>
         <source>Re&amp;set Edits</source>
@@ -2113,8 +2121,8 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
         <translation>Kadr obrazu nr %1 w zadaniu wychodzi poza obraz.</translation>
     </message>
     <message>
-        <source>The brightness, contrast or gamma of image %1 of the job is out of range.</source>
-        <translation>Jasność, kontrast lub gamma obrazu nr %1 w zadaniu jest poza zakresem.</translation>
+        <source>The brightness, contrast, gamma or saturation of image %1 of the job is out of range.</source>
+        <translation>Jasność, kontrast, gamma lub nasycenie obrazu nr %1 w zadaniu jest poza zakresem.</translation>
     </message>
     <message>
         <source>This is not JSON: %1 at character %2.</source>

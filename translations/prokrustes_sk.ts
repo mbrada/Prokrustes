@@ -452,6 +452,10 @@ Strany s iným tvarom ako prvá sa vytlačia menšie, s papierom vedľa seba: %1
         <translation>Nad 1 zosvetlí stredné tóny, pod 1 ich stmaví; čierna a biela zostanú.</translation>
     </message>
     <message>
+        <source>Below 0 fades the colours towards grey, down to black and white at -100; above 0 makes them stronger, twice as strong at 100.</source>
+        <translation>Pod 0 farby tlmí smerom k sivej, pri -100 zostane čiernobiely obrázok; nad 0 ich zosilní, pri 100 na dvojnásobok.</translation>
+    </message>
+    <message>
         <source>Tones</source>
         <translation>Tóny</translation>
     </message>
@@ -466,6 +470,10 @@ Strany s iným tvarom ako prvá sa vytlačia menšie, s papierom vedľa seba: %1
     <message>
         <source>&amp;Gamma:</source>
         <translation>&amp;Gama:</translation>
+    </message>
+    <message>
+        <source>Sat&amp;uration:</source>
+        <translation>&amp;Sýtosť:</translation>
     </message>
     <message>
         <source>Re&amp;set</source>
@@ -1122,8 +1130,8 @@ pri 150 dpi: %5</translation>
         <translation>&amp;Upraviť obrázok…</translation>
     </message>
     <message>
-        <source>Crop, straighten, and set brightness, contrast and gamma</source>
-        <translation>Orezať, narovnať a nastaviť jas, kontrast a gamu</translation>
+        <source>Crop, straighten, and set brightness, contrast, gamma and saturation</source>
+        <translation>Orezať, narovnať a nastaviť jas, kontrast, gamu a sýtosť</translation>
     </message>
     <message>
         <source>Re&amp;set Edits</source>
@@ -2113,8 +2121,8 @@ Posledný rad je vysoký len %1.%2</translation>
         <translation>Orez obrázka %1 v úlohe zasahuje mimo obrázka.</translation>
     </message>
     <message>
-        <source>The brightness, contrast or gamma of image %1 of the job is out of range.</source>
-        <translation>Jas, kontrast alebo gama obrázka %1 v úlohe sú mimo rozsahu.</translation>
+        <source>The brightness, contrast, gamma or saturation of image %1 of the job is out of range.</source>
+        <translation>Jas, kontrast, gama alebo sýtosť obrázka %1 v úlohe sú mimo rozsahu.</translation>
     </message>
     <message>
         <source>This is not JSON: %1 at character %2.</source>

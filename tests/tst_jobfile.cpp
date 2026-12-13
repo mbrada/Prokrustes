@@ -40,6 +40,7 @@ private slots:
     void movesWithItsPhotos();
     void keepsStraighteningAndTones();
     void keepsTheDataFile();
+    void keepsTheSaturation();
     void rejectsBadJobs_data();
     void rejectsBadJobs();
     void reportsUnreadableFiles();
@@ -174,6 +175,33 @@ void TestJobFile::keepsTheDataFile()
                 ->dataPath.isEmpty());
 }
 
+// Version 4: the saturation, only when an image has it.
+void TestJobFile::keepsTheSaturation()
+{
+    QTemporaryDir dir;
+    batch::Job job = sampleJob(dir.path());
+    job.images[1].adjust.tones.saturation = -40;
+    QJsonObject json = batch::jobToJson(job, dir.path());
+    QCOMPARE(json.value(u"version").toInt(), 4);
+    const QJsonArray images = json.value(u"images").toArray();
+    QCOMPARE(images[1].toObject().value(u"saturation").toInt(), -40);
+    QVERIFY(!images[0].toObject().contains(u"saturation"));
+    QVERIFY(!images[1].toObject().contains(u"gamma"));
+
+    QString error;
+    const std::optional<batch::Job> read = batch::jobFromJson(json, dir.path(), &error);
+    QVERIFY2(read, qPrintable(error));
+    QCOMPARE(read->images[1].adjust, job.images[1].adjust);
+
+    // A data file, which needs version 3, leaves it at 4.
+    job.dataPath = QDir(dir.path()).filePath(QStringLiteral("names.csv"));
+    QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 4);
+    // Other tones alone stay at version 2.
+    job.dataPath.clear();
+    job.images[1].adjust.tones = {10, 0, 1.0, 0};
+    QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 2);
+}
+
 void TestJobFile::rejectsBadJobs_data()
 {
     QTest::addColumn<QByteArray>("text");
@@ -210,13 +238,18 @@ void TestJobFile::rejectsBadJobs_data()
     QTest::newRow("brightness")
         << QByteArray(R"({"format": "prokrustes-job", "version": 2, )" + preset
                       + R"(, "images": [{"path": "a.jpg", "brightness": 101}]})")
-        << QStringLiteral("The brightness, contrast or gamma of image 1 of the job is out of "
-                          "range.");
+        << QStringLiteral("The brightness, contrast, gamma or saturation of image 1 of the job "
+                          "is out of range.");
     QTest::newRow("gamma")
         << QByteArray(R"({"format": "prokrustes-job", "version": 2, )" + preset
                       + R"(, "images": [{"path": "a.jpg", "gamma": 0}]})")
-        << QStringLiteral("The brightness, contrast or gamma of image 1 of the job is out of "
-                          "range.");
+        << QStringLiteral("The brightness, contrast, gamma or saturation of image 1 of the job "
+                          "is out of range.");
+    QTest::newRow("saturation")
+        << QByteArray(R"({"format": "prokrustes-job", "version": 4, )" + preset
+                      + R"(, "images": [{"path": "a.jpg", "saturation": -101}]})")
+        << QStringLiteral("The brightness, contrast, gamma or saturation of image 1 of the job "
+                          "is out of range.");
     QTest::newRow("page")
         << QByteArray(R"({"format": "prokrustes-job", "version": 1, )" + preset
                       + R"(, "images": [{"path": "a.pdf", "page": 0}]})")

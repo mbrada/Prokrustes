@@ -134,6 +134,10 @@ EditImageDialog::EditImageDialog(const QImage &image, const core::ImageAdjust &a
     m_gammaSlider->setObjectName(QStringLiteral("gammaSlider"));
     m_gammaSlider->setRange(-100, 100);
     m_gammaSlider->setMinimumWidth(kSliderWidth);
+    m_saturation = toneBox(QStringLiteral("saturation"));
+    m_saturation->setToolTip(tr("Below 0 fades the colours towards grey, down to black and "
+                                "white at -100; above 0 makes them stronger, twice as strong "
+                                "at 100."));
     auto *tonesGroup = new QGroupBox(tr("Tones"));
     auto *tonesLayout = new QGridLayout(tonesGroup);
     const auto addTone = [tonesLayout](const QString &text, QSlider *slider, QWidget *box) {
@@ -147,6 +151,7 @@ EditImageDialog::EditImageDialog(const QImage &image, const core::ImageAdjust &a
     addTone(tr("&Brightness:"), sliderFor(m_brightness), m_brightness);
     addTone(tr("&Contrast:"), sliderFor(m_contrast), m_contrast);
     addTone(tr("&Gamma:"), m_gammaSlider, m_gamma);
+    addTone(tr("Sat&uration:"), sliderFor(m_saturation), m_saturation);
 
     auto *reset = new QPushButton(tr("Re&set"));
     reset->setObjectName(QStringLiteral("reset"));
@@ -180,7 +185,7 @@ EditImageDialog::EditImageDialog(const QImage &image, const core::ImageAdjust &a
         m_editor->setCrop(kWholeImage);
         updateShape();
     });
-    for (QSpinBox *box : {m_brightness, m_contrast})
+    for (QSpinBox *box : {m_brightness, m_contrast, m_saturation})
         connect(box, &QSpinBox::valueChanged, this, [this] { updatePicture(false); });
     connect(m_gammaSlider, &QSlider::valueChanged, this, [this](int position) {
         const QSignalBlocker blocker(m_gamma);
@@ -207,7 +212,7 @@ core::ImageAdjust EditImageDialog::adjust() const
 
 core::ImageTones EditImageDialog::tones() const
 {
-    return {m_brightness->value(), m_contrast->value(), m_gamma->value()};
+    return {m_brightness->value(), m_contrast->value(), m_gamma->value(), m_saturation->value()};
 }
 
 void EditImageDialog::setAdjust(const core::ImageAdjust &adjust)
@@ -221,14 +226,16 @@ void EditImageDialog::setAdjust(const core::ImageAdjust &adjust)
         const QSignalBlocker contrast(m_contrast);
         const QSignalBlocker gamma(m_gamma);
         const QSignalBlocker gammaSlider(m_gammaSlider);
+        const QSignalBlocker saturation(m_saturation);
         m_rotation->setValue(core::rotationDegrees(adjust));
         m_brightness->setValue(adjust.tones.brightness);
         m_contrast->setValue(adjust.tones.contrast);
         m_gamma->setValue(adjust.tones.gamma);
         m_gammaSlider->setValue(gammaPosition(adjust.tones.gamma));
+        m_saturation->setValue(adjust.tones.saturation);
     }
     // The blocked spin boxes did not move their sliders.
-    for (QSpinBox *box : {m_brightness, m_contrast}) {
+    for (QSpinBox *box : {m_brightness, m_contrast, m_saturation}) {
         auto *slider = findChild<QSlider *>(box->objectName() + QStringLiteral("Slider"));
         const QSignalBlocker blocker(slider);
         slider->setValue(box->value());

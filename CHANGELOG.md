@@ -4,6 +4,14 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
+## Unreleased
+
+- **Saturation in the image editor.** *Edit Image* sets how colourful a picture is, next to
+  its brightness, contrast and gamma: from -100, black and white, to 100, colours twice as
+  strong, seen as the slider moves. Greys stay grey; a CMYK picture keeps its black. The
+  command line takes `--saturation`, and job files keep it (format version 4, used only
+  when an image has it).
+
 ## 0.6.0 — 2026-12-13
 
 Booklets, variable data and sharp drawings: a fifth mode imposes pages for folding and

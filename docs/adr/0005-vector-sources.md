@@ -75,7 +75,7 @@ puts it under the sheet's content with qpdf (`render/pdf_pages`):
 - **CMYK PDFs** (PDF/X-4): the colour conversion of ADR 0003 works on pixels. `printImages()`
   with a conversion hands out none, and `exportPdf()` renders a drawing that another source
   hands out as vectors.
-- **Tones** that are not neutral: brightness, contrast and gamma change pixels.
+- **Tones** that are not neutral: brightness, contrast, gamma and saturation change pixels.
 - **SVG drawings with filters, masks, patterns or an opacity below 1**, which Qt SVG would
   paint through device-sized images (`svgNeedsPixels()`, from the drawing's text, `.svgz`
   inflated with zlib). Opacity counts on any element; on a single shape it would draw as

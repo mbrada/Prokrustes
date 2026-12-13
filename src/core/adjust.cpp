@@ -47,6 +47,21 @@ double toneLevel(double level, const ImageTones &tones)
     return std::pow(v, 1.0 / std::clamp(tones.gamma, kMinGamma, kMaxGamma));
 }
 
+ColourMix saturationMix(int saturation)
+{
+    // How much of red, green and blue a grey of the same lightness takes (Rec. 709).
+    constexpr std::array<double, 3> kGrey{0.2126, 0.7152, 0.0722};
+    const double factor =
+        1.0 + std::clamp(saturation, -kMaxToneChange, kMaxToneChange) / double(kMaxToneChange);
+    // grey + (colour - grey) * factor, written as one mix of the three channels.
+    ColourMix mix{};
+    for (size_t row = 0; row < 3; ++row) {
+        for (size_t column = 0; column < 3; ++column)
+            mix[row][column] = (1.0 - factor) * kGrey[column] + (row == column ? factor : 0.0);
+    }
+    return mix;
+}
+
 int normalizedTurns(int turns)
 {
     return ((turns % 4) + 4) % 4;

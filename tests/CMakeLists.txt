@@ -116,9 +116,11 @@ pk_add_cli_test(cli_photo_turned photo --size 100x150mm --rotate 90
     EXPECT "100 .+ 150 mm on A4 portrait")
 # Straightened by 1.5 degrees, 300 x 200 px keep 287 x 192 px of the same shape.
 pk_add_cli_test(cli_photo_edited photo --rotate 1.5 --brightness 20 --contrast -10 --gamma 1.3
+    --saturation 30
     EXPECT "277 .+ 185 mm on A4 landscape, 26 dpi")
 pk_add_cli_test(cli_rejects_bad_brightness photo --brightness 150 WILL_FAIL)
 pk_add_cli_test(cli_rejects_bad_gamma photo --gamma 0 WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_saturation photo --saturation -101 WILL_FAIL)
 pk_add_cli_test(cli_photo_fill photo --fill --orientation portrait
     EXPECT "note: 54 % of the image is cut off")
 pk_add_cli_test(cli_rejects_poster_option photo --columns 2 WILL_FAIL)

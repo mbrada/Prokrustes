@@ -9,9 +9,11 @@
 
 namespace pk::render {
 
-// `image` with `tones` (core::toneLevel()) applied to each colour channel, or `image`
-// itself when they change nothing. A CMYK image changes in the light its inks leave, a grey
-// one in its one channel; any other comes back as 32-bit RGB, its alpha untouched.
+// `image` with `tones` applied: core::toneLevel() to each colour channel, then
+// core::saturationMix() to the three of them; `image` itself when they change nothing. A
+// CMYK image changes in the light its inks leave, its black left out of the saturation; a
+// grey one in its one channel, which no saturation changes; any other comes back as 32-bit
+// RGB, its alpha untouched.
 QImage withTones(const QImage &image, const core::ImageTones &tones);
 
 } // namespace pk::render

@@ -586,3 +586,12 @@ features.
       window, the command line and batches. Version 0.6.0 in CMake, its section in
       `CHANGELOG.md` and its release in the AppStream metadata; the website's download links
       point at it.
+- [x] **Saturation in the image editor** (the user's request, 2026-12-13): `ImageTones`
+      gained `saturation` (-100 to 100), a mix of the three channels from
+      `saturationMix()`: each colour drawn towards its grey (Rec. 709 weights) or pushed
+      away from it, -100 grey, 100 twice as far, greys unchanged. `withTones()` applies it
+      after the levels; a CMYK picture mixes its cyan, magenta and yellow (rows that add up
+      to 1 mix inks as they mix light) and keeps its black, a grey one stays as it is. *Edit
+      Image* has a *Saturation* row under the tones, the command line `--saturation`, and
+      job files write `"saturation"` as version 4, only when it is set, so that older
+      versions refuse a job they would print without it.

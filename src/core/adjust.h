@@ -8,19 +8,24 @@
 #include <QSizeF>
 #include <QStringView>
 
+#include <array>
 #include <optional>
 
 namespace pk::core {
 
-// How light the picture is: brightness, contrast and gamma, applied to its pixels when
-// it is loaded, before any conversion to CMYK. The default changes nothing.
+// How light and how colourful the picture is: brightness, contrast, gamma and saturation,
+// applied to its pixels when it is loaded, before any conversion to CMYK. The default
+// changes nothing.
 struct ImageTones
 {
     int brightness = 0; // -kMaxToneChange (darker) to kMaxToneChange (lighter)
     int contrast = 0;   // -kMaxToneChange (flatter) to kMaxToneChange (stronger)
     double gamma = 1.0; // kMinGamma to kMaxGamma: above 1 lightens the middle tones
+    int saturation = 0; // -kMaxToneChange (grey) to kMaxToneChange (twice as colourful)
 
     bool isNeutral() const { return *this == ImageTones{}; }
+    // Whether the levels of each channel change (toneLevel()); the saturation mixes them.
+    bool changesLevels() const { return brightness != 0 || contrast != 0 || gamma != 1.0; }
     bool operator==(const ImageTones &) const = default;
 };
 
@@ -32,6 +37,14 @@ inline constexpr double kMaxGamma = 5.0;
 // brightness moves it towards black or white, then the contrast spreads the levels from
 // the middle grey or draws them in, then the gamma bends the middle tones.
 double toneLevel(double level, const ImageTones &tones);
+
+// Red, green and blue as rows of what each of them becomes, mixed from all three: the
+// saturation draws a colour towards its grey (Rec. 709 weights) or pushes it away from it,
+// each row adding up to 1, so that greys stay. -kMaxToneChange makes every colour its grey,
+// 0 changes nothing and kMaxToneChange doubles the distance from the grey. It applies after
+// toneLevel(); what falls outside 0 to 1 is clipped.
+using ColourMix = std::array<std::array<double, 3>, 3>;
+ColourMix saturationMix(int saturation);
 
 // Straightening turns a picture by at most this many degrees either way; turns of 90
 // degrees do the rest.

@@ -14,6 +14,7 @@
 #include <QJsonParseError>
 #include <QSaveFile>
 
+#include <algorithm>
 #include <cmath>
 
 namespace pk::batch {
@@ -65,7 +66,8 @@ bool readTones(const QJsonObject &entry, core::ImageTones &tones)
         value = static_cast<int>(number);
         return true;
     };
-    if (!change("brightness", tones.brightness) || !change("contrast", tones.contrast))
+    if (!change("brightness", tones.brightness) || !change("contrast", tones.contrast)
+        || !change("saturation", tones.saturation))
         return false;
     const QJsonValue gamma = entry.value(u"gamma");
     if (gamma.isUndefined())
@@ -107,8 +109,12 @@ QJsonObject jobToJson(const Job &job, const QString &folder)
             entry[u"contrast"] = tones.contrast;
         if (tones.gamma != 1.0)
             entry[u"gamma"] = tones.gamma;
+        if (tones.saturation != 0) {
+            entry[u"saturation"] = tones.saturation;
+            version = std::max(version, 4);
+        }
         if (adjust.straighten != 0.0 || !tones.isNeutral())
-            version = 2;
+            version = std::max(version, 2);
         images.append(entry);
     }
     QJsonObject json;
@@ -117,7 +123,7 @@ QJsonObject jobToJson(const Job &job, const QString &folder)
     json[u"images"] = images;
     if (!job.dataPath.isEmpty()) {
         json[u"data"] = QDir::fromNativeSeparators(dir.relativeFilePath(job.dataPath));
-        version = 3;
+        version = std::max(version, 3);
     }
     json[u"version"] = version;
     return json;
@@ -190,8 +196,8 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder, Q
             image.adjust.crop = *crop;
         }
         if (!readTones(entry, image.adjust.tones))
-            return failed(Tr::tr("The brightness, contrast or gamma of image %1 of the job is "
-                                 "out of range.")
+            return failed(Tr::tr("The brightness, contrast, gamma or saturation of image %1 of "
+                                 "the job is out of range.")
                               .arg(number));
         job.images.push_back(image);
     }

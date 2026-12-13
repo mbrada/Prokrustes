@@ -168,7 +168,9 @@ void TestCropEditor::dialogStraightensAndTones()
     QCOMPARE(dialog.findChild<QSlider *>(QStringLiteral("contrastSlider"))->value(), -20);
     dialog.findChild<QSlider *>(QStringLiteral("gammaSlider"))->setValue(100);
     QCOMPARE(dialog.findChild<QDoubleSpinBox *>(QStringLiteral("gamma"))->value(), 5.0);
-    QCOMPARE(dialog.adjust().tones, (ImageTones{30, -20, 5.0}));
+    dialog.findChild<QSlider *>(QStringLiteral("saturationSlider"))->setValue(-40);
+    QCOMPARE(dialog.findChild<QSpinBox *>(QStringLiteral("saturation"))->value(), -40);
+    QCOMPARE(dialog.adjust().tones, (ImageTones{30, -20, 5.0, -40}));
     dialog.resize(900, 520);
     saveScreenshot(dialog, QStringLiteral("editimagedialog.png"));
 
@@ -180,10 +182,11 @@ void TestCropEditor::dialogStraightensAndTones()
     // An edited image opens with its edits.
     ImageAdjust edited;
     edited.straighten = -2.5;
-    edited.tones = {10, 5, 0.8};
+    edited.tones = {10, 5, 0.8, 25};
     EditImageDialog again(wideImage(), edited, 0.0);
     QCOMPARE(again.adjust(), edited);
     QCOMPARE(again.findChild<QSlider *>(QStringLiteral("brightnessSlider"))->value(), 10);
+    QCOMPARE(again.findChild<QSlider *>(QStringLiteral("saturationSlider"))->value(), 25);
     QCOMPARE(again.findChild<QSlider *>(QStringLiteral("gammaSlider"))->value(), -14);
 }
 

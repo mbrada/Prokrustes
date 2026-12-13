@@ -21,7 +21,9 @@
 #include <QTest>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <vector>
 
 using namespace pk;
@@ -153,6 +155,7 @@ private slots:
     void drawsStraightenedPlacements();
     void straightenedImageIsDrawnTheSameWay();
     void tonesChangeThePixels();
+    void saturationChangesTheColours();
     void drawsCutLines();
     void fitsLabelsIntoTheirBoxes();
     void putsPaperBehindLabelsOnPictures();
@@ -346,6 +349,46 @@ void TestRender::tonesChangeThePixels()
     QCOMPARE(paper.format(), QImage::Format_CMYK8888);
     for (int i = 0; i < 4; ++i)
         QCOMPARE(int(paper.constScanLine(0)[i]), 0);
+}
+
+void TestRender::saturationChangesTheColours()
+{
+    // -100 makes each colour its grey (Rec. 709); greys stay.
+    QImage rgb(2, 1, QImage::Format_RGB32);
+    rgb.setPixel(0, 0, qRgb(255, 0, 0));
+    rgb.setPixel(1, 0, qRgb(90, 90, 90));
+    const QImage grey = render::withTones(rgb, {0, 0, 1.0, -100});
+    QCOMPARE(grey.pixel(0, 0), qRgb(54, 54, 54));
+    QCOMPARE(grey.pixel(1, 0), qRgb(90, 90, 90));
+
+    // 100 doubles the distance from the grey, here 125.
+    QImage muted(1, 1, QImage::Format_RGB32);
+    muted.setPixel(0, 0, qRgb(150, 120, 100));
+    QCOMPARE(render::withTones(muted, {0, 0, 1.0, 100}).pixel(0, 0), qRgb(175, 115, 75));
+    // The levels change first: all white has no colour left to saturate.
+    QCOMPARE(render::withTones(muted, {100, 0, 1.0, 100}).pixel(0, 0), qRgb(255, 255, 255));
+
+    // The alpha stays as it is.
+    QImage alpha(1, 1, QImage::Format_ARGB32);
+    alpha.setPixel(0, 0, qRgba(200, 100, 50, 77));
+    const QImage faded = render::withTones(alpha, {0, 0, 1.0, -100});
+    QCOMPARE(faded.pixel(0, 0), qRgba(118, 118, 118, 77));
+
+    // A grey picture has no colour to saturate and comes back as it is.
+    QImage greyscale(1, 1, QImage::Format_Grayscale8);
+    greyscale.fill(QColor(100, 100, 100));
+    QCOMPARE(render::withTones(greyscale, {0, 0, 1.0, 50}).cacheKey(), greyscale.cacheKey());
+
+    // CMYK mixes its cyan, magenta and yellow and keeps its black.
+    QImage cmyk(1, 1, QImage::Format_CMYK8888);
+    const std::uint8_t inks[4] = {200, 40, 0, 30};
+    std::copy(std::begin(inks), std::end(inks), cmyk.scanLine(0));
+    const QImage flat = render::withTones(cmyk, {0, 0, 1.0, -100});
+    QCOMPARE(flat.format(), QImage::Format_CMYK8888);
+    const std::uint8_t *flatInks = flat.constScanLine(0);
+    for (int i = 0; i < 3; ++i)
+        QCOMPARE(int(flatInks[i]), 71);
+    QCOMPARE(int(flatInks[3]), 30);
 }
 
 void TestRender::drawsIntoTheBleed()

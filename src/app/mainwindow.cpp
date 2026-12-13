@@ -408,7 +408,7 @@ void MainWindow::createActions()
         imageMenu->addAction(actionIcon(QStringLiteral("edit-image")), tr("&Edit Image…"));
     edit->setObjectName(QStringLiteral("editImageAction"));
     edit->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
-    edit->setToolTip(tr("Crop, straighten, and set brightness, contrast and gamma"));
+    edit->setToolTip(tr("Crop, straighten, and set brightness, contrast, gamma and saturation"));
     connect(edit, &QAction::triggered, this, &MainWindow::editImage);
     imageMenu->addSeparator();
     QAction *resetAdjust = imageMenu->addAction(actionIcon(QStringLiteral("reset-adjust")),
@@ -1508,11 +1508,12 @@ QImage MainWindow::toned(const QImage &image, const core::ImageTones &tones) con
 {
     if (image.isNull() || tones.isNeutral())
         return image;
-    const QString key = QStringLiteral("%1 %2 %3 %4")
+    const QString key = QStringLiteral("%1 %2 %3 %4 %5")
                             .arg(image.cacheKey())
                             .arg(tones.brightness)
                             .arg(tones.contrast)
-                            .arg(tones.gamma);
+                            .arg(tones.gamma)
+                            .arg(tones.saturation);
     if (const QImage *found = m_toned.object(key))
         return *found;
     const QImage result = render::withTones(image, tones);

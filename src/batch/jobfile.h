@@ -23,15 +23,16 @@ struct Job
 };
 
 // The newest format version this Prokrustes reads. Version 2 added rotations other than
-// quarter turns and the tones, version 3 the data file; a job that uses none of them is
-// written as version 1, which version 0.1 opens, and one without a data file as version 2
-// at most.
-inline constexpr int kJobVersion = 3;
+// quarter turns and the tones, version 3 the data file, version 4 the saturation. A job is
+// written as the lowest version that holds all it uses, so that older versions open it
+// whenever they can: version 1, which version 0.1 opens, when it uses none of them.
+inline constexpr int kJobVersion = 4;
 inline constexpr char kJobSuffix[] = "pkjob";
 
-// {"format": "prokrustes-job", "version": 2, "preset": {...}, "images": [{"path":
+// {"format": "prokrustes-job", "version": 4, "preset": {...}, "images": [{"path":
 // "photos/a.jpg", "rotate": 92.5, "crop": {"left": 0.1, "top": 0, "width": 0.8, "height": 1},
-// "brightness": 10, "contrast": -5, "gamma": 1.2}, {"path": "cards.pdf", "page": 2}]}.
+// "brightness": 10, "contrast": -5, "gamma": 1.2, "saturation": 20}, {"path": "cards.pdf",
+// "page": 2}]}.
 // Paths are relative to `folder`, the job file's, with '/' between names, so the job
 // moves with its photos. "rotate" is clockwise degrees: the quarter turns and the
 // straightening. Rotation, crop and tones appear only when they change something, the

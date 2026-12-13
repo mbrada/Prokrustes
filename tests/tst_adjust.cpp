@@ -7,6 +7,7 @@
 #include <QTest>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -38,6 +39,7 @@ private slots:
     void normalisesTurns();
     void sizeAfterAdjustment();
     void tonesChangeTheLevels();
+    void saturationMixesTheChannels();
     void straighteningKeepsTheShape();
     void straightenedPictureStaysInside();
     void sizeAfterStraightening();
@@ -90,6 +92,51 @@ void TestAdjust::tonesChangeTheLevels()
     QCOMPARE(toneLevel(0.25, {300, 0, 1.0}), 1.0);
     QVERIFY(ImageTones{}.isNeutral());
     QVERIFY(!ImageTones({0, 0, 1.1}).isNeutral());
+}
+
+void TestAdjust::saturationMixesTheChannels()
+{
+    const auto apply = [](int saturation, const std::array<double, 3> &colour) {
+        const ColourMix mix = saturationMix(saturation);
+        std::array<double, 3> result{};
+        for (size_t row = 0; row < 3; ++row) {
+            for (size_t column = 0; column < 3; ++column)
+                result[row] += mix[row][column] * colour[column];
+        }
+        return result;
+    };
+
+    // Greys stay at any saturation: every row adds up to 1.
+    for (const int saturation : {-100, -40, 0, 30, 100}) {
+        for (const auto &row : saturationMix(saturation))
+            QVERIFY(qAbs(row[0] + row[1] + row[2] - 1.0) < kTolerance);
+    }
+    // No saturation changes nothing.
+    const ColourMix none = saturationMix(0);
+    for (size_t row = 0; row < 3; ++row) {
+        for (size_t column = 0; column < 3; ++column)
+            QCOMPARE(none[row][column], row == column ? 1.0 : 0.0);
+    }
+
+    // -100 leaves the grey of a colour: pure red is 21 % grey (Rec. 709).
+    for (const double channel : apply(-100, {1.0, 0.0, 0.0}))
+        QVERIFY(qAbs(channel - 0.2126) < kTolerance);
+    // 100 doubles the distance from the grey, -50 halves it.
+    const std::array<double, 3> muted{0.6, 0.5, 0.4};
+    const double grey = 0.2126 * 0.6 + 0.7152 * 0.5 + 0.0722 * 0.4;
+    const std::array<double, 3> stronger = apply(100, muted);
+    const std::array<double, 3> faded = apply(-50, muted);
+    for (size_t i = 0; i < 3; ++i) {
+        QVERIFY(qAbs(stronger[i] - (grey + 2.0 * (muted[i] - grey))) < kTolerance);
+        QVERIFY(qAbs(faded[i] - (grey + 0.5 * (muted[i] - grey))) < kTolerance);
+    }
+
+    // Values beyond the range count as its ends.
+    QVERIFY(saturationMix(250) == saturationMix(100));
+    QVERIFY(saturationMix(-250) == saturationMix(-100));
+    QVERIFY(!ImageTones({0, 0, 1.0, 10}).isNeutral());
+    QVERIFY(!ImageTones({0, 0, 1.0, 10}).changesLevels());
+    QVERIFY(ImageTones({0, 0, 1.1, 10}).changesLevels());
 }
 
 void TestAdjust::straighteningKeepsTheShape()

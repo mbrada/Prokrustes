@@ -19,9 +19,9 @@ namespace pk::app {
 class CropEditor;
 
 // Edits an image without touching the file: turns it, straightens it by any angle, crops
-// it and sets its brightness, contrast and gamma, showing the result as it changes. When
-// the layout cuts the picture to a fixed shape (a 10 x 15 cm print), the crop can keep
-// that shape, so what is chosen here is exactly what prints.
+// it and sets its brightness, contrast, gamma and saturation, showing the result as it
+// changes. When the layout cuts the picture to a fixed shape (a 10 x 15 cm print), the crop
+// can keep that shape, so what is chosen here is exactly what prints.
 class EditImageDialog : public QDialog
 {
     Q_OBJECT
@@ -58,6 +58,7 @@ private:
     QSpinBox *m_contrast = nullptr;
     QDoubleSpinBox *m_gamma = nullptr;
     QSlider *m_gammaSlider = nullptr;
+    QSpinBox *m_saturation = nullptr;
 };
 
 } // namespace pk::app

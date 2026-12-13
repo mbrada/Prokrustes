@@ -144,6 +144,11 @@ struct Options
         QStringLiteral("Lighten (above 1) or darken (below 1) the middle tones: 0.2 to 5 "
                        "(default 1)."),
         QStringLiteral("value"), QStringLiteral("1"));
+    QCommandLineOption saturation = makeOption(
+        QStringLiteral("saturation"),
+        QStringLiteral("Make the colours stronger or fade them towards grey: -100 (black and "
+                       "white) to 100 (twice as strong, default 0)."),
+        QStringLiteral("change"), QStringLiteral("0"));
     QCommandLineOption noMarks = makeOption(
         QStringLiteral("no-marks"),
         QStringLiteral("Leave out crop marks, guides and labels, and the fold marks of "
@@ -388,7 +393,7 @@ struct Options
     QList<QCommandLineOption> all() const
     {
         return {output, paper,  margin, orientation, rotate, crop, brightness, contrast, gamma,
-                noMarks, bleed, dpi,
+                saturation, noMarks, bleed, dpi,
                 minDpi, sheets, cmyk,   profile, intent, noBlackPoint,
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
                 registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, mixed,
@@ -781,11 +786,13 @@ core::ImageAdjust adjustFor(const Job &job, const QString &path)
     return core::turned(trimmed, job.adjust.quarterTurns);
 }
 
-// Reads --brightness, --contrast and --gamma into `tones`; false after reporting an error.
+// Reads --brightness, --contrast, --gamma and --saturation into `tones`; false after
+// reporting an error.
 bool readTones(const QCommandLineParser &parser, const Options &options, core::ImageTones &tones)
 {
     for (const auto &[option, value] : {std::pair{&options.brightness, &tones.brightness},
-                                        std::pair{&options.contrast, &tones.contrast}}) {
+                                        std::pair{&options.contrast, &tones.contrast},
+                                        std::pair{&options.saturation, &tones.saturation}}) {
         bool ok = false;
         const int change = parser.value(*option).toInt(&ok);
         if (!ok || std::abs(change) > core::kMaxToneChange) {
@@ -1842,7 +1849,8 @@ int main(int argc, char *argv[])
         // The preset decides the sheet; only where the PDFs go is up to the command line.
         for (const QCommandLineOption *option :
              {&options.paper, &options.margin, &options.orientation, &options.rotate,
-              &options.crop, &options.brightness, &options.contrast, &options.gamma}) {
+              &options.crop, &options.brightness, &options.contrast, &options.gamma,
+              &options.saturation}) {
             if (parser.isSet(*option))
                 return fail(QStringLiteral("%1 does not apply to batch: the preset decides")
                                 .arg(optionName(*option)));
