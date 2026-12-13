@@ -1698,8 +1698,18 @@ void TestMainWindow::dragsFieldsInThePreview()
     QTest::mouseMove(preview, start + QPoint(40, 20));
     QTest::mouseRelease(preview, Qt::LeftButton, {}, start + QPoint(40, 20));
     const QRectF moved = preview->fieldOnScreen(0);
-    QVERIFY(std::abs(moved.left() - before.left() - 40.0) < 1.0);
-    QVERIFY(std::abs(moved.top() - before.top() - 20.0) < 1.0);
+    const auto rects = [&] {
+        const auto text = [](const QRectF &r) {
+            return QStringLiteral("(%1, %2, %3 × %4)")
+                .arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
+        };
+        return QStringLiteral("before %1, moved %2, preview %3 × %4")
+            .arg(text(before), text(moved))
+            .arg(preview->width())
+            .arg(preview->height());
+    };
+    QVERIFY2(std::abs(moved.left() - before.left() - 40.0) < 1.0, qPrintable(rects()));
+    QVERIFY2(std::abs(moved.top() - before.top() - 20.0) < 1.0, qPrintable(rects()));
     QVERIFY(std::abs(moved.width() - before.width()) < 0.01);
     const QRectF movedBox = fields->fieldSettings().fields.front().box;
     QVERIFY(movedBox.left() > box.left() && movedBox.top() > box.top());
@@ -1725,6 +1735,21 @@ void TestMainWindow::dragsFieldsInThePreview()
     w.window.undo();
     QCOMPARE(fields->fieldSettings().fields.front().box, box);
     QVERIFY(std::abs(preview->fieldOnScreen(0).left() - before.left()) < 0.5);
+
+    // A box 8 pixels high, less than the two edges' grips, still moves by its middle.
+    const double pixelsPerPoint = before.height() / box.height();
+    child<pk::app::LengthSpinBox>(w.window, "fieldHeight")->setPoints(8.0 / pixelsPerPoint);
+    QTRY_VERIFY(std::abs(preview->fieldOnScreen(0).height() - 8.0) < 0.5);
+    const QRectF low = preview->fieldOnScreen(0);
+    QTest::mousePress(preview, Qt::LeftButton, {}, low.center().toPoint());
+    QTest::mouseMove(preview, low.center().toPoint() + QPoint(10, 0));
+    QTest::mouseRelease(preview, Qt::LeftButton, {}, low.center().toPoint() + QPoint(10, 0));
+    const QRectF lowMoved = preview->fieldOnScreen(0);
+    QVERIFY2(std::abs(lowMoved.height() - low.height()) < 0.01
+                 && lowMoved.left() > low.left() + 5.0,
+             qPrintable(QStringLiteral("%1 %2 → %3 %4")
+                            .arg(low.left()).arg(low.height())
+                            .arg(lowMoved.left()).arg(lowMoved.height())));
 
     // A photo turned to fit its cell turns its fields too, and a drag still moves the box
     // with the mouse. A preset brings its fields: this one none.

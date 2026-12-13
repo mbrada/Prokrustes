@@ -119,14 +119,18 @@ int PagePreview::fieldAt(QPointF pos, int *edges) const
         const QRectF box = fieldOnScreen(field);
         if (box.isEmpty() || !box.adjusted(-kGrip, -kGrip, kGrip, kGrip).contains(pos))
             continue;
+        // An edge reaches into the box a third of its side at most, so that the middle of a
+        // box small on the screen still moves it.
+        const qreal across = std::min(kGrip, box.width() / 3.0);
+        const qreal down = std::min(kGrip, box.height() / 3.0);
         int found = 0;
-        if (qAbs(pos.x() - box.left()) <= kGrip)
+        if (pos.x() <= box.left() + across)
             found |= core::CropLeft;
-        else if (qAbs(pos.x() - box.right()) <= kGrip)
+        else if (pos.x() >= box.right() - across)
             found |= core::CropRight;
-        if (qAbs(pos.y() - box.top()) <= kGrip)
+        if (pos.y() <= box.top() + down)
             found |= core::CropTop;
-        else if (qAbs(pos.y() - box.bottom()) <= kGrip)
+        else if (pos.y() >= box.bottom() - down)
             found |= core::CropBottom;
         *edges = found ? found : kMoveField;
         return field;

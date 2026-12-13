@@ -3,6 +3,21 @@
 
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
+# Tests that need a QGuiApplication run without a display. On Windows, Qt Test logs to the
+# debugger instead of stdout when the process has no console window, as under CI, so CTest
+# would show nothing of a failing test without QT_ASSUME_STDERR_HAS_CONSOLE; and the
+# offscreen platform reads fonts with FreeType from Qt's lib/fonts, which an installed Qt
+# lacks there, so the tests read the system's fonts, which the window has on Windows.
+set(pk_test_environment "QT_QPA_PLATFORM=offscreen;QT_ASSUME_STDERR_HAS_CONSOLE=1")
+if(WIN32)
+    set(pk_windows_fonts "$ENV{SystemRoot}/Fonts")
+    if(NOT IS_DIRECTORY "${pk_windows_fonts}")
+        set(pk_windows_fonts "C:/Windows/Fonts")
+    endif()
+    file(TO_CMAKE_PATH "${pk_windows_fonts}" pk_windows_fonts)
+    string(APPEND pk_test_environment ";QT_QPA_FONTDIR=${pk_windows_fonts}")
+endif()
+
 function(pk_add_test name)
     cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "LIBS")
     qt_add_executable(${name} ${name}.cpp)
@@ -10,11 +25,7 @@ function(pk_add_test name)
     set_target_properties(${name} PROPERTIES WIN32_EXECUTABLE FALSE)
     target_link_libraries(${name} PRIVATE Qt6::Test ${ARG_LIBS} pk_project_options)
     add_test(NAME ${name} COMMAND ${name})
-    # Tests that need a QGuiApplication run without a display. On Windows, Qt Test logs to
-    # the debugger instead of stdout when the process has no console window, as under CI,
-    # so CTest would show nothing of a failing test without QT_ASSUME_STDERR_HAS_CONSOLE.
-    set_tests_properties(${name} PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_ASSUME_STDERR_HAS_CONSOLE=1")
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${pk_test_environment}")
 endfunction()
 
 pk_add_test(tst_units LIBS Prokrustes::Core)
@@ -58,7 +69,7 @@ pk_add_test(tst_translations LIBS Prokrustes::Ui)
 pk_add_test(tst_actionicon LIBS Prokrustes::Ui)
 
 # The command line runs without a display and with presets of its own, not the user's.
-set(cli_environment "QT_QPA_PLATFORM=offscreen;PROKRUSTES_PRESETS=${CMAKE_CURRENT_BINARY_DIR}/presets")
+set(cli_environment "${pk_test_environment};PROKRUSTES_PRESETS=${CMAKE_CURRENT_BINARY_DIR}/presets")
 
 # Command-line smoke tests on data/sample.png (300 x 200 px, 3:2), A4 with the
 # default 10 mm margins and overlap: pk_add_cli_test(<name> <command> <options>...).
