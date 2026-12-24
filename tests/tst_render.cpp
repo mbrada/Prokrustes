@@ -154,6 +154,9 @@ private slots:
     void drawsIntoTheBleed();
     void drawsStraightenedPlacements();
     void straightenedImageIsDrawnTheSameWay();
+    void drawsMirroredPlacements_data();
+    void drawsMirroredPlacements();
+    void mirroringMirrorsTheStraightenedPicture();
     void tonesChangeThePixels();
     void saturationChangesTheColours();
     void drawsCutLines();
@@ -317,6 +320,89 @@ void TestRender::straightenedImageIsDrawnTheSameWay()
     QCOMPARE(straightened.size(), QSize(qRound(size.width()), qRound(size.height())));
     QCOMPARE(straightened.pixel(3, 3), qRgb(255, 0, 0));
     QCOMPARE(straightened.pixel(straightened.width() / 2 + 5, 3), qRgb(255, 0, 0));
+}
+
+void TestRender::drawsMirroredPlacements_data()
+{
+    QTest::addColumn<core::Mirror>("mirror");
+    QTest::addColumn<int>("turns");
+    QTest::addColumn<QList<QColor>>("corners"); // top left, top right, bottom left, bottom right
+    const QColor red(Qt::red);
+    const QColor green(Qt::green);
+    const QColor blue(Qt::blue);
+    const QColor yellow(Qt::yellow);
+    QTest::newRow("horizontal") << core::Mirror{true, false} << 0
+                                << QList<QColor>{green, red, yellow, blue};
+    QTest::newRow("vertical") << core::Mirror{false, true} << 0
+                              << QList<QColor>{blue, yellow, red, green};
+    QTest::newRow("both") << core::Mirror{true, true} << 0
+                          << QList<QColor>{yellow, blue, green, red};
+    // Mirrored first, then turned clockwise: the bottom left comes to the top left.
+    QTest::newRow("horizontal, turned") << core::Mirror{true, false} << 1
+                                        << QList<QColor>{yellow, green, blue, red};
+    QTest::newRow("vertical, turned back") << core::Mirror{false, true} << 3
+                                           << QList<QColor>{yellow, green, blue, red};
+}
+
+void TestRender::drawsMirroredPlacements()
+{
+    QFETCH(core::Mirror, mirror);
+    QFETCH(int, turns);
+    QFETCH(QList<QColor>, corners);
+    const auto check = [&](const QImage &image, const QRectF &area) {
+        const QPointF points[] = {area.topLeft() + QPointF(20, 20),
+                                  area.topRight() + QPointF(-20, 20),
+                                  area.bottomLeft() + QPointF(20, -20),
+                                  area.bottomRight() + QPointF(-20, -20)};
+        for (int i = 0; i < 4; ++i)
+            QCOMPARE(QColor(image.pixel(points[i].toPoint())), corners[i]);
+    };
+    const QSizeF size = core::turnedSize(QSizeF(300, 200), turns);
+    const QImage image = render::turnedImage(quarters(), turns, mirror);
+    QCOMPARE(QSizeF(image.size()), size);
+    check(image, QRectF(QPointF(), size));
+
+    core::Sheet sheet;
+    sheet.size = QSizeF(400, 400);
+    core::Placement placement;
+    placement.source = QRectF(0.0, 0.0, 1.0, 1.0);
+    placement.trim = QRectF(QPointF(50, 50), size);
+    placement.quarterTurns = turns;
+    placement.mirror = mirror;
+    sheet.placements.push_back(placement);
+    QImage out(400, 400, QImage::Format_RGB32);
+    out.fill(Qt::white);
+    QPainter painter(&out);
+    QVERIFY(render::paintSheet(painter, sheet, render::singleImage(quarters())));
+    painter.end();
+    check(out, placement.trim);
+    QCOMPARE(out.pixel(45, 60), qRgb(255, 255, 255));
+    QCOMPARE(out.pixel(placement.trim.bottomRight().toPoint() + QPoint(5, 5)),
+             qRgb(255, 255, 255));
+}
+
+void TestRender::mirroringMirrorsTheStraightenedPicture()
+{
+    const auto draw = [](const core::Mirror &mirror) {
+        core::Sheet sheet;
+        sheet.size = QSizeF(300, 200);
+        core::Placement placement;
+        placement.source = QRectF(0.0, 0.0, 1.0, 1.0);
+        placement.trim = QRectF(0, 0, 300, 200);
+        placement.straighten = 10.0;
+        placement.mirror = mirror;
+        sheet.placements.push_back(placement);
+        QImage out(300, 200, QImage::Format_RGB32);
+        out.fill(Qt::white);
+        QPainter painter(&out);
+        render::paintSheet(painter, sheet, render::singleImage(quarters()));
+        return out;
+    };
+    const QImage plain = draw({});
+    const QImage across = draw({true, false});
+    for (const QPoint point : {QPoint(5, 5), QPoint(155, 5), QPoint(145, 194), QPoint(294, 194),
+                               QPoint(20, 120), QPoint(280, 80)})
+        QCOMPARE(across.pixel(299 - point.x(), point.y()), plain.pixel(point));
 }
 
 void TestRender::tonesChangeThePixels()

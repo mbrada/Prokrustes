@@ -415,11 +415,24 @@ void MainWindow::createActions()
         imageMenu->addAction(actionIcon(QStringLiteral("rotate-right")), tr("Rotate &Right"));
     rotateRight->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
     connect(rotateRight, &QAction::triggered, this, [this] { rotate(1); });
+    QAction *mirrorHorizontally = imageMenu->addAction(
+        actionIcon(QStringLiteral("mirror-horizontally")), tr("Mirror &Horizontally"));
+    mirrorHorizontally->setObjectName(QStringLiteral("mirrorHorizontallyAction"));
+    mirrorHorizontally->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_H));
+    mirrorHorizontally->setToolTip(tr("Swap left and right"));
+    connect(mirrorHorizontally, &QAction::triggered, this, [this] { mirror(Qt::Horizontal); });
+    QAction *mirrorVertically = imageMenu->addAction(
+        actionIcon(QStringLiteral("mirror-vertically")), tr("Mirror &Vertically"));
+    mirrorVertically->setObjectName(QStringLiteral("mirrorVerticallyAction"));
+    mirrorVertically->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_V));
+    mirrorVertically->setToolTip(tr("Swap top and bottom"));
+    connect(mirrorVertically, &QAction::triggered, this, [this] { mirror(Qt::Vertical); });
     QAction *edit =
         imageMenu->addAction(actionIcon(QStringLiteral("edit-image")), tr("&Edit Image…"));
     edit->setObjectName(QStringLiteral("editImageAction"));
     edit->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_C));
-    edit->setToolTip(tr("Crop, straighten, and set brightness, contrast, gamma and saturation"));
+    edit->setToolTip(tr("Crop, straighten, mirror, and set brightness, contrast, gamma "
+                        "and saturation"));
     connect(edit, &QAction::triggered, this, &MainWindow::editImage);
     imageMenu->addSeparator();
     QAction *resetAdjust = imageMenu->addAction(actionIcon(QStringLiteral("reset-adjust")),
@@ -428,7 +441,8 @@ void MainWindow::createActions()
     connect(resetAdjust, &QAction::triggered, this, [this, resetAdjust] {
         recordEdit(labelText(resetAdjust->text()), ImagesPart, [this] { setAdjust({}); });
     });
-    m_imageActions = {rotateLeft, rotateRight, edit, resetAdjust};
+    m_imageActions = {rotateLeft, rotateRight, mirrorHorizontally, mirrorVertically, edit,
+                      resetAdjust};
 
     m_presetMenu = menuBar()->addMenu(tr("&Presets"));
     m_presetMenu->setObjectName(QStringLiteral("presetMenu"));
@@ -1291,6 +1305,14 @@ void MainWindow::rotate(int quarterTurns)
                                           : labelText(tr("Rotate &Right"));
     recordEdit(text, ImagesPart,
                [this, quarterTurns] { setAdjust(core::turned(adjust(), quarterTurns)); });
+}
+
+void MainWindow::mirror(Qt::Orientation direction)
+{
+    const QString text = direction == Qt::Horizontal ? labelText(tr("Mirror &Horizontally"))
+                                                     : labelText(tr("Mirror &Vertically"));
+    recordEdit(text, ImagesPart,
+               [this, direction] { setAdjust(core::mirrored(adjust(), direction)); });
 }
 
 void MainWindow::editImage()

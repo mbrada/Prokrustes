@@ -4,6 +4,15 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
+## Unreleased
+
+- **Mirroring pictures.** *Mirror Horizontally* (Ctrl+Shift+H) swaps the left and right of
+  the current picture, *Mirror Vertically* (Ctrl+Shift+V) its top and bottom, in the Image
+  menu and in *Edit Image*, as the picture shows, turned or not; the crop stays on the same
+  part of it. Mirrored PDF pages and SVG drawings stay vectors, and texts on pictures are not
+  mirrored. The command line takes `--mirror horizontal`, `vertical` or `both`, before
+  `--rotate`; job files keep it (format version 5, used only when a picture is mirrored).
+
 ## 0.7.0 — 2026-12-13
 
 Label sheets, more booklets and ink for the press: the Grid tab lays out 27 common sheets

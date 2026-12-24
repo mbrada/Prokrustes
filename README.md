@@ -72,10 +72,11 @@ Screenshots and an overview are on the website,
   settings.
 - **Smart scaling & cropping** — fit, fill and exact print sizes such as 10 × 15 cm (in mm, cm
   or inches); photo and custom paper sizes.
-- **A simple image editor** — crop to the shape of the print, rotate by any angle in degrees to
-  straighten a horizon (the picture is cut to the largest rectangle of its shape, so no corner
-  stays empty), and set brightness, contrast, gamma and saturation, seen as you change them.
-  The file stays as it is: the edits go into the layout and job files.
+- **A simple image editor** — crop to the shape of the print, rotate by any angle in degrees
+  to straighten a horizon (the picture is cut to the largest rectangle of its shape, so no
+  corner stays empty), mirror left to right or top to bottom, and set brightness, contrast,
+  gamma and saturation, seen as you change them. The file stays as it is: the edits go into
+  the layout and job files.
 - **Undo and redo** — every change of the images, their edits and the settings, each named in
   the Edit menu.
 - **Direct print & PDF export** — RGB PDFs, or CMYK PDF/X-4 for a press with built-in FOGRA39
@@ -194,6 +195,7 @@ prokrustes-cli photo photo.jpg --size 100x150mm --paper 10x15cm --margin 0
 prokrustes-cli photo photo.jpg --fill --rotate 90 --crop 10,0,80,100
 prokrustes-cli photo photo.jpg --rotate -1.5 --brightness 10 --contrast 15 --gamma 1.2
 prokrustes-cli photo photo.jpg --saturation -100        # black and white
+prokrustes-cli photo photo.jpg --mirror horizontal      # left and right swapped, for a transfer
 prokrustes-cli grid holidays/ --cell 9x13cm --bleed 2mm --gap 4mm   # as many as fit per sheet
 prokrustes-cli grid a.jpg b.jpg c.jpg --columns 2 --rows 2 --cut-lines
 prokrustes-cli grid holidays/ --cell 10x15cm --margin 5mm --mixed  # three on A4, one across
@@ -227,11 +229,13 @@ prokrustes-cli photo flyer.jpg --profile fogra47 --reduce-ink  # CMYK flyer with
 prokrustes-cli calibration --paper A4 -o calibration.pdf  # a 100 mm square to measure
 ```
 
-Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--paper` takes a
-format name or any size such as `300x200mm`; `--crop` is x, y, width and height in percent.
-`--rotate` takes any clockwise degrees: quarter turns, and up to 45 degrees either way beyond
-them to straighten the picture. `--brightness`, `--contrast` and `--saturation` take -100 to
-100, `--gamma` 0.2 to 5; they apply to every image of the command.
+Lengths take `mm` (default), `cm`, `in` or `pt`; a decimal comma works too. `--paper` takes
+a format name or any size such as `300x200mm`; `--crop` is x, y, width and height in
+percent. `--rotate` takes any clockwise degrees: quarter turns, and up to 45 degrees either
+way beyond them to straighten the picture. `--mirror horizontal` swaps left and right,
+`vertical` top and bottom and `both` does both, before `--rotate`. `--brightness`,
+`--contrast` and `--saturation` take -100 to 100, `--gamma` 0.2 to 5; they apply to every
+image of the command.
 `grid` and `contact` take several images, and a folder stands for the images in it. A PDF
 stands for each of its pages and `file.pdf#page=2` for one; PDF pages and SVG drawings go
 into the PDF as vectors, so they never print soft (with tones changed, for an SVG drawing

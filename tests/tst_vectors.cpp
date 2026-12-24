@@ -113,7 +113,7 @@ QByteArray gzip(const QByteArray &data)
 }
 
 core::Placement placement(QRectF source, QRectF trim, double bleed = 0.0, int turns = 0,
-                          double straighten = 0.0)
+                          double straighten = 0.0, core::Mirror mirror = {})
 {
     core::Placement placed;
     placed.source = source;
@@ -121,12 +121,13 @@ core::Placement placement(QRectF source, QRectF trim, double bleed = 0.0, int tu
     placed.bleed = QMarginsF(bleed, bleed, bleed, bleed);
     placed.quarterTurns = turns;
     placed.straighten = straighten;
+    placed.mirror = mirror;
     return placed;
 }
 
 // Sheets of 400 x 300 pt, each with one picture, which a guide crosses in the middle and a
 // cut line along its trim: as it is, cropped with a bleed, turned and straightened, turned
-// the other way and straightened back.
+// the other way and straightened back, mirrored with a turn and straightened.
 core::Layout testLayout()
 {
     const std::vector<core::Placement> placements = {
@@ -134,6 +135,8 @@ core::Layout testLayout()
         placement(QRectF(0.1, 0.05, 0.8, 0.9), QRectF(100, 40, 160, 200), 8.0),
         placement(QRectF(0.05, 0.05, 0.9, 0.9), QRectF(60, 60, 250, 150), 5.0, 1, 9.0),
         placement(QRectF(0.1, 0.1, 0.8, 0.8), QRectF(80, 50, 240, 160), 6.0, 3, -12.0),
+        placement(QRectF(0.05, 0.1, 0.8, 0.8), QRectF(80, 50, 240, 160), 6.0, 1, 8.0,
+                  {true, false}),
     };
     core::Layout layout;
     for (const core::Placement &placed : placements) {
@@ -456,7 +459,7 @@ void TestVectors::svgStaysVectorInPdf()
     QVERIFY2(render::exportPdf(raster, layout, rasterOnly(parts), {}, &error), qPrintable(error));
     const QByteArray pdf = readFile(vector);
     QCOMPARE(countSubtype(pdf, "/Image"), 0);
-    QCOMPARE(countSubtype(readFile(raster), "/Image"), 4);
+    QCOMPARE(countSubtype(readFile(raster), "/Image"), layout.sheetCount());
     // Far smaller than the pictures at 300 dpi.
     QVERIFY(pdf.size() * 4 < readFile(raster).size());
 
@@ -494,7 +497,7 @@ void TestVectors::svgWithFiltersIsRendered()
     const QString path = m_dir.filePath(QStringLiteral("blurred.pdf"));
     QString error;
     QVERIFY2(render::exportPdf(path, layout, parts, {}, &error), qPrintable(error));
-    QCOMPARE(countSubtype(readFile(path), "/Image"), 4);
+    QCOMPARE(countSubtype(readFile(path), "/Image"), layout.sheetCount());
 }
 
 void TestVectors::pdfPageIsAFormXObject()
@@ -660,7 +663,7 @@ void TestVectors::printersGetSvgAsVectorsAndPdfPagesRendered()
     // Qt cannot paint a PDF page's vectors.
     const QByteArray pdf = print(render::pageSource(m_cards, 1), QStringLiteral("printed-pdf.pdf"));
     QVERIFY2(!pdf.isEmpty(), qPrintable(error));
-    QCOMPARE(countSubtype(pdf, "/Image"), 4);
+    QCOMPARE(countSubtype(pdf, "/Image"), layout.sheetCount());
     QCOMPARE(countSubtype(pdf, "/Form"), 0);
 
     // A raster painter gets pixels too.
@@ -689,7 +692,7 @@ void TestVectors::tonesAreRendered()
         QVERIFY(!parts(layout.sheets.front().placements.front()).vector);
         QVERIFY2(render::exportPdf(path, layout, parts, {}, &error), qPrintable(error));
         const QByteArray pdf = readFile(path);
-        QCOMPARE(countSubtype(pdf, "/Image"), 4);
+        QCOMPARE(countSubtype(pdf, "/Image"), layout.sheetCount());
         QCOMPARE(countSubtype(pdf, "/Form"), 0);
     }
 }
@@ -717,7 +720,7 @@ void TestVectors::cmykRendersSvgAndRgbPages()
             QVERIFY2(render::exportPdf(path, layout, parts, cmyk, &error), qPrintable(error));
             const QByteArray pdf = readFile(path);
             QVERIFY(pdf.startsWith("%PDF-1.6"));
-            QCOMPARE(countSubtype(pdf, "/Image"), 4);
+            QCOMPARE(countSubtype(pdf, "/Image"), layout.sheetCount());
             QCOMPARE(countSubtype(pdf, "/Form"), 0);
             QVERIFY(pdf.contains("/ColorSpace /DeviceCMYK"));
             if (render::canWritePageBoxes())
@@ -843,7 +846,7 @@ void TestVectors::cmykPdfPageIsAFormXObject()
     QVERIFY(pdf.contains("/PANTONE#20185#20C"));
     const QByteArray rendered = readFile(raster);
     QCOMPARE(countSubtype(rendered, "/Form"), 0);
-    QCOMPARE(countSubtype(rendered, "/Image"), 4);
+    QCOMPARE(countSubtype(rendered, "/Image"), layout.sheetCount());
     QVERIFY(!rendered.contains("/Separation"));
 
     // The same geometry: the rendered page went through the output profile, whose colours
@@ -960,7 +963,7 @@ void TestVectors::cmykPageWithRgbIsRendered()
     QString error;
     QVERIFY2(render::exportPdf(path, layout, parts, cmyk, &error), qPrintable(error));
     const QByteArray pdf = readFile(path);
-    QCOMPARE(countSubtype(pdf, "/Image"), 4);
+    QCOMPARE(countSubtype(pdf, "/Image"), layout.sheetCount());
     QCOMPARE(countSubtype(pdf, "/Form"), 0);
     if (render::canWritePageBoxes()) {
         QVERIFY(!pdf.contains("DeviceRGB"));

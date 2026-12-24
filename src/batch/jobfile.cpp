@@ -104,8 +104,16 @@ QJsonObject jobToJson(const Job &job, const QString &folder)
         entry[u"path"] = QDir::fromNativeSeparators(dir.relativeFilePath(source.file));
         if (source.page > 0)
             entry[u"page"] = source.page;
-        if (adjust.quarterTurns != 0 || adjust.straighten != 0.0)
-            entry[u"rotate"] = 90 * core::normalizedTurns(adjust.quarterTurns) + adjust.straighten;
+        // Older versions would print the picture unmirrored.
+        if (!adjust.mirror.isNone()) {
+            entry[u"mirror"] = core::mirrorKey(adjust.mirror);
+            version = std::max(version, 5);
+        }
+        if (adjust.quarterTurns != 0 || adjust.straighten != 0.0) {
+            entry[u"rotate"] =
+                90 * core::normalizedTurns(adjust.quarterTurns)
+                + (adjust.mirror.reverses() ? -adjust.straighten : adjust.straighten);
+        }
         if (adjust.crop != kWholeImage) {
             const QRectF &crop = adjust.crop;
             entry[u"crop"] = QJsonObject{{QStringLiteral("left"), crop.left()},
@@ -201,6 +209,14 @@ std::optional<Job> jobFromJson(const QJsonObject &json, const QString &folder, Q
             if (page != std::floor(page) || page < 1.0 || page > kMaxPage)
                 return failed(Tr::tr("Image %1 of the job has no valid page number.").arg(number));
             image.path = render::pageSource(image.path, static_cast<int>(page));
+        }
+        if (entry.contains(u"mirror")) {
+            const std::optional<core::Mirror> mirror =
+                core::mirrorFromKey(entry.value(u"mirror").toString());
+            if (!mirror)
+                return failed(Tr::tr("The mirroring of image %1 of the job is unknown.")
+                                  .arg(number));
+            image.adjust.mirror = *mirror;
         }
         if (entry.contains(u"rotate")) {
             const QJsonValue degrees = entry.value(u"rotate");

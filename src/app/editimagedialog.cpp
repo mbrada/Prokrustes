@@ -97,10 +97,20 @@ EditImageDialog::EditImageDialog(const QImage &image, const core::ImageAdjust &a
     m_rotation->setToolTip(tr("Clockwise degrees. Beyond quarter turns, the picture turns up "
                               "to 45 degrees either way to straighten it, and is cut to the "
                               "largest rectangle of its shape, so no corner stays empty."));
-    auto *rotationGroup = new QGroupBox(tr("Rotation"));
-    auto *turns = new QHBoxLayout;
-    turns->addWidget(rotateLeft);
-    turns->addWidget(rotateRight);
+    auto *mirrorHorizontally = new QPushButton(actionIcon(QStringLiteral("mirror-horizontally")),
+                                               tr("Mirror &Horizontally"));
+    mirrorHorizontally->setObjectName(QStringLiteral("mirrorHorizontally"));
+    mirrorHorizontally->setToolTip(tr("Swap left and right"));
+    auto *mirrorVertically = new QPushButton(actionIcon(QStringLiteral("mirror-vertically")),
+                                             tr("Mirror &Vertically"));
+    mirrorVertically->setObjectName(QStringLiteral("mirrorVertically"));
+    mirrorVertically->setToolTip(tr("Swap top and bottom"));
+    auto *rotationGroup = new QGroupBox(tr("Rotation and mirroring"));
+    auto *turns = new QGridLayout;
+    turns->addWidget(rotateLeft, 0, 0);
+    turns->addWidget(rotateRight, 0, 1);
+    turns->addWidget(mirrorHorizontally, 1, 0);
+    turns->addWidget(mirrorVertically, 1, 1);
     auto *rotationForm = new QFormLayout;
     rotationForm->addRow(tr("&Angle:"), m_rotation);
     auto *rotationLayout = new QVBoxLayout(rotationGroup);
@@ -177,6 +187,10 @@ EditImageDialog::EditImageDialog(const QImage &image, const core::ImageAdjust &a
 
     connect(rotateLeft, &QPushButton::clicked, this, [this] { turnImage(-1); });
     connect(rotateRight, &QPushButton::clicked, this, [this] { turnImage(1); });
+    connect(mirrorHorizontally, &QPushButton::clicked, this,
+            [this] { mirrorImage(Qt::Horizontal); });
+    connect(mirrorVertically, &QPushButton::clicked, this,
+            [this] { mirrorImage(Qt::Vertical); });
     connect(m_rotation, &QDoubleSpinBox::valueChanged, this, &EditImageDialog::rotateTo);
     connect(m_keepShape, &QCheckBox::toggled, this, &EditImageDialog::updateShape);
     connect(m_turnFrame, &QPushButton::clicked, this, [this] {
@@ -207,7 +221,7 @@ EditImageDialog::EditImageDialog(const QImage &image, const core::ImageAdjust &a
 
 core::ImageAdjust EditImageDialog::adjust() const
 {
-    return {m_quarterTurns, m_editor->crop(), m_straighten, tones()};
+    return {m_quarterTurns, m_editor->crop(), m_straighten, tones(), m_mirror};
 }
 
 core::ImageTones EditImageDialog::tones() const
@@ -219,6 +233,7 @@ void EditImageDialog::setAdjust(const core::ImageAdjust &adjust)
 {
     m_quarterTurns = core::normalizedTurns(adjust.quarterTurns);
     m_straighten = adjust.straighten;
+    m_mirror = adjust.mirror;
     {
         // The picture is drawn once, below.
         const QSignalBlocker rotation(m_rotation);
@@ -264,11 +279,18 @@ void EditImageDialog::rotateTo(double degrees)
     updateShape();
 }
 
+void EditImageDialog::mirrorImage(Qt::Orientation direction)
+{
+    // The angle changes its sign with the picture, so every control follows.
+    setAdjust(core::mirrored(adjust(), direction));
+}
+
 void EditImageDialog::updatePicture(bool straighten)
 {
     if (straighten || m_straightened.isNull())
         m_straightened = render::straightenedImage(m_image, m_straighten);
-    m_editor->setImage(render::withTones(m_straightened, tones()), m_quarterTurns);
+    m_editor->setImage(render::withTones(m_straightened, tones()), m_quarterTurns,
+                       m_mirror);
 }
 
 void EditImageDialog::updateShape()

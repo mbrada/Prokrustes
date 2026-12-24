@@ -59,7 +59,8 @@ QTransform pictureTransform(const core::Placement &placement, QSizeF size)
 {
     // As drawPlacement() in sheet_renderer.cpp draws a raster picture: the share of the
     // straightened picture into a frame turned back by the placement's quarter turns,
-    // which then turns into place about the middle of the drawn rectangle.
+    // mirrored about its middle, which then turns into place about the middle of the drawn
+    // rectangle.
     const QSizeF whole = core::straightenedSize(size, placement.straighten);
     const QRectF &share = placement.source;
     const QRectF part(share.x() * whole.width(), share.y() * whole.height(),
@@ -72,6 +73,8 @@ QTransform pictureTransform(const core::Placement &placement, QSizeF size)
     QTransform transform;
     transform.translate(target.center().x(), target.center().y());
     transform.rotate(90.0 * turns);
+    transform.scale(placement.mirror.horizontal ? -1.0 : 1.0,
+                    placement.mirror.vertical ? -1.0 : 1.0);
     transform.translate(-frame.width() / 2.0, -frame.height() / 2.0);
     transform.scale(frame.width() / part.width(), frame.height() / part.height());
     transform.translate(-part.x(), -part.y());

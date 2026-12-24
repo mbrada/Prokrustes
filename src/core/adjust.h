@@ -6,7 +6,10 @@
 #include <QMarginsF>
 #include <QRectF>
 #include <QSizeF>
+#include <QString>
+#include <QStringList>
 #include <QStringView>
+#include <Qt>
 
 #include <array>
 #include <optional>
@@ -50,17 +53,37 @@ ColourMix saturationMix(int saturation);
 // degrees do the rest.
 inline constexpr double kMaxStraighten = 45.0;
 
+// Which ways a picture is mirrored; both together turn it upside down.
+struct Mirror
+{
+    bool horizontal = false; // left and right swap places
+    bool vertical = false;   // top and bottom swap places
+
+    bool isNone() const { return *this == Mirror{}; }
+    // Whether the picture shows its mirror image, so that clockwise in the picture as stored
+    // is anticlockwise as shown.
+    bool reverses() const { return horizontal != vertical; }
+    bool operator==(const Mirror &) const = default;
+};
+
+// The names job files and the command line use: "horizontal", "vertical" and "both"; empty
+// for none.
+QString mirrorKey(const Mirror &mirror);
+std::optional<Mirror> mirrorFromKey(QStringView key);
+QStringList mirrorKeys();
+
 // Changes to a source image that never touch the file. They apply after the EXIF
-// orientation: first the straightening, then the turns, then the crop.
+// orientation: first the straightening, then the mirroring, then the turns, then the crop.
 struct ImageAdjust
 {
     int quarterTurns = 0;            // clockwise, 0 to 3
     QRectF crop{0.0, 0.0, 1.0, 1.0}; // kept part of the turned image, in 0..1
     // Clockwise degrees, -kMaxStraighten to kMaxStraighten, that straighten the picture:
     // turned about its centre and cut to the largest rectangle of its shape inside, so
-    // that no corner is left empty.
+    // that no corner is left empty. A mirrored picture shows it turned the other way.
     double straighten = 0.0;
     ImageTones tones{};
+    Mirror mirror{};
 
     bool operator==(const ImageAdjust &) const = default;
 };
@@ -82,12 +105,13 @@ QSizeF straightenedSize(QSizeF size, double degrees);
 // The size of the image after the adjustment, in the unit of `size` (usually pixels).
 QSizeF adjustedSize(QSizeF size, const ImageAdjust &adjust);
 
-// The part of the straightened image (the stored image without straightening) that
-// `share` (in 0..1 of the adjusted image) shows.
+// The part of the straightened image (the stored image without straightening), before it is
+// mirrored, that `share` (in 0..1 of the adjusted image) shows.
 QRectF storedShare(const QRectF &share, const ImageAdjust &adjust);
 
-// The whole rotation of the adjustment in clockwise degrees, more than -180 and at most
-// 180: its quarter turns and its straightening.
+// The whole rotation of the adjustment in clockwise degrees as shown, more than -180 and at
+// most 180: its quarter turns and its straightening, which a mirrored picture shows turned
+// the other way. The picture mirrored first and then turned by it looks the same.
 double rotationDegrees(const ImageAdjust &adjust);
 
 // The adjustment turned to `degrees` clockwise in all: the nearest quarter turns and the
@@ -97,6 +121,11 @@ ImageAdjust rotatedTo(const ImageAdjust &adjust, double degrees);
 // The adjustment with the image turned `turns` more quarters clockwise. The crop turns
 // with it, so the same part of the picture stays selected.
 ImageAdjust turned(const ImageAdjust &adjust, int turns);
+
+// The adjustment with the image as it shows, turned and straightened, mirrored: left and
+// right swap for Qt::Horizontal, top and bottom for Qt::Vertical. The crop goes with it, so
+// the same part of the picture stays selected. Twice the same way changes nothing.
+ImageAdjust mirrored(const ImageAdjust &adjust, Qt::Orientation direction);
 
 // The whole turned image in the coordinates of shares of the adjusted image: a crop
 // leaves picture outside 0..1 that a bleed can still use.

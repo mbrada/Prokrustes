@@ -109,6 +109,7 @@ pk_add_cli_test(cli_poster_crop poster --crop 0,0,50,100 --columns 1 --rows 1
     EXPECT "190 .+ 253 mm on A4 portrait: 1 .+ 1 = 1 sheets")
 pk_add_cli_test(cli_rejects_bad_crop poster --crop 50,0,60,100 --columns 1 WILL_FAIL)
 pk_add_cli_test(cli_rejects_bad_rotate poster --rotate left --columns 1 WILL_FAIL)
+pk_add_cli_test(cli_rejects_bad_mirror poster --mirror sideways --columns 1 WILL_FAIL)
 pk_add_cli_test(cli_rejects_photo_option poster --size 100x150mm --columns 1 WILL_FAIL)
 
 pk_add_cli_test(cli_photo_fit photo
@@ -116,6 +117,8 @@ pk_add_cli_test(cli_photo_fit photo
 pk_add_cli_test(cli_photo_size photo --size 100x150mm
     EXPECT "150 .+ 100 mm on A4 portrait, 51 dpi")
 pk_add_cli_test(cli_photo_turned photo --size 100x150mm --rotate 90
+    EXPECT "100 .+ 150 mm on A4 portrait")
+pk_add_cli_test(cli_photo_mirrored photo --size 100x150mm --mirror both --rotate 90
     EXPECT "100 .+ 150 mm on A4 portrait")
 # Straightened by 1.5 degrees, 300 x 200 px keep 287 x 192 px of the same shape.
 pk_add_cli_test(cli_photo_edited photo --rotate 1.5 --brightness 20 --contrast -10 --gamma 1.3

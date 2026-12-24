@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "core/adjust.h"
+
 #include <QLineF>
 #include <QMarginsF>
 #include <QPointF>
@@ -20,8 +22,8 @@ namespace pk::core {
 struct Placement
 {
     int image = 0; // index into the images the layout was made for
-    // Part of the image as stored, straightened by `straighten`, in 0..1 of its width and
-    // height, that covers the trim and its bleed.
+    // Part of the image as stored, straightened by `straighten` but not mirrored yet, in 0..1
+    // of its width and height, that covers the trim and its bleed.
     QRectF source;
     QRectF trim;          // the picture's size after cutting, on the sheet
     QMarginsF bleed;      // how far the picture runs past each edge of the trim
@@ -29,6 +31,8 @@ struct Placement
     // Clockwise degrees the image is straightened by before anything else, as
     // ImageAdjust::straighten: turned about its centre and cut to straightenedSize().
     double straighten = 0.0;
+    // How the part is mirrored, after the straightening and before the turns.
+    Mirror mirror{};
 
     QRectF drawn() const { return trim.marginsAdded(bleed); }
 };

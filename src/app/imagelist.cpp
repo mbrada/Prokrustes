@@ -6,6 +6,7 @@
 #include "app/actionicon.h"
 #include "core/ink.h"
 #include "core/resolution.h"
+#include "render/sheet_renderer.h"
 
 #include <QAction>
 #include <QDir>
@@ -23,7 +24,6 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QStyle>
-#include <QTransform>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrentRun>
@@ -519,12 +519,12 @@ void ImageList::updateItem(int index)
     item->setToolTip(tip);
     item->setData(Qt::AccessibleDescriptionRole, warnings.join(u' '));
 
-    // The icon shows the turns, so the list says which way each photo will print.
+    // The icon shows the turns and the mirroring, so the list says which way each photo will
+    // print.
     QImage icon = image->thumbnail;
     if (!icon.isNull()) {
         icon = icon.scaled(kIconSide, kIconSide, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        if (image->adjust.quarterTurns != 0)
-            icon = icon.transformed(QTransform().rotate(90.0 * image->adjust.quarterTurns));
+        icon = render::turnedImage(icon, image->adjust.quarterTurns, image->adjust.mirror);
     }
     if (soft || (inky && !m_inkReduced)) {
         // A warning in the corner of the icon's square, over the picture.

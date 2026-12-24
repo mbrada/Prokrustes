@@ -135,6 +135,7 @@ public:
     core::ImageAdjust adjust() const;
     void setAdjust(const core::ImageAdjust &adjust);
     void rotate(int quarterTurns);
+    void mirror(Qt::Orientation direction);
 
 protected:
     void closeEvent(QCloseEvent *event) override;

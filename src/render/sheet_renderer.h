@@ -62,6 +62,9 @@ PartSource wholePictures(const ImageSource &images);
 // draws instead.
 QImage straightenedImage(const QImage &image, double degrees);
 
+// `image` mirrored, then turned clockwise by quarter turns, as placements draw it.
+QImage turnedImage(const QImage &image, int quarterTurns, const core::Mirror &mirror);
+
 // The colours of everything on a sheet besides the pictures.
 struct SheetColours
 {

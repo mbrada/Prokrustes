@@ -785,3 +785,14 @@ time by its own agent.
       PDF pages as vectors in CMYK PDFs, total ink coverage, vectors named in the summaries and
       saturation in the image editor. Version 0.7.0 in CMake, its section in `CHANGELOG.md`
       and its release in the AppStream metadata; the website's download links point at it.
+- [x] **Mirroring in the image editor** (the user's request, 2026-12-24): `ImageAdjust` gained
+      `mirror` (`Mirror`: horizontal, vertical or both), applied after the straightening and
+      before the turns, and `mirrored()` mirrors the picture as it shows, turned or not, its
+      crop with it. `rotationDegrees()` and `rotatedTo()` count the angle as shown, so that
+      clockwise stays clockwise on a mirrored picture. `storedShare()` still gives the share
+      of the picture before it is mirrored, so reading pictures in parts, resolution and ink
+      need nothing new; `Placement::mirror` carries the rest, and `drawPlacement()` and
+      `pictureTransform()` mirror about the middle of the drawn rectangle, vectors included.
+      The Image menu and *Edit Image* have *Mirror Horizontally* and *Mirror Vertically*, the
+      command line `--mirror`, and job files write `"mirror"` as version 5, only when a
+      picture is mirrored, so that older versions refuse a job they would print unmirrored.

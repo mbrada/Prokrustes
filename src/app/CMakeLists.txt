@@ -37,9 +37,10 @@ qt_add_resources(prokrustes_ui "icons"
 
 # The icons of the actions, SVG drawn in the colours of the palette (actionicon.cpp).
 set(pk_action_icons
-    add-images batch calibration crop delete-preset edit-image export-pdf gamut-warning next-sheet
-    open-images open-job previous-sheet print quit redo remove-images reset-adjust rotate-left
-    rotate-right save-job save-preset soft-proof undo)
+    add-images batch calibration crop delete-preset edit-image export-pdf gamut-warning
+    mirror-horizontally mirror-vertically next-sheet open-images open-job previous-sheet print
+    quit redo remove-images reset-adjust rotate-left rotate-right save-job save-preset
+    soft-proof undo)
 list(TRANSFORM pk_action_icons PREPEND icons/actions/)
 list(TRANSFORM pk_action_icons APPEND .svg)
 qt_add_resources(prokrustes_ui "action_icons"

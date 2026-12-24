@@ -42,6 +42,7 @@ private slots:
     void keepsStraighteningAndTones();
     void keepsTheDataFile();
     void keepsTheSaturation();
+    void keepsTheMirroring();
     void keepsPlacedCells();
     void reducingInkNeedsVersion4();
     void rejectsBadJobs_data();
@@ -228,6 +229,37 @@ void TestJobFile::keepsTheSaturation()
     job.dataPath.clear();
     job.images[1].adjust.tones = {10, 0, 1.0, 0};
     QCOMPARE(batch::jobToJson(job, dir.path()).value(u"version").toInt(), 2);
+}
+
+// Version 5: mirrored images, which older versions would print unmirrored.
+void TestJobFile::keepsTheMirroring()
+{
+    QTemporaryDir dir;
+    batch::Job job = sampleJob(dir.path());
+    core::ImageAdjust &adjust = job.images[1].adjust;
+    adjust.quarterTurns = 1;
+    adjust.straighten = 2.5;
+    adjust.crop = QRectF(0.0, 0.0, 0.5, 1.0);
+    adjust.mirror.vertical = true;
+    QJsonObject json = batch::jobToJson(job, dir.path());
+    QCOMPARE(json.value(u"version").toInt(), 5);
+    const QJsonArray images = json.value(u"images").toArray();
+    QVERIFY(!images[0].toObject().contains(u"mirror"));
+    QCOMPARE(images[1].toObject().value(u"mirror").toString(), QStringLiteral("vertical"));
+    // As shown, the mirrored picture leans the other way.
+    QCOMPARE(images[1].toObject().value(u"rotate").toDouble(), 87.5);
+
+    QString error;
+    const std::optional<batch::Job> read = batch::jobFromJson(json, dir.path(), &error);
+    QVERIFY2(read, qPrintable(error));
+    QCOMPARE(read->images[0].adjust, job.images[0].adjust);
+    QCOMPARE(read->images[1].adjust, adjust);
+
+    QJsonObject image = images[1].toObject();
+    image[u"mirror"] = QStringLiteral("sideways");
+    json[u"images"] = QJsonArray{image};
+    QVERIFY(!batch::jobFromJson(json, dir.path(), &error));
+    QCOMPARE(error, QStringLiteral("The mirroring of image 1 of the job is unknown."));
 }
 
 // Version 4 also for a grid's placed cells, which a label sheet lays out.

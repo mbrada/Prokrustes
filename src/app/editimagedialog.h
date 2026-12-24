@@ -18,8 +18,8 @@ namespace pk::app {
 
 class CropEditor;
 
-// Edits an image without touching the file: turns it, straightens it by any angle, crops
-// it and sets its brightness, contrast, gamma and saturation, showing the result as it
+// Edits an image without touching the file: turns it, straightens it by any angle, mirrors
+// it, crops it and sets its brightness, contrast, gamma and saturation, showing the result as it
 // changes. When the layout cuts the picture to a fixed shape (a 10 x 15 cm print), the crop
 // can keep that shape, so what is chosen here is exactly what prints.
 class EditImageDialog : public QDialog
@@ -38,6 +38,7 @@ public:
 private:
     void turnImage(int turns);
     void rotateTo(double degrees);
+    void mirrorImage(Qt::Orientation direction);
     void setAdjust(const core::ImageAdjust &adjust);
     void updateShape();
     // The picture in the editor: straightened when the angle changed, then toned.
@@ -48,6 +49,7 @@ private:
     QImage m_straightened; // m_image straightened by m_straighten
     int m_quarterTurns = 0;
     double m_straighten = 0.0;
+    core::Mirror m_mirror;
     double m_frameAspect = 0.0;
     bool m_portraitFrame = false;
     CropEditor *m_editor = nullptr;

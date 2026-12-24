@@ -47,8 +47,8 @@ give one that is rendered the resolution it gets (`core::imageResolutions()` wit
 
 **One geometry.** `pictureTransform()` maps the whole drawing, as stored, onto the sheet the
 way raster pictures are drawn: the share `Placement::source` of the straightened drawing
-fills `Placement::drawn()`, turned by the placement's quarter turns. Crops, bleeds,
-straightening and turns therefore need nothing of their own.
+fills `Placement::drawn()`, mirrored and turned as the placement says. Crops, bleeds,
+straightening, mirroring and turns therefore need nothing of their own.
 
 **SVG drawings** are drawn by `drawSvgPicture()` on whatever painter the sheet is painted
 with, within the drawn rectangle and on paper, as a rendered drawing lies on white: in RGB

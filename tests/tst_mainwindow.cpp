@@ -153,6 +153,7 @@ private slots:
     void pdfColour();
     void inkCoverage();
     void softProof();
+    void mirrorsTheImage();
     void everyImageHasItsOwnAdjustment();
     void editsShowInTheLayout();
     void markControlsFollowTheMode();
@@ -2242,6 +2243,39 @@ void TestMainWindow::pdfPagesAreImages()
 
 // Every change of the images, their edits and the settings is a step of the history, and
 // a control changed several times in a row is one step.
+void TestMainWindow::mirrorsTheImage()
+{
+    OpenWindow w;
+    QVERIFY(w.open());
+    auto *across = child<QAction>(w.window, "mirrorHorizontallyAction");
+    auto *down = child<QAction>(w.window, "mirrorVerticallyAction");
+    const auto shown = [&w] {
+        return w.window.layout().sheets.front().placements.front().mirror;
+    };
+    across->trigger();
+    QCOMPARE(w.window.adjust().mirror, (pk::core::Mirror{true, false}));
+    QCOMPARE(shown(), (pk::core::Mirror{true, false}));
+    QCOMPARE(w.window.undoStack()->undoText(), QStringLiteral("Mirror Horizontally"));
+    down->trigger();
+    QCOMPARE(shown(), (pk::core::Mirror{true, true}));
+    QCOMPARE(w.window.undoStack()->undoText(), QStringLiteral("Mirror Vertically"));
+    w.window.undo();
+    w.window.undo();
+    QVERIFY(shown().isNone());
+    w.window.redo();
+    QCOMPARE(shown(), (pk::core::Mirror{true, false}));
+    saveScreenshot(w.window, QStringLiteral("mainwindow-mirrored.png"));
+
+    // Every mode places the mirrored picture.
+    auto *modes = child<QTabWidget>(w.window, "modes");
+    for (int i = 0; i < modes->count(); ++i) {
+        modes->setCurrentIndex(i);
+        QTRY_VERIFY(!w.window.layout().sheets.empty());
+        QVERIFY(!w.window.layout().sheets.front().placements.empty());
+        QCOMPARE(shown(), (pk::core::Mirror{true, false}));
+    }
+}
+
 void TestMainWindow::undoesAndRedoes()
 {
     OpenWindow w;

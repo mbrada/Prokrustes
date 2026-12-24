@@ -303,11 +303,15 @@ void drawPlacement(QPainter &painter, const core::Placement &placement, const Pi
                         share.width() * whole.width(), share.height() * whole.height());
     const QRectF target = placement.drawn();
     const int turns = core::normalizedTurns(placement.quarterTurns);
-    // Draw upright into a frame turned back by the same amount, then turn it into place.
+    // Draw upright into a frame turned back by the same amount, then mirror it about its
+    // middle and turn it into place.
     const QSizeF size = core::turnedSize(target.size(), turns);
     painter.save();
     painter.translate(target.center());
     painter.rotate(90.0 * turns);
+    if (!placement.mirror.isNone())
+        painter.scale(placement.mirror.horizontal ? -1.0 : 1.0,
+                      placement.mirror.vertical ? -1.0 : 1.0);
     const QRectF frame(QPointF(-size.width() / 2.0, -size.height() / 2.0), size);
     if (placement.straighten == 0.0)
         painter.drawImage(frame, image, pixels);
@@ -370,6 +374,17 @@ QImage straightenedImage(const QImage &image, double degrees)
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     drawPlacement(painter, placement, PicturePart{image});
     return result;
+}
+
+QImage turnedImage(const QImage &image, int quarterTurns, const core::Mirror &mirror)
+{
+    const int turns = core::normalizedTurns(quarterTurns);
+    if (image.isNull() || (turns == 0 && mirror.isNone()))
+        return image;
+    QTransform transform;
+    transform.rotate(90.0 * turns);
+    transform.scale(mirror.horizontal ? -1.0 : 1.0, mirror.vertical ? -1.0 : 1.0);
+    return image.transformed(transform);
 }
 
 namespace {

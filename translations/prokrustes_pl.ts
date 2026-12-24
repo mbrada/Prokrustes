@@ -522,8 +522,24 @@ Strony o innym kształcie niż pierwsza drukują się mniejsze, z papierem obok:
         <translation>Stopnie zgodnie z ruchem wskazówek zegara. Poza obrotami o 90° obraz obraca się o maksymalnie 45° w każdą stronę, aby go wyprostować, i jest przycinany do największego prostokąta o jego kształcie, tak aby żaden róg nie pozostał pusty.</translation>
     </message>
     <message>
-        <source>Rotation</source>
-        <translation>Obrót</translation>
+        <source>Mirror &amp;Horizontally</source>
+        <translation>Odbij poz&amp;iomo</translation>
+    </message>
+    <message>
+        <source>Swap left and right</source>
+        <translation>Zamienia lewą i prawą stronę</translation>
+    </message>
+    <message>
+        <source>Mirror &amp;Vertically</source>
+        <translation>Odbij piono&amp;wo</translation>
+    </message>
+    <message>
+        <source>Swap top and bottom</source>
+        <translation>Zamienia górę i dół</translation>
+    </message>
+    <message>
+        <source>Rotation and mirroring</source>
+        <translation>Obrót i odbicie</translation>
     </message>
     <message>
         <source>&amp;Angle:</source>
@@ -1291,12 +1307,28 @@ przy 150 dpi: %5</translation>
         <translation>Obróć w &amp;prawo</translation>
     </message>
     <message>
+        <source>Mirror &amp;Horizontally</source>
+        <translation>Odbij poz&amp;iomo</translation>
+    </message>
+    <message>
+        <source>Swap left and right</source>
+        <translation>Zamienia lewą i prawą stronę</translation>
+    </message>
+    <message>
+        <source>Mirror &amp;Vertically</source>
+        <translation>Odbij piono&amp;wo</translation>
+    </message>
+    <message>
+        <source>Swap top and bottom</source>
+        <translation>Zamienia górę i dół</translation>
+    </message>
+    <message>
         <source>&amp;Edit Image…</source>
         <translation>&amp;Edytuj obraz…</translation>
     </message>
     <message>
-        <source>Crop, straighten, and set brightness, contrast, gamma and saturation</source>
-        <translation>Kadrowanie, prostowanie oraz jasność, kontrast, gamma i nasycenie</translation>
+        <source>Crop, straighten, mirror, and set brightness, contrast, gamma and saturation</source>
+        <translation>Kadrowanie, prostowanie, odbicie oraz jasność, kontrast, gamma i nasycenie</translation>
     </message>
     <message>
         <source>Re&amp;set Edits</source>
@@ -2334,6 +2366,10 @@ Ostatni rząd ma tylko %1 wysokości.%2</translation>
     <message>
         <source>Image %1 of the job has no valid page number.</source>
         <translation>Obraz nr %1 w zadaniu nie ma prawidłowego numeru strony.</translation>
+    </message>
+    <message>
+        <source>The mirroring of image %1 of the job is unknown.</source>
+        <translation>Odbicie obrazu nr %1 w zadaniu jest nieznane.</translation>
     </message>
     <message>
         <source>The rotation of image %1 of the job is no number of degrees.</source>

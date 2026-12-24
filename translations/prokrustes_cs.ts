@@ -522,8 +522,24 @@ Strany s jiným tvarem než první se vytisknou menší, s papírem vedle sebe: 
         <translation>Stupně po směru hodinových ručiček. Nad rámec otočení o 90° se obrázek kvůli narovnání otočí až o 45° na kteroukoli stranu a ořízne se na největší obdélník svého tvaru, aby žádný roh nezůstal prázdný.</translation>
     </message>
     <message>
-        <source>Rotation</source>
-        <translation>Otočení</translation>
+        <source>Mirror &amp;Horizontally</source>
+        <translation>&amp;Zrcadlit vodorovně</translation>
+    </message>
+    <message>
+        <source>Swap left and right</source>
+        <translation>Prohodí levou a pravou stranu</translation>
+    </message>
+    <message>
+        <source>Mirror &amp;Vertically</source>
+        <translation>Zrcadlit sv&amp;isle</translation>
+    </message>
+    <message>
+        <source>Swap top and bottom</source>
+        <translation>Prohodí horní a dolní stranu</translation>
+    </message>
+    <message>
+        <source>Rotation and mirroring</source>
+        <translation>Otočení a zrcadlení</translation>
     </message>
     <message>
         <source>&amp;Angle:</source>
@@ -1291,12 +1307,28 @@ při 150 dpi: %5</translation>
         <translation>Otočit do&amp;prava</translation>
     </message>
     <message>
+        <source>Mirror &amp;Horizontally</source>
+        <translation>&amp;Zrcadlit vodorovně</translation>
+    </message>
+    <message>
+        <source>Swap left and right</source>
+        <translation>Prohodí levou a pravou stranu</translation>
+    </message>
+    <message>
+        <source>Mirror &amp;Vertically</source>
+        <translation>Zrcadlit sv&amp;isle</translation>
+    </message>
+    <message>
+        <source>Swap top and bottom</source>
+        <translation>Prohodí horní a dolní stranu</translation>
+    </message>
+    <message>
         <source>&amp;Edit Image…</source>
         <translation>&amp;Upravit obrázek…</translation>
     </message>
     <message>
-        <source>Crop, straighten, and set brightness, contrast, gamma and saturation</source>
-        <translation>Oříznout, narovnat a nastavit jas, kontrast, gamu a sytost</translation>
+        <source>Crop, straighten, mirror, and set brightness, contrast, gamma and saturation</source>
+        <translation>Oříznout, narovnat, zrcadlit a nastavit jas, kontrast, gamu a sytost</translation>
     </message>
     <message>
         <source>Re&amp;set Edits</source>
@@ -2334,6 +2366,10 @@ Poslední řada je vysoká jen %1.%2</translation>
     <message>
         <source>Image %1 of the job has no valid page number.</source>
         <translation>Obrázek %1 v úloze nemá platné číslo strany.</translation>
+    </message>
+    <message>
+        <source>The mirroring of image %1 of the job is unknown.</source>
+        <translation>Zrcadlení obrázku %1 v úloze je neznámé.</translation>
     </message>
     <message>
         <source>The rotation of image %1 of the job is no number of degrees.</source>

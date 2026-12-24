@@ -5,11 +5,11 @@
 
 #include "core/adjust.h"
 #include "core/fit.h"
+#include "render/sheet_renderer.h"
 
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
-#include <QTransform>
 
 #include <algorithm>
 
@@ -22,14 +22,6 @@ constexpr qreal kGrip = 8.0;        // how near an edge counts as grabbing it
 constexpr qreal kHandleSize = 7.0;
 constexpr qreal kMinimumCrop = 16.0; // on screen
 
-QImage turnedImage(const QImage &image, int quarterTurns)
-{
-    const int turns = core::normalizedTurns(quarterTurns);
-    if (turns == 0 || image.isNull())
-        return image;
-    return image.transformed(QTransform().rotate(90.0 * turns));
-}
-
 } // namespace
 
 CropEditor::CropEditor(QWidget *parent)
@@ -39,9 +31,9 @@ CropEditor::CropEditor(QWidget *parent)
     setAttribute(Qt::WA_OpaquePaintEvent);
 }
 
-void CropEditor::setImage(const QImage &image, int quarterTurns)
+void CropEditor::setImage(const QImage &image, int quarterTurns, const core::Mirror &mirror)
 {
-    m_turned = turnedImage(image, quarterTurns);
+    m_turned = render::turnedImage(image, quarterTurns, mirror);
     update();
 }
 

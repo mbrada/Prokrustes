@@ -621,7 +621,7 @@ CellPhoto placeInCell(const GridPlan &plan, int index, const GridImage &image, i
     const QMarginsF bleed = photoBleed(cellBleed, fill.trim, cell);
     const QRectF share = bleedShare(fill.share, fill.trim.size(), bleed, uncroppedArea(adjust));
     return {{index, storedShare(share, adjust), fill.trim, bleed, adjust.quarterTurns,
-             adjust.straighten},
+             adjust.straighten, adjust.mirror},
             turnedToFit};
 }
 

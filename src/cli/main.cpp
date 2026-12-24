@@ -127,10 +127,15 @@ struct Options
                        "and up to 45 degrees either way beyond them, which straightens it "
                        "and cuts it to the largest rectangle of its shape."),
         QStringLiteral("degrees"));
+    QCommandLineOption mirror = makeOption(
+        QStringLiteral("mirror"),
+        QStringLiteral("Mirror the image before --rotate: horizontal swaps left and right, "
+                       "vertical top and bottom, both does both."),
+        QStringLiteral("way"));
     QCommandLineOption crop = makeOption(
         QStringLiteral("crop"),
-        QStringLiteral("Use only part of the (turned) image: x,y,width,height in percent, "
-                       "e.g. 10,0,80,100."),
+        QStringLiteral("Use only part of the (mirrored and turned) image: x,y,width,height in "
+                       "percent, e.g. 10,0,80,100."),
         QStringLiteral("x,y,w,h"));
     QCommandLineOption brightness = makeOption(
         QStringLiteral("brightness"),
@@ -432,8 +437,8 @@ struct Options
 
     QList<QCommandLineOption> all() const
     {
-        return {output, paper,  margin, orientation, rotate, crop, brightness, contrast, gamma,
-                saturation, noMarks, bleed, dpi,
+        return {output, paper,  margin, orientation, mirror, rotate, crop, brightness, contrast,
+                gamma,  saturation, noMarks, bleed, dpi,
                 minDpi, sheets, cmyk,   profile, intent, noBlackPoint, inkLimit, reduceInk,
                 width,  height, columns, rows, overlap, assemblySheet, size, fill, align,
                 registrationMarks, cutLines, cell, gap, rowGap, copies, fit, noRotate, labels,
@@ -818,8 +823,8 @@ struct Job
 {
     QStringList arguments;  // images and folders as given
     QStringList imagePaths; // the image files, folders listed
-    core::ImageAdjust adjust; // --rotate, --crop and the tones; each image's own comes from
-                              // adjustFor()
+    core::ImageAdjust adjust; // --mirror, --rotate, --crop and the tones; each image's own
+                              // comes from adjustFor()
     bool cropGiven = false;   // --crop was given
     core::GridImage image; // poster and photo: the image as layouts see it, after readJob()
     core::LayoutPreset preset; // the sheet settings; each command adds its own
@@ -835,8 +840,8 @@ struct Job
     }
 };
 
-// The adjustment of the image at `path`: --rotate, --crop and the tones, and without --crop
-// the trim of a PDF page exported with a bleed, so that it is cut there.
+// The adjustment of the image at `path`: --mirror, --rotate, --crop and the tones, and
+// without --crop the trim of a PDF page exported with a bleed, so that it is cut there.
 core::ImageAdjust adjustFor(const Job &job, const QString &path)
 {
     if (job.cropGiven)
@@ -846,7 +851,12 @@ core::ImageAdjust adjustFor(const Job &job, const QString &path)
         return job.adjust;
     core::ImageAdjust trimmed = job.adjust;
     trimmed.quarterTurns = 0;
+    trimmed.mirror = {};
     trimmed.crop = *trim;
+    if (job.adjust.mirror.horizontal)
+        trimmed = core::mirrored(trimmed, Qt::Horizontal);
+    if (job.adjust.mirror.vertical)
+        trimmed = core::mirrored(trimmed, Qt::Vertical);
     return core::turned(trimmed, job.adjust.quarterTurns);
 }
 
@@ -918,6 +928,16 @@ std::optional<Job> readJob(const QCommandLineParser &parser, const Options &opti
         return std::nullopt;
     preset.margins = QMarginsF(*margin, *margin, *margin, *margin);
 
+    if (parser.isSet(options.mirror)) {
+        const std::optional<core::Mirror> mirror =
+            core::mirrorFromKey(parser.value(options.mirror));
+        if (!mirror) {
+            fail(QStringLiteral("--mirror takes %1: %2")
+                     .arg(alternatives(core::mirrorKeys()), parser.value(options.mirror)));
+            return std::nullopt;
+        }
+        job.adjust.mirror = *mirror;
+    }
     if (parser.isSet(options.rotate)) {
         bool ok = false;
         const double degrees = parser.value(options.rotate).toDouble(&ok);
@@ -2094,9 +2114,9 @@ int main(int argc, char *argv[])
     if (command == u"batch") {
         // The preset decides the sheet; only where the PDFs go is up to the command line.
         for (const QCommandLineOption *option :
-             {&options.paper, &options.margin, &options.orientation, &options.rotate,
-              &options.crop, &options.brightness, &options.contrast, &options.gamma,
-              &options.saturation}) {
+             {&options.paper, &options.margin, &options.orientation, &options.mirror,
+              &options.rotate, &options.crop, &options.brightness, &options.contrast,
+              &options.gamma, &options.saturation}) {
             if (parser.isSet(*option))
                 return fail(QStringLiteral("%1 does not apply to batch: the preset decides")
                                 .arg(optionName(*option)));

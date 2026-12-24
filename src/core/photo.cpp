@@ -128,7 +128,8 @@ Layout photoLayout(const PhotoPlan &plan, const MarkOptions &marks, const ImageA
     Sheet sheet;
     sheet.size = plan.sheetSize;
     sheet.placements.push_back(
-        {0, storedShare(share, adjust), frame, bleed, adjust.quarterTurns, adjust.straighten});
+        {0, storedShare(share, adjust), frame, bleed, adjust.quarterTurns, adjust.straighten,
+         adjust.mirror});
     sheet.trimBox = frame;
     sheet.bleedBox = frame.marginsAdded(bleed);
 

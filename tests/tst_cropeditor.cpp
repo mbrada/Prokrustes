@@ -52,6 +52,7 @@ private slots:
     void dragCornerKeepsTheShape();
     void shapeFitsInsideTheCrop();
     void dialogTurnsImageAndCrop();
+    void dialogMirrorsImageAndCrop();
     void dialogStraightensAndTones();
     void dialogKeepsThePrintShape();
 };
@@ -143,6 +144,39 @@ void TestCropEditor::dialogTurnsImageAndCrop()
 
     dialog.findChild<QPushButton *>(QStringLiteral("rotateLeft"))->click();
     QCOMPARE(dialog.adjust(), adjust);
+}
+
+void TestCropEditor::dialogMirrorsImageAndCrop()
+{
+    pk::core::ImageAdjust adjust;
+    adjust.crop = QRectF(0.0, 0.0, 0.5, 0.75);
+    adjust.straighten = 5.0;
+    EditImageDialog dialog(wideImage(), adjust, 0.0);
+    auto *rotation = dialog.findChild<QDoubleSpinBox *>(QStringLiteral("rotation"));
+    auto *across = dialog.findChild<QPushButton *>(QStringLiteral("mirrorHorizontally"));
+    auto *down = dialog.findChild<QPushButton *>(QStringLiteral("mirrorVertically"));
+
+    across->click();
+    QCOMPARE(dialog.adjust().mirror, (pk::core::Mirror{true, false}));
+    QCOMPARE(dialog.adjust().crop, QRectF(0.5, 0.0, 0.5, 0.75));
+    QCOMPARE(rotation->value(), -5.0);
+    // The angle is the one that shows.
+    rotation->setValue(-4.0);
+    QCOMPARE(dialog.adjust().straighten, 4.0);
+    rotation->setValue(-5.0);
+
+    down->click();
+    QCOMPARE(dialog.adjust().mirror, (pk::core::Mirror{true, true}));
+    QCOMPARE(dialog.adjust().crop, QRectF(0.5, 0.25, 0.5, 0.75));
+    QCOMPARE(rotation->value(), 5.0);
+
+    across->click();
+    down->click();
+    QCOMPARE(dialog.adjust(), adjust);
+
+    across->click();
+    dialog.findChild<QPushButton *>(QStringLiteral("reset"))->click();
+    QCOMPARE(dialog.adjust(), pk::core::ImageAdjust{});
 }
 
 void TestCropEditor::dialogStraightensAndTones()

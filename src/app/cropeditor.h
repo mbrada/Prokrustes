@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "core/adjust.h"
+
 #include <QImage>
 #include <QRectF>
 #include <QWidget>
@@ -18,8 +20,9 @@ class CropEditor : public QWidget
 public:
     explicit CropEditor(QWidget *parent = nullptr);
 
-    // The image as stored (a preview copy is enough) and its clockwise quarter turns.
-    void setImage(const QImage &image, int quarterTurns);
+    // The image as stored (a preview copy is enough), its clockwise quarter turns and how it
+    // is mirrored before them.
+    void setImage(const QImage &image, int quarterTurns, const core::Mirror &mirror = {});
 
     // The crop in 0..1 of the turned image.
     QRectF crop() const { return m_crop; }

@@ -44,6 +44,10 @@ private slots:
     void straightenedPictureStaysInside();
     void sizeAfterStraightening();
     void rotationSplitsIntoTurnsAndStraightening();
+    void mirrorsThePictureAsShown_data();
+    void mirrorsThePictureAsShown();
+    void mirroringTurnsTheStraighteningRound();
+    void mirrorKeysReadBack();
     void storedShareUndoesTurns_data();
     void storedShareUndoesTurns();
     void storedShareUndoesCrop();
@@ -216,6 +220,79 @@ void TestAdjust::rotationSplitsIntoTurnsAndStraightening()
     const ImageAdjust turnedOnce = turned(edited, 1);
     QCOMPARE(turnedOnce.straighten, 4.0);
     QCOMPARE(turnedOnce.tones, edited.tones);
+}
+
+void TestAdjust::mirrorsThePictureAsShown_data()
+{
+    QTest::addColumn<int>("turns");
+    for (int turns = 0; turns < 4; ++turns)
+        QTest::addRow("%d", turns) << turns;
+}
+
+// Whatever its turns, the picture is mirrored as it shows: the part of it seen at the left
+// comes to the right, and the crop stays on the same part.
+void TestAdjust::mirrorsThePictureAsShown()
+{
+    QFETCH(int, turns);
+    ImageAdjust adjust = turned({}, turns);
+    adjust.crop = QRectF(0.1, 0.2, 0.3, 0.5);
+    const QRectF share(0.0, 0.0, 0.25, 0.4); // the top left of what shows
+    const QRectF stored = storedShare(share, adjust);
+
+    const ImageAdjust across = mirrored(adjust, Qt::Horizontal);
+    QVERIFY(same(across.crop, QRectF(0.6, 0.2, 0.3, 0.5)));
+    QCOMPARE(across.quarterTurns, turns);
+    QVERIFY(same(storedShare(QRectF(0.75, 0.0, 0.25, 0.4), across), stored));
+    const ImageAdjust down = mirrored(adjust, Qt::Vertical);
+    QVERIFY(same(down.crop, QRectF(0.1, 0.3, 0.3, 0.5)));
+    QVERIFY(same(storedShare(QRectF(0.0, 0.6, 0.25, 0.4), down), stored));
+
+    // On its side, the picture's own top and bottom lie at the left and right.
+    QCOMPARE(across.mirror, (Mirror{turns % 2 == 0, turns % 2 != 0}));
+    QCOMPARE(down.mirror, (Mirror{turns % 2 != 0, turns % 2 == 0}));
+
+    const ImageAdjust again = mirrored(across, Qt::Horizontal);
+    QVERIFY(again.mirror.isNone());
+    QVERIFY(same(again.crop, adjust.crop));
+
+    // Both ways is half a turn.
+    const ImageAdjust both = mirrored(across, Qt::Vertical);
+    const ImageAdjust half = turned(adjust, 2);
+    QCOMPARE(both.mirror, (Mirror{true, true}));
+    QVERIFY(same(both.crop, half.crop));
+    QVERIFY(same(storedShare(share, both), storedShare(share, half)));
+}
+
+void TestAdjust::mirroringTurnsTheStraighteningRound()
+{
+    // Leaning 10 degrees clockwise, the mirrored picture leans anticlockwise.
+    const ImageAdjust leaning = rotatedTo({}, 100.0);
+    const ImageAdjust across = mirrored(leaning, Qt::Horizontal);
+    QCOMPARE(across.straighten, 10.0);
+    QCOMPARE(rotationDegrees(across), 80.0);
+    QCOMPARE(rotationDegrees(mirrored(across, Qt::Vertical)), 100.0);
+
+    // Rotating a mirrored picture still means clockwise as shown.
+    const ImageAdjust rotated = rotatedTo(across, -3.0);
+    QCOMPARE(rotated.quarterTurns, 0);
+    QCOMPARE(rotated.straighten, 3.0);
+    QCOMPARE(rotated.mirror, across.mirror);
+    QCOMPARE(rotationDegrees(rotated), -3.0);
+    QCOMPARE(turned(across, 1).mirror, across.mirror);
+}
+
+void TestAdjust::mirrorKeysReadBack()
+{
+    QCOMPARE(mirrorKeys(), QStringList({QStringLiteral("horizontal"), QStringLiteral("vertical"),
+                                        QStringLiteral("both")}));
+    for (const QString &key : mirrorKeys()) {
+        const std::optional<Mirror> mirror = mirrorFromKey(key);
+        QVERIFY(mirror);
+        QCOMPARE(mirrorKey(*mirror), key);
+    }
+    QCOMPARE(mirrorKey({}), QString());
+    QVERIFY(!mirrorFromKey(u""));
+    QVERIFY(!mirrorFromKey(u"sideways"));
 }
 
 void TestAdjust::normalisesTurns()

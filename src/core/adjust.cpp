@@ -4,7 +4,6 @@
 #include "core/adjust.h"
 
 #include <QRegularExpression>
-#include <QString>
 
 #include <algorithm>
 #include <cmath>
@@ -26,6 +25,13 @@ constexpr double kStraightenMargin = 0.005;
 QRectF turnClockwise(const QRectF &r)
 {
     return {1.0 - r.y() - r.height(), r.x(), r.height(), r.width()};
+}
+
+// Where a rectangle in 0..1 of an image goes when the image is mirrored.
+QRectF mirrorShare(const QRectF &r, const Mirror &mirror)
+{
+    return {mirror.horizontal ? 1.0 - r.x() - r.width() : r.x(),
+            mirror.vertical ? 1.0 - r.y() - r.height() : r.y(), r.width(), r.height()};
 }
 
 } // namespace
@@ -60,6 +66,27 @@ ColourMix saturationMix(int saturation)
             mix[row][column] = (1.0 - factor) * kGrey[column] + (row == column ? factor : 0.0);
     }
     return mix;
+}
+
+QString mirrorKey(const Mirror &mirror)
+{
+    if (mirror.horizontal)
+        return mirror.vertical ? QStringLiteral("both") : QStringLiteral("horizontal");
+    return mirror.vertical ? QStringLiteral("vertical") : QString();
+}
+
+std::optional<Mirror> mirrorFromKey(QStringView key)
+{
+    for (const Mirror mirror : {Mirror{true, false}, Mirror{false, true}, Mirror{true, true}}) {
+        if (key == mirrorKey(mirror))
+            return mirror;
+    }
+    return std::nullopt;
+}
+
+QStringList mirrorKeys()
+{
+    return {mirrorKey({true, false}), mirrorKey({false, true}), mirrorKey({true, true})};
 }
 
 int normalizedTurns(int turns)
@@ -100,7 +127,8 @@ QSizeF adjustedSize(QSizeF size, const ImageAdjust &adjust)
 
 double rotationDegrees(const ImageAdjust &adjust)
 {
-    double degrees = 90.0 * normalizedTurns(adjust.quarterTurns) + adjust.straighten;
+    double degrees = 90.0 * normalizedTurns(adjust.quarterTurns)
+                     + (adjust.mirror.reverses() ? -adjust.straighten : adjust.straighten);
     while (degrees > 180.0)
         degrees -= 360.0;
     while (degrees <= -180.0)
@@ -112,7 +140,8 @@ ImageAdjust rotatedTo(const ImageAdjust &adjust, double degrees)
 {
     const int turns = static_cast<int>(std::lround(degrees / 90.0));
     ImageAdjust result = turned(adjust, turns - adjust.quarterTurns);
-    const double rest = degrees - 90.0 * turns;
+    // Straightening comes before the mirroring, which shows it turned the other way.
+    const double rest = (degrees - 90.0 * turns) * (adjust.mirror.reverses() ? -1.0 : 1.0);
     result.straighten = std::abs(rest) < kEpsilon ? 0.0 : rest;
     return result;
 }
@@ -125,7 +154,7 @@ QRectF storedShare(const QRectF &share, const ImageAdjust &adjust)
     // Undoing n clockwise turns is 4 - n more of them.
     for (int i = normalizedTurns(-adjust.quarterTurns); i > 0; --i)
         r = turnClockwise(r);
-    return r;
+    return mirrorShare(r, adjust.mirror);
 }
 
 ImageAdjust turned(const ImageAdjust &adjust, int turns)
@@ -134,6 +163,20 @@ ImageAdjust turned(const ImageAdjust &adjust, int turns)
     result.quarterTurns = normalizedTurns(adjust.quarterTurns + turns);
     for (int i = normalizedTurns(turns); i > 0; --i)
         result.crop = turnClockwise(result.crop);
+    return result;
+}
+
+ImageAdjust mirrored(const ImageAdjust &adjust, Qt::Orientation direction)
+{
+    ImageAdjust result = adjust;
+    // The mirroring comes before the turns: on its side, the picture's own top and bottom
+    // lie at the left and right.
+    const bool onSide = normalizedTurns(adjust.quarterTurns) % 2 != 0;
+    bool &flag = (direction == Qt::Horizontal) != onSide ? result.mirror.horizontal
+                                                         : result.mirror.vertical;
+    flag = !flag;
+    result.crop = mirrorShare(
+        adjust.crop, {direction == Qt::Horizontal, direction == Qt::Vertical});
     return result;
 }
 

@@ -45,7 +45,7 @@ struct VectorPicture
 
 // Maps the picture of `placement`, whole and as stored (before straightening), with y down
 // from its top-left corner and `size` large, onto the sheet: the share Placement::source
-// of the straightened picture fills Placement::drawn(), turned by its quarter turns. The
+// of the straightened picture fills Placement::drawn(), mirrored and turned as it says. The
 // same geometry as raster pictures are drawn with.
 QTransform pictureTransform(const core::Placement &placement, QSizeF size);
 

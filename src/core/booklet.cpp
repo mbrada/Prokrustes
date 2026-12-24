@@ -263,7 +263,7 @@ std::optional<Placement> placePage(int index, const GridImage &image, int turns,
                           edge(picture.bottom(), frame.bottom(), limit.bottom() - trim.bottom()));
     const QRectF drawn = bleedShare(share, trim.size(), edges, uncroppedArea(adjust));
     return Placement{index, storedShare(drawn, adjust), trim, edges, adjust.quarterTurns,
-                     adjust.straighten};
+                     adjust.straighten, adjust.mirror};
 }
 
 // `values` in order, those within kEpsilon of the one before left out.
