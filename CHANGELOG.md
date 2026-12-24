@@ -4,7 +4,10 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
-## Unreleased
+## 0.8.0 — 2026-12-24
+
+Mirrored pictures: any picture can be mirrored left to right, top to bottom or both, for
+transfers and prints seen from behind, and PDF pages and SVG drawings stay vectors.
 
 - **Mirroring pictures.** *Mirror Horizontally* (Ctrl+Shift+H) swaps the left and right of
   the current picture, *Mirror Vertically* (Ctrl+Shift+V) its top and bottom, in the Image

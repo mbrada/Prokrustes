@@ -60,6 +60,16 @@
 
   <!-- Newest first, in step with CHANGELOG.md. -->
   <releases>
+    <release version="0.8.0" date="2026-12-24">
+      <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.8.0</url>
+      <description>
+        <p>
+          Mirrored pictures: any picture can be mirrored left to right, top to bottom or
+          both, for transfers and prints seen from behind, and PDF pages and SVG drawings
+          stay vectors.
+        </p>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-12-13">
       <url type="details">https://github.com/mbrada/Prokrustes/releases/tag/v0.7.0</url>
       <description>

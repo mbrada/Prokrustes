@@ -796,3 +796,6 @@ time by its own agent.
       The Image menu and *Edit Image* have *Mirror Horizontally* and *Mirror Vertically*, the
       command line `--mirror`, and job files write `"mirror"` as version 5, only when a
       picture is mirrored, so that older versions refuse a job they would print unmirrored.
+- [x] **Release `v0.8.0`** (the user's request, 2026-12-24): mirrored pictures. Version 0.8.0
+      in CMake, its section in `CHANGELOG.md` and its release in the AppStream metadata; the
+      website's download links point at it.
