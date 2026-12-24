@@ -291,7 +291,7 @@ void TestAdjust::mirrorKeysReadBack()
         QCOMPARE(mirrorKey(*mirror), key);
     }
     QCOMPARE(mirrorKey({}), QString());
-    QVERIFY(!mirrorFromKey(u""));
+    QVERIFY(!mirrorFromKey(QString()));
     QVERIFY(!mirrorFromKey(u"sideways"));
 }
 
