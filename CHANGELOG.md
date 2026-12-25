@@ -10,6 +10,8 @@ GitHub release, so every `v*` tag needs one here first. Changes not yet released
   last ten job files, the latest first, and keeps them between runs: an image opens in place
   of those in the list, a job as it was saved. Files of the same name show their folders, a
   file that is gone leaves the menu once it is chosen, and *Clear List* empties it.
+- **No gap under short tabs.** The tabs of the modes are as high as the settings of the
+  current one, so the paper settings follow right below, on *Photo* too.
 
 ## 0.8.0 — 2026-12-24
 

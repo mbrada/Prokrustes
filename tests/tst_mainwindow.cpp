@@ -46,6 +46,7 @@
 #include <QUndoStack>
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace {
 
@@ -191,6 +192,7 @@ private slots:
     void applicationIcon();
     void aboutBoxShowsTheLogo();
     void imageListHasMargins();
+    void tabsAreAsHighAsTheirSettings();
     void everyActionHasAnIcon();
 };
 
@@ -2670,6 +2672,36 @@ void TestMainWindow::imageListHasMargins()
 
 // Every command of the menus and the toolbar shows an icon; the choices of a list (units,
 // presets) and the submenu of units do not need one.
+// A short tab leaves no gap above the paper settings, whatever the others need.
+void TestMainWindow::tabsAreAsHighAsTheirSettings()
+{
+    pk::app::MainWindow window;
+    window.resize(1100, 750);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    auto *modes = child<QTabWidget>(window, "modes");
+    QVERIFY(modes);
+    const int width = modes->width();
+    QList<int> heights;
+    for (const int index : {1, 2, 4, 0, 3, 1}) {
+        modes->setCurrentIndex(index);
+        QWidget *panel = modes->currentWidget();
+        // Give or take what the style adds around a tab's page.
+        QTRY_VERIFY(std::abs(panel->height() - panel->sizeHint().height()) <= 10);
+        QCOMPARE(modes->width(), width);
+        heights << modes->height();
+    }
+    saveScreenshot(window, QStringLiteral("mainwindow-photo-tab.png"));
+    QVERIFY(heights[0] < heights[1]); // Photo is shorter than Grid,
+    QCOMPARE(heights.constLast(), heights.constFirst()); // and is again after the others
+
+    // A tab grows with the settings it shows.
+    auto *size = child<QComboBox>(window, "photoSize");
+    QVERIFY(size);
+    size->setCurrentIndex(size->findData(QStringLiteral("custom")));
+    QTRY_VERIFY(modes->height() > heights.constFirst());
+}
+
 void TestMainWindow::everyActionHasAnIcon()
 {
     pk::app::MainWindow window;

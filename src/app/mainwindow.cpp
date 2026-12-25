@@ -714,6 +714,8 @@ QWidget *MainWindow::createSettingsPanel()
         if (auto *grid = qobject_cast<GridPanel *>(panel))
             connect(grid, &GridPanel::labelSheetChosen, this, &MainWindow::applyLabelSheet);
     }
+    fitModeHeight();
+    connect(m_modes, &QTabWidget::currentChanged, this, &MainWindow::fitModeHeight);
 
     m_summary = new QLabel;
     m_summary->setObjectName(QStringLiteral("summary"));
@@ -778,6 +780,22 @@ QWidget *MainWindow::createSettingsPanel()
     connect(m_inkLimit, &QSpinBox::valueChanged, this, &MainWindow::settingsChanged);
     connect(m_reduceInk, &QCheckBox::toggled, this, &MainWindow::settingsChanged);
     return panel;
+}
+
+// The tabs are as high as the current one needs, not as the highest of all, which would
+// leave a gap under the short ones. Their width stays that of the widest.
+void MainWindow::fitModeHeight()
+{
+    const auto setPolicy = [](QWidget *panel, QSizePolicy::Policy vertical) {
+        QSizePolicy policy = panel->sizePolicy();
+        policy.setVerticalPolicy(vertical);
+        panel->setSizePolicy(policy);
+    };
+    for (ModePanel *panel : std::as_const(m_panels)) {
+        if (panel != currentPanel())
+            setPolicy(panel, QSizePolicy::Ignored);
+    }
+    setPolicy(currentPanel(), QSizePolicy::Preferred);
 }
 
 core::ColourSettings MainWindow::colourSettings() const
