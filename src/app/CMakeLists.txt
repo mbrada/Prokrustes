@@ -22,6 +22,7 @@ add_library(prokrustes_ui STATIC
     photopanel.cpp photopanel.h
     posterpanel.cpp posterpanel.h
     printing.cpp printing.h
+    recentfiles.cpp recentfiles.h
     textpanel.cpp textpanel.h
 )
 add_library(Prokrustes::Ui ALIAS prokrustes_ui)
@@ -38,9 +39,9 @@ qt_add_resources(prokrustes_ui "icons"
 # The icons of the actions, SVG drawn in the colours of the palette (actionicon.cpp).
 set(pk_action_icons
     add-images batch calibration crop delete-preset edit-image export-pdf gamut-warning
-    mirror-horizontally mirror-vertically next-sheet open-images open-job previous-sheet print
-    quit redo remove-images reset-adjust rotate-left rotate-right save-job save-preset
-    soft-proof undo)
+    mirror-horizontally mirror-vertically next-sheet open-images open-job open-recent
+    previous-sheet print quit redo remove-images reset-adjust rotate-left rotate-right save-job
+    save-preset soft-proof undo)
 list(TRANSFORM pk_action_icons PREPEND icons/actions/)
 list(TRANSFORM pk_action_icons APPEND .svg)
 qt_add_resources(prokrustes_ui "action_icons"

@@ -153,6 +153,8 @@ signals:
     // The user changed the list in the list itself: removed images, moved one or dropped
     // files on it. `before` is the list as it was, `text` names the change. After changed().
     void edited(const pk::app::ImageListState &before, const QString &text);
+    // The user dropped these files on the list, which has them by now. After edited().
+    void filesDropped(const QStringList &paths);
 
 private:
     int idAt(int index) const;

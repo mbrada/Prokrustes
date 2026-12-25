@@ -4,6 +4,13 @@ What each release of Prokrustes changed. The section of a version is also the te
 GitHub release, so every `v*` tag needs one here first. Changes not yet released go under
 "Unreleased", which becomes the version's section when it is released.
 
+## Unreleased
+
+- **Recently opened files.** *Open Recent* in the File menu lists the last ten images and the
+  last ten job files, the latest first, and keeps them between runs: an image opens in place
+  of those in the list, a job as it was saved. Files of the same name show their folders, a
+  file that is gone leaves the menu once it is chosen, and *Clear List* empties it.
+
 ## 0.8.0 — 2026-12-24
 
 Mirrored pictures: any picture can be mirrored left to right, top to bottom or both, for

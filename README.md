@@ -69,7 +69,7 @@ Screenshots and an overview are on the website,
   plugins of KImageFormats that read them.
 - **Batch processing** — named presets and built-in ones; batches to a PDF per image, one PDF
   or the printer, in the background; job files that keep the images, their edits and the
-  settings.
+  settings. The File menu lists the images and jobs opened last.
 - **Smart scaling & cropping** — fit, fill and exact print sizes such as 10 × 15 cm (in mm, cm
   or inches); photo and custom paper sizes.
 - **A simple image editor** — crop to the shape of the print, rotate by any angle in degrees

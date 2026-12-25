@@ -1235,6 +1235,10 @@ při 150 dpi: %5</translation>
         <translation>&amp;Přidat obrázky…</translation>
     </message>
     <message>
+        <source>Open &amp;Recent</source>
+        <translation>Otevřít &amp;nedávné</translation>
+    </message>
+    <message>
         <source>Open &amp;Job…</source>
         <translation>Otevřít ú&amp;lohu…</translation>
     </message>
@@ -1657,6 +1661,10 @@ při 150 dpi: %5</translation>
     <message>
         <source>%1 preset files cannot be read</source>
         <translation>Nečitelné soubory předvoleb: %1</translation>
+    </message>
+    <message>
+        <source>&amp;Clear List</source>
+        <translation>&amp;Vymazat seznam</translation>
     </message>
     <message>
         <source>Save Preset</source>

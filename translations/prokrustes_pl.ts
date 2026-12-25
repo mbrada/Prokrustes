@@ -1235,6 +1235,10 @@ przy 150 dpi: %5</translation>
         <translation>Dod&amp;aj obrazy…</translation>
     </message>
     <message>
+        <source>Open &amp;Recent</source>
+        <translation>Otwórz os&amp;tatnie</translation>
+    </message>
+    <message>
         <source>Open &amp;Job…</source>
         <translation>Otwórz &amp;zadanie…</translation>
     </message>
@@ -1657,6 +1661,10 @@ przy 150 dpi: %5</translation>
     <message>
         <source>%1 preset files cannot be read</source>
         <translation>Nie można odczytać %1 plików ustawień predefiniowanych</translation>
+    </message>
+    <message>
+        <source>&amp;Clear List</source>
+        <translation>&amp;Wyczyść listę</translation>
     </message>
     <message>
         <source>Save Preset</source>

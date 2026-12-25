@@ -799,3 +799,11 @@ time by its own agent.
 - [x] **Release `v0.8.0`** (the user's request, 2026-12-24): mirrored pictures. Version 0.8.0
       in CMake, its section in `CHANGELOG.md` and its release in the AppStream metadata; the
       website's download links point at it.
+- [x] **Recently opened files** (the user's request, 2026-12-25): `app/recentfiles` keeps the
+      last ten images and the last ten jobs in the settings file (`recent/images` and
+      `recent/jobs`), written at once, so that several windows share them. Each kind has a
+      list of its own, as a folder of photos would push the jobs out. `openImage()`,
+      `addImages()`, `openJob()`, files dropped on the list and jobs saved from the menu are
+      remembered; the images of a job are not, and the pages of a PDF count as its file.
+      *Open Recent* is filled when the File menu opens and does not look at the files, which
+      may be on a slow network drive; one that is gone leaves the list when it is chosen.

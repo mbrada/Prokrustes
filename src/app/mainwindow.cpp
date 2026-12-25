@@ -19,6 +19,7 @@
 #include "app/photopanel.h"
 #include "app/posterpanel.h"
 #include "app/printing.h"
+#include "app/recentfiles.h"
 #include "app/textpanel.h"
 #include "core/ink.h"
 #include "core/labels.h"
@@ -119,6 +120,12 @@ bool undoesItself(const QWidget *widget, bool undo)
     return undo ? edit->isUndoAvailable() : edit->isRedoAvailable();
 }
 
+// A name as the text of a menu entry, where a single & would mark a shortcut.
+QString menuText(QString text)
+{
+    return text.replace(u'&', QStringLiteral("&&"));
+}
+
 QString defaultImageDirectory()
 {
     const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
@@ -165,6 +172,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_images, &ImageList::currentChanged, this, &MainWindow::currentImageChanged);
     connect(m_images, &ImageList::addRequested, this, &MainWindow::addImagesDialog);
     connect(m_images, &ImageList::edited, this, &MainWindow::recordImageEdit);
+    connect(m_images, &ImageList::filesDropped, this,
+            [](const QStringList &paths) { rememberFiles(RecentKind::Images, paths); });
 
     m_settingsTimer = new QTimer(this);
     m_settingsTimer->setSingleShot(true);
@@ -347,6 +356,13 @@ void MainWindow::createActions()
         fileMenu->addAction(actionIcon(QStringLiteral("add-images")), tr("&Add Images…"));
     add->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
     connect(add, &QAction::triggered, this, &MainWindow::addImagesDialog);
+    m_recentMenu =
+        fileMenu->addMenu(actionIcon(QStringLiteral("open-recent")), tr("Open &Recent"));
+    m_recentMenu->setObjectName(QStringLiteral("recentMenu"));
+    m_recentMenu->setToolTipsVisible(true);
+    // With the File menu, which shows whether there is anything to open.
+    connect(fileMenu, &QMenu::aboutToShow, this, &MainWindow::updateRecentMenu);
+    updateRecentMenu();
     fileMenu->addSeparator();
     QAction *openJob =
         fileMenu->addAction(actionIcon(QStringLiteral("open-job")), tr("Open &Job…"));
@@ -1106,7 +1122,6 @@ bool MainWindow::deletePreset(const QString &name, QString *error)
 // from one of the menu's own actions: it deletes them.
 void MainWindow::updatePresetMenu()
 {
-    const auto menuText = [](QString text) { return text.replace(u'&', QStringLiteral("&&")); };
     m_presetMenu->clear();
     m_presetMenu->setToolTipsVisible(true);
     QStringList problems;
@@ -1144,6 +1159,43 @@ void MainWindow::updatePresetMenu()
         note->setEnabled(false);
         note->setToolTip(problems.join(u'\n'));
     }
+}
+
+// Rebuilt each time the File menu opens, as other windows open files too. Never call it
+// from one of the menu's own actions: it deletes them.
+void MainWindow::updateRecentMenu()
+{
+    m_recentMenu->clear();
+    const auto addFiles = [this](RecentKind kind, bool (MainWindow::*open)(const QString &)) {
+        const QStringList files = recentFiles(kind);
+        QStringList names;
+        for (const QString &file : files)
+            names << QFileInfo(file).fileName();
+        for (qsizetype i = 0; i < files.size(); ++i) {
+            const QString file = files[i];
+            // Files of the same name are told apart by their folders.
+            const QString text = names.count(names[i]) == 1
+                ? names[i]
+                : QStringLiteral("%1 (%2)").arg(
+                      names[i], QDir::toNativeSeparators(QFileInfo(file).absolutePath()));
+            QAction *action = m_recentMenu->addAction(menuText(text));
+            action->setData(file);
+            action->setToolTip(QDir::toNativeSeparators(file));
+            connect(action, &QAction::triggered, this, [this, kind, open, file] {
+                // One that is gone leaves the list; one that only cannot be read stays.
+                if (!(this->*open)(file) && !QFileInfo::exists(file))
+                    forgetFile(kind, file);
+            });
+        }
+        if (!files.isEmpty())
+            m_recentMenu->addSeparator();
+    };
+    addFiles(RecentKind::Images, &MainWindow::openImageOrWarn);
+    addFiles(RecentKind::Jobs, &MainWindow::openJobOrWarn);
+    m_recentMenu->setEnabled(!m_recentMenu->isEmpty());
+    QAction *clear = m_recentMenu->addAction(tr("&Clear List"));
+    clear->setObjectName(QStringLiteral("clearRecentAction"));
+    connect(clear, &QAction::triggered, this, &clearRecentFiles);
 }
 
 void MainWindow::savePresetDialog()
@@ -1251,6 +1303,7 @@ bool MainWindow::openImage(const QString &path, QString *error)
         m_images->clear();
         m_images->addLoaded(path, preview);
     });
+    rememberFiles(RecentKind::Images, {path});
     return true;
 }
 
@@ -1261,6 +1314,7 @@ void MainWindow::addImages(const QStringList &paths)
     m_imageDirectory = QFileInfo(paths.constFirst()).absolutePath();
     recordEdit(labelText(tr("&Add Images…")), ImagesPart,
                [this, &paths] { m_images->addFiles(render::expandSources(paths)); });
+    rememberFiles(RecentKind::Images, paths);
 }
 
 void MainWindow::currentImageChanged()
@@ -1350,14 +1404,18 @@ void MainWindow::openImageDialog()
         });
         return;
     }
-    const QString path = paths.value(0);
-    if (path.isEmpty())
-        return;
+    if (!paths.isEmpty())
+        openImageOrWarn(paths.constFirst());
+}
+
+bool MainWindow::openImageOrWarn(const QString &path)
+{
     QString error;
-    if (!openImage(path, &error)) {
-        QMessageBox::warning(this, tr("Open Images"),
-                             tr("Cannot open %1:\n%2").arg(QDir::toNativeSeparators(path), error));
-    }
+    if (openImage(path, &error))
+        return true;
+    QMessageBox::warning(this, tr("Open Images"),
+                         tr("Cannot open %1:\n%2").arg(QDir::toNativeSeparators(path), error));
+    return false;
 }
 
 void MainWindow::addImagesDialog()
@@ -2135,6 +2193,7 @@ bool MainWindow::openJob(const QString &path, QString *error)
         m_fields->setDataFile(job->dataPath);
     });
     m_imageDirectory = QFileInfo(path).absolutePath();
+    rememberFiles(RecentKind::Jobs, {path});
     return true;
 }
 
@@ -2153,16 +2212,21 @@ void MainWindow::openJobDialog()
     const QString path = QFileDialog::getOpenFileName(
         this, tr("Open Job"), m_imageDirectory,
         tr("Prokrustes jobs (*.%1)").arg(QLatin1StringView(batch::kJobSuffix)));
-    if (path.isEmpty())
-        return;
+    if (!path.isEmpty())
+        openJobOrWarn(path);
+}
+
+bool MainWindow::openJobOrWarn(const QString &path)
+{
     QString error;
     if (!openJob(path, &error)) {
         QMessageBox::warning(this, tr("Open Job"),
                              tr("Cannot open %1:\n%2").arg(QDir::toNativeSeparators(path), error));
-        return;
+        return false;
     }
     statusBar()->showMessage(tr("Opened %1").arg(QDir::toNativeSeparators(path)),
                              kStatusTimeoutMs);
+    return true;
 }
 
 void MainWindow::saveJobDialog()
@@ -2182,6 +2246,7 @@ void MainWindow::saveJobDialog()
         QMessageBox::warning(this, tr("Save Job"), error);
         return;
     }
+    rememberFiles(RecentKind::Jobs, {path});
     statusBar()->showMessage(tr("Saved %1").arg(QDir::toNativeSeparators(path)), kStatusTimeoutMs);
 }
 

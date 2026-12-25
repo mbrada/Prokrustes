@@ -162,6 +162,7 @@ ImageList::ImageList(QWidget *parent)
         const ImageListState before = state();
         addFiles(paths);
         emit edited(before, tr("Add Images"));
+        emit filesDropped(paths);
     });
     connect(m_view, &QListWidget::currentRowChanged, this, &ImageList::currentChanged);
     connect(m_view, &QListWidget::itemSelectionChanged, this,

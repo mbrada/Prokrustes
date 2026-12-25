@@ -167,6 +167,11 @@ private:
     void deletePresetDialog(const QString &name);
 
     void openImageDialog();
+    // openImage() and openJob(), which say in a dialog why a file cannot be opened.
+    bool openImageOrWarn(const QString &path);
+    bool openJobOrWarn(const QString &path);
+    // The files opened last (app/recentfiles.h), in the File menu.
+    void updateRecentMenu();
     void addImagesDialog();
     QStringList chooseImages(const QString &title);
     void currentImageChanged();
@@ -322,6 +327,7 @@ private:
     QAction *m_saveJobAction = nullptr;
     QList<QAction *> m_imageActions; // need a current image
     QActionGroup *m_unitActions = nullptr;
+    QMenu *m_recentMenu = nullptr;
     QMenu *m_presetMenu = nullptr;
     batch::PresetStore m_presetStore;
     bool m_applyingPreset = false; // one layout after all controls changed

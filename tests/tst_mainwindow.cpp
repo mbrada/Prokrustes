@@ -8,6 +8,7 @@
 #include "app/mainwindow.h"
 #include "app/modepanel.h"
 #include "app/pagepreview.h"
+#include "app/recentfiles.h"
 #include "batch/presetstore.h"
 #include "core/labels.h"
 #include "core/preset.h"
@@ -19,6 +20,7 @@
 #include "render/pdf_boxes.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QCheckBox>
 #include <QColorSpace>
 #include <QComboBox>
@@ -39,6 +41,7 @@
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QToolBar>
 #include <QUndoStack>
 
@@ -177,6 +180,8 @@ private slots:
     void showsEveryPresetPosition();
     void savesAndDeletesPresets();
     void savesAndOpensJobs();
+    void remembersOpenedFiles();
+    void opensRecentFiles();
     void drawingsPrintSharp();
     void pdfPagesAreImages();
     void undoesAndRedoes();
@@ -1819,6 +1824,113 @@ void TestMainWindow::savesAndOpensJobs()
     QCOMPARE(child<QLineEdit>(window, "contactTitle")->text(), QStringLiteral("Holiday"));
     QVERIFY2(window.layout().isValid(), qPrintable(window.layout().error));
     QCOMPARE(window.layout().sheets.front().placements.size(), size_t(2));
+}
+
+void TestMainWindow::remembersOpenedFiles()
+{
+    using pk::app::RecentKind;
+    using pk::app::recentFiles;
+    QTemporaryDir dir;
+    const QString photo = writeSamplePhoto(dir);
+    const QString second = dir.filePath(QStringLiteral("second.png"));
+    QVERIFY(QFile::copy(photo, second));
+    const QString jobPath = dir.filePath(QStringLiteral("holiday.pkjob"));
+
+    pk::app::MainWindow window;
+    QVERIFY(recentFiles(RecentKind::Images).isEmpty());
+    QVERIFY(window.openImage(photo));
+    window.addImages({second});
+    QCOMPARE(recentFiles(RecentKind::Images), (QStringList{second, photo}));
+    // Opened again, a file moves to the top; one that cannot be opened is not remembered.
+    QVERIFY(window.openImage(photo));
+    QVERIFY(!window.openImage(dir.filePath(QStringLiteral("missing.png"))));
+    QCOMPARE(recentFiles(RecentKind::Images), (QStringList{photo, second}));
+
+    // A job is remembered itself, not its images.
+    QVERIFY(window.saveJob(jobPath));
+    pk::app::forgetFile(RecentKind::Images, photo);
+    QVERIFY(window.openJob(jobPath));
+    QCOMPARE(recentFiles(RecentKind::Jobs), QStringList{jobPath});
+    QCOMPARE(recentFiles(RecentKind::Images), QStringList{second});
+
+    // The pages of a PDF are one file; a relative path becomes absolute.
+    const QString pdf = dir.filePath(QStringLiteral("pages.pdf"));
+    QVERIFY(QFile::copy(photo, pdf));
+    pk::app::rememberFiles(RecentKind::Images, {pdf + QStringLiteral("#page=1"),
+                                                pdf + QStringLiteral("#page=2"),
+                                                QDir::current().relativeFilePath(photo)});
+    QCOMPARE(recentFiles(RecentKind::Images), (QStringList{pdf, photo, second}));
+
+    // Many images at once: the first of them stay, and the job too.
+    QVERIFY(addPhotos(window, dir, pk::app::kMaxRecentFiles + 2));
+    QCOMPARE(recentFiles(RecentKind::Images).size(), pk::app::kMaxRecentFiles);
+    QCOMPARE(recentFiles(RecentKind::Images).constFirst(),
+             dir.filePath(QStringLiteral("extra-0.png")));
+    QCOMPARE(recentFiles(RecentKind::Jobs), QStringList{jobPath});
+}
+
+void TestMainWindow::opensRecentFiles()
+{
+    using pk::app::RecentKind;
+    using pk::app::recentFiles;
+    QTemporaryDir dir;
+    const QString photo = writeSamplePhoto(dir);
+    QVERIFY(QDir(dir.path()).mkdir(QStringLiteral("other")));
+    const QString namesake = dir.filePath(QStringLiteral("other/photo.png"));
+    const QString lone = dir.filePath(QStringLiteral("a & b.png"));
+    QVERIFY(QFile::copy(photo, namesake) && QFile::copy(photo, lone));
+    const QString jobPath = dir.filePath(QStringLiteral("holiday.pkjob"));
+
+    pk::app::MainWindow window;
+    QMenu *fileMenu = window.menuBar()->actions().constFirst()->menu();
+    auto *recent = child<QMenu>(window, "recentMenu");
+    QVERIFY(fileMenu && recent);
+    QVERIFY(!recent->isEnabled());
+    const auto entry = [&](const QString &path) -> QAction * {
+        emit fileMenu->aboutToShow(); // the menu fills itself then
+        for (QAction *action : recent->actions()) {
+            if (action->data().toString() == path)
+                return action;
+        }
+        return nullptr;
+    };
+
+    window.addImages({photo, namesake, lone});
+    QVERIFY(window.saveJob(jobPath));
+    QVERIFY(window.openJob(jobPath));
+    QTRY_VERIFY(!window.imageList()->isLoading());
+    QVERIFY(entry(photo) && entry(namesake) && entry(jobPath));
+    QVERIFY(recent->isEnabled());
+    // Files of the same name show their folders, and & is no shortcut.
+    QCOMPARE(entry(lone)->text(), QStringLiteral("a && b.png"));
+    QCOMPARE(entry(photo)->text(),
+             QStringLiteral("photo.png (%1)").arg(QDir::toNativeSeparators(dir.path())));
+    QCOMPARE(entry(photo)->toolTip(), QDir::toNativeSeparators(photo));
+
+    // An image takes the place of those in the list, a job brings its own back.
+    entry(namesake)->trigger();
+    QCOMPARE(window.imageList()->paths(), QStringList{namesake});
+    QCOMPARE(recentFiles(RecentKind::Images).constFirst(), namesake);
+    entry(jobPath)->trigger();
+    QCOMPARE(window.imageList()->count(), 3);
+
+    // A file that is gone says so and leaves the menu; the list of images stays.
+    QVERIFY(QFile::remove(lone));
+    QString message;
+    QTimer::singleShot(0, &window, [&message] {
+        if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+            message = box->text();
+            box->accept();
+        }
+    });
+    entry(lone)->trigger();
+    QVERIFY2(message.contains(QStringLiteral("a & b.png")), qPrintable(message));
+    QCOMPARE(window.imageList()->count(), 3);
+    QVERIFY(!entry(lone));
+
+    child<QAction>(window, "clearRecentAction")->trigger();
+    QVERIFY(!entry(photo) && !entry(jobPath));
+    QVERIFY(!recent->isEnabled());
 }
 
 namespace {
