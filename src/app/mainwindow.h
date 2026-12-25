@@ -151,7 +151,6 @@ private:
 
     void createActions();
     QWidget *createSettingsPanel();
-    void fitModeHeight();
     QWidget *createPreviewPane();
     void showSheet(int index);
     void updateSheetControls();

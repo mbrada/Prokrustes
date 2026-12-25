@@ -18,6 +18,7 @@ add_library(prokrustes_ui STATIC
     lengthspinbox.cpp lengthspinbox.h
     mainwindow.cpp mainwindow.h
     modepanel.cpp modepanel.h
+    modetabs.cpp modetabs.h
     pagepreview.cpp pagepreview.h
     photopanel.cpp photopanel.h
     posterpanel.cpp posterpanel.h

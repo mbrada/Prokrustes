@@ -192,6 +192,7 @@ private slots:
     void applicationIcon();
     void aboutBoxShowsTheLogo();
     void imageListHasMargins();
+    void tabsAreAsHighAsTheirSettings_data();
     void tabsAreAsHighAsTheirSettings();
     void everyActionHasAnIcon();
 };
@@ -1917,7 +1918,9 @@ void TestMainWindow::opensRecentFiles()
     QCOMPARE(window.imageList()->count(), 3);
 
     // A file that is gone says so and leaves the menu; the list of images stays.
-    QVERIFY(QFile::remove(lone));
+    // Windows does not remove a file while the list reads it.
+    QTRY_VERIFY(!window.imageList()->isLoading());
+    QTRY_VERIFY(QFile::remove(lone) || !QFile::exists(lone));
     QString message;
     QTimer::singleShot(0, &window, [&message] {
         if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
@@ -2672,11 +2675,20 @@ void TestMainWindow::imageListHasMargins()
 
 // Every command of the menus and the toolbar shows an icon; the choices of a list (units,
 // presets) and the submenu of units do not need one.
+void TestMainWindow::tabsAreAsHighAsTheirSettings_data()
+{
+    // The settings scroll in a low window, and have room to spare in a high one.
+    QTest::addColumn<int>("windowHeight");
+    QTest::newRow("low") << 750;
+    QTest::newRow("high") << 2400;
+}
+
 // A short tab leaves no gap above the paper settings, whatever the others need.
 void TestMainWindow::tabsAreAsHighAsTheirSettings()
 {
+    QFETCH(int, windowHeight);
     pk::app::MainWindow window;
-    window.resize(1100, 750);
+    window.resize(1100, windowHeight);
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));
     auto *modes = child<QTabWidget>(window, "modes");
@@ -2695,11 +2707,13 @@ void TestMainWindow::tabsAreAsHighAsTheirSettings()
     QVERIFY(heights[0] < heights[1]); // Photo is shorter than Grid,
     QCOMPARE(heights.constLast(), heights.constFirst()); // and is again after the others
 
-    // A tab grows with the settings it shows.
+    // A tab grows with the settings it shows, and shrinks again.
     auto *size = child<QComboBox>(window, "photoSize");
     QVERIFY(size);
     size->setCurrentIndex(size->findData(QStringLiteral("custom")));
     QTRY_VERIFY(modes->height() > heights.constFirst());
+    size->setCurrentIndex(0);
+    QTRY_COMPARE(modes->height(), heights.constFirst());
 }
 
 void TestMainWindow::everyActionHasAnIcon()
